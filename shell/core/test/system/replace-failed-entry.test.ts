@@ -266,7 +266,7 @@ describe("a generation whose job the queue refuses", () => {
     expect(await service.getEntity(target)).toBeNull();
   });
 
-  it("keeps what somebody wrote in it in the meantime, and says that it failed", async () => {
+  it("keeps what somebody wrote in it in the meantime, as their own draft", async () => {
     const answer = await generate(async () =>
       service.updateEntity({ entity: { ...(await read()), content: text } }),
     );
@@ -274,7 +274,8 @@ describe("a generation whose job the queue refuses", () => {
     expect(expectToolError(answer).error).toBe("The queue is full");
     expect(await read()).toMatchObject({
       content: expect.stringContaining(text),
-      metadata: { status: "failed", error: "The queue is full" },
+      metadata: { status: "draft" },
     });
+    expect((await read()).metadata).not.toHaveProperty("error");
   });
 });

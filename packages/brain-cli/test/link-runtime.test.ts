@@ -1,4 +1,11 @@
-import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import {
+  afterEach,
+  describe,
+  expect,
+  setSystemTime,
+  spyOn,
+  test,
+} from "bun:test";
 import type { CreateExecutionContext } from "@brains/plugins";
 import linkPackage from "@brains/link";
 import { createMockProgressReporter } from "@brains/test-utils";
@@ -168,13 +175,14 @@ describe("a link captured from a request on the entity store", () => {
       },
     });
     expect(await stored(opened, "example-com-3641c5")).toBe(
-      "---\nstatus: pending\ntitle: example.com\nurl: 'https://example.com/page'\ndescription: Link capture is in progress.\ncapturedAt: <now>\nsourceRef: 'matrix:!room:server'\nsourceLabel: '#eng'\n---\nPending link capture for https://example.com/page.\n",
+      "---\nstatus: pending\ntitle: example.com\nurl: 'https://example.com/page'\ndescription: ''\ncapturedAt: <now>\nsourceRef: 'matrix:!room:server'\nsourceLabel: '#eng'\n---\n\n",
     );
     const [job] = await opened.shell
       .getJobQueueService()
       .getRecentJobs(undefined, 10);
     expect(job?.type).toBe("link:capture");
     expect(JSON.parse(job?.data ?? "{}")).toEqual({
+      entityId: "example-com-3641c5",
       url: "https://example.com/page",
       metadata: {
         interfaceId: "matrix",
@@ -315,7 +323,7 @@ describe("a link captured from a request on the entity store", () => {
     expect(ids).not.toContain("httpsexamplecominvalid");
     const [captured] = ids;
     expect(await stored(opened, captured ?? "")).toBe(
-      "---\nstatus: pending\ntitle: example.com\nurl: 'https://example.com/invalid'\ndescription: Link capture is in progress.\ncapturedAt: <now>\nsourceRef: 'cli:local'\nsourceLabel: CLI\n---\nPending link capture for https://example.com/invalid.\n",
+      "---\nstatus: pending\ntitle: example.com\nurl: 'https://example.com/invalid'\ndescription: ''\ncapturedAt: <now>\nsourceRef: 'cli:local'\nsourceLabel: CLI\n---\n\n",
     );
     const queued = await opened.shell
       .getJobQueueService()
@@ -459,8 +467,10 @@ describe("the declared link capture on the entity store", () => {
     const failed = await opened.service.getEntity({ entityType: "link", id });
     expect(failed?.metadata).toMatchObject({
       status: "failed",
-      description: "Could not capture link: The model is out of reach",
+      description: "",
+      processingError: "The model is out of reach",
     });
+    expect(failed?.content).toBe("");
 
     const seen: unknown[] = [];
     opened.shell.generateContent = async (): Promise<unknown> => {
@@ -475,6 +485,255 @@ describe("the declared link capture on the entity store", () => {
       status: "draft",
     });
     expect(seen).toEqual(["pending"]);
+  });
+
+  const hour = 60 * 60 * 1000;
+  const clean = (opened: DeclaredEntityStore): Promise<number> =>
+    opened.service.expireGenerationStubs(async () => false);
+
+  /** Asked for so long ago that its job should be there, and is not. */
+  async function forgotten(opened: DeclaredEntityStore): Promise<void> {
+    await request(opened);
+    await opened.setCreated("link", id, Date.now() - 2 * hour);
+    await clean(opened);
+  }
+
+  test("keeps the address of a link whose capture never came, says so, and captures it when asked again", async () => {
+    const opened = await store();
+    await forgotten(opened);
+    expect(
+      (await opened.service.getEntity({ entityType: "link", id }))?.metadata,
+    ).toMatchObject({
+      status: "failed",
+      url,
+      processingError: expect.stringContaining("never started"),
+    });
+
+    setSystemTime(Date.now() + 60 * 24 * hour);
+    restores.push(() => setSystemTime());
+    expect(await clean(opened)).toBe(0);
+    expect((await opened.stored("link", id))?.content).toContain(url);
+
+    await request(opened);
+    expect(await capture(opened, "link:capture", { url })).toMatchObject({
+      status: "draft",
+    });
+    const captured = (await opened.stored("link", id))?.content;
+    expect(captured).toContain("It explains examples.");
+    expect(captured).not.toContain("processingError");
+  });
+
+  test("keeps the address of a link the queue refused to capture", async () => {
+    const opened = await store();
+    const queue = spyOn(
+      opened.shell.getJobQueueService(),
+      "enqueue",
+    ).mockRejectedValue(new Error("The queue is full"));
+    restores.push(() => queue.mockRestore());
+    await expect(request(opened)).rejects.toThrow("The queue is full");
+    expect(
+      (await opened.service.getEntity({ entityType: "link", id }))?.metadata,
+    ).toMatchObject({
+      status: "failed",
+      url,
+      processingError: "The queue is full",
+    });
+  });
+
+  test.each(["still waits", "failed"])(
+    "makes a link that %s its writer's draft once they write in it",
+    async (state) => {
+      const opened = await store();
+      if (state === "failed") await forgotten(opened);
+      else await request(opened);
+      const read = await opened.service.getEntity({ entityType: "link", id });
+      if (!read) throw new Error("Missing link");
+
+      await opened.service.updateEntity({
+        entity: { ...read, content: "My own summary" },
+      });
+
+      const written = await opened.service.getEntity({
+        entityType: "link",
+        id,
+      });
+      expect(written).toMatchObject({
+        content: "My own summary",
+        metadata: { status: "draft", url },
+      });
+      expect(written?.metadata).not.toHaveProperty("processingError");
+      expect(await capture(opened, "link:capture", { url })).toMatchObject({
+        status: "draft",
+      });
+      expect((await opened.stored("link", id))?.content).toContain(
+        "My own summary",
+      );
+    },
+  );
+
+  /** How a capture can end without a link to keep. */
+  const failures: Record<string, (opened: DeclaredEntityStore) => void> = {
+    "whose page is gone": () => {
+      page = { status: 404, body: "" };
+    },
+    "whose capture broke off": (opened) => {
+      opened.shell.generateContent = async (): Promise<unknown> => {
+        throw new Error("The model is out of reach");
+      };
+    },
+    "whose page said too little": () => {
+      reply = {
+        success: false,
+        error: "The page is a login form.",
+        title: "",
+        description: "",
+        summary: "",
+      };
+    },
+  };
+
+  test.each(Object.keys(failures))(
+    "keeps the text somebody wrote in a link %s, also when it is asked for again",
+    async (how) => {
+      const opened = await store();
+      const answer = reply;
+      const { generateContent } = opened.shell;
+      await request(opened);
+      failures[how]?.(opened);
+      await capture(opened, "link:capture", { url });
+      const failed = await opened.service.getEntity({ entityType: "link", id });
+      if (!failed) throw new Error("Missing link");
+      expect(failed).toMatchObject({
+        content: "",
+        metadata: {
+          status: "failed",
+          url,
+          processingError: expect.stringMatching(/\S/u),
+        },
+      });
+
+      await opened.service.updateEntity({
+        entity: { ...failed, content: "My own summary" },
+      });
+      page = { status: 200, body: "# Example\n\nSome page text, back again." };
+      reply = answer;
+      opened.shell.generateContent = generateContent;
+      expect(await capture(opened, "link:capture", { url })).toMatchObject({
+        success: true,
+        status: "draft",
+      });
+
+      const kept = await opened.service.getEntity({ entityType: "link", id });
+      expect(kept).toMatchObject({
+        content: "My own summary",
+        metadata: { status: "draft", url },
+      });
+      expect(kept?.metadata).not.toHaveProperty("processingError");
+    },
+  );
+
+  test("keeps the title somebody gave a link when its page is still gone", async () => {
+    const opened = await store();
+    page = { status: 404, body: "" };
+    await request(opened);
+    await capture(opened, "link:capture", { url });
+    const failed = await opened.service.getEntity({ entityType: "link", id });
+    if (!failed) throw new Error("Missing link");
+    await opened.service.updateEntity({
+      entity: {
+        ...failed,
+        metadata: { ...failed.metadata, title: "My title" },
+      },
+    });
+
+    expect(await capture(opened, "link:capture", { url })).toMatchObject({
+      status: "failed",
+      title: "My title",
+    });
+  });
+
+  describe("a link that holds the line the brain once wrote in it", () => {
+    const line = "Could not capture link: Page not found";
+    const waiting = `Pending link capture for ${url}.`;
+
+    /** As it was stored, with this under its header. */
+    async function old(
+      status: "pending" | "failed",
+      description: string,
+      body: string,
+    ): Promise<DeclaredEntityStore> {
+      const opened = await store();
+      await request(opened);
+      const capturedAt = "2026-01-01T00:00:00.000Z";
+      await opened.rewrite(
+        "link",
+        id,
+        `---\nstatus: ${status}\ntitle: example.com\nurl: '${url}'\ndescription: '${description}'\ncapturedAt: '${capturedAt}'\nsourceRef: 'cli:local'\nsourceLabel: CLI\n---\n${body}\n`,
+        JSON.stringify({
+          status,
+          title: "example.com",
+          url,
+          description,
+          capturedAt,
+          source: { ref: "cli:local", label: "CLI" },
+        }),
+      );
+      return opened;
+    }
+
+    test.each([
+      ["failed", line, line],
+      ["pending", "Link capture is in progress.", waiting],
+    ] as const)("captures it when it is %s", async (status, about, body) => {
+      const opened = await old(status, about, body);
+      expect(await capture(opened, "link:capture", { url })).toMatchObject({
+        status: "draft",
+      });
+      expect((await opened.stored("link", id))?.content).toContain(
+        "description: An example.\n",
+      );
+      expect((await opened.stored("link", id))?.content).toEndWith(
+        "\n---\nIt explains examples.\n",
+      );
+    });
+
+    test.each([
+      ["failed", line],
+      ["pending", "Link capture is in progress."],
+    ] as const)(
+      "keeps what somebody wrote in its place when it is %s",
+      async (status, about) => {
+        const opened = await old(status, about, "My own summary");
+        expect(await capture(opened, "link:capture", { url })).toEqual({
+          success: true,
+          entityId: id,
+          title: "example.com",
+          url,
+          status: "draft",
+        });
+        const kept = await opened.service.getEntity({ entityType: "link", id });
+        expect(kept).toMatchObject({
+          content: "My own summary",
+          metadata: { status: "draft", description: "" },
+        });
+      },
+    );
+
+    test("leaves no old line behind when its page is still gone", async () => {
+      const opened = await old("failed", line, line);
+      page = { status: 404, body: "" };
+      await capture(opened, "link:capture", { url });
+      expect(
+        await opened.service.getEntity({ entityType: "link", id }),
+      ).toMatchObject({
+        content: "",
+        metadata: {
+          status: "failed",
+          description: "",
+          processingError: `Page not found: ${url}`,
+        },
+      });
+    });
   });
 
   test("marks an incomplete extraction failed with what it found", async () => {
@@ -498,9 +757,42 @@ describe("the declared link capture on the entity store", () => {
       status: "failed",
     });
     expect(await stored(opened, "example-com-61072d")).toBe(
-      "---\nstatus: failed\ntitle: example.com\nurl: 'https://example.com/incomplete'\ndescription: ''\ncapturedAt: <now>\nsourceRef: 'cli:local'\nsourceLabel: CLI\n---\n\n",
+      "---\nstatus: failed\ntitle: example.com\nurl: 'https://example.com/incomplete'\ndescription: ''\ncapturedAt: <now>\nprocessingError: The page gave no title, description or summary.\nsourceRef: 'cli:local'\nsourceLabel: CLI\n---\n\n",
     );
   });
+
+  test.each([
+    [
+      { title: "Example Page", summary: "It explains examples." },
+      { title: "Example Page", description: "It explains examples." },
+      "The page gave no description.",
+    ],
+    [
+      { description: "An example." },
+      { title: "example.com", description: "An example." },
+      "The page gave no title or summary.",
+    ],
+  ])(
+    "keeps what an incomplete extraction found out of its text: %j",
+    async (found, metadata, processingError) => {
+      const opened = await store();
+      reply = {
+        success: true,
+        error: "",
+        title: "",
+        description: "",
+        summary: "",
+        ...found,
+      };
+      await capture(opened, "link:capture", { url });
+      expect(
+        await opened.service.getEntity({ entityType: "link", id }),
+      ).toMatchObject({
+        content: "",
+        metadata: { ...metadata, status: "failed", processingError },
+      });
+    },
+  );
 
   test("marks a page out of reach failed with why", async () => {
     const opened = await store();
@@ -520,7 +812,7 @@ describe("the declared link capture on the entity store", () => {
         "Could not capture link: Page not found: https://example.com/missing",
     });
     expect(await stored(opened, "example-com-5f3c18")).toBe(
-      "---\nstatus: failed\ntitle: example.com\nurl: 'https://example.com/missing'\ndescription: 'Could not capture link: Page not found: https://example.com/missing'\ncapturedAt: <now>\nsourceRef: 'cli:local'\nsourceLabel: CLI\n---\nCould not capture link: Page not found: https://example.com/missing\n",
+      "---\nstatus: failed\ntitle: example.com\nurl: 'https://example.com/missing'\ndescription: ''\ncapturedAt: <now>\nprocessingError: 'Page not found: https://example.com/missing'\nsourceRef: 'cli:local'\nsourceLabel: CLI\n---\n\n",
     );
   });
 

@@ -64,7 +64,7 @@ export function generateImageJob(
         (targetEntityId
           ? `cover-${targetEntityId}`
           : prompt.slice(0, 60).trim());
-      const imageId = slugify(title);
+      const imageId = data.imageId ?? slugify(title);
       runtime.logger.debug("Starting image generation job", {
         title,
         hasTarget: !!targetEntityType,

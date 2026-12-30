@@ -513,6 +513,18 @@
       "targetRelease": "0.3.0-or-later"
     },
     {
+      "id": "link-capture-lines",
+      "paths": ["entities/link/src/lib/capture-lines.ts"],
+      "symbol": "holdsNoText and ownDescription",
+      "owner": "@brains/link",
+      "class": "durable-data-compatibility",
+      "behavior": "Recognizes the lines the brain wrote as the text and description of a link that was being captured or could not be: a capture asked for again may replace them, and anything else in their place is kept as somebody's text.",
+      "currentConsumers": "Links stored as pending or failed before a failed capture left its text empty and gave its reason in processingError.",
+      "removalPrerequisite": "One minor release after 0.2.0, and zero stored links holding one of these lines in supported upgrade sources.",
+      "rollbackDependency": "None: an earlier release reads a link with an empty text.",
+      "targetRelease": "0.3.0"
+    },
+    {
       "id": "stored-form-old-headers",
       "paths": [
         "shared/content-formatters/src/formatters/body-fields.ts",

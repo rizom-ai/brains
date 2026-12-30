@@ -56,7 +56,7 @@ function captureMetadata(caller: EntityCreateCaller): Record<string, string> {
 
 /**
  * A link captured from the URL a request names, as the link plugin class's
- * interceptor captured it: a pending link written under the URL's id (a
+ * interceptor captured it: an empty pending link written under the URL's id (a
  * link that already has it is reused, and one at another visibility than
  * asked is refused), and the capture queued for it as the caller's data
  * processing, in their channel.
@@ -72,15 +72,19 @@ function captureRequested(
   const title = input.title?.trim()
     ? input.title.trim()
     : new URL(url).hostname;
+  const entityId = UrlUtils.generateEntityId(url);
   return runtime.queued({
-    entityId: UrlUtils.generateEntityId(url),
+    entityId,
     placeholder: {
-      content: `Pending link capture for ${url}.`,
+      content: "",
+      generationStub: "upload",
+      keepRefused: true,
       metadata: {
         status: "pending",
         title,
         url,
-        description: "Link capture is in progress.",
+        // Its place in the file, for the capture to fill.
+        description: "",
         capturedAt: now,
         source: linkSource({
           interfaceId: caller.interfaceType,
@@ -96,7 +100,7 @@ function captureRequested(
     },
     job: {
       contract: linkCaptureJobContract,
-      data: { url, metadata: captureMetadata(caller) },
+      data: { entityId, url, metadata: captureMetadata(caller) },
       attributed: { operationType: "data_processing", channel: true },
     },
   });

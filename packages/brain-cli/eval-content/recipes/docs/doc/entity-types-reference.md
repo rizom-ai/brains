@@ -292,12 +292,13 @@ brain-data/link/example-com-article.md
 
 Key frontmatter:
 
-- `status`: `pending`, `draft`, or `published`
+- `status`: `pending`, `failed`, `draft`, or `published`
 - `title`
 - `url`
 - `description`
 - `capturedAt`
 - `source`: `{ ref, label }`, where the link was captured from; the file states it as `sourceRef` and `sourceLabel`
+- `processingError`: why a `failed` link could not be captured, or what its page did not give; its body is empty until somebody writes in it
 
 A link has no `domain` field; readers take the host from `url`.
 

@@ -26,6 +26,7 @@ import {
 } from "./entity-write-contracts";
 import type { EntityWritePrecondition } from "./entity-write-state";
 import { withheldFields, withStoredFields } from "./frontmatter-extensions";
+import { takenOver, writesUngenerated } from "./generation-take-over";
 import {
   isSchemaPhaseValidationError,
   toEntityValidationError,
@@ -400,6 +401,16 @@ export class EntityWritePlanner {
     return rows.at(0);
   }
 
+  /** An update as it is stored: its writer's own, once text of theirs is in it. */
+  private async asTheirOwn<T extends BaseEntity>(
+    entity: T,
+    options: UpdateEntityOptions | undefined,
+  ): Promise<T> {
+    if (options?.generationFailure || !writesUngenerated(entity)) return entity;
+    const stored = await this.storedText(entity);
+    return stored ? takenOver(this.entityRegistry, entity, stored) : entity;
+  }
+
   /** Who the stored row is kept for and written from, when it is stored. */
   private async storedPolicy(
     entity: BaseEntity,
@@ -475,10 +486,11 @@ export class EntityWritePlanner {
         ? await this.storedContent(entity)
         : undefined,
     );
+    const own = await this.asTheirOwn(current, options);
     const updatedEntity = {
-      ...current,
+      ...own,
       updated: new Date().toISOString(),
-      contentHash: computeContentHash(current.content),
+      contentHash: computeContentHash(own.content),
     };
 
     const requested = this.entityRegistry.validateEntity(
@@ -588,7 +600,11 @@ export class EntityWritePlanner {
       stale: false,
       plan: {
         entity: validatedEntity,
-        options,
+        // The file it came from still says that nothing could be written.
+        options:
+          options && own !== current
+            ? { ...options, persistenceOrigin: "ordinary" }
+            : options,
         precondition,
         fold,
         receipt,

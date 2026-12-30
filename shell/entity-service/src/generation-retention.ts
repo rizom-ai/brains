@@ -17,9 +17,9 @@ import {
 import { z } from "@brains/utils/zod";
 import type { EntityDB } from "./db";
 import { entityRevision } from "./entity-revision";
-import type { EntityWriteGuard } from "./entity-write-planner";
 import type { StubSource } from "./entity-write-types";
 import { entities, type Entity } from "./schema/entities";
+import type { BaseEntity } from "./types";
 
 const RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 const PAGE_SIZE = 50;
@@ -27,10 +27,19 @@ const PAGE_SIZE = 50;
 const ORPHAN_AFTER_MS = 60 * 60 * 1000;
 const allocationSchema = z.object({ revision: z.string() });
 const failureSchema = allocationSchema.extend({
-  /** Set for one an upload is to fill, which only a new attempt removes. */
+  /** Set for one that stands for what a person gave, a file or an address,
+   * which only a new attempt removes. */
   upload: z.literal(true).optional(),
   failedAt: z.number().int().positive(),
 });
+
+/** What is about to be stored of an entry, as its marker is read from it. */
+interface StubWrite {
+  entity: BaseEntity;
+  markdown: string;
+  metadata: Record<string, unknown>;
+  contentHash: string;
+}
 
 function markerOf(
   source: StubSource,
@@ -93,7 +102,7 @@ function fromUpload(metadata: Record<string, unknown>): boolean {
 }
 
 /** Whether it holds nothing: no text of anyone's, and no file. */
-function empty(
+export function empty(
   entityType: string,
   content: string,
   metadata: Record<string, unknown>,
@@ -108,11 +117,7 @@ function empty(
   );
 }
 
-function revisionOf({
-  entity,
-  contentHash,
-  metadata,
-}: EntityWriteGuard): string {
+function revisionOf({ entity, contentHash, metadata }: StubWrite): string {
   return entityRevision({
     contentHash,
     metadata,
@@ -123,7 +128,7 @@ function revisionOf({
 
 /** These private markers never travel through frontmatter, sync or a caller's metadata. */
 export function allocatedStub(
-  write: EntityWriteGuard,
+  write: StubWrite,
   source: StubSource,
 ): string | null {
   const { entity, markdown, metadata } = write;
@@ -148,7 +153,7 @@ export function untouchedStub({
  * failure, is still untouched. Every other update clears eligibility, even an
  * edit later undone. */
 export function failedStub(
-  write: EntityWriteGuard,
+  write: StubWrite,
   previousRevision: string | undefined,
 ): SQL | null {
   const { entity, markdown, metadata } = write;
@@ -272,7 +277,6 @@ export async function waitingStubs(
       and(
         isNotNull(entities.generationStub),
         sql`json_extract(${entities.generationStub}, '$.failedAt') IS NULL`,
-        sql`json_extract(${entities.generationStub}, '$.upload') IS NULL`,
         lte(entities.created, Date.now() - ORPHAN_AFTER_MS),
       ),
     );

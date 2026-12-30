@@ -45,7 +45,9 @@ describe("FTS5 full-text search", () => {
           "old-note",
           { superseded: true, supersededBy: "refined-note/current" },
         ],
-        ["stub", { status: "failed" }],
+        // Its text is somebody's: only its publication failed.
+        ["unpublished", { status: "failed" }],
+        ["being-written", { status: "generating" }],
       ] as const) {
         const entity = createTestEntity("test", {
           id,
@@ -60,6 +62,26 @@ describe("FTS5 full-text search", () => {
             embedding: new Float32Array(MOCK_DIMENSIONS).fill(0.1),
           });
       }
+      // One the brain made for a generation that failed holds a title alone.
+      const stub = createTestEntity("test", {
+        id: "stub",
+        content: "---\ntitle: quokka stub\n---\n",
+        metadata: { status: "generating" },
+      });
+      await ctx.entityService.createEntity({
+        entity: stub,
+        options: { generationStub: "generation" },
+      });
+      await ctx.entityService.updateEntity({
+        entity: { ...stub, metadata: { status: "failed" } },
+        options: { generationFailure: true },
+      });
+      if (embeddingsEnabled)
+        await storeCurrentEmbedding(ctx.entityService, {
+          entityId: "stub",
+          entityType: "test",
+          embedding: new Float32Array(MOCK_DIMENSIONS).fill(0.1),
+        });
       const ids = async (options: {
         includeHistory?: boolean;
         includeUngenerated?: boolean;
@@ -67,15 +89,18 @@ describe("FTS5 full-text search", () => {
         (await ctx.entityService.search({ query: "quokka", options }))
           .map((hit) => hit.entity.id)
           .sort();
-      expect(await ids({})).toEqual(["current"]);
+      expect(await ids({})).toEqual(["current", "unpublished"]);
       expect(await ids({ includeUngenerated: true })).toEqual([
+        "being-written",
         "current",
         "stub",
+        "unpublished",
       ]);
       expect(await ids({ includeHistory: true })).toEqual([
         "current",
         "old-memory",
         "old-note",
+        "unpublished",
       ]);
     },
   );

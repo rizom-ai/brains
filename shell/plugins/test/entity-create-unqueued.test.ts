@@ -150,7 +150,7 @@ describe("a create whose job the queue refuses", () => {
     expect(await stored()).toBeNull();
   });
 
-  it("keeps what somebody wrote in it in the meantime, and says that it failed", async () => {
+  it("keeps what somebody wrote in it in the meantime, as their own draft", async () => {
     const answer = await create(prompt, async () => {
       const entity = await stored();
       if (!entity) throw new Error("No placeholder");
@@ -162,8 +162,9 @@ describe("a create whose job the queue refuses", () => {
     expect(answer).toEqual(refused);
     expect(await stored()).toMatchObject({
       content: "Typed in by hand.",
-      metadata: { status: "failed", error: "The queue is full" },
+      metadata: { title: "Harvest", status: "draft" },
     });
+    expect((await stored())?.metadata).not.toHaveProperty("error");
   });
 
   it("leaves alone what somebody finished in the meantime", async () => {

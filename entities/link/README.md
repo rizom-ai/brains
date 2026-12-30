@@ -23,8 +23,11 @@ plugins:
 
 The package registers no tools of its own. `system_create` captures the URL a request names, whether as a URL source, in a prompt, in content or in the title:
 
-1. A pending link is written under the URL's id. A link that already has the id is reused, and one that exists at another visibility than asked is refused.
-2. `link:capture` is queued as the caller's data processing, in their channel. It fetches the page through Jina Reader, extracts its title, description and summary with `link:extraction`, and saves the link as a draft. A page out of reach, or an extraction that comes back incomplete, marks the link failed with what was found; asking for it again captures it again. A link its owner published or deleted during the capture stays as they left it.
+1. An empty pending link is written under the URL's id. A link that already has the id is reused, and one that exists at another visibility than asked is refused.
+2. `link:capture` is queued as the caller's data processing, in their channel. It fetches the page through Jina Reader, extracts its title, description and summary with `link:extraction`, and saves the link as a draft. A page out of reach, or an extraction that comes back incomplete, marks the link failed: its body stays empty, the title and description hold what was found, and `processingError` says why. Asking for it again captures it again. A link its owner wrote in, published or deleted during the capture stays as they left it.
+3. When the capture cannot be queued or never starts, the link keeps its address and is marked failed in the same way.
+
+Text somebody writes in a pending or failed link makes it their draft. Asking for such a link again answers it as it is.
 
 A full link document given as content is saved as written. Content or a prompt that names no URL is refused. Jobs queued under `link:generation` run the same capture.
 

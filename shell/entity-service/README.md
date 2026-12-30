@@ -182,6 +182,16 @@ placeholder. Only a generation failure against that revision starts the 30-day
 clock. An ordinary edit or rename clears the evidence. Imported Markdown and
 rows predating this policy have none, even if their status is `failed`.
 
+A placeholder that stands for what a person gave, a file or a link's address,
+is recorded the same way but never expires. A placeholder of either kind that
+has waited an hour without a job is marked `failed` with the reason.
+
+An ordinary write that puts text in an entry that held none takes it over: its
+generation status and error go, and it becomes a `draft`, or gets the status
+its type starts with. Where that status would publish it, as on a public note,
+it stays `failed` until it is saved for fewer readers. Search finds an entry
+marked `failed` unless it is still the brain's own placeholder.
+
 Hourly serving maintenance checks up to 50 candidates. Active jobs and saved
 chat references are checked separately. The ordinary delete transaction
 rechecks the failure, revision, age, sharing, freeze policy and references

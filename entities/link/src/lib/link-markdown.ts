@@ -12,7 +12,8 @@ import { definedFields } from "@brains/utils/strip-undefined";
 
 /**
  * A link's frontmatter, in the order the link adapter wrote a new link:
- * its status, title, URL, description, when and where it was captured.
+ * its status, title, URL, description, when and where it was captured, and
+ * why its capture failed.
  * A file people wrote keeps its own order, as every write keeps it.
  */
 export function linkFrontmatter(
@@ -25,6 +26,7 @@ export function linkFrontmatter(
     description: metadata.description,
     capturedAt: metadata.capturedAt,
     source: { ref: metadata.source.ref, label: metadata.source.label },
+    processingError: metadata.processingError,
   });
 }
 

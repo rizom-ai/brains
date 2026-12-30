@@ -30,7 +30,7 @@ export interface EntityServiceCleanupDeps {
 }
 
 const NEVER_STARTED =
-  "The brain stopped before it could start writing this, so it was never started. Ask for it again.";
+  "The brain stopped before it could start on this, so it was never started. Ask for it again, or add the file again.";
 
 /**
  * The entity service's cleanup of what generations left behind: the review
@@ -123,7 +123,8 @@ export class EntityServiceCleanup {
   /**
    * A process that dies between writing a placeholder and queueing its job
    * leaves it waiting for nothing: it is marked failed, as its job would
-   * have marked it, to be seen, retried and in time expired.
+   * have marked it, to be seen and retried. In time an empty one expires;
+   * what a person gave stays.
    */
   private async failOrphanedStubs(
     hasJob: (id: string) => boolean,
