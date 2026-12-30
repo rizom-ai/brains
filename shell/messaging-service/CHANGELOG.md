@@ -1,5 +1,15 @@
 # @brains/messaging-service
 
+## 0.2.0-alpha.1303
+
+### Patch Changes
+
+- Updated dependencies [[`c712559`](https://github.com/rizom-ai/brains/commit/c7125598aac4b58bbd33fe6da9a620a7ecb16fb1)]:
+  - @brains/contracts@0.2.0-alpha.1303
+  - @brains/utils@0.2.0-alpha.1303
+  - @brains/operation-context@0.2.0-alpha.1303
+  - @brains/templates@0.2.0-alpha.1303
+
 ## 0.2.0-alpha.1302
 
 ### Patch Changes
