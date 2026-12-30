@@ -1,5 +1,25 @@
 # @brains/studio
 
+## 0.2.0-alpha.1307
+
+### Patch Changes
+
+- [#2155](https://github.com/rizom-ai/brains/pull/2155) [`0b76a80`](https://github.com/rizom-ai/brains/commit/0b76a803cc953060d04506654327b6c482106841) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio says when a public note is not on the site. When the brain could not write a note you asked for and you write it yourself, it stays off the site, so nothing you typed is shown to everyone by accident. The note now says so under its title, and how to show it: set Visibility to Shared and save, then to Public and save again. The same goes for refined notes.
+
+  The other lines about an entry, that it is frozen, superseded or read by others too, also stand under its title now. They were below the save bar, partly off the screen.
+
+- Updated dependencies [[`0b76a80`](https://github.com/rizom-ai/brains/commit/0b76a803cc953060d04506654327b6c482106841)]:
+  - @brains/sdk@0.2.0-alpha.1307
+  - @brains/document@0.2.0-alpha.1307
+  - @brains/operator-view-react@0.2.0-alpha.1307
+  - @brains/app-ui-react@0.2.0-alpha.1307
+  - @brains/brand-rizom@0.2.0-alpha.1307
+  - @brains/console-theme@0.2.0-alpha.1307
+  - @brains/contracts@0.2.0-alpha.1307
+  - @brains/installable@0.2.0-alpha.1307
+  - @brains/project-evidence@0.2.0-alpha.1307
+  - @brains/utils@0.2.0-alpha.1307
+
 ## 0.2.0-alpha.1306
 
 ### Patch Changes

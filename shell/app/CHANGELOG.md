@@ -1,5 +1,26 @@
 # @brains/app
 
+## 0.2.0-alpha.1307
+
+### Patch Changes
+
+- Updated dependencies [[`0b76a80`](https://github.com/rizom-ai/brains/commit/0b76a803cc953060d04506654327b6c482106841)]:
+  - @brains/core@0.2.0-alpha.1307
+  - @brains/entity-service@0.2.0-alpha.1307
+  - @brains/sdk@0.2.0-alpha.1307
+  - @brains/plugins@0.2.0-alpha.1307
+  - @brains/chat-repl@0.2.0-alpha.1307
+  - @brains/contracts@0.2.0-alpha.1307
+  - @brains/site-composition@0.2.0-alpha.1307
+  - @brains/theme-base@0.2.0-alpha.1307
+  - @brains/utils@0.2.0-alpha.1307
+  - @brains/conversation-service@0.2.0-alpha.1307
+  - @brains/job-queue@0.2.0-alpha.1307
+  - @brains/mcp-service@0.2.0-alpha.1307
+  - @brains/messaging-service@0.2.0-alpha.1307
+  - @brains/runtime-state@0.2.0-alpha.1307
+  - @brains/templates@0.2.0-alpha.1307
+
 ## 0.2.0-alpha.1306
 
 ### Patch Changes
