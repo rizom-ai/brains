@@ -706,6 +706,7 @@ export function createMockShell(options: MockShellOptions = {}): MockShell {
     runProjectionRule: async (ruleId: string) => {
       throw new Error(`Unknown projection rule "${ruleId}"`);
     },
+    getProjectionRuleStanding: async () => "idle",
 
     // Analytics registry
     getAnalyticsRegistry: () => analyticsRegistry,

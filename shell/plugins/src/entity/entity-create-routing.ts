@@ -174,6 +174,14 @@ function createSuccess(
   };
 }
 
+/** How often a route decides on a record that keeps changing under it. */
+const UPDATE_ATTEMPTS = 5;
+
+type EntityCreateUpdate = Extract<
+  EntityCreateResolution,
+  { readonly update: unknown }
+>;
+
 /** What a declared type's create routing is built from. */
 export interface EntityCreateRouterOptions {
   readonly context: EntityPluginContext;
@@ -257,6 +265,7 @@ export class EntityCreateRouter {
   private async routeCreate(
     input: CreateInput,
     executionContext: CreateExecutionContext,
+    attempts: number = UPDATE_ATTEMPTS,
   ): Promise<CreateInterceptionResult> {
     const route = selectCreateRoute(this.routing, input, this.urlRoute);
     if (!route) return { kind: "continue", input };
@@ -304,6 +313,20 @@ export class EntityCreateRouter {
         kind: "handled",
         result: await this.applyStoredCreate(stored, input, executionContext),
       };
+    }
+    if ("update" in resolution) {
+      const result = await this.applyUpdate(resolution, executionContext);
+      if (result) return { kind: "handled", result };
+      // The record moved on from what the route read, so the route decides
+      // again on the record as it is now.
+      return attempts > 1
+        ? this.routeCreate(input, executionContext, attempts - 1)
+        : {
+            kind: "handled",
+            result: createFailure(
+              `${this.entityType} "${resolution.update.id}" kept changing while it was updated; try again`,
+            ),
+          };
     }
     return {
       kind: "handled",
@@ -353,7 +376,9 @@ export class EntityCreateRouter {
    * "updated" describe what it did rather than what the route claims.
    */
   private async applyCreateResolution(
-    resolution: EntityCreateResolution | EntityCreateAllocation,
+    resolution:
+      | Exclude<EntityCreateResolution, EntityCreateUpdate>
+      | EntityCreateAllocation,
     input: CreateInput,
     executionContext: CreateExecutionContext,
   ): Promise<CreateResult> {
@@ -379,32 +404,10 @@ export class EntityCreateRouter {
       return createSuccess("existing", found.id, resolution.attachment);
     }
 
-    const target =
-      "update" in resolution ? resolution.update : resolution.create;
-    const metadata = this.definition.metadata.safeParse(target.metadata);
+    const metadata = this.definition.metadata.safeParse(
+      resolution.create.metadata,
+    );
     if (!metadata.success) return createFailure(this.invalid(metadata.error));
-
-    if ("update" in resolution) {
-      const existing = await entityService.getEntity({
-        entityType: this.entityType,
-        id: resolution.update.id,
-        visibilityScope,
-      });
-      if (!existing) {
-        return createFailure(
-          `Cannot update ${this.entityType} "${resolution.update.id}", which does not exist`,
-        );
-      }
-      const written = await entityService.updateEntity({
-        entity: {
-          ...existing,
-          content: resolution.update.content,
-          metadata: metadata.data,
-        },
-        options: { eventContext },
-      });
-      return createSuccess("updated", written.entityId, undefined);
-    }
 
     // Create-if-absent: a route that did not see an entity at the caller's
     // level must not write over one it could not see.
@@ -443,6 +446,39 @@ export class EntityCreateRouter {
       }
       throw error;
     }
+  }
+
+  /**
+   * Write over the version the route worked from, or the one there is when it
+   * names none. Undefined when the record has changed since.
+   */
+  private async applyUpdate(
+    { update }: EntityCreateUpdate,
+    executionContext: CreateExecutionContext,
+  ): Promise<CreateResult | undefined> {
+    const { entityService } = this.context;
+    const metadata = this.definition.metadata.safeParse(update.metadata);
+    if (!metadata.success) return createFailure(this.invalid(metadata.error));
+    const existing = await entityService.getEntity({
+      entityType: this.entityType,
+      id: update.id,
+      visibilityScope: callerScope(executionContext),
+    });
+    if (!existing) {
+      return createFailure(
+        `Cannot update ${this.entityType} "${update.id}", which does not exist`,
+      );
+    }
+    const written = await entityService.updateEntity({
+      entity: { ...existing, content: update.content, metadata: metadata.data },
+      options: {
+        eventContext: eventContextOf(executionContext),
+        expectedContentHash: update.expectedContentHash ?? existing.contentHash,
+      },
+    });
+    return written.skipReason === "content-conflict"
+      ? undefined
+      : createSuccess("updated", written.entityId, undefined);
   }
 
   private invalid(error: z.ZodError): string {

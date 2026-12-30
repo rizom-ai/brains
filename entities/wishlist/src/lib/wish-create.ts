@@ -48,6 +48,7 @@ async function resolveWish(
           ...existing.metadata,
           requested: existing.metadata.requested + 1,
         },
+        expectedContentHash: existing.contentHash,
       },
     };
   }

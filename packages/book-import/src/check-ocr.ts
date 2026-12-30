@@ -522,6 +522,48 @@ export function referenceCorrections(
   return pages.flatMap(({ page, text }) => fix(text, page));
 }
 
+/** A book's part in one scan: the scan it is read from, and its pages there. */
+export interface ScannedPart {
+  item: string;
+  pages: PageOfText[];
+}
+
+/**
+ * The corrections with those a book's transcription gives added, each to the
+ * scan whose page it fixes: pages are numbered by scan, so a fix for one
+ * finds nothing to correct in another. A place that has a correction gets no
+ * second one.
+ */
+export function withReferenceFixes(
+  corrections: Corrections,
+  parts: ScannedPart[],
+  reference: string,
+  isWord: (word: string) => boolean = () => false,
+): Corrections {
+  return parts.reduce<Corrections>((done, { item, pages }) => {
+    const known = done[item] ?? [];
+    const fixes = [
+      ...lostHyphens(pages, reference),
+      ...referenceCorrections(pages, reference, isWord),
+    ].filter(
+      (fix) =>
+        !known.some(
+          (other) =>
+            String(other.page) === String(fix.page) && other.from === fix.from,
+        ),
+    );
+    return fixes.length === 0
+      ? done
+      : {
+          ...done,
+          [item]: [
+            ...known,
+            ...fixes.map((fix) => ({ ...fix, by: "reference" as const })),
+          ],
+        };
+  }, corrections);
+}
+
 /** A word spelled as a word, used this often across the author's volumes, is real. */
 const REAL_USES = 3;
 
@@ -631,13 +673,15 @@ async function main(): Promise<void> {
       }
     });
   // A book read from several volumes holds the pages of each.
-  const texts = books.reduce(
-    (read, book) =>
-      read.set(book.slug, [...(read.get(book.slug) ?? []), ...textOf(book)]),
-    new Map<string, PageOfText[]>(),
-  );
-  const uses = [...texts.values()]
-    .flat()
+  const parts = books.map((book) => ({
+    slug: book.slug,
+    item: book.item,
+    pages: textOf(book),
+  }));
+  const partsOf = (slug: string): ScannedPart[] =>
+    parts.filter((part) => part.slug === slug);
+  const uses = parts
+    .flatMap(({ pages }) => pages)
     .flatMap(({ text }) => wordsOf(text))
     .reduce(
       (tally, word) => tally.set(word, (tally.get(word) ?? 0) + 1),
@@ -654,7 +698,7 @@ async function main(): Promise<void> {
     modernForms(word).some((form) => accepted.has(form)) ||
     (SPELLED.test(word) && (uses.get(word) ?? 0) >= REAL_USES);
 
-  const added = await books
+  const corrected = await books
     .filter((book) => book.references !== undefined)
     .reduce<Promise<Corrections>>(async (done, book) => {
       const found = await done;
@@ -663,10 +707,9 @@ async function main(): Promise<void> {
           `${await text}\n${referenceText(await fetchText(url))}`,
         Promise.resolve(""),
       );
-      const pages = texts.get(book.slug) ?? [];
       const printed = new Set(book.printedWords);
       const checks = checkPages(
-        pages,
+        partsOf(book.slug).flatMap(({ pages }) => pages),
         reference,
         (word) => isWord(word) || printed.has(word),
       ).filter((check) => check.covered);
@@ -701,42 +744,17 @@ async function main(): Promise<void> {
             console.log(`  p. ${check.page}: ${check.wrong.join(", ")}`);
           });
       }
-      if (!correct) return found;
-      const existing = corrections[book.item] ?? [];
-      const fixes = [
-        ...lostHyphens(pages, reference),
-        ...referenceCorrections(pages, reference, isWord),
-      ].filter(
-        (fix) =>
-          !existing.some(
-            (known) =>
-              String(known.page) === String(fix.page) &&
-              known.from === fix.from,
-          ),
-      );
-      return {
-        ...found,
-        [book.item]: [
-          ...(found[book.item] ?? []),
-          ...fixes.map((fix) => ({ ...fix, by: "reference" as const })),
-        ],
-      };
-    }, Promise.resolve({}));
+      return correct
+        ? withReferenceFixes(found, partsOf(book.slug), reference, isWord)
+        : found;
+    }, Promise.resolve(corrections));
   if (correct) {
-    const merged = Object.fromEntries(
-      [...new Set([...Object.keys(corrections), ...Object.keys(added)])].map(
-        (item) => [
-          item,
-          [...(corrections[item] ?? []), ...(added[item] ?? [])],
-        ],
-      ),
+    await writeCorrectionsBeside(manifestPath, corrected);
+    const count = (all: Corrections): number =>
+      Object.values(all).reduce((sum, list) => sum + list.length, 0);
+    console.log(
+      `${count(corrected) - count(corrections)} corrections from transcriptions added`,
     );
-    await writeCorrectionsBeside(manifestPath, merged);
-    const count = Object.values(added).reduce(
-      (sum, list) => sum + list.length,
-      0,
-    );
-    console.log(`${count} corrections from transcriptions added`);
   }
 }
 

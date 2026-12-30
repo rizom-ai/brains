@@ -3,7 +3,12 @@ import {
   type EntityDashboardBindingContext,
   type EntityDashboardWidget,
   type EntityDefinition,
+  type ProjectionRule,
 } from "@brains/sdk/entities";
+import {
+  entityRuntime,
+  type EntityRuntime,
+} from "@brains/sdk/internal/entity-runtime";
 import { z } from "@brains/utils/zod";
 import {
   swotFrontmatterSchema,
@@ -11,12 +16,36 @@ import {
 } from "../schemas/swot";
 import { parseSwotContent } from "./swot-content";
 
+/** What the widget says while there is no SWOT to show. */
+const WITHOUT_SWOT = {
+  generating: {
+    label: "Generating",
+    text: "Generating the current SWOT assessment.",
+    tone: "neutral",
+  },
+  none: {
+    label: "None yet",
+    text: "There is no SWOT to show yet.",
+    tone: "neutral",
+  },
+  failed: {
+    label: "Failed",
+    text: "The last attempt to write the SWOT failed. The brain tries again by itself.",
+    tone: "warn",
+  },
+  off: {
+    label: "Off",
+    text: "Writing a SWOT is switched off on this brain.",
+    tone: "neutral",
+  },
+} as const;
+
 const swotWidgetDataSchema = z.discriminatedUnion("status", [
-  z.object({ status: z.literal("generating") }),
+  z.object({ status: z.enum(["generating", "none", "failed", "off"]) }),
   swotFrontmatterSchema.extend({ status: z.literal("ready") }),
 ]);
 
-/** The brain's SWOT on the Dashboard, or that it is still being derived. */
+/** The brain's SWOT on the Dashboard, or why there is none. */
 const swotWidget = defineDashboardWidget({
   id: "swot",
   title: "SWOT",
@@ -29,22 +58,16 @@ const swotWidget = defineDashboardWidget({
     items: [
       {
         label: "SWOT",
-        value: data.status === "ready" ? "Ready" : "Generating",
+        value:
+          data.status === "ready" ? "Ready" : WITHOUT_SWOT[data.status].label,
         tone: data.status === "ready" ? "good" : "warn",
       },
     ],
   }),
   view: ({ data }) => {
-    if (data.status === "generating") {
-      return {
-        blocks: [
-          {
-            type: "notice",
-            tone: "neutral",
-            text: "Generating the current SWOT assessment.",
-          },
-        ],
-      };
+    if (data.status !== "ready") {
+      const { tone, text } = WITHOUT_SWOT[data.status];
+      return { blocks: [{ type: "notice", tone, text }] };
     }
     return {
       blocks: [
@@ -104,16 +127,37 @@ const swotWidget = defineDashboardWidget({
   },
 });
 
+/** Why there is no SWOT. That deriving it failed is for an admin to know. */
+async function withoutSwot(
+  runtime: EntityRuntime,
+  rule: ProjectionRule,
+  isAdmin: boolean,
+): Promise<keyof typeof WITHOUT_SWOT> {
+  if (rule.sources.length === 0) return "off";
+  const standing = await runtime.projectionRuleStanding(rule.id);
+  if (standing === "running") return "generating";
+  return standing === "failed" && isAdmin ? "failed" : "none";
+}
+
 /** The brain's SWOT, as the Dashboard shows it to the viewer. */
 export function swotWidgetOf(
   context: EntityDashboardBindingContext,
   definition: EntityDefinition<"swot", typeof swotMetadataSchema>,
+  rule: ProjectionRule,
 ): EntityDashboardWidget {
-  return swotWidget.bind(context, async ({ entities, signal }) => {
+  const runtime = entityRuntime(context);
+  return swotWidget.bind(context, async ({ caller, entities, signal }) => {
     signal.throwIfAborted();
     const stored = await entities.get(definition, "swot");
     signal.throwIfAborted();
-    if (!stored) return { status: "generating" as const };
+    if (!stored)
+      return {
+        status: await withoutSwot(
+          runtime,
+          rule,
+          caller?.permission === "admin",
+        ),
+      };
     return {
       status: "ready" as const,
       ...parseSwotContent(stored.content).frontmatter,

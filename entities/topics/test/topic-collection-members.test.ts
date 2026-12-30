@@ -6,6 +6,10 @@ import {
 } from "@brains/contracts";
 import { createPluginHarness } from "@brains/plugins/test";
 import type { ContentVisibility } from "@brains/plugins";
+import {
+  topicExtractionStores,
+  topicVotePromptVersion,
+} from "../src/lib/topic-extraction-run";
 import { installTopics } from "./topics-plugins";
 
 // Studio asks which entries belong to a topic: the topics plugin works that
@@ -55,6 +59,52 @@ describe("topic members for Studio", () => {
       ),
     ).toEqual({
       collections: [{ id: "ecosystem-architecture", members: [] }],
+    });
+  });
+
+  it("counts a merged name's entries for the topic that has the name again", async () => {
+    const harness = await harnessWith([["Architecture", "public"]]);
+    harness.addEntities([
+      {
+        id: "one",
+        entityType: "note",
+        content: "On architecture.",
+        metadata: {},
+        visibility: "public",
+      },
+    ]);
+    const source = await harness
+      .getEntityService()
+      .getEntity({ entityType: "note", id: "one" });
+    if (!source) throw new Error("no note");
+    const context = harness.getEntityContext("topics");
+    const stores = topicExtractionStores(context);
+    await stores.votes.set("note:one", {
+      contentHash: source.contentHash,
+      promptVersion: await topicVotePromptVersion(context),
+      visibility: "public",
+      supported: [
+        { slug: "architecture", title: "Architecture", relevanceScore: 0.9 },
+      ],
+      proposal: null,
+    });
+    await stores.aliases.set("architecture", "systems");
+
+    expect(
+      collectionMembersContract.response.parse(
+        await harness.sendMessage(collectionMembersContract.name, {
+          entityType: "topic",
+          ids: ["architecture"],
+          visibilityScope: "public",
+        }),
+      ),
+    ).toEqual({
+      collections: [
+        {
+          id: "architecture",
+          members: [{ entityType: "note", id: "one" }],
+        },
+      ],
     });
   });
 });
