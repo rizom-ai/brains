@@ -89,6 +89,8 @@ export interface Room {
   /** For a chat with one person or the brain, their name. */
   name: string;
   access: RoomAccess;
+  /** With `keys-elsewhere`: the page where they can open it here too. */
+  unlockPath?: string | undefined;
   /** Confirmed one-to-one audience, excluding invitations. */
   directRecipient?: string | undefined;
   /** The entry it is about, which not everyone here may still read. */
@@ -203,6 +205,7 @@ export const roomSchema: z.ZodType<Room, Room> = z.object({
   kind: z.enum(["team", "group", "room", "person", "brain"]),
   name: z.string().min(1),
   access: z.enum(["ready", "starting", "left", "keys-elsewhere", "over"]),
+  unlockPath: z.string().startsWith("/").optional(),
   directRecipient: z.string().optional(),
   about: roomEntrySchema.optional(),
   door: z.object({ app: z.string(), channel: z.string() }).optional(),

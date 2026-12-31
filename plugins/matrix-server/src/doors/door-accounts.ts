@@ -10,9 +10,10 @@ import { z } from "@brains/utils/zod";
 import { ensureBotAccount, type MatrixFetch } from "../bot-account";
 import { nameAccount } from "../display-names";
 import {
+  hasDevice,
   PersonDevices,
   type PersonDevicesDeps,
-  type PersonState,
+  type StateWithDevice,
 } from "../person-devices";
 import { personRequest } from "../person-request";
 import type { PersonSession } from "../person-sign-in";
@@ -136,11 +137,9 @@ export class DoorAccounts {
     const { homeserverUrl: baseUrl, fetch } = this.deps;
     return { baseUrl, accessToken: session.accessToken, fetch };
   }
-  private async session(
-    account: string,
-  ): Promise<Exclude<PersonState, { keys: "elsewhere" }> | undefined> {
+  private async session(account: string): Promise<StateWithDevice | undefined> {
     const state = await this.deps.store.get(account);
-    return state && state.keys !== "elsewhere" ? state : undefined;
+    return state && hasDevice(state) ? state : undefined;
   }
 
   private async running(account: string, looks = LOOKS): Promise<void> {

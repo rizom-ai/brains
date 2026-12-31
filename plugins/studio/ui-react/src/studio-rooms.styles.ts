@@ -52,6 +52,8 @@ export const roomStyles: Record<
   | "review"
   | "reviewRow"
   | "elsewhere"
+  | "closed"
+  | "unlock"
   | "entry"
   | "entryLink"
   | "passage"
@@ -179,6 +181,19 @@ export const roomStyles: Record<
     fontSize: 13,
     lineHeight: 1.5,
     color: "var(--console-text-muted)",
+  },
+  closed: {
+    margin: 0,
+    padding: "16px 24px",
+    fontFamily: "var(--console-ui)",
+    fontSize: 14,
+    lineHeight: 1.5,
+    color: "var(--console-text-muted)",
+  },
+  unlock: {
+    color: "var(--console-accent-text)",
+    textDecorationLine: "underline",
+    textUnderlineOffset: 3,
   },
   preview: {
     overflow: "hidden",

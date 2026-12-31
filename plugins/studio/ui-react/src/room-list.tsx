@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactElement } from "react";
 import { Button } from "@brains/app-ui-react";
 import { newAlert, roomAlerts, useRoomFocus } from "./room-focus";
 import { RoomFace, SquareFace } from "./room-face";
+import { UnlockLink } from "./room-unlock";
 import { roomPreview } from "./room-words";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
 import { roomStyles } from "./studio-rooms.styles";
@@ -42,6 +43,7 @@ export function RoomList(props: {
     <>
       {GROUPS.map(({ label, has }) => {
         const rooms = props.rooms.filter(has);
+        const locked = rooms.find(({ access }) => access === "keys-elsewhere");
         const asked = label === "Rooms" ? invitations : [];
         if (rooms.length + asked.length === 0 && label !== ALWAYS) return null;
         return (
@@ -90,10 +92,10 @@ export function RoomList(props: {
                 onSelect={() => props.onSelect(room.id)}
               />
             ))}
-            {rooms.some(({ access }) => access === "keys-elsewhere") && (
+            {locked && (
               <p className={chatClass("", roomStyles.elsewhere)}>
-                You set up messages in Element or another Matrix app first, and
-                only that app can open them. Your other rooms are there too.
+                Your rooms are locked here, because another Matrix app made the
+                keys to them. <UnlockLink room={locked} />
               </p>
             )}
           </section>

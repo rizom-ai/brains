@@ -9,12 +9,8 @@ import {
 import { z } from "@brains/utils/zod";
 import type { AccountRoom } from "../src/account-rooms";
 import type { ActingAccount } from "../src/room-making";
-import {
-  TeamRooms,
-  type EveryoneRoom,
-  type RoomAccount,
-  type TeamPerson,
-} from "../src/team-rooms";
+import { TeamRooms, type TeamPerson } from "../src/team-rooms";
+import type { EveryoneRoom, RoomAccount } from "../src/team-rooms-deps";
 
 const BOT = "@_brain:brain";
 const ADA = "@ada:brain";
@@ -155,6 +151,7 @@ beforeEach(() => {
       leave: unused,
       leftBy: async (): Promise<[]> => [],
     },
+    accountPage: (): string => "/studio/my-account",
     isDoor: (): boolean => false,
     doors: async (): Promise<Map<string, never>> => new Map<string, never>(),
     brain: (): RoomPerson => ({ id: BOT, name: "Rover" }),

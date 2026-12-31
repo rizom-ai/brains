@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { signInAsPerson } from "../src/person-sign-in";
+import { confirmAsPerson, signInAsPerson } from "../src/person-sign-in";
 
 const HOMESERVER = "http://homeserver:6167";
 const PUBLIC = "https://brain.example.com";
@@ -8,6 +8,7 @@ const CALLBACK = `${PUBLIC}/_matrix/client/unstable/login/sso/callback/matrix-ho
 interface Seen {
   callbackCookie?: string | null;
   callbackOrigin?: string;
+  redirectUrl?: string | null;
   login?: unknown;
 }
 
@@ -34,6 +35,7 @@ function fakeHomeserver(options: { callbackRedirects?: boolean } = {}): {
     if (
       url.pathname === "/_matrix/client/v3/login/sso/redirect/matrix-homeserver"
     ) {
+      seen.redirectUrl = url.searchParams.get("redirectUrl");
       const authorize = new URL(`${PUBLIC}/authorize`);
       authorize.searchParams.set("client_id", "matrix-homeserver");
       authorize.searchParams.set("state", "S1");
@@ -58,6 +60,15 @@ function fakeHomeserver(options: { callbackRedirects?: boolean } = {}): {
         !seen.callbackCookie?.includes("state%3DS1")
       ) {
         return new Response("bad grant", { status: 400 });
+      }
+      const confirmed = /^uiaa:(.+)$/.exec(seen.redirectUrl ?? "")?.[1];
+      if (confirmed) {
+        return new Response(null, {
+          status: 302,
+          headers: {
+            location: `/_matrix/client/v3/auth/m.login.sso/fallback/web?session=${confirmed}`,
+          },
+        });
       }
       const done = "http://127.0.0.1:9/done?loginToken=LT1";
       return options.callbackRedirects
@@ -157,5 +168,35 @@ describe("signInAsPerson", () => {
     );
 
     expect(outcome).toContain("no login token");
+  });
+});
+
+describe("confirmAsPerson", () => {
+  const confirm = (
+    fetch: ReturnType<typeof fakeHomeserver>["fetch"],
+    approve = authorize,
+  ): Promise<{ session: string }> =>
+    confirmAsPerson({
+      homeserverUrl: HOMESERVER,
+      userId: "usr_ada",
+      authorize: approve,
+      uiaSession: "U1",
+      fetch,
+    });
+
+  it("answers what the homeserver asks about through the same sign-in, without a new device", async () => {
+    const homeserver = fakeHomeserver();
+    expect(await confirm(homeserver.fetch)).toEqual({ session: "U1" });
+    expect(homeserver.seen.redirectUrl).toBe("uiaa:U1");
+    expect(homeserver.seen.callbackCookie).toContain("tuwunel_grant_session=");
+    expect(homeserver.seen.login).toBeUndefined();
+  });
+
+  it("fails when the homeserver does not take it", async () => {
+    const homeserver = fakeHomeserver();
+    const refused = confirm(homeserver.fetch, async (input) =>
+      (await authorize(input)).replace("code=C1", "code=WRONG"),
+    );
+    await expect(refused).rejects.toThrow("did not take the confirmation");
   });
 });

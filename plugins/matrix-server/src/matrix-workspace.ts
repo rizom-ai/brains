@@ -15,6 +15,7 @@ import { getErrorMessage } from "@brains/utils/error";
 import { z } from "@brains/utils/zod";
 import type { PendingApproval } from "./devices/protocol";
 import type { PersonState } from "./person-devices";
+import { readRecoveryKey } from "./recovery-key";
 
 /** The device approvals the workspace reads and settles, per person. */
 export interface ApprovalsLike {
@@ -31,10 +32,18 @@ export interface LinkedAccount {
   brain?: string | undefined;
 }
 
+/** What a person can do about keys that another app made. */
+export interface OtherKeysLike {
+  /** Whether the recovery key opened them. */
+  take(userId: string, recoveryKey: string): Promise<boolean>;
+  startOver(userId: string): Promise<void>;
+}
+
 /** What the Matrix workspace reads and changes, for one person at a time. */
 export interface MatrixWorkspaceDeps {
   store: { get(userId: string): Promise<PersonState | null> };
   approvals: ApprovalsLike;
+  otherKeys: OtherKeysLike;
   linked: {
     list(userId: string): Promise<LinkedAccount[]>;
     unlink(userId: string, id: string): Promise<void>;
@@ -62,6 +71,31 @@ const showRecoveryKey = defineWorkspaceAction({
   },
   input: z.object({}),
   output: recoveryKeySchema,
+});
+
+const enterRecoveryKey = defineWorkspaceAction({
+  name: "enter-recovery-key",
+  label: "Use your recovery key",
+  // The key opens everything they ever wrote: it goes from Studio to the
+  // brain, and never through a conversation with the agent.
+  agent: false,
+  permission: "public",
+  input: z.object({ recoveryKey: z.string().trim().min(1).max(200) }),
+  output: z.object({ opened: z.literal(true) }),
+});
+
+const startOver = defineWorkspaceAction({
+  name: "start-over",
+  label: "Start over with new keys",
+  agent: false,
+  permission: "public",
+  confirmation: {
+    kind: "static",
+    message:
+      "Make new keys and give up the ones your Matrix app made? Older encrypted messages open here only after you confirm an app that can still read them. This cannot be undone.",
+  },
+  input: z.object({}),
+  output: z.object({ started: z.literal(true) }),
 });
 
 type IdInput = z.ZodObject<{ id: z.ZodString }>;
@@ -281,6 +315,8 @@ const matrixWorkspace = defineStudioWorkspace({
   data: workspaceDataSchema,
   actions: [
     showRecoveryKey,
+    enterRecoveryKey,
+    startOver,
     approveDevice,
     declineDevice,
     linkAccount,
@@ -298,7 +334,7 @@ const matrixWorkspace = defineStudioWorkspace({
         blocks: [
           {
             type: "text",
-            text: "Your brain sets up your Matrix account and its encryption shortly after you join. Come back in a minute.",
+            text: "Your brain is setting up your Matrix account and its encryption. This page shows it as soon as that is done.",
           },
         ],
       };
@@ -352,12 +388,50 @@ const matrixWorkspace = defineStudioWorkspace({
         kicker: "Messaging",
         title: "Matrix",
         description: data.matrixUserId,
-        status: { label: "Keys kept elsewhere", tone: "neutral" },
+        status: { label: "Your rooms don't open here yet", tone: "warn" },
         blocks: [
           ...linkNotice(data.link),
           {
             type: "text",
-            text: "Another Matrix app set up your encryption before your brain did, so your recovery key is wherever you saved it there. Your brain holds no copy.",
+            text: "Another Matrix app, such as Element, made the keys to your encrypted messages before your brain could. So your rooms open in that app, and not in Studio. Here are two ways to open them here too.",
+          },
+          {
+            type: "card",
+            id: "matrix-recovery-key",
+            label: "You have your recovery key",
+            blocks: [
+              {
+                type: "text",
+                text: "That app gave it to you when you set it up: 12 groups of 4 letters and numbers. Your brain then holds the same keys. Nothing changes in the app.",
+              },
+              {
+                type: "action",
+                action: enterRecoveryKey,
+                input: {},
+                form: {
+                  submitLabel: "Open my rooms here",
+                  fields: {
+                    recoveryKey: {
+                      label: "Recovery key",
+                      control: "text" as const,
+                      secret: true,
+                    },
+                  },
+                },
+              },
+            ],
+          },
+          {
+            type: "card",
+            id: "matrix-start-over",
+            label: "You don't have it any more",
+            blocks: [
+              {
+                type: "text",
+                text: "Your brain can make new keys and keep them for you. New messages then open here. Stay signed in to your Matrix app: it asks you to confirm it again, which you can do on this page. After that, the older messages it can read open here too.",
+              },
+              { type: "action", action: startOver, input: {} },
+            ],
           },
           linked,
         ],
@@ -453,7 +527,13 @@ export function matrixHandlers(deps: MatrixWorkspaceDeps): MatrixHandlers {
     account: async (caller, link): Promise<MatrixAccount> => {
       const userId = personId(caller);
       const held = await store.get(userId);
-      if (!held || held.keys === "setting-up") return { keys: "none" };
+      if (
+        !held ||
+        held.keys === "setting-up" ||
+        held.keys === "starting-over"
+      ) {
+        return { keys: "none" };
+      }
       const linked = await deps.linked.list(userId);
       if (held.keys === "elsewhere") {
         return {
@@ -535,6 +615,29 @@ export async function registerMatrixWorkspace(
             }
             return { recoveryKey: held.recoveryKey };
           }),
+          enterRecoveryKey.bind(binding, async ({ caller, input }) => {
+            const userId = await requireElsewhere(store, caller);
+            const recoveryKey = readRecoveryKey(input.recoveryKey);
+            if (!recoveryKey) {
+              throw new SdkError("invalid_input", {
+                publicMessage:
+                  "That is not a complete recovery key. Copy all 12 groups of it.",
+              });
+            }
+            if (!(await deps.otherKeys.take(userId, recoveryKey))) {
+              throw new SdkError("invalid_input", {
+                publicMessage:
+                  "That recovery key does not open your messages. Your Matrix app may have made a newer one since.",
+              });
+            }
+            return { opened: true as const };
+          }),
+          startOver.bind(binding, async ({ caller }) => {
+            await deps.otherKeys.startOver(
+              await requireElsewhere(store, caller),
+            );
+            return { started: true as const };
+          }),
           approveDevice.bind(binding, ({ caller, input }) =>
             handlers.approve(caller, input.id),
           ),
@@ -564,6 +667,20 @@ export async function registerMatrixWorkspace(
       }),
   });
   return studio.register(registration);
+}
+
+/** The caller, whose keys another app made. */
+async function requireElsewhere(
+  store: MatrixWorkspaceDeps["store"],
+  caller: OperatorCaller | null,
+): Promise<string> {
+  const userId = personId(caller);
+  if ((await store.get(userId))?.keys !== "elsewhere") {
+    throw new SdkError("conflict", {
+      publicMessage: "Your brain has your keys, or is making them",
+    });
+  }
+  return userId;
 }
 
 /** Settle an approval; one that expired or is not the person's is gone. */

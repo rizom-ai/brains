@@ -239,6 +239,10 @@ export function createMatrixServerPackage(
             confirm: (userId, id) => requirePeople().confirm(userId, id),
             decline: (userId, id) => requirePeople().decline(userId, id),
           },
+          otherKeys: deps.otherKeys ?? {
+            take: (userId, key) => requirePeople().takeKeys(userId, key),
+            startOver: (userId) => requirePeople().startOver(userId),
+          },
           links,
           linked,
         };
@@ -485,6 +489,7 @@ export function createMatrixServerPackage(
             peopleState,
             brainChats,
             doorStore,
+            accountPage: (): string => workspacePath,
             onStarted: (userId, session): void => {
               void cleanName(userId, session);
               openChat(userId, session);
@@ -507,6 +512,8 @@ export function createMatrixServerPackage(
           };
           void round();
           setInterval(() => void round(), DEVICES_ROUND_MS).unref();
+          // Someone whose keys are elsewhere has no device to wait for.
+          void tendKeptRooms();
           setInterval(() => void tendKeptRooms(), KEPT_ROOMS_ROUND_MS).unref();
         });
 

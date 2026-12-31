@@ -4,6 +4,14 @@ import { decodeRecoveryKey } from "matrix-js-sdk/lib/crypto-api/recovery-key.js"
 import { z } from "@brains/utils/zod";
 import type { HomeserverApi } from "./homeserver-api";
 
+/** The names of the private keys an account keeps there. */
+export const ACCOUNT_SECRETS = {
+  master: "m.cross_signing.master",
+  selfSigning: "m.cross_signing.self_signing",
+  userSigning: "m.cross_signing.user_signing",
+  backup: "m.megolm_backup.v1",
+} as const;
+
 const DEFAULT_KEY = "m.secret_storage.default_key";
 const ALGORITHM = "m.secret_storage.v1.aes-hmac-sha2";
 /** What a key's description proves the key with: 32 zero bytes, encrypted. */

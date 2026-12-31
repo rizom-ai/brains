@@ -7,6 +7,7 @@ import { Faces } from "./room-face";
 import type { RoomNote } from "./room-note";
 import { RoomPeople } from "./room-people";
 import { RoomTalk } from "./room-talk";
+import { UnlockLink } from "./room-unlock";
 import { whoReads } from "./room-words";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
 import { roomStyles } from "./studio-rooms.styles";
@@ -140,8 +141,8 @@ export function StudioRoom(props: {
               head={phone ? undefined : tools}
             />
           ) : (
-            <p role="status" className={chatClass("", chatLayout.empty)}>
-              {CLOSED[room.access]}
+            <p role="status" className={chatClass("", roomStyles.closed)}>
+              {CLOSED[room.access]} <UnlockLink room={room} />
             </p>
           )}
         </div>
@@ -186,5 +187,5 @@ const CLOSED: Record<Exclude<Room["access"], "ready" | "over">, string> = {
   starting: "The room is being set up for you. This takes a moment.",
   left: "You left this room.",
   "keys-elsewhere":
-    "Another Matrix app holds the keys to your messages, so you can read this room there and not here.",
+    "Another Matrix app, such as Element, made the keys to your messages. So this room opens there, and not here yet.",
 };
