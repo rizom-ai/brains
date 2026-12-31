@@ -1,0 +1,852 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Studio navigation — mockups</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400..700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
+    />
+    <style>
+      :root {
+        --paper: #f9f2e6;
+        --side: #ebe1cc;
+        --ink: #1f1b2e;
+        --muted: #6b6257;
+        --line: #d8cdb8;
+        --rust: #b5400f;
+        --rust-soft: #f3dccd;
+        --plum: #4a2a63;
+        --err: #9d2b1f;
+        --ok: #2f6b4f;
+        /* what an item is */
+        --k-content: #2f6fa8;
+        --k-work: #2f7d55;
+        --k-out: #b5400f;
+        --k-talk: #8a5a00;
+        --k-brain: #6b3d8f;
+        --k-setup: #6b6257;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #efe7d7;
+        color: var(--ink);
+        font:
+          14px/1.5 "IBM Plex Sans",
+          system-ui,
+          sans-serif;
+      }
+      .doc {
+        max-width: 1440px;
+        margin: 0 auto;
+        padding: 40px 32px 120px;
+      }
+      h1 {
+        font: 600 34px/1.15 Fraunces, serif;
+        margin: 0 0 12px;
+      }
+      .doc > header p {
+        max-width: 820px;
+        margin: 0 0 10px;
+        font-size: 15px;
+      }
+      nav.index {
+        display: flex;
+        gap: 18px;
+        margin: 16px 0 0;
+        font-size: 13px;
+      }
+      nav.index a {
+        color: var(--rust);
+        text-decoration: none;
+        font-weight: 500;
+      }
+      section.screen {
+        margin-top: 64px;
+      }
+      section.screen > h2 {
+        font: 600 26px/1.2 Fraunces, serif;
+        margin: 0 0 6px;
+      }
+      section.screen > p {
+        max-width: 880px;
+        margin: 0 0 8px;
+      }
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 18px;
+        margin: 14px 0 18px;
+        font-size: 12.5px;
+      }
+      .legend span {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .dot {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        flex: none;
+        display: inline-block;
+      }
+      .c-content {
+        background: var(--k-content);
+      }
+      .c-work {
+        background: var(--k-work);
+      }
+      .c-out {
+        background: var(--k-out);
+      }
+      .c-talk {
+        background: var(--k-talk);
+      }
+      .c-brain {
+        background: var(--k-brain);
+      }
+      .c-setup {
+        background: var(--k-setup);
+      }
+
+      /* Tree panels */
+      .pair {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 24px;
+      }
+      .card {
+        background: var(--paper);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 18px 20px 20px;
+        box-shadow: 0 8px 28px rgba(60, 40, 10, 0.06);
+      }
+      figcaption {
+        font: 500 11px/1 "JetBrains Mono", monospace;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--muted);
+        margin: 0 0 8px;
+      }
+      figcaption b {
+        color: var(--rust);
+      }
+      figure {
+        margin: 0;
+      }
+      .tree {
+        columns: 2;
+        column-gap: 22px;
+        font-size: 12.5px;
+      }
+      .tree .sec {
+        break-inside: avoid;
+        margin: 0 0 14px;
+      }
+      .tree .sec > b {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        font: 600 15px/1.2 Fraunces, serif;
+        margin-bottom: 4px;
+      }
+      .tree .sec > b small {
+        font: 400 11px "IBM Plex Sans", sans-serif;
+        color: var(--muted);
+        margin-left: auto;
+      }
+      .tree .grp {
+        font: 500 9.5px/1 "JetBrains Mono", monospace;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--muted);
+        margin: 7px 0 3px 14px;
+      }
+      .tree .grp.bad {
+        color: var(--err);
+      }
+      .tree .it {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        padding: 2px 0 2px 14px;
+        border-left: 1px solid var(--line);
+        margin-left: 4px;
+      }
+      .tree .it em {
+        font-style: normal;
+        color: var(--muted);
+        font-size: 11px;
+        margin-left: auto;
+      }
+      .tree .it.hidden {
+        color: var(--muted);
+      }
+      .tree .it.hidden::after {
+        content: none;
+        font-size: 10px;
+        color: var(--muted);
+        margin-left: auto;
+        font-style: italic;
+      }
+      .tree .pin {
+        border-top: 1.5px dashed var(--line);
+        padding-top: 12px;
+      }
+      .tree .note {
+        font-size: 11px;
+        color: var(--muted);
+        margin: 4px 0 0 18px;
+        font-style: italic;
+      }
+      .flag {
+        display: inline-grid;
+        place-items: center;
+        width: 17px;
+        height: 17px;
+        border-radius: 50%;
+        background: var(--err);
+        color: #fff;
+        font: 600 10px/1 "IBM Plex Sans", sans-serif;
+        flex: none;
+      }
+      ol.flags {
+        list-style: none;
+        padding: 0;
+        margin: 14px 0 0;
+        font-size: 12.5px;
+        border-top: 1px solid var(--line);
+        padding-top: 10px;
+      }
+      ol.flags li {
+        display: flex;
+        gap: 8px;
+        margin: 5px 0;
+      }
+      ol.flags.good .flag {
+        background: var(--ok);
+      }
+      .rules {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 14px;
+        margin: 16px 0 0;
+      }
+      .rules div {
+        background: var(--paper);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 12px 14px;
+        font-size: 13px;
+      }
+      .rules b {
+        display: block;
+        font: 600 15px/1.25 Fraunces, serif;
+        margin-bottom: 4px;
+      }
+
+      /* Studio frame */
+      .frames {
+        display: grid;
+        grid-template-columns: 1fr 1fr 300px;
+        gap: 20px;
+        align-items: start;
+      }
+      .frame {
+        display: grid;
+        grid-template-columns: 188px 1fr;
+        height: 640px;
+        background: var(--paper);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        overflow: hidden;
+        font-size: 12.5px;
+        box-shadow: 0 8px 28px rgba(60, 40, 10, 0.08);
+      }
+      .side {
+        background: var(--side);
+        border-right: 1px solid var(--line);
+        padding: 12px 8px;
+        display: flex;
+        flex-direction: column;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font: 600 14px/1 Fraunces, serif;
+        padding: 2px 4px 16px;
+      }
+      .brand i {
+        font-style: italic;
+        color: var(--rust);
+        font-weight: 500;
+      }
+      .mark {
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        border: 1.5px solid var(--rust);
+        color: var(--rust);
+        display: grid;
+        place-items: center;
+        font: 600 12px/1 Fraunces, serif;
+        flex: none;
+      }
+      .nav a {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 8px;
+        border-radius: 6px;
+        color: var(--ink);
+        text-decoration: none;
+      }
+      .nav a .n {
+        margin-left: auto;
+        font: 10px/1 "JetBrains Mono", monospace;
+        color: var(--muted);
+      }
+      .nav a.on {
+        background: var(--paper);
+        box-shadow: inset 0 0 0 1px var(--line);
+      }
+      .nav .ico {
+        width: 14px;
+        text-align: center;
+        color: var(--muted);
+      }
+      .nav .sub {
+        margin-left: 18px;
+        padding: 4px 8px;
+        font-size: 11.5px;
+        border-left: 1px solid var(--line);
+        border-radius: 0;
+      }
+      .nav .sub.on {
+        border-left: 2px solid var(--rust);
+        font-weight: 600;
+        box-shadow: none;
+        background: none;
+      }
+      .nav .sub.more {
+        color: var(--muted);
+      }
+      .nav .chev {
+        margin-left: auto;
+        color: var(--muted);
+        font-size: 10px;
+      }
+      .side .bottom {
+        margin-top: auto;
+        border-top: 1px solid var(--line);
+        padding-top: 8px;
+      }
+      .main {
+        padding: 18px 22px;
+        overflow: hidden;
+      }
+      .crumb {
+        font-size: 11px;
+        color: var(--muted);
+        margin-bottom: 14px;
+      }
+      .crumb b {
+        color: var(--ink);
+      }
+      .head {
+        display: flex;
+        align-items: center;
+        border-bottom: 1.5px solid var(--ink);
+        padding-bottom: 10px;
+        margin-bottom: 8px;
+      }
+      .head h3 {
+        font: 600 24px/1.1 Fraunces, serif;
+        margin: 0 auto 0 0;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        height: 28px;
+        padding: 0 11px;
+        border-radius: 6px;
+        border: 1px solid var(--rust);
+        background: var(--rust);
+        color: #fff;
+        font: 600 11.5px/1 "IBM Plex Sans", sans-serif;
+      }
+      .row {
+        padding: 9px 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .row .t {
+        font-weight: 600;
+      }
+      .row .m {
+        color: var(--muted);
+        font-size: 11px;
+      }
+      .tiles {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        margin-top: 12px;
+      }
+      .tiles div {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 10px 12px;
+        background: #fbf6ec;
+      }
+      .tiles b {
+        display: block;
+        font-size: 13px;
+      }
+      .tiles small {
+        color: var(--muted);
+        font-size: 11px;
+      }
+
+      /* Phone */
+      .phone {
+        width: 300px;
+        height: 640px;
+        border: 1px solid var(--line);
+        border-radius: 28px;
+        background: var(--paper);
+        overflow: hidden;
+        position: relative;
+        box-shadow: 0 8px 28px rgba(60, 40, 10, 0.08);
+        font-size: 13px;
+      }
+      .phone .top {
+        height: 50px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 0 16px;
+        border-bottom: 1px solid var(--line);
+        font: 600 15px Fraunces, serif;
+      }
+      .phone .drawer {
+        position: absolute;
+        inset: 0 50px 0 0;
+        background: var(--side);
+        border-right: 1px solid var(--line);
+        padding: 16px 10px;
+        display: flex;
+        flex-direction: column;
+        box-shadow: 10px 0 30px rgba(40, 25, 5, 0.18);
+      }
+      .phone .scrim {
+        position: absolute;
+        inset: 0;
+        background: rgba(40, 30, 10, 0.25);
+      }
+      table.map {
+        width: 100%;
+        border-collapse: collapse;
+        background: var(--paper);
+        border: 1px solid var(--line);
+        font-size: 13px;
+        margin-top: 14px;
+      }
+      table.map th,
+      table.map td {
+        text-align: left;
+        padding: 7px 12px;
+        border-bottom: 1px solid var(--line);
+        vertical-align: top;
+      }
+      table.map th {
+        font: 500 11px/1 "JetBrains Mono", monospace;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+      table.map td:nth-child(3) {
+        color: var(--muted);
+      }
+      .q {
+        background: #fff7d6;
+        border: 1px solid #ecd98a;
+        color: #5c4300;
+        border-radius: 8px;
+        padding: 12px 16px;
+        margin-top: 16px;
+        max-width: 960px;
+      }
+      .q b {
+        display: block;
+        margin-bottom: 4px;
+      }
+      .q ul {
+        margin: 0;
+        padding-left: 18px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="doc">
+      <header>
+        <h1>Studio navigation: a structure you can read</h1>
+        <p>
+          The sidebar is hard to follow for a structural reason. Each section
+          holds several kinds of things at once, so its name doesn't predict
+          what's in it. Home holds work queues. Library holds content, a
+          connector and a settings-like Groups list. Brain holds who the brain
+          is next to the machinery that keeps it running. And you only see a
+          section's pages once you open it.
+        </p>
+        <p>
+          Below, every item is colored by <b>what it is</b>. Today the colors
+          mix inside sections. The proposal gives each section one color, and
+          moves everything about running the brain into Settings, pinned at the
+          bottom.
+        </p>
+        <div class="legend">
+          <span><i class="dot c-work"></i>Needs you (queues)</span>
+          <span><i class="dot c-content"></i>Your content</span>
+          <span><i class="dot c-out"></i>What goes out</span>
+          <span><i class="dot c-talk"></i>Conversations</span>
+          <span><i class="dot c-brain"></i>What the brain is and knows</span>
+          <span><i class="dot c-setup"></i>Running the brain (setup)</span>
+        </div>
+        <nav class="index">
+          <a href="#tree">1. The whole tree</a>
+          <a href="#rules">2. Six rules</a>
+          <a href="#screens">3. Desktop and phone</a>
+          <a href="#map">4. Where everything goes</a>
+        </nav>
+      </header>
+
+      <section class="screen" id="tree">
+        <h2>1. The whole tree</h2>
+        <p>
+          Shown for a brain with every Studio plugin installed. On a smaller
+          brain, items drop out but the shape stays the same.
+        </p>
+        <div class="pair">
+          <figure>
+            <figcaption>Today · only the open section shows its pages; the rest stay hidden until opened</figcaption>
+            <div class="card">
+              <div class="tree">
+                <div class="sec">
+                  <b>Home <span class="flag">1</span></b>
+                  <div class="it"><i class="dot c-work"></i>Inbox</div>
+                  <div class="it hidden"><i class="dot c-work"></i>Board</div>
+                  <div class="it hidden"><i class="dot c-brain"></i>Memory</div>
+                </div>
+                <div class="sec">
+                  <b>Library <span class="flag">2</span></b>
+                  <div class="it hidden"><i class="dot c-content"></i>Field notes<em>by last opened</em></div>
+                  <div class="it hidden"><i class="dot c-content"></i>Documentation</div>
+                  <div class="it hidden"><i class="dot c-content"></i>Series</div>
+                  <div class="it hidden"><i class="dot c-content"></i>▸ All types (14 more)</div>
+                  <div class="grp">Groups</div>
+                  <div class="it hidden"><i class="dot c-content"></i>Your groups…</div>
+                  <div class="grp">Media</div>
+                  <div class="it hidden"><i class="dot c-content"></i>Images</div>
+                  <div class="it hidden"><i class="dot c-content"></i>Documents</div>
+                  <div class="grp bad">Pages</div>
+                  <div class="it hidden"><i class="dot c-setup"></i>LinkedIn</div>
+                </div>
+                <div class="sec">
+                  <b>Publish</b>
+                  <div class="it hidden"><i class="dot c-out"></i>Publishing</div>
+                  <div class="it hidden"><i class="dot c-out"></i>Site</div>
+                  <div class="it hidden"><i class="dot c-out"></i>Traffic</div>
+                </div>
+                <div class="sec">
+                  <b>Chat</b>
+                  <div class="it hidden"><i class="dot c-talk"></i>Guest chat</div>
+                </div>
+                <div class="sec">
+                  <b>Brain <span class="flag">3</span></b>
+                  <div class="grp">Structure</div>
+                  <div class="it hidden"><i class="dot c-setup"></i>Grouping definitions</div>
+                  <div class="grp">Identity</div>
+                  <div class="it hidden"><i class="dot c-brain"></i>Anchor Profile</div>
+                  <div class="it hidden"><i class="dot c-brain"></i>Brain Character</div>
+                  <div class="it hidden"><i class="dot c-brain"></i>Style Guide</div>
+                  <div class="grp">Intelligence</div>
+                  <div class="it hidden"><i class="dot c-brain"></i>Prompts</div>
+                  <div class="it hidden"><i class="dot c-brain"></i>Skills</div>
+                  <div class="it hidden"><i class="dot c-brain"></i>Playbooks</div>
+                  <div class="it hidden"><i class="dot c-brain"></i>SWOTs</div>
+                  <div class="grp">Network</div>
+                  <div class="it hidden"><i class="dot c-brain"></i>Agents</div>
+                  <div class="grp bad">Site</div>
+                  <div class="it hidden"><i class="dot c-setup"></i>Site settings</div>
+                  <div class="grp bad">Pages</div>
+                  <div class="it hidden"><i class="dot c-setup"></i>Content sync</div>
+                  <div class="it hidden"><i class="dot c-setup"></i>Administration</div>
+                  <div class="it hidden"><i class="dot c-setup"></i>Matrix</div>
+                  <div class="it hidden"><i class="dot c-setup"></i>History</div>
+                </div>
+                <div class="sec">
+                  <b>Avatar menu <span class="flag">4</span></b>
+                  <div class="it"><i class="dot c-setup"></i>Your account</div>
+                  <div class="note">Not in the sidebar at all</div>
+                </div>
+              </div>
+              <ol class="flags">
+                <li><span class="flag">1</span>Home mixes queues with Memory, which is what the brain knows.</li>
+                <li><span class="flag">2</span>Library holds four kinds of list (types, groups, media, a "Pages" bucket), and its type order changes with what you opened last.</li>
+                <li><span class="flag">3</span>Brain has 15 items under 7 headings, half of them setup. Two headings ("Site", "Pages") name how things are built.</li>
+                <li><span class="flag">4</span>Your account lives only behind the avatar. Phone and desktop list different items (the phone shows empty types, with no Media heading).</li>
+              </ol>
+            </div>
+          </figure>
+          <figure>
+            <figcaption><b>Proposed</b></figcaption>
+            <div class="card">
+              <div class="tree">
+                <div class="sec">
+                  <b>Home<small>what needs you</small></b>
+                  <div class="it"><i class="dot c-work"></i>Inbox</div>
+                  <div class="it"><i class="dot c-work"></i>Board</div>
+                </div>
+                <div class="sec">
+                  <b>Library<small>your content</small></b>
+                  <div class="it"><i class="dot c-content"></i>Field notes<em>54</em></div>
+                  <div class="it"><i class="dot c-content"></i>Documentation<em>7</em></div>
+                  <div class="it"><i class="dot c-content"></i>Series<em>2</em></div>
+                  <div class="it"><i class="dot c-content"></i>Images<em>31</em></div>
+                  <div class="it"><i class="dot c-content"></i>Documents<em>4</em></div>
+                  <div class="it"><i class="dot c-content"></i>Groups</div>
+                  <div class="it"><i class="dot c-content"></i>All types…</div>
+                  <div class="note">One flat list in a fixed order. Empty types sit under All types.</div>
+                </div>
+                <div class="sec">
+                  <b>Publish<small>what goes out</small></b>
+                  <div class="it"><i class="dot c-out"></i>Queue</div>
+                  <div class="it"><i class="dot c-out"></i>Site</div>
+                  <div class="it"><i class="dot c-out"></i>Traffic</div>
+                </div>
+                <div class="sec">
+                  <b>Chat<small>conversations</small></b>
+                  <div class="it"><i class="dot c-talk"></i>Your conversations</div>
+                  <div class="it"><i class="dot c-talk"></i>Guest chat</div>
+                </div>
+                <div class="sec">
+                  <b>Brain<small>what it is and knows</small></b>
+                  <div class="it"><i class="dot c-brain"></i>Identity</div>
+                  <div class="note" style="margin-top: 0">Profile, character and style guide on one page</div>
+                  <div class="it"><i class="dot c-brain"></i>Skills</div>
+                  <div class="it"><i class="dot c-brain"></i>Prompts</div>
+                  <div class="it"><i class="dot c-brain"></i>Playbooks</div>
+                  <div class="it"><i class="dot c-brain"></i>Assessments</div>
+                  <div class="it"><i class="dot c-brain"></i>Memory</div>
+                  <div class="it"><i class="dot c-brain"></i>Agents and brains</div>
+                </div>
+                <div class="sec pin">
+                  <b>Settings<small>pinned at the bottom</small></b>
+                  <div class="it"><i class="dot c-setup"></i>People</div>
+                  <div class="it"><i class="dot c-setup"></i>Site</div>
+                  <div class="it"><i class="dot c-setup"></i>Content sync</div>
+                  <div class="it"><i class="dot c-setup"></i>Connections</div>
+                  <div class="note" style="margin-top: 0">LinkedIn, Matrix</div>
+                  <div class="it"><i class="dot c-setup"></i>Group definitions</div>
+                  <div class="it"><i class="dot c-setup"></i>History</div>
+                  <div class="it"><i class="dot c-setup"></i>Your account</div>
+                </div>
+              </div>
+              <ol class="flags good">
+                <li><span class="flag">✓</span>Each section holds one kind of thing, and its name says which.</li>
+                <li><span class="flag">✓</span>Two levels everywhere: section, then page. No headings inside a section.</li>
+                <li><span class="flag">✓</span>Everything about running the brain sits in Settings, apart from daily work.</li>
+                <li><span class="flag">✓</span>One tree, the same on desktop and phone, in a fixed order.</li>
+              </ol>
+            </div>
+          </figure>
+        </div>
+      </section>
+
+      <section class="screen" id="rules">
+        <h2>2. Six rules that keep it clear</h2>
+        <p>
+          These are what stop the tree from drifting back as plugins are added.
+          Plugins already name a section; under these rules they also can't
+          invent a heading.
+        </p>
+        <div class="rules">
+          <div>
+            <b>A section holds one kind of thing</b>Its name predicts every item
+            in it. A plugin page goes where its job is, or into Settings if it
+            configures something.
+          </div>
+          <div>
+            <b>Two levels, never three</b>Section, then page. A section with
+            more than about seven pages gets an "All …" page instead of
+            headings.
+          </div>
+          <div>
+            <b>Use and setup are apart</b>Daily sections at the top. Settings
+            pinned at the bottom holds people, connections, sync, the site's
+            configuration and your account.
+          </div>
+          <div>
+            <b>Order doesn't move</b>Items stay where they were last time.
+            Recent items appear in ⌘K and on Home, not by reshuffling the
+            sidebar.
+          </div>
+          <div>
+            <b>One tree everywhere</b>The phone drawer, the collapsed rail and
+            ⌘K's Pages group all read the same tree.
+          </div>
+          <div>
+            <b>Clicking a section opens a page</b>Each section's own page
+            lists everything in it, so a closed section never hides where
+            something lives.
+          </div>
+        </div>
+      </section>
+
+      <section class="screen" id="screens">
+        <h2>3. Desktop and phone</h2>
+        <p>
+          The open section shows its pages; the others stay one line each.
+          Settings sits apart at the foot of the sidebar. Clicking Brain opens
+          its own page, a map of what's in it.
+        </p>
+        <div class="frames">
+          <figure>
+            <figcaption><b>Desktop</b> · Library open</figcaption>
+            <div class="frame">
+              <aside class="side">
+                <div class="brand"><span class="mark">R</span>Rover <i>Collective</i></div>
+                <div class="nav">
+                  <a><span class="ico">⌂</span>Home<span class="n">3</span></a>
+                  <a class="on"><span class="ico">▯</span>Library</a>
+                  <a class="sub on">Field notes<span class="n">54</span></a>
+                  <a class="sub">Documentation<span class="n">7</span></a>
+                  <a class="sub">Series<span class="n">2</span></a>
+                  <a class="sub">Images<span class="n">31</span></a>
+                  <a class="sub">Documents<span class="n">4</span></a>
+                  <a class="sub">Groups</a>
+                  <a class="sub more">All types…</a>
+                  <a><span class="ico">↥</span>Publish</a>
+                  <a><span class="ico">▭</span>Chat</a>
+                  <a><span class="ico">◑</span>Brain</a>
+                </div>
+                <div class="nav bottom">
+                  <a><span class="ico">⚙</span>Settings<span class="n">1</span></a>
+                </div>
+              </aside>
+              <div class="main">
+                <div class="crumb">Library › <b>Field notes</b></div>
+                <div class="head"><h3>Field notes</h3><span class="btn">New field note</span></div>
+                <div class="row"><div class="t">A console that travels well</div><div class="m">Published · 30 Jun 2026</div></div>
+                <div class="row"><div class="t">Notes from the rhizome</div><div class="m">Draft · edited 2 days ago</div></div>
+                <div class="row"><div class="t">Alpha release log</div><div class="m">Draft · edited 8 days ago</div></div>
+                <div class="row"><div class="t">Quiet infrastructure</div><div class="m">Draft · edited 13 days ago</div></div>
+              </div>
+            </div>
+          </figure>
+          <figure>
+            <figcaption><b>Desktop</b> · Brain's own page</figcaption>
+            <div class="frame">
+              <aside class="side">
+                <div class="brand"><span class="mark">R</span>Rover <i>Collective</i></div>
+                <div class="nav">
+                  <a><span class="ico">⌂</span>Home<span class="n">3</span></a>
+                  <a><span class="ico">▯</span>Library</a>
+                  <a><span class="ico">↥</span>Publish</a>
+                  <a><span class="ico">▭</span>Chat</a>
+                  <a class="on"><span class="ico">◑</span>Brain</a>
+                  <a class="sub">Identity</a>
+                  <a class="sub">Skills<span class="n">3</span></a>
+                  <a class="sub">Prompts<span class="n">18</span></a>
+                  <a class="sub">Playbooks<span class="n">5</span></a>
+                  <a class="sub">Assessments<span class="n">2</span></a>
+                  <a class="sub">Memory</a>
+                  <a class="sub">Agents and brains<span class="n">15</span></a>
+                </div>
+                <div class="nav bottom">
+                  <a><span class="ico">⚙</span>Settings<span class="n">1</span></a>
+                </div>
+              </aside>
+              <div class="main">
+                <div class="crumb"><b>Brain</b></div>
+                <div class="head"><h3>Brain</h3></div>
+                <p style="margin: 6px 0 0; color: var(--muted); font-size: 12px">Who your brain is, what it can do and who it works with.</p>
+                <div class="tiles">
+                  <div><b>Identity</b><small>Profile, character, style guide</small></div>
+                  <div><b>Skills</b><small>3 skills</small></div>
+                  <div><b>Prompts</b><small>18 prompts</small></div>
+                  <div><b>Playbooks</b><small>5 playbooks</small></div>
+                  <div><b>Assessments</b><small>2 SWOTs</small></div>
+                  <div><b>Memory</b><small>What it has learned from conversations</small></div>
+                  <div><b>Agents and brains</b><small>15 agents, 2 brains it works with</small></div>
+                </div>
+              </div>
+            </div>
+          </figure>
+          <figure>
+            <figcaption><b>Phone</b> · the same tree</figcaption>
+            <div class="phone">
+              <div class="top">☰ <span>Field notes</span></div>
+              <div class="scrim"></div>
+              <div class="drawer">
+                <div class="brand"><span class="mark">R</span>Rover <i>Collective</i></div>
+                <div class="nav">
+                  <a><span class="ico">⌂</span>Home<span class="n">3</span></a>
+                  <a class="on"><span class="ico">▯</span>Library<span class="chev">▾</span></a>
+                  <a class="sub on">Field notes<span class="n">54</span></a>
+                  <a class="sub">Documentation<span class="n">7</span></a>
+                  <a class="sub">Series<span class="n">2</span></a>
+                  <a class="sub">Images<span class="n">31</span></a>
+                  <a class="sub">Documents<span class="n">4</span></a>
+                  <a class="sub">Groups</a>
+                  <a class="sub more">All types…</a>
+                  <a><span class="ico">↥</span>Publish<span class="chev">▸</span></a>
+                  <a><span class="ico">▭</span>Chat<span class="chev">▸</span></a>
+                  <a><span class="ico">◑</span>Brain<span class="chev">▸</span></a>
+                </div>
+                <div class="nav bottom">
+                  <a><span class="ico">⚙</span>Settings<span class="chev">▸</span></a>
+                </div>
+              </div>
+            </div>
+          </figure>
+        </div>
+      </section>
+
+      <section class="screen" id="map">
+        <h2>4. Where everything goes</h2>
+        <table class="map">
+          <tr><th>Today</th><th>Proposed</th><th>Why</th></tr>
+          <tr><td>Home → Memory</td><td>Brain → Memory</td><td>It's what the brain has learned, not something waiting on you</td></tr>
+          <tr><td>Library → Pages → LinkedIn</td><td>Settings → Connections; "Import from LinkedIn" in Library's ••• and ⌘K</td><td>A connection is setup; importing is an action</td></tr>
+          <tr><td>Library → Groups, Media headings</td><td>Library → Groups, Images, Documents as plain pages</td><td>No headings inside a section</td></tr>
+          <tr><td>Library types by last opened</td><td>Fixed order; recent entries in ⌘K and Home's Continue</td><td>Things stay where you left them</td></tr>
+          <tr><td>Publish → Publishing</td><td>Publish → Queue</td><td>"Publishing" under "Publish" says nothing new</td></tr>
+          <tr><td>Chat (your conversations), Chat → Guest chat</td><td>Chat → Your conversations, Guest chat</td><td>Both kinds of conversation as pages side by side</td></tr>
+          <tr><td>Brain → Identity: Anchor Profile, Brain Character, Style Guide</td><td>Brain → Identity, one page with three parts</td><td>One idea, one page</td></tr>
+          <tr><td>Brain → Intelligence, Network</td><td>Brain → Skills, Prompts, Playbooks, Assessments, Agents and brains</td><td>Plain pages, no headings; external brains join Agents</td></tr>
+          <tr><td>Brain → Structure → Grouping definitions</td><td>Settings → Group definitions</td><td>Defining groups configures the Library</td></tr>
+          <tr><td>Brain → Site → Site settings</td><td>Settings → Site, also linked from Publish → Site's •••</td><td>Configuration lives in Settings</td></tr>
+          <tr><td>Brain → Pages → Content sync, Administration, Matrix, History</td><td>Settings → Content sync, People, Connections, History</td><td>Running the brain, apart from what it is</td></tr>
+          <tr><td>Avatar → Your account</td><td>Settings → Your account (the avatar still links there)</td><td>Findable in the tree, not only behind the avatar</td></tr>
+        </table>
+        <div class="q">
+          <b>Open questions, one at a time before any code</b>
+          <ul>
+            <li>Should Settings be visible to trusted people, showing only Your account, or to admins only?</li>
+            <li>Should Brain → Identity merge three entries into one page, or keep three pages without a heading?</li>
+            <li>Fixed Library order: the brain's declared order, or one each person can rearrange?</li>
+          </ul>
+        </div>
+      </section>
+    </div>
+  </body>
+</html>
