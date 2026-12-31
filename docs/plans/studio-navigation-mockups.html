@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Studio navigation — mockups</title>
+    <title>Studio navigation: one object, one place</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link
       rel="stylesheet"
@@ -493,36 +493,138 @@
         padding-left: 18px;
       }
     </style>
+    <style>
+      .views {
+        display: inline-flex;
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        padding: 2px;
+        margin-right: 8px;
+        font-size: 11.5px;
+        font-weight: 600;
+      }
+      .views span {
+        padding: 3px 9px;
+        border-radius: 5px;
+        color: var(--muted);
+      }
+      .views span.on {
+        background: var(--side);
+        color: var(--ink);
+      }
+      .kan {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+        margin-top: 12px;
+      }
+      .kan h6 {
+        margin: 0 0 6px;
+        font: 500 10px/1 "JetBrains Mono", monospace;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+      .kan .kc {
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        background: #fbf6ec;
+        padding: 8px 10px;
+        margin-bottom: 8px;
+        font-size: 12px;
+        font-weight: 600;
+      }
+      .kan .kc small {
+        display: block;
+        font-weight: 400;
+        color: var(--muted);
+        font-size: 10.5px;
+      }
+      .menu {
+        position: absolute;
+        z-index: 3;
+        width: 200px;
+        background: #fffaf0;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        box-shadow: 0 10px 30px rgba(40, 25, 5, 0.16);
+        padding: 5px;
+        font-size: 12px;
+      }
+      .menu div {
+        padding: 6px 8px;
+        border-radius: 5px;
+      }
+      .menu .hi {
+        background: var(--rust-soft);
+      }
+      .menu .sep {
+        height: 1px;
+        padding: 0;
+        background: var(--line);
+        margin: 4px 2px;
+      }
+      .more {
+        width: 28px;
+        height: 28px;
+        display: inline-grid;
+        place-items: center;
+        border-radius: 6px;
+        background: var(--side);
+        margin-left: 6px;
+        font-weight: 700;
+      }
+      .btn.ghost {
+        background: #fffaf0;
+        color: var(--ink);
+        border-color: var(--line);
+        margin-right: 6px;
+      }
+      .main {
+        position: relative;
+      }
+      .supersedes {
+        font-size: 13px;
+        color: var(--muted);
+        max-width: 820px;
+        margin: 6px 0 0;
+      }
+    </style>
   </head>
   <body>
     <div class="doc">
       <header>
-        <h1>Studio navigation: a structure you can read</h1>
+        <h1>Studio navigation: one object, one place</h1>
         <p>
-          The sidebar is hard to follow for a structural reason. Each section
-          holds several kinds of things at once, so its name doesn't predict
-          what's in it. Home holds work queues. Library holds content, a
-          connector and a settings-like Groups list. Brain holds who the brain
-          is next to the machinery that keeps it running. And you only see a
-          section's pages once you open it.
+          The sidebar is hard to follow because a section's name doesn't predict
+          what's in it, and the same thing turns up in more than one place. This
+          proposal rests on one idea: <b>every kind of thing has exactly one
+          page.</b> A board, a list or a calendar is a way of looking at that
+          page, not another place in the sidebar. A thing's settings sit on its
+          own page, behind •••.
         </p>
         <p>
-          Below, every item is colored by <b>what it is</b>. Today the colors
-          mix inside sections. The proposal gives each section one color, and
-          moves everything about running the brain into Settings, pinned at the
-          bottom.
+          Every item below is colored by what it is. Today the colors mix inside
+          sections. In the proposal each section has one color.
+        </p>
+        <p class="supersedes">
+          This replaces the first version of this mockup, which split one thing
+          across sections (an opportunity board in Home and opportunities in
+          Library; Site under Publish and under Settings; Groups in Library and
+          in Settings).
         </p>
         <div class="legend">
-          <span><i class="dot c-work"></i>Needs you (queues)</span>
-          <span><i class="dot c-content"></i>Your content</span>
+          <span><i class="dot c-work"></i>Attention</span>
+          <span><i class="dot c-out" style="background: #2a7f86"></i>Work you see through</span>
+          <span><i class="dot c-content"></i>What you write and collect</span>
           <span><i class="dot c-out"></i>What goes out</span>
           <span><i class="dot c-talk"></i>Conversations</span>
-          <span><i class="dot c-brain"></i>What the brain is and knows</span>
-          <span><i class="dot c-setup"></i>Running the brain (setup)</span>
+          <span><i class="dot c-brain"></i>Who the brain is and what it knows</span>
+          <span><i class="dot c-setup"></i>Access and connections</span>
         </div>
         <nav class="index">
           <a href="#tree">1. The whole tree</a>
-          <a href="#rules">2. Six rules</a>
+          <a href="#rules">2. The grammar</a>
           <a href="#screens">3. Desktop and phone</a>
           <a href="#map">4. Where everything goes</a>
         </nav>
@@ -532,16 +634,17 @@
         <h2>1. The whole tree</h2>
         <p>
           Shown for a brain with every Studio plugin installed. On a smaller
-          brain, items drop out but the shape stays the same.
+          brain, items drop out and an empty section disappears, but the shape
+          stays the same.
         </p>
         <div class="pair">
           <figure>
-            <figcaption>Today · only the open section shows its pages; the rest stay hidden until opened</figcaption>
+            <figcaption>Today · only the open section shows its pages</figcaption>
             <div class="card">
               <div class="tree">
                 <div class="sec">
                   <b>Home <span class="flag">1</span></b>
-                  <div class="it"><i class="dot c-work"></i>Inbox</div>
+                  <div class="it hidden"><i class="dot c-work"></i>Inbox</div>
                   <div class="it hidden"><i class="dot c-work"></i>Board</div>
                   <div class="it hidden"><i class="dot c-brain"></i>Memory</div>
                 </div>
@@ -590,7 +693,7 @@
                   <div class="it hidden"><i class="dot c-setup"></i>Content sync</div>
                   <div class="it hidden"><i class="dot c-setup"></i>Administration</div>
                   <div class="it hidden"><i class="dot c-setup"></i>Matrix</div>
-                  <div class="it hidden"><i class="dot c-setup"></i>History</div>
+                  <div class="it hidden"><i class="dot c-work"></i>History</div>
                 </div>
                 <div class="sec">
                   <b>Avatar menu <span class="flag">4</span></b>
@@ -600,74 +703,70 @@
               </div>
               <ol class="flags">
                 <li><span class="flag">1</span>Home mixes queues with Memory, which is what the brain knows.</li>
-                <li><span class="flag">2</span>Library holds four kinds of list (types, groups, media, a "Pages" bucket), and its type order changes with what you opened last.</li>
-                <li><span class="flag">3</span>Brain has 15 items under 7 headings, half of them setup. Two headings ("Site", "Pages") name how things are built.</li>
-                <li><span class="flag">4</span>Your account lives only behind the avatar. Phone and desktop list different items (the phone shows empty types, with no Media heading).</li>
+                <li><span class="flag">2</span>Library holds four kinds of list (types, groups, media, a "Pages" bucket), and its order changes with what you opened last.</li>
+                <li><span class="flag">3</span>Brain has 15 items under 7 headings, half of them setup. The Site page is under Publish but its settings are here.</li>
+                <li><span class="flag">4</span>Your account is only behind the avatar. Phone and desktop list different items.</li>
               </ol>
             </div>
           </figure>
           <figure>
-            <figcaption><b>Proposed</b></figcaption>
+            <figcaption><b>Proposed</b> · every section is a page, then its pages</figcaption>
             <div class="card">
               <div class="tree">
                 <div class="sec">
-                  <b>Home<small>what needs you</small></b>
+                  <b>Home<small>what needs you now</small></b>
                   <div class="it"><i class="dot c-work"></i>Inbox</div>
-                  <div class="it"><i class="dot c-work"></i>Board</div>
-                  <div class="it"><i class="dot c-work"></i>Opportunity board</div>
+                  <div class="it"><i class="dot c-work"></i>Activity</div>
                 </div>
                 <div class="sec">
-                  <b>Library<small>your content</small></b>
+                  <b>Work<small>what you see through</small></b>
+                  <div class="it"><i class="dot" style="background: #2a7f86"></i>Actions<em>list · board</em></div>
+                  <div class="it"><i class="dot" style="background: #2a7f86"></i>Projects<em>list · board</em></div>
+                  <div class="it"><i class="dot" style="background: #2a7f86"></i>Opportunities<em>list · board</em></div>
+                </div>
+                <div class="sec">
+                  <b>Library<small>what you write and collect</small></b>
                   <div class="it"><i class="dot c-content"></i>Field notes<em>54</em></div>
                   <div class="it"><i class="dot c-content"></i>Documentation<em>7</em></div>
                   <div class="it"><i class="dot c-content"></i>Series<em>2</em></div>
-                  <div class="it"><i class="dot c-content"></i>Projects<em>6</em></div>
-                  <div class="it"><i class="dot c-content"></i>Opportunities<em>12</em></div>
                   <div class="it"><i class="dot c-content"></i>Images<em>31</em></div>
                   <div class="it"><i class="dot c-content"></i>Documents<em>4</em></div>
                   <div class="it"><i class="dot c-content"></i>Groups</div>
-                  <div class="it"><i class="dot c-content"></i>All types…</div>
-                  <div class="note">One flat list in a fixed order. Empty types sit under All types.</div>
+                  <div class="it"><i class="dot c-content"></i>All types</div>
                 </div>
                 <div class="sec">
-                  <b>Publish<small>what goes out</small></b>
-                  <div class="it"><i class="dot c-out"></i>Queue</div>
+                  <b>Publishing<small>what goes out</small></b>
+                  <div class="it"><i class="dot c-out"></i>Queue<em>list · calendar</em></div>
                   <div class="it"><i class="dot c-out"></i>Site</div>
                   <div class="it"><i class="dot c-out"></i>Traffic</div>
                 </div>
                 <div class="sec">
-                  <b>Chat<small>conversations</small></b>
-                  <div class="it"><i class="dot c-talk"></i>Your conversations</div>
+                  <b>Chat<small>your conversations</small></b>
                   <div class="it"><i class="dot c-talk"></i>Guest chat</div>
                 </div>
                 <div class="sec">
-                  <b>Brain<small>what it is and knows</small></b>
+                  <b>Brain<small>who it is, what it knows</small></b>
                   <div class="it"><i class="dot c-brain"></i>Identity</div>
-                  <div class="note" style="margin-top: 0">Profile, character and style guide on one page</div>
                   <div class="it"><i class="dot c-brain"></i>Skills</div>
                   <div class="it"><i class="dot c-brain"></i>Prompts</div>
                   <div class="it"><i class="dot c-brain"></i>Playbooks</div>
                   <div class="it"><i class="dot c-brain"></i>Assessments</div>
                   <div class="it"><i class="dot c-brain"></i>Memory</div>
-                  <div class="it"><i class="dot c-brain"></i>Agents and brains</div>
+                  <div class="it"><i class="dot c-brain"></i>Agents</div>
                 </div>
                 <div class="sec pin">
                   <b>Settings<small>pinned at the bottom</small></b>
                   <div class="it"><i class="dot c-setup"></i>People</div>
-                  <div class="it"><i class="dot c-setup"></i>Site</div>
-                  <div class="it"><i class="dot c-setup"></i>Content sync</div>
                   <div class="it"><i class="dot c-setup"></i>Connections</div>
-                  <div class="note" style="margin-top: 0">LinkedIn, Matrix</div>
-                  <div class="it"><i class="dot c-setup"></i>Group definitions</div>
-                  <div class="it"><i class="dot c-setup"></i>History</div>
-                  <div class="it"><i class="dot c-setup"></i>Your account</div>
+                  <div class="it"><i class="dot c-setup"></i>Sync</div>
+                  <div class="it"><i class="dot c-setup"></i>Account</div>
                 </div>
               </div>
               <ol class="flags good">
-                <li><span class="flag">✓</span>Each section holds one kind of thing, and its name says which.</li>
-                <li><span class="flag">✓</span>Two levels everywhere: section, then page. No headings inside a section.</li>
-                <li><span class="flag">✓</span>Everything about running the brain sits in Settings, apart from daily work.</li>
-                <li><span class="flag">✓</span>One tree, the same on desktop and phone, in a fixed order.</li>
+                <li><span class="flag">✓</span>Each thing appears once. Boards and calendars are views on its page.</li>
+                <li><span class="flag">✓</span>Each section holds one kind of thing; every section name is one noun.</li>
+                <li><span class="flag">✓</span>A thing's settings sit on its page. Settings holds only what belongs to no page.</li>
+                <li><span class="flag">✓</span>Two levels everywhere, in a fixed order, the same on every screen.</li>
               </ol>
             </div>
           </figure>
@@ -675,145 +774,165 @@
       </section>
 
       <section class="screen" id="rules">
-        <h2>2. Six rules that keep it clear</h2>
+        <h2>2. The grammar</h2>
         <p>
-          These are what stop the tree from drifting back as plugins are added.
-          Plugins already name a section; under these rules they also can't
-          invent a heading.
+          Consistency comes from a few rules that every section and every plugin
+          follows, not from the particular list above. Any new plugin page has
+          exactly one right place under them.
         </p>
         <div class="rules">
           <div>
-            <b>A section holds one kind of thing</b>Its name predicts every item
-            in it. A plugin splits by part: the board you work from goes to
-            Home, its entries to Library, its configuration to Settings.
+            <b>One object, one place</b>Each kind of thing has exactly one page.
+            If you can name it, you know where it is.
           </div>
           <div>
-            <b>Two levels, never three</b>Section, then page. A section with
-            more than about seven pages gets an "All …" page instead of
-            headings.
+            <b>Views are toggles, not places</b>List, Board and Calendar switch
+            on the same page. A board never gets its own sidebar item.
           </div>
           <div>
-            <b>Use and setup are apart</b>Daily sections at the top. Settings
-            pinned at the bottom holds people, connections, sync, the site's
-            configuration and your account.
+            <b>Settings live with their thing</b>The site's settings are on the
+            Site page; group definitions on Groups. Settings holds only access,
+            connections, sync and your account.
           </div>
           <div>
-            <b>Order doesn't move</b>Items stay where they were last time.
-            Recent items appear in ⌘K and on Home, not by reshuffling the
-            sidebar.
+            <b>A section is a page, then its pages</b>Clicking a section opens
+            its landing page. Nothing is three levels deep, and there are no
+            headings inside a section.
           </div>
           <div>
-            <b>One tree everywhere</b>The phone drawer, the collapsed rail and
-            ⌘K's Pages group all read the same tree.
+            <b>Names follow one pattern</b>Sections are one noun. A list of one
+            type takes the type's plural (Skills, Opportunities). A single page
+            takes its own name (Identity, Site, Inbox). No "Your", no "board".
           </div>
           <div>
-            <b>Clicking a section opens a page</b>Each section's own page
-            lists everything in it, so a closed section never hides where
-            something lives.
+            <b>Fixed order, one tree</b>Items stay put. Desktop, phone, the
+            collapsed rail and ⌘K's Pages read the same tree. Past about seven
+            pages a section gets an "All …" page.
           </div>
         </div>
+        <table class="map" style="margin-top: 22px">
+          <tr><th>Section</th><th>Its landing page shows</th><th>Holds</th></tr>
+          <tr><td>Home</td><td>Needs you, Continue, Recently published</td><td>Things that ask for you now, from any source</td></tr>
+          <tr><td>Work</td><td>What's due and what moved, across its lists</td><td>Things you track to done: actions, projects, opportunities</td></tr>
+          <tr><td>Library</td><td>All entries, newest first, with a type filter</td><td>Things you write and collect</td></tr>
+          <tr><td>Publishing</td><td>What's queued, what went out, the site's state</td><td>Everything on its way out, and how it did</td></tr>
+          <tr><td>Chat</td><td>Your conversations</td><td>Conversations, yours and your visitors'</td></tr>
+          <tr><td>Brain</td><td>A map of what it is and knows</td><td>Who the brain is, what it can do, who it works with</td></tr>
+          <tr><td>Settings</td><td>A map of the settings you're allowed to change</td><td>Who has access, what's connected, sync, your account</td></tr>
+        </table>
       </section>
 
       <section class="screen" id="screens">
         <h2>3. Desktop and phone</h2>
         <p>
-          The open section shows its pages; the others stay one line each.
-          Settings sits apart at the foot of the sidebar. Clicking Brain opens
-          its own page, a map of what's in it.
+          Left: Opportunities in Work, on its Board view; List sits one click
+          away on the same page. Middle: the Site page with its settings behind
+          •••, where they used to be a separate entry under Brain. Right: the
+          same tree in the phone drawer.
         </p>
         <div class="frames">
           <figure>
-            <figcaption><b>Desktop</b> · Library open</figcaption>
+            <figcaption><b>Desktop</b> · a board is a view</figcaption>
             <div class="frame">
               <aside class="side">
                 <div class="brand"><span class="mark">R</span>Rover <i>Collective</i></div>
                 <div class="nav">
                   <a><span class="ico">⌂</span>Home<span class="n">3</span></a>
-                  <a class="on"><span class="ico">▯</span>Library</a>
-                  <a class="sub on">Field notes<span class="n">54</span></a>
-                  <a class="sub">Documentation<span class="n">7</span></a>
-                  <a class="sub">Series<span class="n">2</span></a>
+                  <a class="on"><span class="ico">✓</span>Work</a>
+                  <a class="sub">Actions<span class="n">9</span></a>
                   <a class="sub">Projects<span class="n">6</span></a>
-                  <a class="sub">Images<span class="n">31</span></a>
-                  <a class="sub">Documents<span class="n">4</span></a>
-                  <a class="sub">Groups</a>
-                  <a class="sub more">All types…</a>
-                  <a><span class="ico">↥</span>Publish</a>
+                  <a class="sub on">Opportunities<span class="n">12</span></a>
+                  <a><span class="ico">▯</span>Library</a>
+                  <a><span class="ico">↥</span>Publishing</a>
                   <a><span class="ico">▭</span>Chat</a>
                   <a><span class="ico">◑</span>Brain</a>
                 </div>
                 <div class="nav bottom">
-                  <a><span class="ico">⚙</span>Settings<span class="n">1</span></a>
+                  <a><span class="ico">⚙</span>Settings</a>
                 </div>
               </aside>
               <div class="main">
-                <div class="crumb">Library › <b>Field notes</b></div>
-                <div class="head"><h3>Field notes</h3><span class="btn">New field note</span></div>
-                <div class="row"><div class="t">A console that travels well</div><div class="m">Published · 30 Jun 2026</div></div>
-                <div class="row"><div class="t">Notes from the rhizome</div><div class="m">Draft · edited 2 days ago</div></div>
-                <div class="row"><div class="t">Alpha release log</div><div class="m">Draft · edited 8 days ago</div></div>
-                <div class="row"><div class="t">Quiet infrastructure</div><div class="m">Draft · edited 13 days ago</div></div>
+                <div class="crumb">Work › <b>Opportunities</b></div>
+                <div class="head">
+                  <h3>Opportunities</h3>
+                  <span class="views"><span>List</span><span class="on">Board</span></span>
+                  <span class="btn">New</span>
+                </div>
+                <div class="kan">
+                  <div>
+                    <h6>Spotted 4</h6>
+                    <div class="kc">Open data fund<small>Grant · due 1 Feb</small></div>
+                    <div class="kc">City sensor network<small>Lead</small></div>
+                  </div>
+                  <div>
+                    <h6>Pursuing 3</h6>
+                    <div class="kc">Commons fellowship<small>Submitted · decision Feb</small></div>
+                    <div class="kc">Library hub<small>Plan in progress</small></div>
+                  </div>
+                  <div>
+                    <h6>Decided 5</h6>
+                    <div class="kc">Archive pilot<small>Won</small></div>
+                  </div>
+                </div>
               </div>
             </div>
           </figure>
           <figure>
-            <figcaption><b>Desktop</b> · Brain's own page</figcaption>
+            <figcaption><b>Desktop</b> · settings live with their thing</figcaption>
             <div class="frame">
               <aside class="side">
                 <div class="brand"><span class="mark">R</span>Rover <i>Collective</i></div>
                 <div class="nav">
                   <a><span class="ico">⌂</span>Home<span class="n">3</span></a>
+                  <a><span class="ico">✓</span>Work</a>
                   <a><span class="ico">▯</span>Library</a>
-                  <a><span class="ico">↥</span>Publish</a>
+                  <a class="on"><span class="ico">↥</span>Publishing</a>
+                  <a class="sub">Queue<span class="n">2</span></a>
+                  <a class="sub on">Site</a>
+                  <a class="sub">Traffic</a>
                   <a><span class="ico">▭</span>Chat</a>
-                  <a class="on"><span class="ico">◑</span>Brain</a>
-                  <a class="sub">Identity</a>
-                  <a class="sub">Skills<span class="n">3</span></a>
-                  <a class="sub">Prompts<span class="n">18</span></a>
-                  <a class="sub">Playbooks<span class="n">5</span></a>
-                  <a class="sub">Assessments<span class="n">2</span></a>
-                  <a class="sub">Memory</a>
-                  <a class="sub">Agents and brains<span class="n">15</span></a>
+                  <a><span class="ico">◑</span>Brain</a>
                 </div>
                 <div class="nav bottom">
-                  <a><span class="ico">⚙</span>Settings<span class="n">1</span></a>
+                  <a><span class="ico">⚙</span>Settings</a>
                 </div>
               </aside>
               <div class="main">
-                <div class="crumb"><b>Brain</b></div>
-                <div class="head"><h3>Brain</h3></div>
-                <p style="margin: 6px 0 0; color: var(--muted); font-size: 12px">Who your brain is, what it can do and who it works with.</p>
-                <div class="tiles">
-                  <div><b>Identity</b><small>Profile, character, style guide</small></div>
-                  <div><b>Skills</b><small>3 skills</small></div>
-                  <div><b>Prompts</b><small>18 prompts</small></div>
-                  <div><b>Playbooks</b><small>5 playbooks</small></div>
-                  <div><b>Assessments</b><small>2 SWOTs</small></div>
-                  <div><b>Memory</b><small>What it has learned from conversations</small></div>
-                  <div><b>Agents and brains</b><small>15 agents, 2 brains it works with</small></div>
+                <div class="crumb">Publishing › <b>Site</b></div>
+                <div class="head">
+                  <h3>Site</h3>
+                  <span class="btn ghost">Open preview</span>
+                  <span class="btn">Publish site</span>
+                  <span class="more">•••</span>
                 </div>
+                <div class="menu" style="right: 22px; top: 92px">
+                  <div>Build preview</div>
+                  <div>Open live site ↗</div>
+                  <div class="sep"></div>
+                  <div class="hi">Site settings</div>
+                  <div>Build history</div>
+                </div>
+                <div class="row"><div class="t">The preview is 3 changes ahead of your live site.</div><div class="m">Last published 11 Jul</div></div>
+                <div class="row"><div class="t">Urban Sensing Networks</div><div class="m">New post</div></div>
+                <div class="row"><div class="t">About</div><div class="m">Edited</div></div>
               </div>
             </div>
           </figure>
           <figure>
             <figcaption><b>Phone</b> · the same tree</figcaption>
             <div class="phone">
-              <div class="top">☰ <span>Field notes</span></div>
+              <div class="top">☰ <span>Opportunities</span></div>
               <div class="scrim"></div>
               <div class="drawer">
                 <div class="brand"><span class="mark">R</span>Rover <i>Collective</i></div>
                 <div class="nav">
                   <a><span class="ico">⌂</span>Home<span class="n">3</span></a>
-                  <a class="on"><span class="ico">▯</span>Library<span class="chev">▾</span></a>
-                  <a class="sub on">Field notes<span class="n">54</span></a>
-                  <a class="sub">Documentation<span class="n">7</span></a>
-                  <a class="sub">Series<span class="n">2</span></a>
+                  <a class="on"><span class="ico">✓</span>Work<span class="chev">▾</span></a>
+                  <a class="sub">Actions<span class="n">9</span></a>
                   <a class="sub">Projects<span class="n">6</span></a>
-                  <a class="sub">Images<span class="n">31</span></a>
-                  <a class="sub">Documents<span class="n">4</span></a>
-                  <a class="sub">Groups</a>
-                  <a class="sub more">All types…</a>
-                  <a><span class="ico">↥</span>Publish<span class="chev">▸</span></a>
+                  <a class="sub on">Opportunities<span class="n">12</span></a>
+                  <a><span class="ico">▯</span>Library<span class="chev">▸</span></a>
+                  <a><span class="ico">↥</span>Publishing<span class="chev">▸</span></a>
                   <a><span class="ico">▭</span>Chat<span class="chev">▸</span></a>
                   <a><span class="ico">◑</span>Brain<span class="chev">▸</span></a>
                 </div>
@@ -829,27 +948,28 @@
       <section class="screen" id="map">
         <h2>4. Where everything goes</h2>
         <table class="map">
-          <tr><th>Today</th><th>Proposed</th><th>Why</th></tr>
-          <tr><td>Opportunities board (a plugin outside this repo)</td><td>Home → Opportunity board; the opportunities themselves in Library</td><td>The board you work from is a queue; its entries are content</td></tr>
-          <tr><td>Projects (portfolio type; the Board filters by project)</td><td>Library → Projects; the Board keeps its project filter</td><td>Projects are entries that collect others</td></tr>
-          <tr><td>Home → Memory</td><td>Brain → Memory</td><td>It's what the brain has learned, not something waiting on you</td></tr>
-          <tr><td>Library → Pages → LinkedIn</td><td>Settings → Connections; "Import from LinkedIn" in Library's ••• and ⌘K</td><td>A connection is setup; importing is an action</td></tr>
-          <tr><td>Library → Groups, Media headings</td><td>Library → Groups, Images, Documents as plain pages</td><td>No headings inside a section</td></tr>
-          <tr><td>Library types by last opened</td><td>Fixed order; recent entries in ⌘K and Home's Continue</td><td>Things stay where you left them</td></tr>
-          <tr><td>Publish → Publishing</td><td>Publish → Queue</td><td>"Publishing" under "Publish" says nothing new</td></tr>
-          <tr><td>Chat (your conversations), Chat → Guest chat</td><td>Chat → Your conversations, Guest chat</td><td>Both kinds of conversation as pages side by side</td></tr>
-          <tr><td>Brain → Identity: Anchor Profile, Brain Character, Style Guide</td><td>Brain → Identity, one page with three parts</td><td>One idea, one page</td></tr>
-          <tr><td>Brain → Intelligence, Network</td><td>Brain → Skills, Prompts, Playbooks, Assessments, Agents and brains</td><td>Plain pages, no headings; external brains join Agents</td></tr>
-          <tr><td>Brain → Structure → Grouping definitions</td><td>Settings → Group definitions</td><td>Defining groups configures the Library</td></tr>
-          <tr><td>Brain → Site → Site settings</td><td>Settings → Site, also linked from Publish → Site's •••</td><td>Configuration lives in Settings</td></tr>
-          <tr><td>Brain → Pages → Content sync, Administration, Matrix, History</td><td>Settings → Content sync, People, Connections, History</td><td>Running the brain, apart from what it is</td></tr>
-          <tr><td>Avatar → Your account</td><td>Settings → Your account (the avatar still links there)</td><td>Findable in the tree, not only behind the avatar</td></tr>
+          <tr><th>Today</th><th>Proposed</th><th>Rule</th></tr>
+          <tr><td>Home → Board (action items)</td><td>Work → Actions, with List and Board views</td><td>Views are toggles; a board isn't a place</td></tr>
+          <tr><td>Opportunities board (plugin outside this repo)</td><td>Work → Opportunities, with List and Board views</td><td>One object, one place</td></tr>
+          <tr><td>Projects (the Board's project filter; portfolio projects)</td><td>Work → Projects. Published portfolio pieces stay a Library type, named "Portfolio"</td><td>One object, one place; one name per thing</td></tr>
+          <tr><td>Home → Memory</td><td>Brain → Memory</td><td>It's what the brain knows</td></tr>
+          <tr><td>Brain → Pages → History</td><td>Home → Activity</td><td>It's what happened, not a setting</td></tr>
+          <tr><td>Library → Groups and Media headings</td><td>Library → Groups, Images, Documents as plain pages</td><td>No headings inside a section</td></tr>
+          <tr><td>Brain → Structure → Grouping definitions</td><td>Library → Groups, behind •••</td><td>Settings live with their thing</td></tr>
+          <tr><td>Library types by last opened</td><td>Fixed order; recent entries in ⌘K and on Home</td><td>Fixed order</td></tr>
+          <tr><td>Library → Pages → LinkedIn</td><td>Settings → Connections; "Import from LinkedIn" in Library's •••</td><td>A connection belongs to no page; importing is an action</td></tr>
+          <tr><td>Publish → Publishing</td><td>Publishing → Queue, with List and Calendar views</td><td>Names follow one pattern</td></tr>
+          <tr><td>Brain → Site → Site settings</td><td>Publishing → Site, behind •••</td><td>Settings live with their thing</td></tr>
+          <tr><td>Brain → Identity: three entries</td><td>Brain → Identity, one page with three parts</td><td>One object, one place</td></tr>
+          <tr><td>Brain → Intelligence, Network headings</td><td>Brain → Skills, Prompts, Playbooks, Assessments, Agents (external brains as a tab of Agents)</td><td>No headings inside a section</td></tr>
+          <tr><td>Brain → Pages → Administration, Matrix, Content sync</td><td>Settings → People, Connections, Sync</td><td>Access and connections belong to no page</td></tr>
+          <tr><td>Avatar → Your account</td><td>Settings → Account (the avatar still links there)</td><td>Names follow one pattern; one tree</td></tr>
         </table>
         <div class="q">
           <b>Open questions, one at a time before any code</b>
           <ul>
-            <li>Should Settings be visible to trusted people, showing only Your account, or to admins only?</li>
-            <li>Should Brain → Identity merge three entries into one page, or keep three pages without a heading?</li>
+            <li>Work is a sixth section. The overhaul fixed five. Is a sixth acceptable, or should Work's pages live in Home?</li>
+            <li>Should trusted (non-admin) people see Settings, showing only Account?</li>
             <li>Fixed Library order: the brain's declared order, or one each person can rearrange?</li>
           </ul>
         </div>
