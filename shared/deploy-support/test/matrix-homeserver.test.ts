@@ -259,6 +259,7 @@ describe("restoring the homeserver", () => {
     database: string[];
     media: string[];
     kept: number;
+    cleared: string[];
   }> {
     const dir = await mkdtemp(join(tmpdir(), "brains-matrix-restore-"));
     const fakeBin = await mkdtemp(join(tmpdir(), "brains-fake-docker-"));
@@ -278,6 +279,8 @@ describe("restoring the homeserver", () => {
       join(fakeBin, "docker"),
       `#!/usr/bin/env bash
 echo "$1" >> "${dir}/calls"
+[ "$1" != ps ] || echo brain
+[ "$1" != run ] || printf '%s\\n' "$@" | grep '^query' > "${dir}/cleared"
 [ "$1" != run ] || ${options.succeeds === false ? "exit 1" : `touch "${dir}/db/restored"`}
 `,
       { mode: 0o755 },
@@ -290,6 +293,9 @@ echo "$1" >> "${dir}/calls"
     return {
       exitCode,
       calls: calls.split("\n").filter((call) => call && call !== "inspect"),
+      cleared: (await readFile(join(dir, "cleared"), "utf8").catch(() => ""))
+        .split("\n")
+        .filter(Boolean),
       database: (await readdir(join(dir, "db"))).sort(),
       media: (await readdir(join(dir, "db", "media"))).sort(),
       kept: (await readdir(dir)).filter((name) => name.startsWith("db."))
@@ -300,15 +306,23 @@ echo "$1" >> "${dir}/calls"
   it("puts back the backup with every file, and keeps what it replaced", async () => {
     expect(await restore({})).toEqual({
       exitCode: 0,
-      calls: ["stop", "run", "start"],
+      // The brain last, so that its bot signs in to the restored homeserver.
+      calls: ["stop", "run", "start", "ps", "restart"],
       database: ["media", "restored"],
       media: ["both", "lost", "newer"],
       kept: 1,
+      // One-time keys may be used by now. Apps are ahead of the backup, and
+      // would pass over new messages unless they sign in again.
+      cleared: [
+        "query raw clear onetimekeyid4225_otk --confirm",
+        "query raw clear token_userdeviceid --confirm",
+        "query raw clear userdeviceid_token --confirm",
+      ],
     });
   });
 
   it("goes on with the database it had when the restore fails", async () => {
-    expect(await restore({ succeeds: false })).toEqual({
+    expect(await restore({ succeeds: false })).toMatchObject({
       exitCode: 1,
       calls: ["stop", "run", "start"],
       database: ["broken", "media"],

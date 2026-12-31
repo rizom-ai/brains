@@ -179,10 +179,6 @@ export function buildNightlyBackupInstallScript(
     env[region]?.trim() ? [...bucketSettings, region] : bucketSettings,
     env,
   );
-  if (env["MATRIX_ENABLED"]?.trim() === "true")
-    throw new Error(
-      "Nightly backup not installed: this brain has the matrix bundle, and a backup does not cover its Matrix homeserver yet",
-    );
   const domain = env["BRAIN_DOMAIN"]?.trim();
   if (!domain || !/^[A-Za-z0-9.-]+$/.test(domain))
     throw new Error("Nightly backup needs BRAIN_DOMAIN");
@@ -191,7 +187,6 @@ set -euo pipefail
 umask 077
 [ "$(id -u)" -eq 0 ] || { echo "nightly backup: needs root" >&2; exit 1; }
 [ -d '${BRAIN_VOLUME_ROOT}/brain' ] || { echo "nightly backup: not installed; this server has no volume for live backups, see the deployment guide" >&2; exit 1; }
-[ -z "$(ls -A '${BRAIN_VOLUME_ROOT}/brain/brain-matrix')" ] || { echo "nightly backup: not installed; /opt/brain-matrix holds a Matrix homeserver, which a backup does not cover yet" >&2; exit 1; }
 mkdir -p '${CONFIG_DIR}'
 ${installFile(`${CONFIG_DIR}/keys.env`, keys, "0600")}
 ${installFile(`${CONFIG_DIR}/bucket.env`, bucket, "0600")}

@@ -1,6 +1,7 @@
 import { Database } from "bun:sqlite";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import {
+  copyFile,
   mkdir,
   mkdtemp,
   readFile,
@@ -291,8 +292,11 @@ test("says what a live backup needs when the instance is no btrfs subvolume", as
 async function deploy(): Promise<string> {
   const runtime = join(root, "app");
   await mkdir(runtime);
-  for (const name of ["package.json", "bun.lock"])
-    await rename(join(source, name), join(runtime, name));
+  // Copied: a rename cannot leave the subvolume.
+  for (const name of ["package.json", "bun.lock"]) {
+    await copyFile(join(source, name), join(runtime, name));
+    await rm(join(source, name));
+  }
   await mkdir(join(source, "brain-runtime"));
   await rename(join(source, "data/auth"), join(source, "brain-runtime/auth"));
   await rename(join(source, "data"), join(source, "brain-state"));
@@ -335,6 +339,92 @@ test("leaves a deployed brain's uploads out, and says so", async () => {
   expect(await readFile(join(uploads, "photo.png"), "utf8")).toBe("temporary");
   await restored();
   expect(await readdir(join(target, "data"))).not.toContain("upload");
+}, 30000);
+
+const homeserverConfig = `[global]
+server_name = "${domain}"
+registration_token = "${"r".repeat(43)}"
+
+[[global.identity_provider]]
+client_secret = "${"c".repeat(43)}"
+`;
+
+/** A deployed brain with the Matrix bundle, its homeserver in use. */
+async function deployHomeserver(): Promise<string> {
+  const runtime = await deploy();
+  const yaml = join(source, "brain.yaml");
+  await writeFile(
+    yaml,
+    (await readFile(yaml, "utf8")).replace("[core]", "[core, matrix]"),
+  );
+  const matrix = join(source, "brain-matrix");
+  const files = {
+    "tuwunel.toml": homeserverConfig,
+    "db/CURRENT": "MANIFEST-000005\n",
+    "db/MANIFEST-000005": "tables",
+    "db/000004.log": "newest messages",
+    "db/media/AbC_1-": "photo",
+    "backup/meta/1": "predeploy",
+    "backup-media/AbC_1-": "photo",
+    "db.replaced-20261201T010203Z/CURRENT": "earlier",
+    ".started-config.sha256": "hash",
+    "../brain-state/matrix-devices/ann/store.db": "one-time keys",
+  };
+  await Promise.all(
+    Object.entries(files).map(([path, text]) =>
+      Bun.write(join(matrix, path), text),
+    ),
+  );
+  return runtime;
+}
+
+test("backs up a deployed brain's Matrix homeserver from the same instant", async () => {
+  const runtime = await deployHomeserver();
+  const result = await live({ runtime });
+  expect(result.success, result.message).toBe(true);
+  await restored();
+  const matrix = join(target, "matrix");
+  expect((await readdir(matrix)).sort()).toEqual(["db", "tuwunel.toml"]);
+  expect(await readFile(join(matrix, "db/000004.log"), "utf8")).toBe(
+    "newest messages",
+  );
+  expect(await readFile(join(matrix, "db/media/AbC_1-"), "utf8")).toBe("photo");
+  // The brain's own devices make themselves anew: an old store would give out
+  // its one-time keys a second time.
+  expect(await readdir(join(target, "data"))).not.toContain("matrix-devices");
+  // The restored homeserver signs everyone out before it answers.
+  const config = await readFile(join(matrix, "tuwunel.toml"), "utf8");
+  expect(config).toContain("query raw clear token_userdeviceid --confirm");
+  expect(config).toContain(homeserverConfig.trimEnd());
+  expect(
+    await readFile(join(source, "brain-matrix/tuwunel.toml"), "utf8"),
+  ).toBe(homeserverConfig);
+}, 30000);
+
+test.each([
+  ["its configuration", "tuwunel.toml"],
+  ["its database", "db"],
+  ["the list of its tables", "db/MANIFEST-000005"],
+])(
+  "refuses a homeserver without %s",
+  async (_name, path) => {
+    const runtime = await deployHomeserver();
+    await rm(join(source, "brain-matrix", path), { recursive: true });
+    const result = await live({ runtime });
+    expect(result.success).toBe(false);
+    expect(result.message).toContain("Matrix homeserver");
+    expect(await readdir(store)).toEqual([]);
+  },
+  30000,
+);
+
+test("names homeserver files it does not know", async () => {
+  const runtime = await deployHomeserver();
+  await writeFile(join(source, "brain-matrix/ledger"), "unknown");
+  const result = await live({ runtime });
+  expect(result.success).toBe(false);
+  expect(result.message).toContain("brain-matrix/ledger");
+  expect(await readdir(store)).toEqual([]);
 }, 30000);
 
 test("names deployed storage it does not know instead of leaving it out", async () => {
@@ -384,6 +474,7 @@ test("checks individual instance files as well as directories for separate mount
     "brain-data/note.md",
     "src/theme.css",
     "seed-content",
+    "brain-matrix/db",
   ];
   const info = [...mounted, "node_modules", "scratch/log.txt"]
     .map((path) => `36 35 98:0 / /srv/brain/${path} rw - btrfs /dev/sdb rw`)

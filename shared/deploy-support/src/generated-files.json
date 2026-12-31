@@ -338,7 +338,8 @@
     "25d1d0e1d59612c24ec7807f3a60c69b0096a443c8c224393bc89fcef4f330b0",
     "a6edbec9c5c3eaa72709e3b51f9ff5bbbdff521865b457263efea6ddbf712d3e",
     "0070302bc32483203a481345d1de89e9c3873f71481a739e6f7049329ecd27fb",
-    "fcc4867f3d9bfaf19c5afcf7bab983237643fabf99443eec7dda1f7fd2599e10"
+    "fcc4867f3d9bfaf19c5afcf7bab983237643fabf99443eec7dda1f7fd2599e10",
+    "ca33b0c84f423b79a13071c7f34fdf3f7086e1506dcbd6bce4c74cacf6af6dbf"
   ],
   "deploy/scripts/move-brain-volume.ts": [
     "69ad8cec2c24e570962a0c36cd7640d1f46b2686ced627ab4ed65ad8181275a3",
@@ -356,7 +357,8 @@
   ],
   "deploy/scripts/place-restored-brain.ts": [
     "7d651f9680a7f31764b03cd9c5dba688d3a1c7e449a58dd000871f19de0e1aa7",
-    "a116e42f73768f95d7db5a6bc5aae5159a9539d6b407d60fb176c6e862e8119d"
+    "a116e42f73768f95d7db5a6bc5aae5159a9539d6b407d60fb176c6e862e8119d",
+    "d6896151de74735187a4796f3cd42d7345a7140c02cf1cbd062c8de03e28749c"
   ],
   "deploy/scripts/predeploy-backup-capture.ts": [
     "bb15b0082bb867c44f3d57913dd3ae968d88ba666562aef45f28ec5941df1183",
@@ -429,7 +431,8 @@
     "0235918eb8f6f4bbe11571732fa3d8df28f43d959c0f43f8484792673842924d"
   ],
   "deploy/scripts/restore-homeserver.ts": [
-    "e31b66583bbcc112746a817fdb289d2c55a0bea5d5b9fe6bf3dd33094468e2d2"
+    "e31b66583bbcc112746a817fdb289d2c55a0bea5d5b9fe6bf3dd33094468e2d2",
+    "eb46b085416e7566445fc07a896b421f2e4da43068877dc5e7a451947541789a"
   ],
   "deploy/scripts/sync-content-repo.ts": [
     "23aec6501d9e2aa2a3c808ac147aca2cf6155b9e79f98c79dff1dd64d95d4bb1",
