@@ -17,7 +17,21 @@ export const requiredFiles: readonly string[] = [
   "bun.lock",
   ...Object.keys(databases),
 ];
-export const trees: readonly string[] = ["brain-data", "src", "seed-content"];
+/**
+ * The Matrix homeserver, as `/app/matrix` holds it: its configuration, with the
+ * only copy of its secrets, and its database, with the files people sent.
+ */
+export const homeserver = {
+  directory: "matrix",
+  config: "matrix/tuwunel.toml",
+  database: "matrix/db",
+} as const;
+export const trees: readonly string[] = [
+  "brain-data",
+  "src",
+  "seed-content",
+  homeserver.database,
+];
 /** What `brain assets:migrate` records of its runs, beside the database. */
 export const migrationRecord = "binary-asset-migration.json";
 export const optionalFiles: readonly string[] = [
@@ -25,6 +39,7 @@ export const optionalFiles: readonly string[] = [
   "tsconfig.json",
   ".env.schema",
   ".gitignore",
+  homeserver.config,
 ];
 /**
  * What auth kept beside auth.db before the database took over. The brain never
@@ -66,7 +81,7 @@ const entryPath = z.string().refine((path) => {
   return (
     requiredFiles.includes(path) ||
     optionalFiles.includes(path) ||
-    trees.includes(parts[0] ?? "")
+    trees.some((tree) => path === tree || path.startsWith(`${tree}/`))
   );
 });
 const file: z.ZodObject<

@@ -8,7 +8,9 @@ const HOMESERVER_DIR = "/opt/brain-matrix";
  * database it replaces is kept beside it, and comes back when the restore
  * fails. The one-time keys in a backup may have been given out since, and a
  * key used twice makes a message unreadable, so they are cleared: each of
- * people's devices puts new ones there as it connects.
+ * people's devices puts new ones there as it connects. The sign-ins go too:
+ * an app that is ahead of the backup would pass over what is written next.
+ * People sign in again, and the brain is restarted so that its bot does.
  */
 export function buildHomeserverRestoreScript(
   serviceName: string,
@@ -56,10 +58,14 @@ docker run --rm --network none \${user:+--user "$user"} \\
   --volume "$dir:/data" --env TUWUNEL_CONFIG=/data/tuwunel.toml "$image" \\
   --restore-backup --maintenance \\
   --execute "query raw clear onetimekeyid4225_otk --confirm" \\
+  --execute "query raw clear token_userdeviceid --confirm" \\
+  --execute "query raw clear userdeviceid_token --confirm" \\
   --execute "server shutdown"
 trap - ERR
 docker start "$homeserver" >/dev/null
-echo "Restored the homeserver. What it ran on before is in $replaced; remove it once people read and write again."
+echo "Restored the homeserver. What it ran on before is in $replaced; remove it once people have signed in again, and read and write."
+docker ps --quiet --filter "label=service=${serviceName}" --filter label=role=web |
+  xargs -r docker restart >/dev/null
 `;
 }
 

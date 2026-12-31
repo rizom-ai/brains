@@ -8,7 +8,8 @@ import { renderHomeserverConfig } from "./homeserver-config";
 export const HOMESERVER_CONTAINER_DATA = "/data";
 /** The port the homeserver listens on inside its container. */
 export const HOMESERVER_PORT = 6167;
-const CONFIG_FILE = "tuwunel.toml";
+/** The homeserver's configuration, which holds its secrets. */
+export const CONFIG_FILE = "tuwunel.toml";
 
 export interface HomeserverSecrets {
   registrationToken: string;

@@ -107,7 +107,7 @@ type HandlerFailureSchema = z.ZodObject<{
 export const HandlerFailureSchema: HandlerFailureSchema = z.object({
   success: z.literal(false),
   error: z.string().optional(),
-  /** Its write was refused for the entry's sake: another try changes nothing. */
+  /** It wrote nothing, for the entry's sake: another try changes nothing. */
   refused: z.literal(true).optional(),
 });
 

@@ -572,9 +572,10 @@ describe("a generation filling a placeholder", () => {
 
     const result = await attempt();
 
-    expect(result).toMatchObject({ success: false });
+    // The answer stays the same however often it is tried.
+    expect(result).toMatchObject({ success: false, refused: true });
     expect((await read(service)).content).toBe("I wrote it myself");
-    // The queue's retry finds the text still there and generates nothing.
+    // A job run again all the same finds the text and generates nothing.
     await attempt();
     expect(state.generated).toBe(1);
     expect((await read(service)).content).toBe("I wrote it myself");
@@ -591,7 +592,7 @@ describe("a generation filling a placeholder", () => {
 
     const result = await run(handler, "job-stub", "allocated");
 
-    expect(result).toMatchObject({ success: false });
+    expect(result).toMatchObject({ success: false, refused: true });
     expect(await read(service)).toMatchObject({
       content: "",
       metadata: finished,
@@ -607,7 +608,12 @@ describe("a generation filling a placeholder", () => {
 
     const result = await attempt();
 
-    expect(result).toMatchObject({ success: false });
+    expect(result).toEqual({
+      success: false,
+      refused: true,
+      error:
+        "Somebody changed this entry before the brain wrote it, so it stays as they left it",
+    });
     expect(state.generated).toBe(0);
     expect((await read(service)).content).toBe("I wrote it myself");
   });

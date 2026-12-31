@@ -936,7 +936,7 @@ test("refusals name the unsupported setting, domain or path", async () => {
     join(source, "brain.yaml"),
     yaml.replace("[core]", "[core, matrix]"),
   );
-  expect(await refusal()).toContain("matrix");
+  expect(await refusal()).toContain("--live");
   await writeFile(join(source, "brain.yaml"), yaml);
   expect(await refusal({ domain: "other.example.org" })).toContain("--domain");
   expect(await refusal({})).toContain("--domain");

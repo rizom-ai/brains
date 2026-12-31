@@ -469,7 +469,7 @@ The snapshot preserves the content's exact Git refs plus staged, unstaged, untra
 
 The default retention is the five most recent verified snapshots per target, by capture time. Snapshot files are private (`0600`) and completed directories use `0700`; `.incomplete` directories are never rollback points. A capture that fails or is interrupted removes its own `.incomplete` directory, and the next capture removes any left by a run that crashed. One capture runs on a server at a time; a second one stops with "another capture is running on this server". The capture refuses a runtime that does not answer its readiness check within 15 seconds, and its SSH session stops after 20 minutes; set `PREDEPLOY_BACKUP_TIMEOUT_SECONDS` on the step (up to 3600) for a brain whose capture takes longer, and raise the job's `timeout-minutes` with it. These snapshots remain on the same server and therefore do not replace encrypted off-host disaster recovery. Restore is deliberately manual and requires separate approval.
 
-**The Matrix homeserver**, with the `matrix` bundle, is backed up in the same step, into `/opt/brain-matrix/backup`, with the files people sent in `/opt/brain-matrix/backup-media`. Only the latest is kept. To put it back, run `bun deploy/scripts/restore-homeserver.ts` with the environment of the deploy job (`SERVER_IP`, `SSH_USER`, `SERVICE_NAME`, `BRAIN_SSH_CONFIG`). The brain can keep running. What was said after the backup is lost. The database it replaces stays beside it as `db.replaced-<time>`, and comes back by itself when the restore fails.
+**The Matrix homeserver**, with the `matrix` bundle, is backed up in the same step, into `/opt/brain-matrix/backup`, with the files people sent in `/opt/brain-matrix/backup-media`. Only the latest is kept. To put it back, run `bun deploy/scripts/restore-homeserver.ts` with the environment of the deploy job (`SERVER_IP`, `SSH_USER`, `SERVICE_NAME`, `BRAIN_SSH_CONFIG`). The brain restarts at the end. What was said after the backup is lost, and everyone signs in to their Matrix app again. The database it replaces stays beside it as `db.replaced-<time>`, and comes back by itself when the restore fails.
 
 ### <a name="live-backup-volume"></a>A volume for live backups
 
@@ -524,7 +524,8 @@ On a server with that volume, one encrypted recovery point goes to your bucket e
 
 The last step of each deploy then runs `deploy/scripts/install-nightly-backup.ts`, which installs the timer, or updates it and its keys. It keeps the keys on the server in `/etc/brains-nightly-backup`, readable by `root` only. After changing a key, deploy again.
 
-- **It refuses, and says why,** on a server without the volume, and for a brain with the `matrix` bundle, whose homeserver a backup does not cover yet. The brain itself is deployed by then.
+- **It refuses, and says why,** on a server without the volume. The brain itself is deployed by then.
+- **The Matrix homeserver,** with the `matrix` bundle, is in the same point: rooms, messages, the files people sent, and its secrets.
 - **On the server:** the newest point stays in `/opt/brain-volume/points`.
 - **If a night fails:** it tries again every 30 minutes, four times in all, and uploads the point it already captured. Up to three points stay on the server until an upload succeeds; only the newest is uploaded then.
 - **Check it:** `systemctl list-timers brains-nightly-backup.timer` and `journalctl -u brains-nightly-backup`, or run it now with `systemctl restart brains-nightly-backup`. `brain backup list` shows what the bucket holds.
@@ -584,16 +585,16 @@ Use this when the server or its data is lost. You need a nightly recovery point,
    RESTORED_BRAIN=~/recovery/restored bun deploy/scripts/place-restored-brain.ts
    ```
 
-   Without a backup volume, skip `prepare-brain-volume.ts`. The second script copies the databases, accounts and content into the `/opt/brain-*` directories a deploy mounts, and checks every file there. It refuses a brain on recovery hold, another version than the repository pins, and a server that already has containers or brain data. If a file does not arrive whole, it removes everything it placed.
+   Without a backup volume, skip `prepare-brain-volume.ts`. The second script copies the databases, accounts, content and Matrix homeserver into the `/opt/brain-*` directories a deploy mounts, and checks every file there. It refuses a brain on recovery hold, another version than the repository pins, and a server that already has containers or brain data. If a file does not arrive whole, it removes everything it placed.
 
 6. **Deploy.** Push the enrollment record; the Deploy starts by itself. Its predeploy backup says "not applicable (restored from <snapshot-id>)": no brain has run on this data yet, so the recovery point still holds all of it. If this deploy fails before the brain starts, run it again.
 
    The backup compares every file with the list `place-restored-brain.ts` left on the server. If it stops with "persistent state exists without an identifiable runtime", the data is no longer what you placed: something changed it, or a brain ran on it and is gone. Find out what before you deploy.
 
-7. **Check it.** Sign in with your passkey, open recent notes, and look at `/health/operate`. Passkeys and accounts are kept. Everyone signs in again, reconnects OAuth clients and makes new Drive passwords. Semantic search fills up again as the brain rebuilds its index. With `BRAIN_NIGHTLY_BACKUP` set, the deploy also installed the nightly backup; run one now with `systemctl restart brains-nightly-backup`.
+7. **Check it.** Sign in with your passkey, open recent notes, and look at `/health/operate`. Passkeys and accounts are kept. Everyone signs in again, also in their Matrix app, reconnects OAuth clients and makes new Drive passwords. Semantic search fills up again as the brain rebuilds its index. With `BRAIN_NIGHTLY_BACKUP` set, the deploy also installed the nightly backup; run one now with `systemctl restart brains-nightly-backup`.
 8. **Clean up.** Delete `~/recovery`: the restored directory is not encrypted.
 
-What was written after the recovery point is lost, except what a content repository still holds. A brain with the `matrix` bundle has no nightly backup and cannot be restored this way.
+What was written after the recovery point is lost, except what a content repository still holds.
 
 ## Rolling deploys and background jobs
 

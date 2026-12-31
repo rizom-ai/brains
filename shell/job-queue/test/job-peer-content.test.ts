@@ -18,6 +18,7 @@ import { createTestJobQueueDatabase } from "./helpers/test-job-queue-db";
 const jobSchema = z.object({
   reads: z.string().optional(),
   refused: z.enum(["thrown", "raised again", "returned"]).optional(),
+  answers: z.string().optional(),
 });
 const refusal = StaysHereRefusal.of({ entityType: "note", id: "page" }, [
   "third.example",
@@ -37,7 +38,8 @@ beforeEach(async () => {
   service.registerHandler("test:write", {
     validateAndParse: (data) => jobSchema.parse(data),
     process: async (data): Promise<unknown> => {
-      const { reads, refused } = jobSchema.parse(data);
+      const { reads, refused, answers } = jobSchema.parse(data);
+      if (answers) return { success: false, error: answers, refused: true };
       if (refused === "thrown") throw refusal;
       if (refused === "raised again")
         throw new Error("Write failed", { cause: refusal });
@@ -116,3 +118,21 @@ it.each(["thrown", "raised again", "returned"] as const)(
     });
   },
 );
+
+it("does not try again what a job refuses for a reason of its own", async () => {
+  const id = await enqueue({ answers: "Somebody was here first" });
+  await worker.start();
+  await waitUntil(
+    async () => (await service.getStatus(id))?.status === "failed",
+    "the job was answered",
+  );
+
+  expect(await service.getStatus(id)).toMatchObject({
+    retryCount: 0,
+    lastError: "Somebody was here first",
+    lastErrorPublic: {
+      code: "invalid_input",
+      message: "Somebody was here first",
+    },
+  });
+});

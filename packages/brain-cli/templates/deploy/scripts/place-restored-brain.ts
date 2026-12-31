@@ -12,7 +12,16 @@ const placement = [
   ["data/auth", "brain-runtime/auth"],
   ["data", "brain-state"],
   ["brain-data", "brain-data"],
+  ["matrix", "brain-matrix"],
 ] as const;
+
+/** What an archive holds; a brain without a homeserver has no `matrix`. */
+async function restoredTrees(restored: string): Promise<string[]> {
+  const present = await readdir(restored);
+  return ["data", "brain-data", "matrix"].filter((tree) =>
+    present.includes(tree),
+  );
+}
 
 /**
  * Unpacks what a restore left into the directories a deploy mounts, from a tar
@@ -21,7 +30,9 @@ const placement = [
  * - Refuses a server with containers or data, before it changes anything.
  * - Checks every file it unpacked, and removes them all if one is wrong.
  * - `brain.yaml` is not placed: each deploy copies the repository's.
- * - Leaves the list of files, so the first deploy knows this data.
+ * - Leaves the list of files, so the first deploy knows this data. Without the
+ *   homeserver's: it starts before the brain does, also in a deploy that then
+ *   fails, and changes its own files.
  */
 export function renderPlaceRestoredBrainScript(hostRoot = "/opt"): string {
   const transform = placement
@@ -59,7 +70,8 @@ cd "$root"
 sha256sum --check --quiet --strict '${CHECKSUMS}' || fail "a file did not arrive whole"
 count="$(grep -vc '^#' '${CHECKSUMS}')"
 install -d -m 700 "$(dirname '${RESTORED_RECORD}')"
-mv '${CHECKSUMS}' '${RESTORED_RECORD}'
+grep -v '^[0-9a-f]*  brain-matrix/' '${CHECKSUMS}' >'${RESTORED_RECORD}'
+rm '${CHECKSUMS}'
 echo "restored brain: placed $count files; nothing was started"
 `;
 }
@@ -103,7 +115,7 @@ async function checksum(path: string): Promise<string> {
 async function checksums(restored: string): Promise<string> {
   const files = (
     await Promise.all(
-      ["data", "brain-data"].map(async (tree) =>
+      (await restoredTrees(restored)).map(async (tree) =>
         (
           await readdir(join(restored, tree), {
             recursive: true,
@@ -198,8 +210,7 @@ export async function placeRestoredBrain({
         CHECKSUMS,
         "-C",
         restored,
-        "data",
-        "brain-data",
+        ...(await restoredTrees(restored)),
       ],
       {
         // macOS would add a file of attributes beside each file.

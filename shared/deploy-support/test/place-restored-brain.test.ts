@@ -110,6 +110,21 @@ test.each([0o755, 0o750])(
   },
 );
 
+test("places the homeserver where it is mounted, its secrets readable by root alone", async () => {
+  write(join(restored, "matrix/tuwunel.toml"), "secrets");
+  chmodSync(join(restored, "matrix/tuwunel.toml"), 0o600);
+  write(join(restored, "matrix/db/CURRENT"), "MANIFEST-000005\n");
+  write(join(restored, "matrix/db/media/AbC_1-"), "photo");
+  await place();
+  expect(files(join(server, "brain-matrix"))).toEqual([
+    "db/CURRENT",
+    "db/media/AbC_1-",
+    "tuwunel.toml",
+  ]);
+  const placed = join(server, "brain-matrix/tuwunel.toml");
+  expect(statSync(placed).mode & 0o777).toBe(0o600);
+});
+
 describe("the predeploy backup on a restored server", () => {
   const predeploy = (): ReturnType<typeof runProcess> =>
     runProcess(["bash", "-s", "--", "mybrain", "v2", "brain", "5"], {
@@ -120,8 +135,12 @@ describe("the predeploy backup on a restored server", () => {
     "pre-deploy snapshot: persistent state exists without an identifiable runtime\n";
 
   test("has nothing to capture before the first deploy, however often it is tried", async () => {
+    write(join(restored, "matrix/db/CURRENT"), "MANIFEST-000005\n");
     await place();
-    // An earlier deploy that failed before the brain started got this far.
+    // An earlier deploy that failed before the brain started got this far,
+    // and its homeserver, which starts first, wrote to its own database.
+    write(join(server, "brain-matrix/db/000006.log"), "started");
+    write(join(server, "brain-matrix/db/CURRENT"), "MANIFEST-000007\n");
     write(join(server, "brain.yaml"), "brain: brain\n");
     mkdirSync(join(server, "brain-dist"));
     const [first, second] = [await predeploy(), await predeploy()];

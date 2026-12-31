@@ -16,6 +16,7 @@ import {
   getStringFlag,
   type CliFlags,
 } from "@brains/deploy-support/cli-kit";
+import { signOutRestoredHomeserver } from "@brains/matrix-server/restore";
 import { z } from "@brains/utils/zod";
 import pkg from "../../package.json" with { type: "json" };
 import {
@@ -36,6 +37,7 @@ import {
 } from "../lib/backup-inventory";
 import { adoptDeployedLayout } from "../lib/deployed-layout";
 import {
+  homeserver,
   rebuildInstruction,
   RecoveryError,
   recoveryHold,
@@ -108,15 +110,19 @@ async function captureLive(
       keys,
       {
         ...deps,
-        // The container's data path names its mount, not this copy.
+        // The container's data paths name its mounts, not this copy.
         env:
           runtime === undefined
             ? deps.env
-            : { ...deps.env, XDG_DATA_HOME: undefined },
+            : {
+                ...deps.env,
+                XDG_DATA_HOME: undefined,
+                MATRIX_DATA_DIR: undefined,
+              },
         // Nobody else can hold a copy only this process knows.
         findHolders: async () => [],
       },
-      {},
+      { frozen: true },
       { capturedAt, outcome: "The brain kept running." },
     );
   });
@@ -227,6 +233,8 @@ async function restore(
     // Only the verified private copy may be changed. Never expose a directory
     // in which sessions from the snapshot can still authenticate.
     await invalidateRestoredAccess(join(stage, "data/auth"));
+    if (manifest.files.some(({ path }) => path === homeserver.config))
+      await signOutRestoredHomeserver(join(stage, homeserver.directory));
     await holdPublicationQueue(stage);
     const hold = recoveryHold.parse({
       snapshotId: id,
