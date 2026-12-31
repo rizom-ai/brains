@@ -1,5 +1,24 @@
 # @brains/core
 
+## 0.2.0-alpha.1309
+
+### Patch Changes
+
+- [#2157](https://github.com/rizom-ai/brains/pull/2157) [`2bc03f1`](https://github.com/rizom-ai/brains/commit/2bc03f1c338c59842ca74a40a50e10f58e6f3af0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Text you paste under a line like "Save this as a note. Keep my text." now always keeps its first line. The assistant sometimes started the saved text one line too late, so its first paragraph was missing without a word. That is now refused, and the assistant is told where your text starts. It also gets the start right more often on its first try.
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1309
+  - @brains/contracts@0.2.0-alpha.1309
+  - @brains/image@0.2.0-alpha.1309
+  - @brains/operation-context@0.2.0-alpha.1309
+  - @brains/site-composition@0.2.0-alpha.1309
+  - @brains/utils@0.2.0-alpha.1309
+  - @brains/http-host@0.2.0-alpha.1309
+  - @brains/plugins@0.2.0-alpha.1309
+  - @brains/recurring-checks@0.2.0-alpha.1309
+  - @brains/runtime-state@0.2.0-alpha.1309
+  - @brains/scheduler@0.2.0-alpha.1309
+  - @brains/templates@0.2.0-alpha.1309
+
 ## 0.2.0-alpha.1308
 
 ### Patch Changes
