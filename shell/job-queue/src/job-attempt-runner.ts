@@ -1,4 +1,3 @@
-import { StaysHereRefusal, staysHereRefusalIn } from "@brains/contracts";
 import { ReportedError, toError } from "@brains/utils/error";
 import type { Logger } from "@brains/utils/logger";
 import type {
@@ -9,6 +8,7 @@ import {
   trackPeerContent,
   type OperationContext,
 } from "@brains/operation-context";
+import { JobRefusal, jobRefusalIn } from "./job-refusal";
 import { HandlerFailureSchema, JOB_STATUS, type JobResult } from "./schemas";
 import type {
   IJobQueueService,
@@ -348,7 +348,7 @@ export class JobAttemptRunner {
     // Unlike a thrown error, a returned failure does not run onError.
     const errorMessage = failure.data.error ?? "Handler returned failure";
     const error = failure.data.refused
-      ? new StaysHereRefusal(errorMessage)
+      ? new JobRefusal(errorMessage)
       : new Error(errorMessage);
     await this.settleFailure(job, error, handler, attemptId);
     return this.failed(job, errorMessage, error);
@@ -393,7 +393,7 @@ export class JobAttemptRunner {
     thrown: Error,
   ): Promise<ProcessOutcome> {
     // Told in its own words, whatever raised it again.
-    const error = staysHereRefusalIn(thrown) ?? thrown;
+    const error = jobRefusalIn(thrown) ?? thrown;
     // Interrupted by the stopping worker.
     if (this.interruptedAtShutdown(job, controller)) {
       return this.releaseInterrupted(job, attemptId);
@@ -434,7 +434,7 @@ export class JobAttemptRunner {
       status: JOB_STATUS.FAILED,
       error,
       alreadyReported:
-        cause instanceof ReportedError || cause instanceof StaysHereRefusal,
+        cause instanceof ReportedError || cause instanceof JobRefusal,
     };
   }
 
