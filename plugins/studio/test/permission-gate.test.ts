@@ -403,6 +403,10 @@ function apiRouteRequests(): RouteRequest[] {
       request: (cookie) => request("/studio/api/home", { cookie }),
     },
     {
+      routePath: "/studio/api/section",
+      request: (cookie) => request("/studio/api/section?id=work", { cookie }),
+    },
+    {
       routePath: "/studio/api/form-trial",
       method: "POST",
       request: (cookie) =>
@@ -764,16 +768,19 @@ describe("Studio active-session gate inversion", () => {
               id: "studio:account",
               pluginId: "studio",
               label: "Account",
+              description:
+                "Your sign-in, devices and apps, and how Studio looks.",
               rendererName: "StudioAccountWorkspace",
               priority: 0,
               permission: "public",
               entityTypes: [],
-              section: "brain",
+              section: "settings",
             },
             {
               id: "studio:shared",
               pluginId: "studio",
               label: "Shared with me",
+              description: "What others gave you to read.",
               rendererName: "StudioSharedWithMe",
               priority: 1,
               permission: "public",

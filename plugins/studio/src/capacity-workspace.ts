@@ -26,7 +26,7 @@ function use(limit: CapacityLimit): string {
 }
 
 /**
- * Capacity, under Brain: every limit the brain runs under, its use, and
+ * Capacity, under Settings: every limit the brain runs under, its use, and
  * where to change it. Admins only, as `system_capacity` is: it shows how
  * close each limit is to full.
  */
@@ -37,11 +37,12 @@ export function createStudioCapacityWorkspace(
     id: STUDIO_CAPACITY_WORKSPACE_ID,
     pluginId: "studio",
     label: "Capacity",
+    description: "Every limit the brain runs under, and how full it is.",
     rendererName: DECLARATIVE_STUDIO_WORKSPACE_RENDERER,
     // Before History, which is read last.
     priority: 900,
     permission: "admin",
-    section: "brain",
+    section: "settings",
     entityTypes: [],
     accessHandler: (actor) => hasPermission(actor.userPermissionLevel, "admin"),
     dataProvider: async (): Promise<RuntimeStudioWorkspaceData> => {

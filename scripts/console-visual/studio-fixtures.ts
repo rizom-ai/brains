@@ -1,4 +1,5 @@
 import type { AuthAccountSnapshot } from "@brains/contracts";
+import { STUDIO_SECTION_PAGES } from "../../plugins/studio/src/section-pages";
 import { systemFixtures } from "../fixtures/studio-system";
 import type { StudioStudyState } from "../fixtures/studio-study-state";
 
@@ -476,7 +477,7 @@ export function studioWorkspaces(badges: {
       id: "content-pipeline:publishing",
       section: "publish",
       pluginId: "content-pipeline",
-      label: "Publishing",
+      label: "Queue",
       rendererName: "DeclarativeOperatorWorkspace",
       priority: 40,
       permission: "trusted",
@@ -485,7 +486,7 @@ export function studioWorkspaces(badges: {
     },
     {
       id: "action-board:board",
-      section: "home",
+      section: "work",
       opens: {
         entityType: "action-item",
         queryKey: "card",
@@ -502,7 +503,7 @@ export function studioWorkspaces(badges: {
       ? [
           {
             id: "conversation-memory:memory",
-            section: "library",
+            section: "brain",
             pluginId: "conversation-memory",
             label: "Memory",
             rendererName: "DeclarativeOperatorWorkspace",
@@ -535,9 +536,9 @@ export function studioWorkspaces(badges: {
     },
     {
       id: "directory-sync:sync",
-      section: "brain",
+      section: "settings",
       pluginId: "directory-sync",
-      label: "Content sync",
+      label: "Sync",
       rendererName: "DeclarativeOperatorWorkspace",
       priority: 30,
       permission: "admin",
@@ -545,9 +546,9 @@ export function studioWorkspaces(badges: {
     },
     {
       id: "admin:administration",
-      section: "brain",
+      section: "settings",
       pluginId: "admin",
-      label: "Administration",
+      label: "People",
       rendererName: "DeclarativeOperatorWorkspace",
       priority: 10,
       permission: "admin",
@@ -558,7 +559,7 @@ export function studioWorkspaces(badges: {
     {
       id: "studio:appearance",
       label: "Dashboard appearance",
-      section: "brain",
+      section: "publish",
       pluginId: "studio",
       rendererName: "StudioAppearance",
       priority: 38,
@@ -567,7 +568,7 @@ export function studioWorkspaces(badges: {
     },
     {
       id: "studio:account",
-      section: "brain",
+      section: "settings",
       pluginId: "studio",
       label: "Account",
       rendererName: "StudioAccountWorkspace",
@@ -577,14 +578,15 @@ export function studioWorkspaces(badges: {
     },
     {
       id: "studio:history",
-      section: "brain",
+      section: "home",
       pluginId: "studio",
-      label: "History",
+      label: "Activity",
       rendererName: "DeclarativeOperatorWorkspace",
       priority: 1000,
       permission: "trusted",
       entityTypes: [],
     },
+    ...STUDIO_SECTION_PAGES.map((page) => ({ ...page, entityTypes: [] })),
   ];
 }
 

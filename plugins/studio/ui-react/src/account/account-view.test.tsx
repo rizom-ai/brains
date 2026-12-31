@@ -243,7 +243,7 @@ describe("Account page", () => {
     const html = render({ ...account, pluginSettings: [mailbox] });
 
     expect(html).toContain("<h1");
-    expect(html).toContain("Your account");
+    expect(html).toContain("Account");
     expect(html).toContain("Trusted · Rover Collective");
     expect(html).not.toContain("data-account-jump");
     expect(html).not.toContain("data-account-pills");

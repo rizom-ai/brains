@@ -89,7 +89,7 @@ export function StudioDocumentMenu(props: {
               Search and commands
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={props.onAccount}>
-              Your account
+              Account
             </DropdownMenuItem>
           </>
         )}

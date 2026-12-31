@@ -381,10 +381,10 @@ describe("the LinkedIn publishing connection", () => {
     expect(await state.token()).toEqual({ status: "not-connected" });
   });
 
-  it("shows Connect in Studio's Publish section, then the expiry and Disconnect", async () => {
+  it("shows Connect in Studio's Settings, then the expiry and Disconnect", async () => {
     const state = await fixture();
 
-    expect(state.workspace?.section).toBe("publish");
+    expect(state.workspace?.section).toBe("settings");
     expect(await state.view()).toContain(
       "https://brain.example/linkedin/publishing/oauth/start",
     );

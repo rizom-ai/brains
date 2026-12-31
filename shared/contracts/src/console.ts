@@ -51,7 +51,7 @@ export const consoleJumpDestinationSchema: z.ZodObject<{
   href: z.string().min(1),
   /** Offered before anything is typed; otherwise only on a matching search. */
   primary: z.boolean().optional(),
-  /** Extra words a search may match, e.g. "people" for Administration. */
+  /** Extra words a search may match, e.g. "passkeys" for Account. */
   keywords: z.array(z.string()).optional(),
 });
 

@@ -23,7 +23,6 @@ import {
 } from "./ui-utils";
 import type { StudioAppViewProps } from "./app-view-props";
 import type { GroupingValueRules } from "../../src/grouping-definitions-contract";
-import { studioArea } from "./studio-areas";
 import {
   studioEditorPresentation,
   type StudioEditorPresentation,
@@ -254,9 +253,7 @@ export function deriveEditorHead(
     entryLabel,
     publicationState,
     editorHead: {
-      kicker: entitySchema.isSingleton
-        ? `${studioArea(activeType ?? null, null)} / singleton`
-        : collectionLabel,
+      kicker: collectionLabel,
       access: studioAccessRequirement("trusted"),
       title: systemDesign?.title ?? heading ?? "Editor",
       metadata: entryState ? [`${entryLabel} · ${entryState}`] : [],

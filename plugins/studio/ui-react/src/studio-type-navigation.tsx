@@ -1,13 +1,10 @@
 /** @jsxImportSource react */
 import type { ReactElement } from "react";
-import type { StudioWorkspaceInfo, EntityTypeInfo } from "./api";
-import type { GroupingNavigation, MediaNavigation } from "./grouping-url-query";
-import { SITE_ENTITY_TYPES, SYSTEM_TYPE_GROUPS } from "./studio-areas";
+import { SITE_ENTITY_TYPES, systemTypePresentation } from "./studio-areas";
 import { DesktopNavigation } from "./studio-desktop-navigation";
-import { MobileNavigation } from "./studio-mobile-navigation";
 import {
   deriveNavigationModel,
-  sectionHasList,
+  type NavigationProps,
 } from "./studio-navigation-model";
 import { useNavigationTree } from "./use-navigation-tree";
 
@@ -18,74 +15,29 @@ export function studioEditorPresentation(
   hasBody: boolean,
 ): StudioEditorPresentation {
   if (!hasBody || SITE_ENTITY_TYPES.has(entityType)) return "form";
-  return (
-    SYSTEM_TYPE_GROUPS.find((group) =>
-      group.types.some((type) => type === entityType),
-    )?.presentation ?? "split"
-  );
+  return systemTypePresentation(entityType) ?? "split";
 }
 
-/**
- * Studio's navigation: the desktop rail, the phone sheet, or both. The two
- * read one navigation model and share one browsing state, so opening a group
- * in either leaves the other showing the same place.
- */
-export function TypeSwitcher(props: {
-  groupings?: GroupingNavigation | undefined;
-  media?: MediaNavigation | undefined;
-  types: EntityTypeInfo[];
-  active: string | null;
-  onSelect: (entityType: string) => void;
-  workspaces?: StudioWorkspaceInfo[];
-  activeWorkspace?: string | null;
-  workspaceBadges?: Record<string, number>;
-  onSelectWorkspace?: (workspaceId: string) => void;
-  renderMode?: "all" | "mobile" | "desktop";
-  toggleHost?: HTMLSpanElement | null;
-  /** An entry is open: the desktop rail folds unless an area is being browsed. */
-  focus?: boolean;
-}): ReactElement {
+/** Studio's sidebar. The phone's drawer, in the header, draws the same tree. */
+export function StudioSidebar(
+  props: NavigationProps & {
+    toggleHost?: HTMLSpanElement | null;
+    /** An entry is open: the sidebar folds unless a section is browsed. */
+    focus?: boolean;
+  },
+): ReactElement {
   const model = deriveNavigationModel(props);
   const tree = useNavigationTree({
-    currentArea: model.currentArea,
-    destination: model.destination,
-    activeWorkspace: props.activeWorkspace,
-    areaWorkspaces: [model.overviewWorkspace, model.chatWorkspace],
-    hasList: (area) => sectionHasList(model, area),
-    onSelectWorkspace: props.onSelectWorkspace,
+    currentArea: model.place?.section.id ?? null,
+    current: model.current,
   });
   return (
-    <>
-      {props.renderMode !== "desktop" ? (
-        <MobileNavigation
-          types={model.types}
-          active={model.active}
-          onSelect={props.onSelect}
-          groupings={props.groupings}
-          media={props.media}
-          activeWorkspace={props.activeWorkspace}
-          workspaceBadges={props.workspaceBadges}
-          onSelectWorkspace={props.onSelectWorkspace}
-          hidden={props.focus === true}
-          model={model}
-          tree={tree}
-        />
-      ) : null}
-      {props.renderMode !== "mobile" ? (
-        <DesktopNavigation
-          toggleHost={props.toggleHost}
-          model={model}
-          tree={tree}
-          focus={props.focus}
-          active={model.active}
-          onSelect={props.onSelect}
-          groupings={props.groupings}
-          media={props.media}
-          activeWorkspace={props.activeWorkspace}
-          workspaceBadges={props.workspaceBadges}
-          onSelectWorkspace={props.onSelectWorkspace}
-        />
-      ) : null}
-    </>
+    <DesktopNavigation
+      model={model}
+      tree={tree}
+      navigation={props}
+      toggleHost={props.toggleHost}
+      focus={props.focus}
+    />
   );
 }

@@ -189,7 +189,7 @@ describe("the action board's registered surface", () => {
       {
         id: "action-board:board",
         label: "Tasks",
-        section: "home",
+        section: "work",
         permission: "trusted",
         pluginId: "action-board",
       },

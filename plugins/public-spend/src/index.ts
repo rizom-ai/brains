@@ -72,7 +72,7 @@ function budgetHandlers(ledger: SpendLedger): {
 
 /**
  * The brain's one budget for model calls it makes for other people, set in
- * Studio under Brain → Spending. Features reserve and settle through the
+ * Studio under Spending, in Chat. Features reserve and settle through the
  * `spend:*` contracts, answered in every process: a draw settles in the job
  * worker, an answer in the web process.
  */

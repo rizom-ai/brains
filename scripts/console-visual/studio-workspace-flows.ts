@@ -122,8 +122,8 @@ export async function verifyInboxHistory(page: Bun.WebView): Promise<void> {
 }
 
 /**
- * Desktop collapses the sidebar, then browses Publish without leaving the
- * document; phone opens the context sheet. Collapsed surfaces capture the
+ * Desktop collapses the sidebar, then looks inside Publishing without leaving
+ * the document; phone opens the drawer. Collapsed surfaces capture the
  * folded state.
  */
 export async function exerciseStudioNavigation({
@@ -147,27 +147,34 @@ export async function exerciseStudioNavigation({
       ),
     );
     const currentPath = await page.evaluate<string>("location.pathname");
-    await clickText(page, ".studio-area-link", "Publish");
-    if ((await page.evaluate<string>("location.pathname")) !== currentPath) {
-      throw new Error(
-        "Browsing Publish navigated away from the current document",
-      );
-    }
-    await waitForSelector(
-      page,
-      '.studio-leaf-rail[aria-label="Publish destinations"]',
-    );
-    await waitForPage("area click expands shell", () =>
+    await clickSelector(page, ".studio-navigation-collapse");
+    await waitForPage("the toggle opens the shell", () =>
       page.evaluate<boolean>(
         'Math.round(document.querySelector(".rail").getBoundingClientRect().width) === 232',
       ),
     );
+    await clickSelector(
+      page,
+      '.studio-area-toggle[aria-label="Publishing pages"]',
+    );
+    if ((await page.evaluate<string>("location.pathname")) !== currentPath) {
+      throw new Error(
+        "Looking inside Publishing navigated away from the current document",
+      );
+    }
+    await waitForSelector(
+      page,
+      '.studio-leaf-rail[aria-label="Publishing pages"]',
+    );
     if (surface.endsWith("-collapsed"))
       await clickSelector(page, ".studio-navigation-collapse");
   } else {
-    // The page is in Library, so its tab opens Library's pages.
-    await clickSelector(page, '[data-studio-tab="library"]');
-    await waitForSelector(page, ".studio-tab-sheet");
+    // The page is in Library, so the drawer opens on Library's pages.
+    await clickSelector(page, "[data-studio-menu]");
+    await waitForSelector(
+      page,
+      '[data-studio-drawer] .studio-leaf-rail[aria-label="Library pages"]',
+    );
   }
 }
 
@@ -241,16 +248,14 @@ export async function exerciseStudioLibrary({
       const records = Array.from(
         document.querySelectorAll("[data-studio-record]"),
       );
-      const bottom =
-        document.querySelector("[data-studio-tab-bar]")?.getBoundingClientRect()
-          .top ?? innerHeight;
       if (!records[0] || records[0].getBoundingClientRect().top > 170)
         throw Error("Phone library controls crowded out the first entry");
       if (
         innerWidth === 390 &&
         innerHeight === 844 &&
-        records.filter((row) => row.getBoundingClientRect().bottom <= bottom)
-          .length < 8
+        records.filter(
+          (row) => row.getBoundingClientRect().bottom <= innerHeight,
+        ).length < 8
       )
         throw Error("The phone library must fit eight complete sample entries");
       for (const el of document.querySelectorAll(

@@ -4,7 +4,7 @@ The Anchor's LinkedIn connection for publishing. The brain's LinkedIn publisher 
 
 ## How it works
 
-The Anchor connects LinkedIn from the **LinkedIn** workspace in Studio's Publish section. The plugin runs LinkedIn's authorization-code flow for `openid profile w_member_social` against the brain's own LinkedIn app:
+The Anchor connects LinkedIn from Studio, under **Settings → Connections → LinkedIn**. The plugin runs LinkedIn's authorization-code flow for `openid profile w_member_social` against the brain's own LinkedIn app:
 
 1. **Connect LinkedIn** opens `/linkedin/publishing/oauth/start`, which requires the Anchor's session and sends them to LinkedIn's consent page with a single-use state that expires after ten minutes.
 2. LinkedIn returns to `/linkedin/publishing/oauth/callback`. The callback accepts the state only once and only from the session that started the flow, exchanges the code server-side, stores the token in the Anchor's account settings, encrypted, and records which account connected. The token never reaches the browser.
@@ -19,7 +19,7 @@ add:
   - linkedin-publishing
 ```
 
-The plugin takes no configuration. An Admin enters the LinkedIn app in Studio under **Brain → Connections → LinkedIn posting**:
+The plugin takes no configuration. An Admin enters the LinkedIn app in Studio under **Settings → Connections → LinkedIn posting**:
 
 - **Client ID** and **Client secret**, from the app's Auth tab. The form shows the redirect URL to add there.
 - **Page number**, to post on an organization's page instead of the Anchor's profile. It is the number in the page's admin address.

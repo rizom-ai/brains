@@ -36,7 +36,7 @@ file changed by hand in the directory
   -> committed by the next periodic sync, Sync now or commit
 ```
 
-`directory-sync_history` reads the earlier versions of an entry. `directory-sync_status` reports `git.localHistory` with the branch and last commit, and **Content sync** in Studio shows "Local history only" as the remote. A deleted entry leaves its file's earlier versions in the history, except for types whose [deleted files are purged](#purging-deleted-files-from-history).
+`directory-sync_history` reads the earlier versions of an entry. `directory-sync_status` reports `git.localHistory` with the branch and last commit, and **Sync** in Studio shows "Local history only" as the remote. A deleted entry leaves its file's earlier versions in the history, except for types whose [deleted files are purged](#purging-deleted-files-from-history).
 
 This history lives on the same disk as the brain. It is not a [backup](/guides/self-hosting#back-up-and-recover-a-local-brain), but backups include it.
 
@@ -59,7 +59,7 @@ If `git.branch` is another branch than the local history is on, the history move
 
 **When no history is kept**, the brain runs on its files alone, as it does without a checkout:
 
-- The content directory holds a Git repository the brain did not make, such as a vault you keep in Git yourself, or its checkout is on no branch. The brain leaves it alone. The reason is shown under **Content sync**, in `directory-sync_status` (`git.noHistory`) and in the `directory-sync:git-connection` check of `/health/operate`.
+- The content directory holds a Git repository the brain did not make, such as a vault you keep in Git yourself, or its checkout is on no branch. The brain leaves it alone. The reason is shown under **Sync**, in `directory-sync_status` (`git.noHistory`) and in the `directory-sync:git-connection` check of `/health/operate`.
 - The content directory contains the brain's own directory (`syncPath: .`).
 - The paths of the brain's directory and of the system's temporary directory are both too long for a Unix socket. Move the brain to a shorter path.
 
@@ -84,7 +84,7 @@ plugins:
 ```
 
 1. Create a **private, empty** repository, without a README, license or first commit. Limit who can reach it: **everyone who can read the repository sees restricted content, earlier versions and deleted entries**, whatever their role in the brain. Everyone who can write to it can change or delete content in the brain.
-2. Open **Brain → Services → Connections → Add connection → GitHub**. Enter the repository's name as GitHub writes it, a branch such as `main`, how often to check for changes in minutes (1–1440), and a fine-grained token for this repository only, with Contents read and write. Confirm and choose **Connect GitHub**. The brain checks the repository and the token first, and saves nothing when that fails. The token is stored encrypted, never in the checkout or `brain.yaml`.
+2. Open **Settings → Connections → Add connection → GitHub**. Enter the repository's name as GitHub writes it, a branch such as `main`, how often to check for changes in minutes (1–1440), and a fine-grained token for this repository only, with Contents read and write. Confirm and choose **Connect GitHub**. The brain checks the repository and the token first, and saves nothing when that fails. The token is stored encrypted, never in the checkout or `brain.yaml`.
 
 ```text
 the repository is private, empty, not a fork, not archived, and writable
@@ -114,7 +114,7 @@ The connection belongs to the Admin who saved or resumed it last. Before every f
 
 Giving somebody their role back, or putting a repository back on the list, does not resume a connection that needs approval. Every other Admin can always pause and disconnect it.
 
-The same reason is in `directory-sync_status` (`git.notSyncing`) and under **Content sync**. A saved connection that can't be used also degrades the `directory-sync:git-connection` check of `/health/operate`.
+The same reason is in `directory-sync_status` (`git.notSyncing`) and under **Sync**. A saved connection that can't be used also degrades the `directory-sync:git-connection` check of `/health/operate`.
 
 History the brain [kept without a repository](#local-history) goes to the connected repository. A checkout the brain did not make, or one that still names a former remote, is not connected. The broker notes in `.git/rizom-owner-git.json` which repository the checkout belongs to; where it sends content is decided by the encrypted setting alone, never by a file in the checkout. The [deletion](#purging-deleted-files-from-history) and merge rules below apply here too. Deleted files are not purged while a connected repository is paused or can't be reached, since it would bring them back. When they are purged after a disconnect, the brain lets go of the former repository, and can be connected to another empty one.
 
@@ -206,7 +206,7 @@ The remote URL is stored without credentials; the token is supplied to each git 
 
 ### When the brain and the repository both have content
 
-A brain that ran without Git has files in its content directory and an entry for each. Given a repository that already has commits, directory-sync refuses to connect, because either side's content would have to give way. The refusal is logged as an error at startup, shown under **Content sync** in Studio, reported by `directory-sync_status` (`git.refused`) and degrades the `directory-sync:git-connection` check of `/health/operate`. Every start refuses again until you choose one of three ways forward, then restart:
+A brain that ran without Git has files in its content directory and an entry for each. Given a repository that already has commits, directory-sync refuses to connect, because either side's content would have to give way. The refusal is logged as an error at startup, shown under **Sync** in Studio, reported by `directory-sync_status` (`git.refused`) and degrades the `directory-sync:git-connection` check of `/health/operate`. Every start refuses again until you choose one of three ways forward, then restart:
 
 - **Connect an empty repository.** Nothing gives way: the brain's files are committed and pushed.
 - **Keep the brain's content**, with `whenBothHaveContent: keep-brain`. The brain's files are committed on top of the repository's history and pushed, so the repository's branch then holds exactly the brain's files. What the repository held before stays in its history. The brain's files and entries are untouched.
@@ -225,7 +225,7 @@ The setting is read only until the brain has connected: while the directory is n
 
 ### When the first connection cannot reach the repository
 
-The network may be down, the token wrong, or the repository not created yet. directory-sync does not take an unreachable repository for an empty one. It initializes the directory locally and marks the checkout as not connected yet. The brain starts and keeps working on its own content, and commits it locally. `directory-sync_status` reports `git.connected: false` with the reason, **Content sync** shows the state **Not connected yet**, and each failed sync records the Git error as an issue there.
+The network may be down, the token wrong, or the repository not created yet. directory-sync does not take an unreachable repository for an empty one. It initializes the directory locally and marks the checkout as not connected yet. The brain starts and keeps working on its own content, and commits it locally. `directory-sync_status` reports `git.connected: false` with the reason, **Sync** shows the state **Not connected yet**, and each failed sync records the Git error as an issue there.
 
 Every sync tries the repository again: the periodic sync every `syncInterval`, **Sync now**, and each start. The first one that reaches it decides as a first connection, before anything is merged:
 
@@ -240,7 +240,7 @@ repository has history, the brain holds files
   -> whenBothHaveContent: refuse (default)
        nothing is merged or pushed and the sync fails with the refusal;
        Git sync stays on, not connected to this repository: the refusal
-       replaces "not connected yet" in git.notConnected and Content sync,
+       replaces "not connected yet" in git.notConnected and Sync,
        stands there and degrades directory-sync:git-connection until a
        sync or start connects; every later sync refuses again, and the
        next start runs without Git

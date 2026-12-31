@@ -2,6 +2,7 @@ import type {
   CapabilityType,
   ConnectionType,
 } from "@brains/contracts/owner-connection";
+import type { StudioWorkspaceDescriptor } from "@brains/sdk/internal/service-runtime";
 import type { StudioContext } from "./studio-context";
 import type { UserPermissionLevel } from "@brains/sdk/interfaces";
 
@@ -29,11 +30,12 @@ const connections: StudioPrivateWorkspaceDescriptor = {
   id: STUDIO_CONNECTIONS_ID,
   pluginId: "studio",
   label: "Connections",
+  description: "The bots, email and services this brain uses.",
   rendererName: STUDIO_CONNECTIONS_RENDERER,
   priority: 40,
   permission: "admin",
   entityTypes: [],
-  section: "brain",
+  section: "settings",
 };
 
 interface StudioAccountWorkspaceDefinition {
@@ -50,7 +52,8 @@ interface StudioPrivateWorkspaceDescriptor extends Omit<
   StudioAccountWorkspaceDefinition,
   "id" | "rendererName"
 > {
-  readonly section: "brain" | "library";
+  readonly section: StudioWorkspaceDescriptor["section"];
+  readonly description?: string;
   readonly connections?: readonly ConnectionType[];
   readonly capabilities?: readonly CapabilityType[];
   readonly id:
@@ -126,8 +129,8 @@ export function listBuiltInStudioWorkspaces(
       priority: STUDIO_ACCOUNT_WORKSPACE.priority,
       permission: STUDIO_ACCOUNT_WORKSPACE.permission,
       entityTypes: STUDIO_ACCOUNT_WORKSPACE.entityTypes,
-      // Reached from the account menu, not from a section's list.
-      section: "brain",
+      description: "Your sign-in, devices and apps, and how Studio looks.",
+      section: "settings",
     },
     // Grants widen what Public and Trusted readers see; an Admin reads all.
     ...(permissionLevel === "admin"
@@ -137,6 +140,7 @@ export function listBuiltInStudioWorkspaces(
             id: STUDIO_SHARED_WORKSPACE_ID,
             pluginId: "studio",
             label: "Shared with me",
+            description: "What others gave you to read.",
             rendererName: STUDIO_SHARED_RENDERER,
             priority: 1,
             permission: "public",
@@ -152,7 +156,10 @@ export function listBuiltInStudioWorkspaces(
             rendererName: STUDIO_APPEARANCE_RENDERER,
             // Apart from Account's Appearance, which is this device's light or dark.
             label: "Dashboard appearance",
+            description: "What visitors see on the brain's dashboard.",
             priority: 38,
+            // Behind the Site's •••: what visitors see is set where the site is.
+            section: "publish",
           } satisfies StudioPrivateWorkspaceDescriptor,
         ]
       : []),
@@ -163,6 +170,7 @@ export function listBuiltInStudioWorkspaces(
             id: STUDIO_MODELS_ID,
             rendererName: STUDIO_MODELS_RENDERER,
             label: "Models",
+            description: "The AI services the brain thinks with.",
             connections: available.filter(
               (type) => type.workspace === "models",
             ),
@@ -180,7 +188,9 @@ export function listBuiltInStudioWorkspaces(
             id: STUDIO_CAPABILITIES_ID,
             rendererName: STUDIO_CAPABILITIES_RENDERER,
             label: "Capabilities",
+            description: "What the brain may do by itself.",
             priority: 41,
+            section: "brain",
             capabilities,
           } satisfies StudioPrivateWorkspaceDescriptor,
         ]

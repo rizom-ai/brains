@@ -1098,7 +1098,10 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
         },
       },
     });
-    const destinations = async (reader: typeof member): Promise<string[]> => {
+    const destinations = async (
+      reader: typeof member,
+      at: string,
+    ): Promise<string[]> => {
       const nav = z
         .object({
           workspaces: z.array(
@@ -1107,24 +1110,32 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
         })
         .parse(await (await request(reader, "types")).json());
       return nav.workspaces
-        .filter(({ section }) => section === "home")
+        .filter(({ section }) => section === at)
         .map(({ label }) => label);
     };
-    expect(await destinations(member)).toEqual([
-      "Home",
-      "Projects",
-      "Tasks",
-      "Calendar",
+    expect((await destinations(member, "home")).sort()).toEqual([
+      "Activity",
       "Comments",
-    ]);
-    expect(await destinations(admin)).toEqual([
       "Home",
+    ]);
+    expect((await destinations(admin, "home")).sort()).toEqual([
+      "Activity",
+      "Comments",
+      "Home",
+      "Inbox",
+    ]);
+    expect((await destinations(member, "work")).sort()).toEqual([
+      "Calendar",
       "Projects",
       "Tasks",
+      "Work",
+    ]);
+    expect((await destinations(admin, "work")).sort()).toEqual([
       "Calendar",
       "Opportunities",
-      "Comments",
-      "Inbox",
+      "Projects",
+      "Tasks",
+      "Work",
     ]);
     const calendar = (projectScope?: string): Promise<Response> =>
       request(

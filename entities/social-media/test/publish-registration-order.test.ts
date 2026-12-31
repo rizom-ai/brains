@@ -123,7 +123,7 @@ describe("publish:register ordering", () => {
         (error: unknown) => caughtError(error).message,
       );
     expect(refused).toBe(
-      "LinkedIn is not connected: connect it in Studio, under Publish → LinkedIn",
+      "LinkedIn is not connected: connect it in Studio, under Settings → Connections → LinkedIn",
     );
   });
 

@@ -130,6 +130,7 @@ describe("studio plugin", () => {
       "POST /studio/api/project-carrier exact",
       "GET /studio/api/members exact",
       "GET /studio/api/home exact",
+      "GET /studio/api/section exact",
       "POST /studio/api/form-trial exact",
       "POST /studio/api/form-file exact",
       "GET /studio/api/schema exact",

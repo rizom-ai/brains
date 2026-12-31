@@ -153,16 +153,14 @@ describe("Studio's top bar", () => {
       navigation: {
         types: [],
         workspaces: [],
-        activeEntityType: null,
-        activeWorkspaceId: null,
-        workspaceBadges: {},
-        selectEntityType: () => {},
-        selectWorkspace: (...args) => opened.push(args),
+        active: null,
+        onSelect: () => {},
+        onSelectWorkspace: (...args) => opened.push(args),
       },
     });
     const rows = await menu();
     expect(rows.map((row) => row.textContent)).toEqual([
-      "Your account→",
+      "Account→",
       "Security",
       "Connected accounts",
       "Apps & devices",

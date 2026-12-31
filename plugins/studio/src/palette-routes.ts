@@ -32,7 +32,7 @@ export function paletteRoutes({
         const query = (new URL(request.url).searchParams.get("q") ?? "")
           .trim()
           .slice(0, 200);
-        const destinations = studioJumpDestinations({
+        const destinations = await studioJumpDestinations({
           context,
           routePath,
           permissionLevel: access.permissionLevel,

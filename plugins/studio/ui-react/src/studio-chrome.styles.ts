@@ -7,8 +7,10 @@ type ChromeStyle =
   | "brainName"
   | "brainAccent"
   | "phoneGone"
+  | "menuHost"
+  | "menuHostTablet"
+  | "railOnly"
   | "identityGone"
-  | "narrowGone"
   | "barFromStart"
   | "back"
   | "pageTitle"
@@ -208,15 +210,27 @@ export const chromeStyles: Record<ChromeStyle, stylex.StyleXStyles> =
       fontVariationSettings: '"SOFT" 100, "opsz" 72',
       fontWeight: 470,
     },
+    // The menu's place, on screens too narrow for the sidebar.
+    menuHost: {
+      display: { default: "none", "@media (max-width: 900px)": "block" },
+    },
+    // On a phone an open entry's way back takes its place.
+    menuHostTablet: {
+      display: {
+        default: "none",
+        "@media (min-width: 641px) and (max-width: 900px)": "block",
+      },
+    },
+    // Heads the sidebar, so it goes where the sidebar does.
+    railOnly: {
+      display: { default: "flex", "@media (max-width: 900px)": "none" },
+    },
     // Gone on a phone, where the open page's bar takes its place.
     phoneGone: {
       display: { default: "flex", "@media (max-width: 640px)": "none" },
     },
     phoneOnly: {
       display: { default: "none", "@media (max-width: 640px)": "inline-flex" },
-    },
-    narrowGone: {
-      display: { default: "flex", "@media (max-width: 380px)": "none" },
     },
     identityGone: {
       display: { default: "grid", "@media (max-width: 640px)": "none" },
@@ -407,7 +421,12 @@ export const chromeStyles: Record<ChromeStyle, stylex.StyleXStyles> =
     ancestor: {
       display: { default: "inline-flex", "@media (max-width: 900px)": "none" },
     },
-    crumbSeparator: { color: "var(--console-text-faint)", fontSize: "13px" },
+    crumbSeparator: {
+      // A phone shows the page alone, so there is nothing to part.
+      display: { default: "inline", "@media (max-width: 640px)": "none" },
+      color: "var(--console-text-faint)",
+      fontSize: "13px",
+    },
     crumb: {
       color: "var(--console-text-muted)",
       fontFamily: "var(--console-ui)",

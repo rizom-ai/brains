@@ -167,7 +167,7 @@ const publishingWorkspace = defineStudioWorkspace({
   description: "Connect LinkedIn so the brain publishes your posts there.",
   priority: 70,
   permission: "admin",
-  section: "publish",
+  section: "settings",
   // Connection tools target the publishing credential, not profile import.
   agent: false,
   query: querySchema,

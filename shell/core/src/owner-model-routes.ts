@@ -71,7 +71,7 @@ function declaration(provider: KeyProviderId): ConnectionType {
       "Use a key with permission to list models. We check the model list without sending Brain content. This does not test generation or billing. The key is shared by this Brain.",
     fields: [{ key: "apiKey", kind: "secret", label: `${label} API key` }],
     afterChange:
-      "Review Brain → Models. A changed key takes effect after a full restart.",
+      "Review Settings → Models. A changed key takes effect after a full restart.",
   };
 }
 function reply(status: number): Response {

@@ -38,7 +38,7 @@ Exact steps: [Your first note](../../packages/brain-cli/docs/getting-started.md#
 
 ## Invite your people
 
-**For administrators.** Make sure teammates can reach the Brain at its own address. In Studio, open **Brain → Administration → Invitations** and choose **Add a person**. Give each person a role: **trusted** members can add and edit notes, links, docs and tasks; **admins** also publish and delete. Each invitation carries a single-use link to set up a passkey. Once setup email is configured, the brain emails it; otherwise choose manual delivery, copy the link the invitation shows, send it yourself and mark it delivered.
+**For administrators.** Make sure teammates can reach the Brain at its own address. In Studio, open **Settings → People → Invitations** and choose **Add a person**. Give each person a role: **trusted** members can add and edit notes, links, docs and tasks; **admins** also publish and delete. Each invitation carries a single-use link to set up a passkey. Once setup email is configured, the brain emails it; otherwise choose manual delivery, copy the link the invitation shows, send it yourself and mark it delivered.
 
 Exact steps: [Studio](../studio.md#brain), [Getting started](../../packages/brain-cli/docs/getting-started.md).
 
@@ -62,7 +62,7 @@ Exact steps: [Content management](../content-management.md), [Studio](../studio.
 
 When shared space memory is enabled and the channel is configured, the Brain can pick up tasks and decisions as people talk and post a notice of what it recorded. On Discord and Slack each line of the notice has an **Undo**, which removes the record unless someone has changed it. Only team members can use it: a person linked to the Brain at Trusted level or above, or an account the Brain's configuration trusts. Writing in the channel is not enough. In a Matrix room, such as Everyone or a group's room, the notice is plain text: to remove a decision there, an Admin opens it on the **Memory** page, chooses **Edit**, then **Delete entry** in the entry's menu. Trusted people can drop a task on the **Tasks** page. A [project's room](../studio.md#chat) shows its Undo in Studio. In the team recipe these entries default to Shared, not just the channel's participants. In a channel only the team can read, the Brain records what anyone there says; nobody needs a linked account for that. In a channel guests can read too, it records only what team members say, by the same rule as for Undo. What a guest writes there is never recorded or quoted: when a member agrees with a guest, the record holds the member's own words, so ask them to say what was agreed and not just “yes”. Records made earlier stay as they are. Agree with the team what can be recorded before connecting a space, and [list the team's channels](../interface-setup.md#what-the-brain-shows-in-a-shared-place) if guests can read some of the others. Decisions show on the **Memory** page under **Library → Insights**, with who decided and what each replaced.
 
-Ask the brain to add a task, with an owner from the team and a due date if you have one. The **Tasks** page in Studio, under **Home**, shows open tasks in To do, Doing and Blocked, and in Done the ones finished last. Dropped tasks leave the board and stay in the page's list. Blocked tasks also show up in the admins' Inbox, so nothing stalls quietly.
+Ask the brain to add a task, with an owner from the team and a due date if you have one. The **Tasks** page in Studio, under **Work**, shows open tasks in To do, Doing and Blocked, and in Done the ones finished last. Dropped tasks leave the board and stay in the page's list. Blocked tasks also show up in the admins' Inbox, so nothing stalls quietly.
 
 To leave a reminder without moving a task, ask “Add a note to the room booking task: Call the venue after lunch.” If you want to keep the reason for a move, ask for both: “Mark the room booking done and note that the venue confirmed access.”
 
@@ -80,7 +80,7 @@ You can also ask, “Give Mina until Friday on the room booking and tell me what
 
 For a decision you already saved as a Shared note, open **More document actions → Create task from note**. Review the audience and wording, choose an assignee and date, then select **Add to To do**. Your teammate can choose **Assigned to me** on the Tasks page and follow **Open source note** to see why the work matters.
 
-Exact steps: [Studio](../studio.md#home), [Entity types](../entity-types-reference.md).
+Exact steps: [Studio](../studio.md#work), [Entity types](../entity-types-reference.md).
 
 ## Ask the team brain
 

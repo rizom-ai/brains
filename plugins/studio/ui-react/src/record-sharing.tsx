@@ -326,7 +326,7 @@ export function RecordSharing({
               )}
               {!isPublic && (
                 <p className={cx("", s.note)}>
-                  Not listed? Invite them as Public in Administration →
+                  Not listed? Invite them as Public in Settings → People →
                   Invitations. Share here after they set up a passkey.
                 </p>
               )}

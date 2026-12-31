@@ -58,6 +58,8 @@ export async function checkLayout(
     );
   if (surface.startsWith("studio-"))
     await runPageChecks(page, [
+      topBarIsOneRow,
+      pageTabsAreOneRow,
       pageHeadingInsets,
       studioTypeRoles,
       hostedCardHeadings,
@@ -211,7 +213,7 @@ async function checkStudioPhoneDocument(
     hasOpenActionSheet,
   );
   await checkPhonePageHead(page, surface, width, dimensions);
-  await checkPhoneContextPicker(page, hasOpenActionSheet);
+  await checkPhoneMenu(page, hasOpenActionSheet);
   if (surface.startsWith("studio-administration")) {
     const records = await elementBounds(
       page,
@@ -314,7 +316,7 @@ async function checkPhonePageHead(
       [
         ".console-strip",
         ".rail",
-        "[data-studio-tab-bar]",
+        "[data-studio-page-parts]",
         "[data-studio-body]",
         ".studio-workspace-frame",
         "[data-studio-library]",
@@ -353,33 +355,53 @@ async function checkPhonePageHead(
   }
 }
 
-async function checkPhoneContextPicker(
+async function checkPhoneMenu(
   page: Bun.WebView,
   hasOpenActionSheet: boolean,
 ): Promise<void> {
-  // The phone's sections: a tab bar that fits the screen and takes focus.
-  const tabBar = await evaluatePage(page, () => {
-    const bar = document.querySelector("[data-studio-tab-bar]");
-    if (
-      !(bar instanceof HTMLElement) ||
-      getComputedStyle(bar).display === "none"
-    )
+  // The phone's sections are behind one button at the start of the top bar.
+  const menu = await evaluatePage(page, () => {
+    const button = document.querySelector("[data-studio-menu]");
+    if (!(button instanceof HTMLElement) || button.offsetHeight === 0)
       return undefined;
-    const first = bar.querySelector("[data-studio-tab]");
-    if (!(first instanceof HTMLElement))
-      return { overflow: false, focusReached: false };
-    first.focus();
-    const focusReached = document.activeElement === first;
-    first.blur();
-    return { overflow: bar.scrollWidth > bar.clientWidth + 1, focusReached };
+    const { width, height } = button.getBoundingClientRect();
+    button.focus();
+    const focusReached = document.activeElement === button;
+    button.blur();
+    return { small: width < 44 || height < 44, focusReached };
   });
-  if (tabBar?.overflow)
-    throw new Error("Studio phone tab bar overflows the screen");
-  if (!hasOpenActionSheet && tabBar?.focusReached === false)
-    throw new Error("Studio phone tab bar was not keyboard reachable");
+  if (menu?.small)
+    throw new Error("Studio's phone menu button is below the touch size");
+  if (!hasOpenActionSheet && menu?.focusReached === false)
+    throw new Error("Studio's phone menu was not keyboard reachable");
 }
 
 // Page checks: serialized into the page, so each is self-contained.
+
+function topBarIsOneRow(): void {
+  const parts = Array.from(
+    document.querySelectorAll(
+      ".studio > .studio-chrome > :not(.studio-skip-content)",
+    ),
+    (part) => part.getBoundingClientRect(),
+  ).filter(({ width, height }) => width > 0 && height > 0);
+  const [first] = parts;
+  if (!first) return;
+  if (first.left > 24)
+    throw new Error("Studio's top bar must begin at the screen's edge");
+  if (
+    parts.some(({ top, bottom }) => top >= first.bottom || bottom <= first.top)
+  )
+    throw new Error("Studio's top bar broke into two rows");
+}
+
+function pageTabsAreOneRow(): void {
+  const strip = document.querySelector("[data-studio-page-parts]");
+  if (!strip) return;
+  const { height } = strip.getBoundingClientRect();
+  if (height < 44 || height > 60)
+    throw new Error(`A page's tabs take ${Math.round(height)}px, not one row`);
+}
 
 function pageHeadingInsets(): void {
   const head = document.querySelector<HTMLElement>("[data-studio-page-head]");
@@ -618,20 +640,17 @@ function selectedMarkersClear(): void {
 
 async function checkOverviewNavigation(page: Bun.WebView): Promise<void> {
   await evaluatePage(page, () => {
-    const navigation =
-      document.querySelector<HTMLElement>(".studio-navigation");
+    // A phone or a tablet has the drawer instead, which its own flow opens.
+    if (innerWidth <= 900) return;
     // Overview is Home's page; Home lists its other pages under it.
-    if (
-      navigation?.dataset["leafOpen"] !== "true" ||
-      !navigation
-        .querySelector('.studio-leaf-rail[aria-label="Home destinations"]')
-        ?.textContent.includes("Inbox")
-    )
+    const pages = document.querySelector(
+      '.rail .studio-leaf-rail[aria-label="Home pages"]',
+    );
+    if (!pages?.textContent.includes("Inbox"))
       throw new Error("Overview must list Home's pages under Home");
-    if (
-      innerWidth > 900 &&
-      Math.abs(navigation.getBoundingClientRect().width - 232) > 1
-    )
+    const width =
+      document.querySelector(".rail")?.getBoundingClientRect().width ?? 0;
+    if (Math.abs(width - 232) > 1)
       throw new Error("Studio's sidebar is not one 232px column");
   });
 }

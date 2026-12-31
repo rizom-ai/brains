@@ -19,7 +19,7 @@ export interface LinkedInCredential {
   organizationId?: string | undefined;
 }
 
-const WHERE = "in Studio, under Publish → LinkedIn";
+const WHERE = "in Studio, under Settings → Connections → LinkedIn";
 
 /**
  * The token a LinkedIn publish uses: the Anchor's publishing connection,

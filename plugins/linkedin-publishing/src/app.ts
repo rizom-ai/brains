@@ -46,7 +46,7 @@ function appSurface(redirectUri: string, startPath: string): ConnectionType {
     description: "Publish posts to your LinkedIn profile or your page.",
     guidance: `Create an app at linkedin.com/developers and add this redirect URL on its Auth tab: ${redirectUri}. Your own profile needs Share on LinkedIn and Sign In with OpenID Connect; a page needs the Community Management API.`,
     afterChange:
-      "The Anchor connects LinkedIn with it under Publish → LinkedIn.",
+      "The Anchor connects LinkedIn with it under Settings → Connections → LinkedIn.",
     next: { label: "Save and connect LinkedIn", path: startPath },
     limit: 1,
     fields: [

@@ -480,9 +480,9 @@ export const calendarWorkspace: ReturnType<
   description:
     "What is planned and what is due: events, deadlines and the calendars the brain follows.",
   keywords: ["Events", "Agenda", "Schedule", "Deadlines", "Due", "iCal"],
-  priority: 16,
+  priority: 18,
   permission: "trusted",
-  section: "home",
+  section: "work",
   // The agent reads calendar_list and acts through calendar_act.
   agent: false,
   opens: {

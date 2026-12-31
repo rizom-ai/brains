@@ -772,7 +772,7 @@ export class DirectorySyncService implements OwnerGitSync {
 
   /**
    * Record why a connection saved in Studio can't be used, or that nothing is
-   * wrong with it any more: Content sync and the health check read it there.
+   * wrong with it any more: Sync and the health check read it there.
    */
   private async noteOwnerConnection(): Promise<void> {
     const { gitSync } = this;

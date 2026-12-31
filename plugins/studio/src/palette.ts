@@ -1,4 +1,5 @@
 import type { ConsoleJumpDestination } from "@brains/contracts";
+import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
 import { entityTypeLabels, type EntityDisplayLabel } from "./config";
 import type { StudioPalette, StudioPaletteItem } from "./palette-contract";
 import type { StudioContext } from "./studio-context";
@@ -175,13 +176,30 @@ export async function paletteEntries(input: {
     input.related && best !== undefined
       ? entries.filter(({ score }) => score >= best - 0.03)
       : entries;
-  return matches.map(({ entity }) => ({
-    id: `${entity.entityType}:${entity.id}`,
-    title: input.context.shapes.displayTitle(entity) ?? entity.id,
-    sub: entityTypeLabels(
-      entity.entityType,
-      input.entityDisplay?.[entity.entityType],
-    ).label,
-    href: studioEntityPath(input.routePath, entity.entityType, entity.id),
-  }));
+  return Promise.all(
+    matches.map(async ({ entity }) => ({
+      id: `${entity.entityType}:${entity.id}`,
+      title: await foundTitle(input, entity),
+      sub: entityTypeLabels(
+        entity.entityType,
+        input.entityDisplay?.[entity.entityType],
+      ).label,
+      href: studioEntityPath(input.routePath, entity.entityType, entity.id),
+    })),
+  );
+}
+
+/**
+ * A search hit comes without its header. A type that keeps its title only
+ * there, such as a decision, is read as stored to name it.
+ */
+async function foundTitle(
+  { context, access }: { context: StudioContext; access: StudioRequestAccess },
+  hit: BaseEntity,
+): Promise<string> {
+  const title = entityDisplayTitle(context, hit);
+  if (title) return title;
+  const { entityType, id } = hit;
+  const work = await readWorkEntity(context, access, { entityType, id });
+  return (work && entityDisplayTitle(context, work.entity)) ?? id;
 }

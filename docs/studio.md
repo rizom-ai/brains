@@ -11,21 +11,21 @@ This page describes what Studio shows. For how content is stored and synced, see
 Studio has no passwords. People sign in at `/login` with a passkey:
 
 - The first Admin registers a passkey through the one-time `/setup` link a new brain prints on first boot (see [Interface Setup](./interface-setup.md#http-mcp)).
-- Everyone else is invited from **Brain → Administration → Invitations** and opens the invitation link. There they register a passkey, or use a brain they already have: they approve on that brain, and sign in here through it from then on.
+- Everyone else is invited from **Settings → People → Invitations** and opens the invitation link. There they register a passkey, or use a brain they already have: they approve on that brain, and sign in here through it from then on.
 
 Any signed-in person can open Studio, but what they see depends on their role:
 
-| Role    | What Studio shows                                                                                                                                        |
-| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Public  | **Library**, read-only: items shared with you and the brain’s published public content. **Account**: profile, sign-in, sessions and linked identities.   |
-| Trusted | Home, Library, Publish, Chat and Brain, with the pages Trusted people may use, and Account. Entries are shown at Trusted visibility (public and shared). |
-| Admin   | Everything, including restricted entries and the Admin-only pages: Inbox, Visitor questions, Traffic, Content sync and Administration.                   |
+| Role    | What Studio shows                                                                                                                                                                |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Public  | **Library**, read-only: items shared with you and the brain’s published public content. **Account**: profile, sign-in, sessions and linked identities.                           |
+| Trusted | Home, Work, Library, Publishing, Chat and Brain, with the pages Trusted people may use, and Account under Settings. Entries are shown at Trusted visibility (public and shared). |
+| Admin   | Everything, including restricted entries and the Admin-only pages: Inbox, Visitor questions, Traffic, Sync and People.                                                           |
 
-On a personal brain the owner is also the **Anchor**, the person the brain speaks for. A few pages, such as **LinkedIn** in Library, appear only to the Anchor.
+On a personal brain the owner is also the **Anchor**, the person the brain speaks for. A few pages, such as **LinkedIn profile** under Settings → Connections, appear only to the Anchor.
 
 ### Shared with me
 
-An Admin can open any saved content record, such as a note, post, task, opportunity, image, PDF or EPUB, choose **Share** and give an active account read access. An invitation alone does not share anything. **Share** also offers the groups an Admin has set up under **Administration → Groups**: sharing with a group gives read access to everyone in it, including people added to the group later, and removing someone from the group ends it for them. The entry's file names the group, so it stays shared with it after a rename, an edit outside Studio or a rebuild; [an Admin can also name groups in the files themselves](./visibility.md#groups). Sharing with one person is not in the file, and ends when the entry is renamed or edited outside Studio. Open **Library → Shared with me** to read and search items shared with you or with a group you are in. They open read-only and formatted, and do not become editable or appear on other shelves just because someone shared them.
+An Admin can open any saved content record, such as a note, post, task, opportunity, image, PDF or EPUB, choose **Share** and give an active account read access. An invitation alone does not share anything. **Share** also offers the groups an Admin has set up under **People → Groups**: sharing with a group gives read access to everyone in it, including people added to the group later, and removing someone from the group ends it for them. The entry's file names the group, so it stays shared with it after a rename, an edit outside Studio or a rebuild; [an Admin can also name groups in the files themselves](./visibility.md#groups). Sharing with one person is not in the file, and ends when the entry is renamed or edited outside Studio. Open **Library → Shared with me** to read and search items shared with you or with a group you are in. They open read-only and formatted, and do not become editable or appear on other shelves just because someone shared them.
 
 A note can also be written for a group. When you are in a group, a new entry's **Access** offers **Group** before the level: choose your group, and only its members read the entry. Everyone in the group with a Trusted or Admin account can edit it: it is in their Library, search, Home and collections like any other entry, and is listed under **Shared with me** with **Edit**. Suggestions for its fields and text work on it too. Ask beside the entry, comments, language versions and **Keep mine** after a conflict need an Admin. So does changing the title or description of an image or document kept for the group. Leaving the group ends your access to it.
 
@@ -41,13 +41,13 @@ If you already have Chat access and the brain supports encrypted conversations, 
 
 ## Install Studio as an app
 
-Open `/studio` in your browser and sign in. On desktop or Android, open **Your account → Apps & devices** and select **Install** if your browser offers it. On iPhone or iPad, open Studio in Safari and choose **Share → Add to Home Screen**.
+Open `/studio` in your browser and sign in. On desktop or Android, open **Account → Apps & devices** and select **Install** if your browser offers it. On iPhone or iPad, open Studio in Safari and choose **Share → Add to Home Screen**.
 
 Studio opens in its own window and uses the same passkey sign-in. It needs a connection to read or edit content. If the brain is unreachable, reconnect and select **Try again**.
 
 ### Notifications on this device
 
-In **Your account → Notifications**, select **Turn on** and allow notifications in your browser. On iPhone or iPad, open Studio from the Home Screen first. The control appears only when the browser and the brain support notifications.
+In **Account → Notifications**, select **Turn on** and allow notifications in your browser. On iPhone or iPad, open Studio from the Home Screen first. The control appears only when the browser and the brain support notifications.
 
 When reminders are **On**, select **Send test notification** and go to your Home Screen. Studio waits five seconds before sending only to this device. Check for the notification and, where supported, the badge on the app icon. Tap the test to return to Notifications. Acceptance by the push service doesn’t confirm the alert appeared. The test creates no Inbox item or approval request.
 
@@ -55,23 +55,31 @@ You can get reminders for your own Chat approval requests. Admins also get remin
 
 On supported devices, a **1** on the Studio icon means at least one reminder arrived since your last visit. It isn’t an unread count. Some devices show a dot instead. The badge clears when you return to Studio, without marking anything done. The preview hides the details. Tap it to open Chat or Inbox and review the request. Tapping never approves anything.
 
-Notifications stay on in this browser for up to a year, even when your session expires. You still need to sign in to see the details. Select **Turn off** or sign out to stop them. To disconnect a different browser, go to **Your account → Security** and select **End** beside it, even if it’s listed as notifications only.
+Notifications stay on in this browser for up to a year, even when your session expires. You still need to sign in to see the details. Select **Turn off** or sign out to stop them. To disconnect a different browser, go to **Account → Security** and select **End** beside it, even if it’s listed as notifications only.
 
-## <a name="the-five-sections"></a>The five sections
+## <a name="the-sections"></a>The sections
 
-Studio's sidebar has five fixed sections: **Home**, **Library**, **Publish**, **Chat** and **Brain**. A section appears only when an installed plugin puts something in it, and a section's count is the number of things in it that wait for you. Select Library, Publish or Brain to show or hide its list without leaving the current page. On desktop, use the sidebar icon beside the page title to collapse or expand the whole sidebar.
+Studio's sidebar has seven sections, always in the same order: **Home**, **Work**, **Library**, **Publishing**, **Chat**, **Brain** and, at the foot, **Settings**. A section appears only when there is something in it for you. The number beside it says how many things in it wait for you.
 
-On a phone, the sections appear along the bottom. Tap a section with a chevron to see its pages, then tap the one you want. A checkmark shows the current page. Browser Back closes the picker before going back a page. Sections with just one page open directly. While you edit an entry, the back button at the top replaces the bottom tabs.
+- **A section's name opens its own page.** Work shows what is due and what moved, Library the newest entries, Publishing what is on its way out and what went out. Each lists the section's pages, with how they stand.
+- **The arrow beside a name lists the pages in the section** without leaving the page you are on.
+- **The path at the top** says where you are, such as Publishing → Site. Choose a step to go back to it.
+- **Tabs under the path** are pages about the same thing. Identity, for example, has the profile, the character and the style guide.
+- **•••** beside the path holds the settings of the page you are on.
 
-The phone header fits on one row. Tap the magnifying glass to search or **Ask** to open the Chat composer. In a Library collection, **+** starts an entry. In an editor or conversation, **•••** opens more actions, including **Search and commands** and **Your account**.
+Every page has one place and one name, in the sidebar, in the path and in search. Use the sidebar icon beside the path to fold the sidebar to its icons. It also folds while an entry is open.
 
-**Account** is not a section; open it from your initial in the header.
+On a phone or tablet, tap **☰** to open the same menu over the page. A dot on it means something waits for you in another section. Tap beside the menu, or go Back, to close it. While you edit an entry on a phone, the back button takes its place.
+
+The phone header fits on one row. Tap the magnifying glass to search or **Ask** to open the Chat composer. In a Library collection, **+** starts an entry. In an editor or conversation, **•••** opens more actions, including **Search and commands** and **Account**.
+
+**Account** is under Settings, and opens from your initial in the header too.
 
 ### Search
 
 On a phone, tap Search to open a full-screen list. Choose **Entries**, **Pages** or **Actions** to narrow it without retyping, or **All** to include Chat. **Entries** shows recent work before you type. Recent remembers only entry locations in your signed-in tab. Studio checks access again before showing titles and clears the list when you sign out. Turn the phone sideways and the filters become one selector beside your query. Tap the current filter to change it. Results scroll below the search field, and turning your phone keeps your query, filter and selection. Clear the text to start again, or tap **Retry** after a failed lookup. Cancel or go Back to return to your work.
 
-Press ⌘K (Ctrl+K) to search. In Writing, the same shortcut links selected words instead. Type a page, collection or entry title and press Enter to open the highlighted match. Search **Settings** to browse the settings available to you, or try **Passkeys** for Account, **People** for Administration, **Budget** for Spending and **Automation** for Capabilities. Admins can also search for a provider or automation by name: for example, **OpenAI** leads to Models and **Discord** to Connections when available. Use the arrow keys to choose another result or select **Ask your brain** to take the text to Chat as a draft.
+Press ⌘K (Ctrl+K) to search. In Writing, the same shortcut links selected words instead. Type a page, collection or entry title and press Enter to open the highlighted match. Search **Settings** to browse the settings available to you, or try **Passkeys** for Account, **Members** for People, **Budget** for Spending and **Automation** for Capabilities. Admins can also search for a provider or automation by name: for example, **OpenAI** leads to Models and **Discord** to Connections when available. Use the arrow keys to choose another result or select **Ask your brain** to take the text to Chat as a draft.
 
 ### <a name="home"></a>Home
 
@@ -92,44 +100,49 @@ Below that are three bands:
 - **Continue** brings back recent drafts and Chat conversations. If a refresh temporarily fails, Studio labels the earlier conversations and checks again. The Home tab counts each **Needs you** summary once, including the Inbox summary. That one says what is in it, such as how many blocked tasks. What your Inbox holds has no line of its own beside it. If you have no Inbox, blocked tasks are listed by themselves.
 - **Recently published** lists what went out.
 
-The brain's health is one line at the bottom, linking to History.
+The brain's health is one line at the bottom, linking to Activity.
 
-Open **Projects** from Home to see the work you carry together. **Inbox** remains separate for admins: see [The Inbox](#the-inbox).
+Admins also find the **Inbox** here: see [The Inbox](#the-inbox).
 
-Home also holds the pages of the work itself, as far as you may see them. Each shows everything, across projects. To stay within one project, open its overview and choose a view there.
+Pages in Home:
+
+- **Comments** (Trusted, from `comments`): every open comment thread on an entry you can read, last said first, with the entry, the passage and what was last said; a row opens the entry at that thread and marks its passage if the words are still there. What others said since you last opened the page is marked **New** and counted beside the page's name. What the brain suggests to you from a conversation is marked **Suggested** and counted until you add or dismiss it at the entry. Home lists a suggestion, and an answer in a thread you take part in, under **Needs you**.
+- **Activity** (Trusted): what happened over the last week. Repeated saves of one entry read once, and a run of the same change reads as one line. It names only entries your role can read, as they are now. What a background job reported is shown to Admins; others see which job ran and how it ended.
+
+### <a name="work"></a>Work
+
+Work opens on what is due in the next two weeks, with anything overdue first, and on what moved lately. Its pages show everything, across projects. To stay within one project, open its overview and choose a view there.
 
 - **Tasks** (Trusted, with the `action-board` add-on): what has to be done and who does it, on one page. **Board** shows them in columns, by where they stand, and **List** shows them one under the other. You can move a task in both. Each column says how many tasks it holds. A column that shows only some of them ends in a link to the rest. **List** also finds a task by its words, shows one status, dropped tasks included, and puts the tasks due first on top. Reopen a dropped or finished task from there. Select **Assigned to me** to see your own tasks or **Everyone** to return to all of them; the counts follow. The next step of an opportunity you pursue stands under **To do** as well, with the opportunity's name, for whoever may read that opportunity. Choose it to open the opportunity, where you mark it done. It has no assignee, so **Assigned to me** leaves it out. If a teammate has already moved a task, Studio shows its new status and keeps the explanation until you dismiss it. Reopen **New task** to resume the title, details, assignee and due date. Adding the task or confirming **Discard draft** clears that draft. On phones, tap a column name to see just those tasks, or **All** to see every column. Tap a task to add a note, or use **Move** to change its status without dragging. A task opens beside the list: **Edit text** changes its title and text right there, and the buttons under it move it. If you leave an unfinished edit, **Keep editing** returns you to the field you were editing. **Discard and continue** leaves without saving. Only **Save** submits the edit. Wait for it to finish before leaving. If the reply is lost, Studio checks the saved words without sending them again. If Studio can’t confirm **Add note**, check the task’s Notes. Clear the field if the note is there. **Ask** answers about all of them, or changes several tasks at once. See [One page for you, others and the brain](#one-page).
   - Open a saved Public or Shared note and choose **More document actions → Create task from note**. Review the title, details and task audience, then choose **Add to To do**. The source note stays unchanged. **Open source note** links back to it, subject to access. If you already have a task draft, finish or discard it first. Restricted notes aren't offered, and a Shared note can't become a public task.
-- **Calendar** (Trusted, with the `calendar` add-on): everything that has a day, on one page: events, and the deadlines of tasks, opportunities, milestones and assignments. See it as a **Month** or a **List**, with everything, only events or only deadlines. Choose an event to open it beside the month, or a deadline to open its entry. Use Back to return to the day you picked. See [One page for you, others and the brain](#one-page). You see the deadlines of entries you may read. Admins add events, and under **Setup** follow other calendars, connect Google Calendar and find the addresses other calendars subscribe to. See [Calendar](./calendar.md).
+- **Projects** (Trusted): the work you carry together, as a **List** or as a **Board** of what is planned, active and completed.
 - **Opportunities** (Admin, with the `opportunity` add-on): every opportunity, on one page you can see in three ways. Use **Project** to narrow all three to linked records. In a private **Chat**, ask “Show our opportunities” to open the same page alongside the conversation. On a narrow screen, choose **Open Opportunities**, then **Back to Chat**. Change a filter yourself and the next question uses that selection. **Close page** keeps the conversation and its draft. The open view belongs to this tab; after a reload, close an unavailable view and ask again. In **Ask** beside the page or in the same Chat, try “Only River Voices”, “Show those as a board” or “Show the list, due first”. A question alone does not change the page. If you are typing there, or changed the page while the brain was answering, it stays as it is and you get a link to the view. **Agenda** is what to do about the open ones. **Board** shows the open ones in columns, by where they stand. **List** shows all of them, won, lost and passed ones included: find one by its words, show one status, or put the first due on top. One marked **Needs correcting** has a fault in it, such as a date that is none: open it to correct it. You can move an opportunity in all three. On the Board you can drag it to another column, unless the move asks something first, such as the date you sent it. In the Agenda, **Act now** lists missed deadlines, deadlines within 14 days and overdue decisions, each led by its next step; **Next steps** lists what you are pursuing, soonest deadline first, and **Done…** asks what comes next; **Decide** lists the leads to judge, newest first, with **Go for it**, **Pass…** (which asks why) and **Start triage**, a walk through them one at a time that goes on to the next once you decide; **Waiting on others** lists submissions, earliest decision first, flagging those with no decision date. A side overview counts records per status, sums what is in play per currency, notes records without an amount or deadline and lists the latest reasons for passing. A lens narrows all three to investments, grants and calls, or partners and clients. Select an opportunity to open it beside what you were looking at, with its text to edit, the suggested call, its facts and every move open to it. **Close** brings the overview back. See [One page for you, others and the brain](#one-page).
-- **Comments** (Trusted, from `comments`): every open comment thread on an entry you can read, last said first, with the entry, the passage and what was last said; a row opens the entry at that thread and marks its passage if the words are still there. What others said since you last opened the page is marked **New** and counted beside the page's name. What the brain suggests to you from a conversation is marked **Suggested** and counted until you add or dismiss it at the entry. Home lists a suggestion, and an answer in a thread you take part in, under **Needs you**.
+- **Calendar** (Trusted, with the `calendar` add-on): everything that has a day, on one page: events, and the deadlines of tasks, opportunities, milestones and assignments. See it as a **Month** or a **List**, with everything, only events or only deadlines. Choose an event to open it beside the month, or a deadline to open its entry. Use Back to return to the day you picked. See [One page for you, others and the brain](#one-page). You see the deadlines of entries you may read. Admins add events, and under **Setup** follow other calendars, connect Google Calendar and find the addresses other calendars subscribe to. See [Calendar](./calendar.md).
 
 ### <a name="library"></a>Library
-
-- **Memory** (Trusted, from `conversation-memory`): the decisions and insights picked up from chat, newest first, with who decided or stated each, where it came from, whether it still holds, and what it replaced. In a channel guests can read, only what team members say is recorded, not what [guests](interface-setup.md#what-the-brain-shows-in-a-shared-place) say. Entries recorded since a member last looked are marked New.
 
 A plugin can give its own type of entry more ways to browse it in the Library: by status on a **Board**, by date on a **Calendar** or a **Timeline**, and by place on a **Map**. All use the same folder, search, filters, order and project, and none changes a record. They show up to 100 entries at a time. On phones, Back returns to the Board column you chose in that tab. A Calendar lists entries without a date below the month, and a Map lists those without coordinates beside it. Locations are never sent to an external service.
 
 On such a type, choose **Ask in Chat** to open a private conversation about this selection without replacing your current Chat draft. Ask “Show those on a calendar” or choose a view, then **Open in Library** to return with the same filters and project. The brain receives current totals and available views, not a pasted list. Opening the conversation sends no message. A private selection conversation cannot be shared. Studio keeps the last 20 encrypted selection references for up to 24 hours of use and checks access again on each turn. If a selection expires or access changes, start from Library again.
 
-Tasks and opportunities have no separate list in the Library: their pages, [Tasks and Opportunities](#home), are their lists too, and an older link to a list leads there.
+Tasks and opportunities have no separate list in the Library: their pages, [Tasks and Opportunities](#work), are their lists too, and an older link to a list leads there.
 
 Open **Knowledge** on a project to see its opportunities and other entries, or choose a **Project** in the Library. The selection follows the project's exact grouping value, not its title. Two projects with the same title show their different values in the picker. Only entries you can already read appear. Choose **All projects** to remove the project filter, including entries with no project.
 
-A project's **Tasks** is the same page as the one in Home, with only that project's tasks. The project's name and tabs stay above it. Open a task and use your browser's Back button to return to where you were. If the project is no longer available, Studio won't silently show all entries instead.
+A project's **Tasks** is the same page as the one in Work, with only that project's tasks. The project's name and tabs stay above it. Open a task and use your browser's Back button to return to where you were. If the project is no longer available, Studio won't silently show all entries instead.
 
 A new task you start on a project stays in that project's form while you move around the signed-in app. Reopen **New task** to continue. The draft is held in memory, not saved across a reload. If the connection drops during submission, check **Tasks** for it before trying again. Studio does not submit it again for you.
 
-Library keeps the same order on desktop and phone. **Your content** starts with Notes, Refined notes and Links, followed by writing such as Posts and Newsletters. Notes stays first even before you save your first note. Opening another type never moves it up the list.
+Library opens on everything you write and collect, newest first. Choose a type above the list to open that type's own list, or **Show older entries** to go further back.
 
-**Media** holds Documents and Images. Open **Insights** for Topics, References and **Memory**, and **Collections** for series and custom groups. A page a plugin adds, such as LinkedIn, is listed under its own name after your content, and **Shared with me** comes before it. Expand **More types** for other entries. Only destinations available to your account on this brain appear. For recent work, use **Continue** on Home or open Search.
+Under it, the menu lists Notes and up to six more types you have entries of, always in the same order, then **Images**, **Documents** and **Groups**. **All types** has every kind of entry the brain can keep, the empty ones too, so you can start the first one there. **Shared with me** comes first when there is something in it. The words of your website's pages are under Publishing → Site → •••, and decisions and insights under Brain → Memory → •••. Only destinations available to your account on this brain appear.
 
 - Use Back to return to your place in a list. If you have unsaved changes, **Keep editing** returns the keyboard to the field you were editing. When you reopen the same saved version of a document in this tab, Studio remembers your reading position and cursor without opening the keyboard.
 - Search within a collection by title or content. Use **Filters** on a phone to change visibility or sort order. In a flat list, the count and page controls sit together. **Compact** hides excerpts and covers where available.
 - A collection type, such as a series or a topic, lists its members when opened, and its row says how many it holds ("12 posts").
 - **Images** is a grid of the brain's images, each marked when it has no alt text. Opening one shows its title and alt text to edit and the entries that use it. Images can be uploaded there.
-- **Groups** appear when the brain defines groupings (see [Brain](#brain)). Each group lists its values and the entries that carry each one, across types.
-- **LinkedIn** (Anchor only, with the `linkedin-import` add-on) fills the Anchor profile from LinkedIn; see [Publishing Integrations](./publishing-integrations.md#linkedin-profile-import).
+- **Groups** appear when the brain defines groupings (on **Groups**, under **•••**). Each group lists its values and the entries that carry each one, across types.
+- **••• → Import from LinkedIn** (Anchor only, with the `linkedin-import` add-on) fills the Anchor profile from LinkedIn; see [Publishing Integrations](./publishing-integrations.md#linkedin-profile-import).
 
 Opening an entry shows it as a document with its properties beside it:
 
@@ -163,11 +176,11 @@ In a collection whose entries can be combined (notes into a refined note), pick 
 
 Edit the new post directly, or tell **Ask** what to change in it. **More document actions → Open source note** returns to the original while you have access. Studio keeps that link outside the article. Review the copied text and links before sharing. To change the draft audience, use **Details → Visibility** and explicitly **Save**. Publishing is a separate confirmation.
 
-### <a name="publish"></a>Publish
+### <a name="publish"></a>Publishing
 
-Publish holds the pages that get content out. Which ones appear depends on the bundles and add-ons installed.
+Publishing opens on what is on its way out, anything that did not go out first, and on what went out last. Its pages get content out. Which ones appear depends on the bundles and add-ons installed.
 
-**Publishing** (Trusted, with `content-pipeline`) groups entries into **Drafts**, **Queued**, **Scheduled**, **Published** and **Failed**. When deliveries fail, the header shows the count and **Failed** comes first, with the reason and **Retry publication** when available. Open a card by its title. Only public entries can be published. Changing visibility to Public makes an entry readable by everyone; don’t change it just to clear a warning.
+**Queue** (Trusted, with `content-pipeline`) shows entries as a **Board** or a **Calendar**. The board groups them into **Drafts**, **Queued**, **Scheduled**, **Published** and **Failed**. When deliveries fail, the header shows the count and **Failed** comes first, with the reason and **Retry publication** when available. Open a card by its title. Only public entries can be published. Changing visibility to Public makes an entry readable by everyone; don’t change it just to clear a warning.
 
 On a ready draft, choose **Schedule or queue**:
 
@@ -195,7 +208,7 @@ Local notes and refined notes listed as applications are **Frozen** while any li
 
 In **Opportunities**, an Admin can still use **Go for it** to move a watched record to In without a project. **Go for it with a project…** opens a review instead. Ask for a proposal, edit the name, goal and carrier, and choose the exact grouping value. Check the task audience: shared tasks expose their titles and the grouping value to the team, so they start unticked. The opportunity's next step is not proposed again: it shows in the project's Tasks once the project has started, for whoever may read the opportunity. **Start the project** creates a restricted brief, moves the opportunity to In with that membership and adds only selected tasks. If interrupted, check the brief, record and Tasks before adding anything missing. The agenda links to readable briefs with the number of unassigned open tasks. The brief’s own next step is the project’s next step for everyone. When the brief has none, the In or Drafting opportunity with the earliest deadline supplies it, named as its source to those who can read it.
 
-In **Home → Projects → Conversation**, try “What’s happening with this project?” Then ask “Are we ready to apply for the Harbor fund?” and “Draft the application for me to review.” In any other private **Chat**, name the project: “What’s happening with River Voices?” If no project or linked opportunity has that name, or more than one does, the brain says which ones there are. The brain can compare its recorded requirements with the brief, saved decisions, insights, tasks, dates and written material. What no record says is left out. Check the quotes and follow the source links all the same: a matching quote does not prove an interpretation. Gaps stay marked in the draft. Preparing it does not change shared records, send or submit anything.
+In **Work → Projects → Conversation**, try “What’s happening with this project?” Then ask “Are we ready to apply for the Harbor fund?” and “Draft the application for me to review.” In any other private **Chat**, name the project: “What’s happening with River Voices?” If no project or linked opportunity has that name, or more than one does, the brain says which ones there are. The brain can compare its recorded requirements with the brief, saved decisions, insights, tasks, dates and written material. What no record says is left out. Check the quotes and follow the source links all the same: a matching quote does not prove an interpretation. Gaps stay marked in the draft. Preparing it does not change shared records, send or submit anything.
 
 The review searches all linked work records of supported types that the account can read at its permission level. It can include extracted text from up to twelve readable project documents. It does not read room transcripts, other conversations, group-only grants or arbitrary attachments. Mention distinctive terms to bring older records into the answer. The brain considers the brief and up to 40 excerpts (48,000 characters total), prioritizing the chosen opportunity, matching terms and then recent records. It reports partial coverage. When two sources disagree, check both quotes: a superseded decision is historical, not necessarily an open disagreement.
 
@@ -209,7 +222,7 @@ Ask “Reassess the Harbor fund requirements” in the same private thread to co
 
 In the thread that prepared an application, try “Make that draft shorter.” The revision uses the last draft for this project and opportunity. If sources changed or a rewrite would alter requirements or their status, review the evidence again. The private comparison and draft are available for up to 24 hours for the five most recently reviewed projects, with encryption configured and up to 2,000 records per project including the brief. The comparison stores fingerprints, not earlier source text. The latest application sections are encrypted separately from shared records. Existing Chat history is independent.
 
-Open **Home → Projects** for the work overview. Each row shows who carries the project, the next step and a progress bar over all the tasks you can read. **To do** includes all open tasks. **To take** counts the ones without an assignee. **Blocked** and **Doing** are separate. Done counts include older tasks, not only the latest twenty on the Tasks page. Dropped tasks and archived briefs stay out of the overview.
+Open **Work → Projects** for the work overview. Each row shows who carries the project, the next step and a progress bar over all the tasks you can read. **To do** includes all open tasks. **To take** counts the ones without an assignee. **Blocked** and **Doing** are separate. Done counts include older tasks, not only the latest twenty on the Tasks page. Dropped tasks and archived briefs stay out of the overview.
 
 - Choose **Ask to carry** for a project nobody carries. An Admin approves or declines the request in the [Inbox](#the-inbox); until then the project shows who asked, nobody else can ask, and you can **Withdraw**. A declined request leaves the project without a carrier, and you can ask again. **Stop carrying** hands a project you carry back.
 - Open a title for **Overview**, or the row’s **Tasks** link to work on them. **Conversation** opens a private conversation about the project. **Knowledge** links to its other records. When Calendar is available for the project, its **Calendar** shows the events and deadlines of the project's own records, not followed calendars. Use the main Calendar for setup and other calendars.
@@ -261,7 +274,7 @@ Open **Home → Projects** for the work overview. Each row shows who carries the
 
 - **Everyone** holds the brain and every active Trusted and Admin person. It follows the People page.
 - **A room** is for a few people, about one thing. Select **New**, then **Open a room**, name it and choose who is in it, with or without the brain. Anyone in it can add people from the team, who read from the moment they come in, and anyone can leave.
-- **A group's room** follows a [people group](#brain): whoever is in the group and has a Trusted or Admin account is in the room. An admin opens it under **Administration**, **Groups**, with **Give it a room**. **Let the room go** leaves it to the people in it, as a room of their own.
+- **A group's room** follows a [people group](#brain): whoever is in the group and has a Trusted or Admin account is in the room. An admin opens it under **People**, **Groups**, with **Give it a room**. **Let the room go** leaves it to the people in it, as a room of their own.
 - **A direct message** is for two people. Select **New**, then **Message somebody**.
 - **Your ongoing chat with the brain** is the one you have in Element. Write in either place.
 
@@ -284,44 +297,49 @@ Attach files with **+** or paste them, up to 24 MB each. Images show in the conv
 
 Chat opens your own conversations. Reloading **Conversations** in the same tab keeps its search, filters and page. Studio keeps these navigation details in tab storage for your account, not in a shared link. Signing out clears them.
 
-Admins monitor [Guest Ask](#guest-ask) separately in **Brain → People & access → Visitor questions**.
+Admins monitor [Guest Ask](#guest-ask) separately in **Chat → Visitor questions**. Its **•••** opens **Spending**, the budget for what guests ask.
 
 ### <a name="brain"></a>Brain
 
-Brain holds shared settings and activity, not your personal account. Expand a category to browse without leaving the current page. Only available destinations appear. If a category has just one destination, select it directly. Counts marked **needs you** or **need you** identify pending work, not the number of entries in a collection.
+Brain is who this brain is, what it knows and who it works with. Only destinations available to you appear.
 
-- **Identity**: **Anchor Profile** (who the brain speaks for), **Brain Character** (its role and purpose) and **Style Guide** (its voice and visual rules).
-- **Intelligence**: Models, Capabilities (delegated automation), prompts, skills, playbooks and SWOT assessments. **Groupings** defines groups (such as Clients or Projects) every content type can carry. Only admins can edit it.
-- **Site & dashboard**: Dashboard appearance and the site's own records, such as site info and settings.
-- **People & access**: Administration (people, invitations and access activity), Visitor questions and Agents, the [peer brains](./agent-discovery.md) this one knows.
-- **Services**: Connections, Content sync, Alerts (where the brain sends its own alerts) and pages other plugins add.
-- **Upkeep**: Spending, Capacity, Cleanup and History.
-
-Pages in Brain:
-
+- **Identity**: **Anchor Profile** (who the brain speaks for), **Brain Character** (its role and purpose) and **Style Guide** (its voice and visual rules), as tabs of one page.
+- **Skills**, **Prompts**, **Playbooks** and **Assessments**: what the brain says it can do, the instructions it writes with, the steps it follows for a recurring job, and the strengths, gaps and risks it sees.
+- **Memory** (Trusted, from `conversation-memory`): the decisions and insights picked up from chat, newest first, with who decided or stated each, where it came from, whether it still holds, and what it replaced. In a channel guests can read, only what team members say is recorded, not what [guests](interface-setup.md#what-the-brain-shows-in-a-shared-place) say. Entries recorded since a member last looked are marked New. Its **•••** opens the full lists of Decisions and Insights.
+- **Agents**: the [peer brains](./agent-discovery.md) this one knows.
 - **Capabilities** (Admin): enable or pause [delegated automation](../packages/brain-cli/docs/brain-yaml-reference.md#background-capabilities), including [publishing schedules](./publishing-integrations.md#newsletter). Each control explains the affected data and how work resumes. **Enabled** permits work; it does not guarantee that any job has run. Pausing keeps existing content and permissions. Jobs already running may finish; queued jobs that start during the pause skip that step. Enabling AI work can incur model charges.
   - **Topic discovery** catches up on eligible entries on the next relevant change or restart.
   - **FAQ drafts** considers new public replies only. Pausing doesn't hide published answers or stop checks for duplicates.
   - **Shared space memory** needs configured chat spaces. Pausing does not turn off recording or pending notices. After enabling, pickup can include messages recorded during the pause.
-- **Models** (Admin, under **Intelligence**): see what runs **Conversation**, **Knowledge & search** and **Image generation**. Choose **Change** and search by model name, ID or provider. For example, search `Luna 5.6` to find GPT-5.6 Luna if your account and [operator policy](../packages/brain-cli/docs/brain-yaml-reference.md#ownermodels) allow it. The picker groups available models by provider, with cloud and local processing marked separately. **Restore** returns a task to its operator setting. **Advanced settings** holds reasoning effort, local writing and vision.
+
+### <a name="settings"></a>Settings
+
+Settings is who has access, what is connected, and your account. Everyone sees the pages they may change.
+
+- **Models** (Admin): see what runs **Conversation**, **Knowledge & search** and **Image generation**. Choose **Change** and search by model name, ID or provider. For example, search `Luna 5.6` to find GPT-5.6 Luna if your account and [operator policy](../packages/brain-cli/docs/brain-yaml-reference.md#ownermodels) allow it. The picker groups available models by provider, with cloud and local processing marked separately. **Restore** returns a task to its operator setting. **Advanced settings** holds reasoning effort, local writing and vision.
   - Connect a provider directly in the picker or open **Manage AI providers** on this page to add, rotate, pause, resume or disconnect shared keys. The connection stays saved if you cancel model selection. Switch away from a provider and apply the change before disconnecting it. Operator-managed keys are read-only. Catalog access does not guarantee inference or tool support.
   - Review where content will go before saving. Cloud providers may charge for usage. A different search model requires explicit confirmation: it processes every indexed item again, even if you switch back. Chat waits for indexing. The page reports progress and failures.
   - Save changes for the next full restart, or use **Apply now** when the operator permits it. This briefly interrupts service for everyone and applies **all** saved changes, including key rotations. If a job or indexing is in progress, your changes stay saved. Use **Review and apply** when the Brain is idle. Otherwise ask the operator to restart web and worker together.
 - **Connections** (Admin): manage [shared bots and outgoing email](./interface-setup.md#shared-connections-in-studio) and [newsletter delivery](./publishing-integrations.md#newsletter). **Add connection** lists available services, grouped by purpose. Choose a service, test access, review and connect. You can add multiple named Discord bots with separate channels. For Discord and Slack, **Team channel IDs** says [which channels only your team can read](./interface-setup.md#what-the-brain-shows-in-a-shared-place); in every other channel the brain keeps to public content. Choose **Manage** on an account to edit, pause, resume or disconnect just that account. Pausing keeps credentials; disconnecting forgets them but does not revoke them with the provider. Neither deletes existing content. A started listener or a successful check does not confirm delivery. Personal grants stay separate.
-- **Content sync** (Admin): check directory and Git status, review recorded issues and run **Sync now**. If your operator has approved a repository, set up [private GitHub sync](./directory-sync-git.md#connect-a-private-github-repository-in-studio) under **Connections → Add connection → GitHub**. Repository readers can see restricted files and history. Back up first, then restart the Brain after connecting.
-- **Administration** (Admin), with four tabs:
+- **Sync** (Admin): check directory and Git status, review recorded issues and run **Sync now**. If your operator has approved a repository, set up [private GitHub sync](./directory-sync-git.md#connect-a-private-github-repository-in-studio) under **Connections → Add connection → GitHub**. Repository readers can see restricted files and history. Back up first, then restart the Brain after connecting.
+- **People** (Admin), with four tabs:
   - **People**: everyone with access, their role, connected channels and status, and the brain's relationships with peer brains.
   - **Groups**: named sets of people, such as Board, to share records with at once. Create a group, add people with an active account and remove them again. Whoever is in a group reads every record shared with it. Deleting a group ends that access for all its members. Its records keep the group's name, so a new group with the same name receives them.
   - **Invitations**: **Add a person** invites someone as Admin or Trusted. Pending and past invitations are listed, with **Resend** and **Cancel**. With **Automatic** delivery the brain sends the link itself; with **Manual** delivery, copy the link the invitation shows, send it yourself and choose **Confirm delivered**.
   - **Access activity**: the access audit log.
-- **Cleanup** (Admin, under **Upkeep**): choose **Compare** to open an older generated file and the newer one that stays. Select older copies on this page, then **Review removal**. Check the names and dates before confirming permanent removal. The brain checks again and keeps files that changed or are now in use, including in saved chats and queued or running jobs. If it can’t verify those uses, it keeps the file. **See where used** shows up to five references you can read per file. Choose **Show more uses** under a file to see the next five without losing your selections. The brain cannot check links shared outside it.
+- **Alerts** (Admin): where the brain writes when something needs you.
+- **Capacity** (Admin): every limit the brain runs under, and how full it is.
+- **[Account](#account)**: your sign-in, devices and apps, and how Studio looks.
+
+Two more pages are behind a **•••**:
+
+- **Cleanup** (Admin, under Library → •••): choose **Compare** to open an older generated file and the newer one that stays. Select older copies on this page, then **Review removal**. Check the names and dates before confirming permanent removal. The brain checks again and keeps files that changed or are now in use, including in saved chats and queued or running jobs. If it can’t verify those uses, it keeps the file. **See where used** shows up to five references you can read per file. Choose **Show more uses** under a file to see the next five without losing your selections. The brain cannot check links shared outside it.
   - For an editable social post draft, choose **Use newer copy…** to compare the attachment with the newer file. Check the draft name and both files, then choose **Update draft**. Only that attachment changes. Both files stay, and nothing is published. Queued, failed and published posts have no replacement action. If the draft or either file changes, review them again.
 - **Review attempts** shows verified empty entries from failed generations. You can remove one now or leave it for automatic cleanup 30 days after failure if it stays unused and untouched. **Retry** is available for your own recent Studio refinements when the full request can be verified. Review the current sources and confirm before starting another generation. Uploads, edited entries, unverified failures, failed publications, submitted work and saved history stay out of Cleanup.
-- **History** (Trusted): what happened over the last week. Repeated saves of one entry read once, and a run of the same change reads as one line. It names only entries your role can read, as they are now. What a background job reported is shown to Admins; others see which job ran and how it ended.
 
 ### <a name="account"></a>Account
 
-Tap your initial → **Your account**, or go straight to **Security**, **Connected accounts** or **Apps & devices** from the same menu. Check your name, role and Brain before making changes. Phones and tablets show the settings list first. Select a row, then use Back to return to the list. On larger screens the list stays beside the form. Switching sections keeps unfinished edits while Account stays open.
+Tap your initial → **Account**, or go straight to **Security**, **Connected accounts** or **Apps & devices** from the same menu. Check your name, role and Brain before making changes. Phones and tablets show the settings list first. Select a row, then use Back to return to the list. On larger screens the list stays beside the form. Switching sections keeps unfinished edits while Account stays open.
 
 - **Profile**: your name and role. On a brain whose Anchor profile names you, the name follows that profile, with **Edit Anchor Profile →**.
 - **Notifications**: see whether reminders are on for this Brain on this device. Only shown when supported.
@@ -333,13 +351,13 @@ Tap your initial → **Your account**, or go straight to **Security**, **Connect
 
 ### <a name="connect-an-assistant"></a>Connect Claude or ChatGPT
 
-1. Open your name → **Your account → Apps & devices → AI tools** on the Brain you want to use. If the section is absent, ask the operator whether your role and the Brain's [MCP setup](./interface-setup.md#mcp) allow it.
+1. Open your name → **Account → Apps & devices → AI tools** on the Brain you want to use. If the section is absent, ask the operator whether your role and the Brain's [MCP setup](./interface-setup.md#mcp) allow it.
 2. Follow the instructions for your assistant there. Use the address that page gives you, not the handbook URL. Check the destination and the account before approving access. Do not paste a passkey or setup link into chat.
 3. Ask the assistant to find a harmless note you can already open in Studio. Ask for its title and a quote. Compare both with the original before using real material. The assistant is a separate service; review what it will receive.
 
 ## Private background briefings
 
-In **Home → Projects**, choose **Set up a background briefing**, one project, the first daily time within 24 hours, and a day for the weekly review. **Start private checks** enables 28 days of checks on the running web host, even when Studio is closed. This needs server encryption. The times are fixed intervals from the first edition, so local time can shift with daylight saving. A missed edition is skipped, not replayed.
+In **Work → Projects**, choose **Set up a background briefing**, one project, the first daily time within 24 hours, and a day for the weekly review. **Start private checks** enables 28 days of checks on the running web host, even when Studio is closed. This needs server encryption. The times are fixed intervals from the first edition, so local time can shift with daylight saving. A missed edition is skipped, not replayed.
 
 - Open **Background briefing** for the latest check, daily briefing and weekly review. These are private, not messages, calendar entries or shared reports. **Review before saving** opens a separate draft. Check the text and audience before sharing it. **Stop and forget checks** removes the schedule and its results, not a record already saved.
 - Every 15 minutes the server checks the selected brief and up to 500 readable tasks, assignments, milestones, decisions, insights and reviews in that project. An incomplete read is not a complete briefing. A removed project, archived brief or lost project access ends monitoring. Checks use dates, ownership, status and explicit links, not an AI model or private conversation history. The encrypted results store references and reasons, not a copy of the documents.
@@ -347,7 +365,7 @@ In **Home → Projects**, choose **Set up a background briefing**, one project, 
 
 ## From a signal to an action
 
-**Home → Projects → Team pulse → Goals and outcomes** connects each open milestone to the goals of the projects it belongs to. A shared milestone counts linked tasks once. A goal with no visible open milestone, or a milestone with no visible linked tasks, is a reason to check the plan, not proof that work has stopped.
+**Work → Projects → Team pulse → Goals and outcomes** connects each open milestone to the goals of the projects it belongs to. A shared milestone counts linked tasks once. A goal with no visible open milestone, or a milestone with no visible linked tasks, is a reason to check the plan, not proof that work has stopped.
 
 In a project, open **Project health → What to do next**. Inspect prerequisite chains, conflicting deadlines and work ready to start. The warnings are rules, not estimated completion dates. Project memory lists current decisions and lessons, with explicit links to outcomes where available. When deadlines conflict, prerequisites finish or assignments await review, admins can prepare a corresponding restricted playbook draft. It contains no copied project text. Activate and run it separately; the guide asks for a fresh check and approval before creating a review.
 
@@ -355,7 +373,7 @@ Under **Project records & brief**, the named coordinator of a proposed or workin
 
 ## Planning and reviewing project work
 
-**Home → Projects → Team pulse** shows a rolling seven-day review of work you can see. Open tasks count once across projects. Overlap means the same task or the same assigned person in more than one project, not a match by title. The pulse lists recently updated completed tasks and decisions, current risks and assignments awaiting review. It refreshes while Projects is open. It does not send a weekly message or save a report by itself.
+**Work → Projects → Team pulse** shows a rolling seven-day review of work you can see. Open tasks count once across projects. Overlap means the same task or the same assigned person in more than one project, not a match by title. The pulse lists recently updated completed tasks and decisions, current risks and assignments awaiting review. It refreshes while Projects is open. It does not send a weekly message or save a report by itself.
 
 - **Review weekly pulse** opens an editable review. Check the audience carefully: your view can combine details from several restricted projects. Admin drafts start restricted. A shared record is readable by the team, not just participants in the source discussion.
 - **Make a review playbook** prepares a reusable restricted admin draft with no project content embedded. Activate and run it through the existing playbook controls. The review step requires a creation receipt. Saving a playbook neither schedules a run nor grants prior approval for a future write.
@@ -377,7 +395,7 @@ Under [Ask privately](#ask-privately), **Who promised what?** finds possible pro
 
 To work on something with the brain together, agree on the question in the room. One person asks it under **Ask privately**. In a local team room, **Share with the room** lets that person edit and post a progress message or result. Confirm the exact text for everyone in the named room. If the brain finishes while you edit, your text stays and you can start again from the answer. A later update from the same open panel replies in that thread. Teammates can discuss it there. Closing the panel loses the thread shortcut, not posted messages. Clearing private work does not retract posts. There is no automatic sharing, shared control of the private run or update button in connected or cross-team rooms.
 
-In **Home → Projects**, expand **Project health** on a project. It counts visible open tasks per person (a shared task counts once for each owner), not time or spare capacity. It flags blocked or unclaimed tasks, overdue or upcoming dates within seven days, and tasks unchanged for at least 14 days. **Decision follow-through** shows current decisions and their explicitly linked open or completed tasks in this project. No visible link does not prove nothing happened. **Review as task** links an active decision shared with the team to a shared task, and is offered only where both are. The server checks the source revision and audience again. No title matching or automatic assignment.
+In **Work → Projects**, expand **Project health** on a project. It counts visible open tasks per person (a shared task counts once for each owner), not time or spare capacity. It flags blocked or unclaimed tasks, overdue or upcoming dates within seven days, and tasks unchanged for at least 14 days. **Decision follow-through** shows current decisions and their explicitly linked open or completed tasks in this project. No visible link does not prove nothing happened. **Review as task** links an active decision shared with the team to a shared task, and is offered only where both are. The server checks the source revision and audience again. No title matching or automatic assignment.
 
 ## For you
 
@@ -423,7 +441,7 @@ You can have four of these at a time across all rooms. **Stop** ends one. They r
 
 ### How the brain helps you
 
-Under **Your account → Profile**, **How the brain helps you** keeps what you write about your responsibilities, interests and how you like an answer. It is there with server encryption. **Forget this** removes it. It is used only when you tick **Use what my account says about me** while asking privately. It does not train the brain, change team memory or grant authority.
+Under **Account → Profile**, **How the brain helps you** keeps what you write about your responsibilities, interests and how you like an answer. It is there with server encryption. **Forget this** removes it. It is used only when you tick **Use what my account says about me** while asking privately. It does not train the brain, change team memory or grant authority.
 
 ## <a name="one-page"></a>One page for you, others and the brain
 
@@ -476,15 +494,15 @@ The agent never sees an item's original text in the Inbox, only what the list sh
 
 ## <a name="guest-ask"></a>Guest Ask
 
-Visitors use `/ask` or a site's Ask box. **Setting a budget in Brain → Spending can let visitors spend it.** There is no separate guest switch in Studio. Check [guest access and spending](./interface-setup.md#switching-guest-chat-on) before changing the shared budget. The operator can block guest chat independently.
+Visitors use `/ask` or a site's Ask box. **Setting a budget under Chat → Visitor questions → ••• → Spending can let visitors spend it.** There is no separate guest switch in Studio. Check [guest access and spending](./interface-setup.md#switching-guest-chat-on) before changing the shared budget. The operator can block guest chat independently.
 
-**Brain → People & access → Visitor questions** shows readiness, usage, recent questions, screening and costs. **Save as note** keeps a visitor's question as a note. The `ask-content` entry supplies welcome copy and suggested questions.
+**Chat → Visitor questions** shows readiness, usage, recent questions, screening and costs. **Save as note** keeps a visitor's question as a note. The `ask-content` entry supplies welcome copy and suggested questions.
 
 ## <a name="the-public-dashboard"></a>The public dashboard
 
 The public Dashboard uses your website’s colors and fonts across the overview, readings and both maps. Without a site theme, it uses Rizom’s design. Studio always uses Rizom’s design.
 
-On a brain with a Dashboard, admins can open **Brain → Dashboard appearance** to preview its content. Write an introduction of up to 280 characters and optionally choose a logo or avatar and cover from public Library images. A blank introduction uses the profile description. The name still comes from the profile. Covers crop to fit, so keep important details near the centre.
+On a brain with a Dashboard, admins can open **Publishing → Site → ••• → Dashboard appearance** to preview its content. Write an introduction of up to 280 characters and optionally choose a logo or avatar and cover from public Library images. A blank introduction uses the profile description. The name still comes from the profile. Covers crop to fit, so keep important details near the centre.
 
 Under **Featured on the overview**, choose a published work, published answer, topic, skill or connected Brain to feature, or leave the selection on **Automatic**. The picker only offers records available to visitors. If a selection stops being public, the dashboard falls back to an available record.
 

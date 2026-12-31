@@ -37,6 +37,11 @@ import {
   type StudioCollectionQuery,
 } from "../../src/collection-query";
 import type { StudioMediaCounts } from "../../src/editor-contracts";
+import {
+  sectionPageSchema,
+  type ComposedSection,
+  type SectionPage,
+} from "../../src/section-contract";
 import type { SourceNote } from "../../src/note-draft-contract";
 import { parseStudioHome, type StudioHome } from "../../src/home-contract";
 import type {
@@ -377,6 +382,18 @@ export class StudioApi {
   async fetchHome(): Promise<StudioHome> {
     return parseStudioHome(
       await this.requests.requestJson<unknown>(this.requests.path("home")),
+    );
+  }
+
+  /** A section's own page: what is new in it, and how its pages stand. */
+  async fetchSection(
+    id: ComposedSection,
+    offset: number,
+  ): Promise<SectionPage> {
+    return sectionPageSchema.parse(
+      await this.requests.requestJson<unknown>(
+        this.requests.path(`section?id=${id}&offset=${offset}`),
+      ),
     );
   }
 

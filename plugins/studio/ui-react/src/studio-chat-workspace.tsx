@@ -1,5 +1,4 @@
 /** @jsxImportSource react */
-import { tabBarStyles } from "./studio-tab-bar.styles";
 import { libraryStyles as library } from "./studio-library.styles";
 import { useAppFetch, useFollowTail } from "@brains/app-ui-react";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
@@ -59,7 +58,8 @@ import { createStudioCreatePrefillState } from "../../src/create-prefill-contrac
 import { useChatThread } from "./use-chat-thread";
 import { useChatViewport } from "./use-chat-viewport";
 import { useChatNavigationState } from "./use-chat-navigation-state";
-import { TypeSwitcher } from "./studio-type-navigation";
+import { StudioSidebar } from "./studio-type-navigation";
+import type { NavigationProps } from "./studio-navigation-model";
 import type { LibraryNavigation } from "./grouping-url-query";
 import { ChatEntryTools } from "./studio-chat-document";
 import { studioPrincipalId } from "./ui-utils";
@@ -351,34 +351,28 @@ export function StudioChatWorkspace(
     setConversationsOpen: chatSessions.setConversationsOpen,
     jumpToApproval,
   });
-  const workspaceBadges = workspaceRailBadges(props.workspaces);
+  const navigation: NavigationProps = {
+    ...props.libraryNavigation,
+    types: props.types,
+    workspaces: props.workspaces,
+    workspaceBadges: workspaceRailBadges(props.workspaces),
+    active: null,
+    activeWorkspace: STUDIO_CHAT_WORKSPACE_ID,
+    onSelect: props.selectEntityType,
+    onSelectWorkspace: props.selectWorkspace,
+  };
 
   const workspace = (
     <StudioLinkNavigationProvider value={(href) => props.navigate(href)}>
       <div
-        className={chatClass(
-          "studio",
-          library.frame,
-          chatLayout.root,
-          tabBarStyles.space,
-        )}
+        className={chatClass("studio", library.frame, chatLayout.root)}
         ref={shell}
         data-view="chat"
         data-studio-shell=""
       >
         <StudioChrome
           contextLabel="Chat"
-          navigation={{
-            toggleRef: setToggleHost,
-            ...props.libraryNavigation,
-            types: props.types,
-            workspaces: props.workspaces,
-            activeEntityType: null,
-            activeWorkspaceId: STUDIO_CHAT_WORKSPACE_ID,
-            workspaceBadges,
-            selectEntityType: props.selectEntityType,
-            selectWorkspace: props.selectWorkspace,
-          }}
+          navigation={{ ...navigation, toggleRef: setToggleHost }}
         />
         <div
           className={navClass(
@@ -389,18 +383,7 @@ export function StudioChatWorkspace(
           )}
         >
           <aside className={navClass("rail studio-chat-studio-rail", nav.rail)}>
-            <TypeSwitcher
-              renderMode="desktop"
-              toggleHost={toggleHost}
-              {...props.libraryNavigation}
-              types={props.types}
-              active={null}
-              onSelect={props.selectEntityType}
-              workspaces={props.workspaces}
-              activeWorkspace={STUDIO_CHAT_WORKSPACE_ID}
-              workspaceBadges={workspaceBadges}
-              onSelectWorkspace={props.selectWorkspace}
-            />
+            <StudioSidebar {...navigation} toggleHost={toggleHost} />
           </aside>
           <main
             className={chatClass("studio-chat-workspace", chatLayout.frame)}

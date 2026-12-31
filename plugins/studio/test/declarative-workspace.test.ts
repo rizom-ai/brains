@@ -13,6 +13,7 @@ import { SdkError } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 import { afterEach, describe, expect, it } from "bun:test";
 import { studioPlugin, type StudioPlugin } from "./studio-plugins";
+import { contributedWorkspaces } from "./contributed-workspaces";
 
 const authPlugins: Plugin[] = [];
 const servicePlugins: Plugin[] = [];
@@ -135,7 +136,7 @@ describe("public declarative Studio workspace", () => {
         new Request("https://yeehaa.io/studio/api/types", { headers }),
       ),
     );
-    expect(navigation).toMatchObject({
+    expect(contributedWorkspaces(navigation)).toMatchObject({
       workspaces: [
         {
           label: "Home",
@@ -155,7 +156,7 @@ describe("public declarative Studio workspace", () => {
         },
         { label: "Capacity", entityTypes: [] },
         { label: "Cleanup", entityTypes: [] },
-        { label: "History", entityTypes: [] },
+        { label: "Activity", entityTypes: [] },
       ],
     });
     if (

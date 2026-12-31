@@ -3,8 +3,7 @@ import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { StudioGroupingContent } from "./studio-groupings";
 import { groupingQuery } from "./grouping-url-query";
-import { TypeSwitcher } from "./studio-type-navigation";
-import { studioMobileSelection } from "./studio-navigation-parts";
+import { StudioSidebar } from "./studio-type-navigation";
 
 const common = {
   basePath: "/studio",
@@ -68,20 +67,11 @@ test("stray markers follow the fresh scoped descriptor without changing rows or 
 });
 
 test("navigation has one grouping destination, distinct from a type with the same key", () => {
-  expect(studioMobileSelection("group:post")).toEqual({
-    kind: "grouping",
-    id: "post",
-  });
-  expect(studioMobileSelection("type:post")).toEqual({
-    kind: "type",
-    id: "post",
-  });
   const html = renderToStaticMarkup(
-    <TypeSwitcher
+    <StudioSidebar
       types={[]}
       active={null}
       onSelect={() => {}}
-      renderMode="desktop"
       groupings={{
         items: [common.grouping],
         active: "clients",
@@ -90,7 +80,6 @@ test("navigation has one grouping destination, distinct from a type with the sam
     />,
   );
   expect(html).toContain('href="/studio/groups/clients"');
-  expect(html).not.toContain("<summary");
   expect(html.match(/Clients/g)).toHaveLength(1);
   expect(html).not.toContain("Acme");
 });

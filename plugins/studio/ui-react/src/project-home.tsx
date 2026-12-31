@@ -1,5 +1,9 @@
 /** @jsxImportSource react */
 import { Button } from "@brains/app-ui-react";
+import {
+  OperatorSegmentedButton,
+  OperatorSegmentedGroup,
+} from "@brains/operator-view-react";
 import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useState, type ReactElement } from "react";
 import { studioRoomPath } from "../../src/chat-workspace";
@@ -12,6 +16,7 @@ import type { EntitySummary as Row, StudioNavigation } from "./api";
 import { Create } from "./chat-projects";
 import { Project } from "./project";
 import { Briefing } from "./project-briefing";
+import { ProjectBoard } from "./project-board";
 import { ProjectKnowledge } from "./project-knowledge";
 import {
   boardId,
@@ -121,6 +126,8 @@ export default function ProjectHome({
   const talkKey = JSON.stringify([principal, current?.id]);
   const perspective = params.get("view") ?? "overview";
   const conversation = perspective === "conversation";
+  // Among all projects, the same address says how they are laid out.
+  const onBoard = !detail && perspective === "board";
   const showTalk = !!current && (conversation || talking === talkKey) && !!chat;
   const toggleTalk = (): void => {
     if (conversation && current) navigate(projectUrl(current.id));
@@ -147,20 +154,38 @@ export default function ProjectHome({
   };
   const overview = (): ReactElement => (
     <>
-      <div className={css("", s.eyebrow)}>Home</div>
       <div className={css("", s.headline)}>
         <h1 className={css("", s.heading)}>Projects</h1>
-        {permissions?.canCreate && grouping && (
-          <Button onClick={() => navigate(`${projectUrl()}?new=1`)}>
-            + New project
-          </Button>
-        )}
+        <div className={css("", s.line)}>
+          <OperatorSegmentedGroup role="group" aria-label="Projects view" flush>
+            {(["list", "board"] as const).map((value) => (
+              <OperatorSegmentedButton
+                key={value}
+                aria-pressed={(value === "board") === onBoard}
+                onClick={() =>
+                  navigate(
+                    value === "board"
+                      ? `${projectUrl()}?view=board`
+                      : projectUrl(),
+                  )
+                }
+              >
+                {value === "board" ? "Board" : "List"}
+              </OperatorSegmentedButton>
+            ))}
+          </OperatorSegmentedGroup>
+          {permissions?.canCreate && grouping && (
+            <Button onClick={() => navigate(`${projectUrl()}?new=1`)}>
+              + New project
+            </Button>
+          )}
+        </div>
       </div>
       <p className={css("", s.intro)}>
         A running list of what we carry together. Pick a task or carry a
         project.
       </p>
-      {!page.isError && page.data && page.data.length > 0 && (
+      {!onBoard && !page.isError && page.data && page.data.length > 0 && (
         <Briefing
           projects={page.data.map(({ brief, rows }) => ({
             id: brief.id,
@@ -326,6 +351,12 @@ export default function ProjectHome({
         <p className={css("", s.empty)}>
           No projects yet. Create a brief to bring related work together.
         </p>
+      ) : onBoard ? (
+        <ProjectBoard
+          projects={page.data}
+          roster={rosterRows}
+          navigate={navigate}
+        />
       ) : (
         <>
           <TeamPulse projects={page.data} roster={rosterRows} />

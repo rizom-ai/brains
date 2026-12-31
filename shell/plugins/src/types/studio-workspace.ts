@@ -44,6 +44,8 @@ export interface StudioWorkspaceDescriptor {
   id: string;
   pluginId: string;
   label: string;
+  /** What the page is for; its section's map says it. */
+  description?: string | undefined;
   rendererName: StudioWorkspaceRendererName;
   priority: number;
   permission: UserPermissionLevel;

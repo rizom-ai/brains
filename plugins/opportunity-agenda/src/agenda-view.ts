@@ -50,7 +50,7 @@ export const opportunityAgenda: StudioWorkspaceDefinition<
   // Beside the action board, which shares the priority and sorts first by id.
   priority: 17,
   permission: "admin",
-  section: "home",
+  section: "work",
   keywords: ["Opportunity agenda", "Agenda"],
   entityCatalog: agendaEntries,
   query: agendaQuerySchema,

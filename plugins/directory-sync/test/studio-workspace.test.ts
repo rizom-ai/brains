@@ -128,7 +128,7 @@ describe("directory-sync Studio workspace", () => {
     const registration = getRegistration();
     expect(registration).toMatchObject({
       id: "directory-sync:sync",
-      label: "Content sync",
+      label: "Sync",
       rendererName: "DeclarativeOperatorWorkspace",
       priority: 50,
     });
@@ -160,7 +160,7 @@ describe("directory-sync Studio workspace", () => {
     const rendered = await registration.dataProvider(adminActor);
     expect(rendered).toMatchObject({
       view: {
-        title: "Content sync",
+        title: "Sync",
         kicker: "Durability operations",
         primaryAction: { actionId: "sync", label: "Sync now", input: {} },
       },

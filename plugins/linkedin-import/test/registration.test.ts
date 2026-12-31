@@ -150,7 +150,7 @@ describe("the LinkedIn import's registered surface", () => {
       expect((await installed(config)).workspaces).toEqual([
         {
           id: "linkedin-import:linkedin",
-          label: "LinkedIn",
+          label: "LinkedIn profile",
           permission: "admin",
           pluginId: "linkedin-import",
         },

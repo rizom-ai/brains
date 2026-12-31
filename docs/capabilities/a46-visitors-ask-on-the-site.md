@@ -10,7 +10,7 @@ theme: Find answers and ask questions
 title: Let visitors ask on the site
 # At alpha.1190 setup links remain Admin-only; visitor access and spending limits are unchanged.
 canDo: Let visitors ask the brain on its site, answered from public content only, screened against the site's topics and kept under a monthly budget; reusable answers become FAQs the owner can publish
-feature: "`web-chat` guest Ask (`/ask` or embedded in Dashboard), editable drafts from public readings and skill examples, published `faq` answers; Brain → Spending sets the shared budget; Brain → People & access → Visitor questions monitors activity separately from personal Chat"
+feature: "`web-chat` guest Ask (`/ask` or embedded in Dashboard), editable drafts from public readings and skill examples, published `faq` answers; Chat → Visitor questions → ••• → Spending sets the shared budget; Chat → Visitor questions monitors activity separately from personal Chat"
 # Guide review: visitors are not offered admin guide submissions.
 # Ask review at alpha.1184: Generated source rows omit rejected links and identifiable unlinked titles. Ordinary prose and authored FAQ answers stay intact.
 # Ask review at alpha.1181: Ask looks for requested sources afresh and can retry when the first search returns text but no linkable page.

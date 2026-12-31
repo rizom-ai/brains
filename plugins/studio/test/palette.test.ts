@@ -155,14 +155,14 @@ describe("the palette's groups", () => {
         throw new Error("Discovery must not read workspace data");
       },
     });
-    const find = (
+    const find = async (
       query: string,
       permissionLevel: "admin" | "trusted" | "public" = "admin",
-    ): StudioPalette["groups"] =>
+    ): Promise<StudioPalette["groups"]> =>
       paletteGroups({
         query,
         entries: [],
-        destinations: studioJumpDestinations({
+        destinations: await studioJumpDestinations({
           context,
           routePath: "/studio",
           permissionLevel,
@@ -180,22 +180,29 @@ describe("the palette's groups", () => {
       ["Integrations", "Connections"],
       ["Guest AI budget", "Billing"],
     ] as const) {
-      expect(find(query)).toMatchObject([{ items: [{ title, sub: query }] }]);
-      expect(find(query, "trusted")).toEqual([]);
-      expect(find(query, "public")).toEqual([]);
+      expect(await find(query)).toMatchObject([
+        { items: [{ title, sub: query }] },
+      ]);
+      expect(await find(query, "trusted")).toEqual([]);
+      expect(await find(query, "public")).toEqual([]);
     }
-    expect(find("Not searchable")).toEqual([]);
-    expect(find("budget")[0]?.items[0]?.title).toBe("Billing");
-    expect(find("Passkeys", "public")[0]?.items[0]?.title).toBe("Account");
-    expect(find("Settings")[0]?.items.map((item) => item.title)).toEqual([
+    expect(await find("Not searchable")).toEqual([]);
+    expect((await find("budget"))[0]?.items[0]?.title).toBe("Billing");
+    expect((await find("Passkeys", "public"))[0]?.items[0]?.title).toBe(
       "Account",
-      "Billing",
-      "Models",
-      "Connections",
+    );
+    expect(
+      (await find("Settings"))[0]?.items.map((item) => item.title),
+    ).toEqual([
+      "Settings",
       "Capabilities",
+      "Billing",
+      "Connections",
+      "Models",
+      "Account",
     ]);
     expect(
-      find("Settings", "trusted")[0]?.items.map((item) => item.title),
+      (await find("Settings", "trusted"))[0]?.items.map((item) => item.title),
     ).toEqual(["Account"]);
   });
 
@@ -231,6 +238,7 @@ describe("the palette route", () => {
   async function fixture(): Promise<{
     routes: ReturnType<typeof createEditorRoutes>;
     search: Mock<EntityService["search"]>;
+    stored: Mock<EntityService["getEntityRaw"]>;
     lookup: (
       body: unknown,
       headers?: Record<string, string>,
@@ -254,6 +262,7 @@ describe("the palette route", () => {
     const search = spyOn(shell.getEntityService(), "search").mockResolvedValue([
       { entity: found, score: 1, excerpt: "" },
     ]);
+    const stored = spyOn(shell.getEntityService(), "getEntityRaw");
     const context = await studioContextOn(shell);
     const routes = createEditorRoutes({
       routePath: "/studio",
@@ -293,7 +302,7 @@ describe("the palette route", () => {
           }),
         ),
       );
-    return { routes, search, lookup, found };
+    return { routes, search, stored, lookup, found };
   }
 
   test("searches as the member, showing close entries but never commands, profiles or raw content", async () => {
@@ -343,6 +352,27 @@ describe("the palette route", () => {
     const failed = await lookup({ query: "abc" });
     expect(failed.status).toBe(503);
     expect(await failed.text()).not.toContain("private diagnostic");
+  });
+
+  test("names a found entry by the title in its header, which a search leaves out", async () => {
+    const { lookup, search, stored, found } = await fixture();
+    const untitled = { ...found, metadata: {}, content: "Two spaces." };
+    search.mockResolvedValue([{ entity: untitled, score: 1, excerpt: "" }]);
+    stored.mockResolvedValue({
+      ...untitled,
+      content: "---\ntitle: Office parking\n---\nTwo spaces.",
+    });
+    const titles = async (): Promise<string[]> =>
+      studioPaletteSchema
+        .parse(await (await lookup({ query: "parking" })).json())
+        .groups.flatMap(({ items }) => items.map(({ title }) => title));
+    expect(await titles()).toEqual(["Office parking"]);
+    expect(stored.mock.calls[0]?.[0]).toMatchObject({
+      visibilityScope: "shared",
+      source: true,
+    });
+    stored.mockResolvedValue(null);
+    expect(await titles()).toEqual(["commons"]);
   });
 
   test("refuses a cross-site request or a body that is not JSON before searching", async () => {

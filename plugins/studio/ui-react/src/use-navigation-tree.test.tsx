@@ -4,12 +4,7 @@ import { Window } from "happy-dom";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { installDomGlobals, type RestoreGlobals } from "@brains/test-utils";
-import type { StudioWorkspaceInfo } from "./api";
-import {
-  useNavigationTree,
-  type NavigationTree,
-  type NavigationTreeInput,
-} from "./use-navigation-tree";
+import { useNavigationTree, type NavigationTree } from "./use-navigation-tree";
 
 let restoreGlobals: RestoreGlobals;
 let windowInstance: Window;
@@ -33,155 +28,63 @@ afterEach(async () => {
   restoreGlobals();
 });
 
-function workspace(id: string): StudioWorkspaceInfo {
-  return {
-    id,
-    pluginId: "studio",
-    label: id,
-    rendererName: "StudioChatWorkspace",
-    priority: 1,
-    permission: "trusted",
-    section: id.includes("overview")
-      ? "home"
-      : id.includes("chat")
-        ? "chat"
-        : "brain",
-    entityTypes: [],
-  };
-}
+type At = Parameters<typeof useNavigationTree>[0];
 
-const chat = workspace("web-chat:chat");
+const notes: At = { currentArea: "library", current: "type:note" };
 
-interface Harness {
+async function harness(): Promise<{
   tree: () => NavigationTree;
-  selected: string[];
-  render: (input: Partial<NavigationTreeInput>) => Promise<void>;
-}
-
-async function renderTree(
-  initial: Partial<NavigationTreeInput> = {},
-): Promise<Harness> {
-  let latest: NavigationTree | undefined;
-  const selected: string[] = [];
-
-  function Probe(props: { input: Partial<NavigationTreeInput> }): null {
-    latest = useNavigationTree({
-      currentArea: "library",
-      destination: "note",
-      activeWorkspace: null,
-      areaWorkspaces: [chat],
-      hasList: (area): boolean => area !== "chat",
-      onSelectWorkspace: (id): void => {
-        selected.push(id);
-      },
-      ...props.input,
-    });
+  go: (at: At) => Promise<void>;
+}> {
+  let tree: NavigationTree | undefined;
+  const Probe = (at: At): null => {
+    tree = useNavigationTree(at);
     return null;
-  }
-
-  const harness: Harness = {
-    tree: (): NavigationTree => {
-      if (!latest) throw new Error("hook did not render");
-      return latest;
-    },
-    selected,
-    render: async (input): Promise<void> => {
-      await act(async () => {
-        root.render(createElement(Probe, { input }));
-      });
-    },
   };
-  await harness.render(initial);
-  return harness;
+  const go = (at: At): Promise<void> =>
+    act(async () => root.render(createElement(Probe, at)));
+  await go(notes);
+  return {
+    tree: (): NavigationTree => {
+      if (!tree) throw new Error("Not rendered");
+      return tree;
+    },
+    go,
+  };
 }
 
 describe("useNavigationTree", () => {
-  it("shows the area the current destination belongs to", async () => {
-    const harness = await renderTree({ currentArea: "publish" });
-
-    expect(harness.tree().activeArea).toBe("publish");
+  it("shows the section the open page is in", async () => {
+    const { tree, go } = await harness();
+    expect(tree().openArea).toBe("library");
+    expect(tree().browsing).toBe(false);
+    await go({ currentArea: null, current: null });
+    expect(tree().openArea).toBeNull();
   });
 
-  it("folds the open area without changing the destination, then follows the next route", async () => {
-    const harness = await renderTree();
-    await act(async () => harness.tree().closeArea());
-    expect(harness.tree().activeArea).toBeNull();
-    expect(harness.tree().leafOpen).toBe(false);
-    expect(harness.tree().currentArea).toBe("library");
-    expect(harness.tree().browsing).toBe(false);
-    expect(harness.selected).toEqual([]);
-    await act(async () => harness.tree().selectArea("brain"));
-    expect(harness.tree().leafOpen).toBe(true);
-    await act(async () => harness.tree().closeArea());
-    await harness.render({ currentArea: "publish", destination: "publishing" });
-    expect(harness.tree().activeArea).toBe("publish");
-    expect(harness.tree().leafOpen).toBe(true);
+  it("lists another section, then folds it", async () => {
+    const { tree } = await harness();
+    await act(async () => tree().toggleArea("brain"));
+    expect(tree().openArea).toBe("brain");
+    expect(tree().browsing).toBe(true);
+    await act(async () => tree().toggleArea("brain"));
+    expect(tree().openArea).toBeNull();
+    expect(tree().browsing).toBe(false);
+    await act(async () => tree().showArea("library"));
+    expect(tree().browsing).toBe(true);
+    await act(async () => tree().endBrowsing());
+    expect(tree().openArea).toBe("library");
+    expect(tree().browsing).toBe(false);
   });
 
-  it("browses an area without navigating", async () => {
-    const harness = await renderTree({ currentArea: "library" });
-
-    await act(async () => harness.tree().selectArea("brain"));
-
-    expect(harness.tree().activeArea).toBe("brain");
-    // Browsing must not navigate: an unsaved draft elsewhere survives it.
-    expect(harness.selected).toEqual([]);
-  });
-
-  it("navigates instead of browsing when the area is a workspace", async () => {
-    const harness = await renderTree({ currentArea: "library" });
-
-    await act(async () => harness.tree().selectArea("chat"));
-
-    expect(harness.selected).toEqual(["web-chat:chat"]);
-  });
-
-  it("stops browsing rather than renavigating to where it already is", async () => {
-    const harness = await renderTree({
-      currentArea: "chat",
-      activeWorkspace: "web-chat:chat",
-    });
-    await act(async () => harness.tree().selectArea("brain"));
-    expect(harness.tree().activeArea).toBe("brain");
-
-    await act(async () => harness.tree().selectArea("chat"));
-
-    expect(harness.selected).toEqual([]);
-    expect(harness.tree().activeArea).toBe("chat");
-  });
-
-  it("returns to the destination's own area when the destination changes", async () => {
-    // Including Back and Forward, which change the destination without any
-    // click on the navigation.
-    const harness = await renderTree({ currentArea: "library" });
-    await act(async () => harness.tree().selectArea("brain"));
-    expect(harness.tree().activeArea).toBe("brain");
-
-    await harness.render({ currentArea: "publish", destination: "task" });
-
-    expect(harness.tree().activeArea).toBe("publish");
-  });
-
-  it("lists destinations only under the sections that hold some", async () => {
-    for (const area of ["home", "library", "publish", "brain"] as const) {
-      const harness = await renderTree({ currentArea: area });
-      expect(harness.tree().leafOpen).toBe(true);
-    }
-    for (const area of ["chat"] as const) {
-      const harness = await renderTree({ currentArea: area });
-      expect(harness.tree().leafOpen).toBe(false);
-    }
-  });
-
-  it("remembers which groups are open, and ignores a no-op toggle", async () => {
-    const harness = await renderTree({ currentArea: "library" });
-    expect(harness.tree().openGroups["library"]).toBe(true);
-
-    await act(async () => harness.tree().toggleGroup("work", true));
-    expect(harness.tree().openGroups["work"]).toBe(true);
-
-    const before = harness.tree().openGroups;
-    await act(async () => harness.tree().toggleGroup("work", true));
-    expect(harness.tree().openGroups).toBe(before);
+  it("keeps the look around until the page changes, Back included", async () => {
+    const { tree, go } = await harness();
+    await act(async () => tree().toggleArea("publish"));
+    await go(notes);
+    expect(tree().openArea).toBe("publish");
+    await go({ currentArea: "library", current: "type:link" });
+    expect(tree().openArea).toBe("library");
+    await go(notes);
+    expect(tree().openArea).toBe("library");
   });
 });

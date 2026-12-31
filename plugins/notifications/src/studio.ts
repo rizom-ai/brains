@@ -223,7 +223,7 @@ function alertsBlocks(data: AlertRecipientStatus): AlertsBlock[] {
   return blocks;
 }
 
-/** Alerts, under Brain: where the brain's alerts go. */
+/** Alerts, under Settings: where the brain's alerts go. */
 export const notificationsWorkspace: ReturnType<
   typeof defineStudioWorkspace<
     "notifications",
@@ -237,10 +237,11 @@ export const notificationsWorkspace: ReturnType<
 > = defineStudioWorkspace({
   id: "notifications",
   label: "Alerts",
+  description: "Where the brain writes when something needs you.",
   keywords: ["Notifications", "Alert email", "Notification address"],
   priority: 55,
   permission: "admin",
-  section: "brain",
+  section: "settings",
   data: alertRecipientSchema,
   actions: [setRecipientAction, clearRecipientAction, sendTestAction],
   view: ({ data }) => ({

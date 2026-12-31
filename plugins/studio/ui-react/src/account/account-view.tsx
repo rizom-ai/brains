@@ -239,7 +239,7 @@ export function AccountApp({
           <StudioPageHead
             model={{
               access: studioAccessRequirement("public"),
-              title: "Your account",
+              title: "Account",
               totals: [],
             }}
             barTitle="Account"

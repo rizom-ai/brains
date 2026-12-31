@@ -67,7 +67,7 @@ import {
   verifyDisabledPrimaries,
   verifyRecordTypography,
   verifyStudioKeyboardAccess,
-  verifyStudioTabBar,
+  verifyStudioDrawer,
   verifyStudioProfileNavigation,
 } from "./console-visual/studio-checks";
 import {
@@ -129,7 +129,7 @@ async function exerciseSurface(
     viewport.width <= 640 &&
     climate === "instrument"
   )
-    await verifyStudioTabBar(page);
+    await verifyStudioDrawer(page);
   if (surface.startsWith("studio-chat")) await exerciseStudioChat(visualCase);
   if (plan.isDashboard) await exerciseDashboard(visualCase);
   if (surface === "studio-library") await exerciseStudioLibrary(visualCase);

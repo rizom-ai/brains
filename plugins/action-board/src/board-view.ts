@@ -154,7 +154,7 @@ export const boardWorkspace: StudioWorkspaceDefinition<
   description: "What has to be done, and who does it.",
   priority: 15,
   permission: "trusted",
-  section: "home",
+  section: "work",
   entityCatalog: boardSources,
   query: boardQuerySchema,
   data: dataSchema,

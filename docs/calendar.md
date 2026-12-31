@@ -20,7 +20,7 @@ The calendar test app (`packages/brain-cli/test-apps/calendar`) is a working exa
 
 ## One page
 
-In Studio, **Home → Calendar** opens on a month, each event and deadline on its day. The buttons above it go to the month before and after.
+In Studio, **Work → Calendar** opens on a month, each event and deadline on its day. The buttons above it go to the month before and after.
 
 - **Month** and **List** are two ways to see the same days. A month shows three things on a day and says how many more there are; choose **+2 more** to see the whole day. The list has each event's details.
 - **Everything**, **Events** and **Deadlines** choose what you see. Your choice stays when you go to another month.
@@ -88,8 +88,8 @@ rizom.ai lists them on its activities page. Other sites do not list events yet.
 
 The Google connection copies the brain's events to the Anchor's Google Calendar and shows the Anchor's Google events in the brain.
 
-1. In the Google Cloud console, enable the Google Calendar API and create an OAuth client of the type **Web application**. Add the redirect URI that Studio shows under **Brain → Connections → Google Calendar**. While the app is in testing, add the Anchor's Google account as a test user.
-2. An Admin saves the client ID and secret under **Brain → Connections → Google Calendar**. This needs `BRAIN_ENCRYPTION_KEY`.
+1. In the Google Cloud console, enable the Google Calendar API and create an OAuth client of the type **Web application**. Add the redirect URI that Studio shows under **Settings → Connections → Google Calendar**. While the app is in testing, add the Anchor's Google account as a test user.
+2. An Admin saves the client ID and secret under **Settings → Connections → Google Calendar**. This needs `BRAIN_ENCRYPTION_KEY`.
 3. The Anchor chooses **Connect Google Calendar** under **Setup** on the Calendar page and consents. The brain asks for access to events only.
 
 What happens after that:

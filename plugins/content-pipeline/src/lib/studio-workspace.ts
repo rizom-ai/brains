@@ -33,6 +33,7 @@ import {
   publishAction,
   publishingWorkspace,
   queueAction,
+  queueQuerySchema,
   removeAction,
   reorderAction,
   retryAction,
@@ -368,7 +369,10 @@ export async function registerStudioWorkspace(
           caller
             ? getWorkspaceEntityTypes(context, deps.providerRegistry, caller)
             : [],
-        load: ({ caller }) => handlers.list(caller, {}),
+        load: async ({ caller, query }) => ({
+          ...(await handlers.list(caller, {})),
+          ...query.get(queueQuerySchema),
+        }),
         actions: [
           queueAction.bind(bindingContext, ({ input, caller }) =>
             handlers.queue(caller, input),

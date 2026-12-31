@@ -92,7 +92,7 @@ const publicationPipelineWidget = defineDashboardWidget({
         type: "links",
         items: [
           {
-            label: "Open Publishing",
+            label: "Open queue",
             target: { launch: { target: "publishing" } },
           },
         ],

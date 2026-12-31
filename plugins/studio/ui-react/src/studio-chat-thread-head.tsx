@@ -283,7 +283,7 @@ export function StudioChatThreadHead(props: {
                 variant="ghost"
                 onClick={() => leaveDetails(props.onAccount)}
               >
-                Your account
+                Account
               </Button>
             </div>
             <div

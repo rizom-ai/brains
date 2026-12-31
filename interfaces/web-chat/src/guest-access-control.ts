@@ -22,7 +22,7 @@ interface ControlContext {
 
 /**
  * Guest chat on the site, managed by the brain itself: open exactly while the
- * brain's budget, set in Studio under Brain → Spending, has money left and
+ * brain's budget, set in Studio under Spending, has money left and
  * the guest profile is ready. There is no separate switch.
  */
 export class GuestAccessControl {

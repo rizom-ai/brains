@@ -1,4 +1,5 @@
 import { entityTypeLabel } from "@brains/utils/string-utils";
+import { z } from "@brains/utils/zod";
 import {
   defineEntityCatalog,
   defineStudioWorkspace,
@@ -80,9 +81,25 @@ function targetLink(
   return { catalog: publishableEntities, entityType, id: entityId };
 }
 
+type QueueQuerySchema = z.ZodObject<{
+  view: z.ZodCatch<z.ZodOptional<z.ZodEnum<{ calendar: "calendar" }>>>;
+}>;
+
+/** How the queue is shown: the board, unless the calendar is asked for. */
+export const queueQuerySchema: QueueQuerySchema = z.object({
+  view: z.enum(["calendar"]).optional().catch(undefined),
+});
+
+type QueuePageSchema = z.ZodObject<
+  typeof publicationPipelineSnapshotSchema.shape & QueueQuerySchema["shape"]
+>;
+
+const queuePageSchema: QueuePageSchema =
+  publicationPipelineSnapshotSchema.extend(queueQuerySchema.shape);
+
 export const publishingWorkspace: StudioWorkspaceDefinition<
   "publishing",
-  typeof publicationPipelineSnapshotSchema,
+  typeof queuePageSchema,
   readonly [
     typeof queueAction,
     typeof removeAction,
@@ -91,10 +108,13 @@ export const publishingWorkspace: StudioWorkspaceDefinition<
     typeof publishAction,
     typeof scheduleAction,
     typeof unscheduleAction,
-  ]
+  ],
+  typeof queueQuerySchema
 > = defineStudioWorkspace({
   id: "publishing",
-  label: "Publishing",
+  label: "Queue",
+  keywords: ["Publishing", "Scheduled", "Drafts"],
+  description: "What waits to go out, and what went out.",
   priority: 40,
   permission: "trusted",
   section: "publish",
@@ -102,7 +122,8 @@ export const publishingWorkspace: StudioWorkspaceDefinition<
   lifecycle: PUBLICATION_LIFECYCLE,
   // The agent reads and works Publishing through content-pipeline_list and _act.
   agent: false,
-  data: publicationPipelineSnapshotSchema,
+  query: queueQuerySchema,
+  data: queuePageSchema,
   actions: [
     queueAction,
     removeAction,
@@ -376,14 +397,25 @@ export const publishingWorkspace: StudioWorkspaceDefinition<
         : [];
     return {
       kicker: "Publication operations",
-      title: "Publishing",
+      title: "Queue",
+      viewQuery: {
+        key: "view",
+        label: "View",
+        allLabel: "Board",
+        allFirst: true,
+        ...(data.view && { value: data.view }),
+        options: [{ value: "calendar", label: "Calendar" }],
+      },
       status: needsRetry
         ? {
             label: `${data.summary.failed} failed · ${data.summary.published} published`,
             tone: "error",
           }
         : { label: `${data.summary.published} published`, tone: "neutral" },
-      blocks: [...preparing, board, calendarOf(data, typeLabel)],
+      blocks: [
+        ...preparing,
+        data.view === "calendar" ? calendarList(data, typeLabel) : board,
+      ],
     };
   },
 });
@@ -407,27 +439,6 @@ function shortDate(iso: string): string {
       });
 }
 
-/**
- * What went out and what is set to go, in time order: the scheduled ahead,
- * the published behind, each with its moment in the reader's own time.
- */
-function calendarOf(
-  data: Pick<PublicationPipelineSnapshot, "queue" | "published">,
-  typeLabel: (entityType: string) => string,
-): {
-  type: "card";
-  id: string;
-  label: string;
-  blocks: [CalendarList];
-} {
-  return {
-    type: "card",
-    id: "publishing-calendar-card",
-    label: "Calendar",
-    blocks: [calendarList(data, typeLabel)],
-  };
-}
-
 interface CalendarList {
   type: "list";
   id: string;
@@ -442,6 +453,10 @@ interface CalendarList {
   }[];
 }
 
+/**
+ * What went out and what is set to go, in time order: the scheduled ahead,
+ * the published behind, each with its moment in the reader's own time.
+ */
 function calendarList(
   data: Pick<PublicationPipelineSnapshot, "queue" | "published">,
   typeLabel: (entityType: string) => string,

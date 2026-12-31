@@ -28,6 +28,8 @@ import type { createAdministrationFixture } from "../fixtures/studio-administrat
 import type { createDeliveryViewFixtures } from "../fixtures/studio-delivery-views";
 import type { createTrafficViewFixture } from "../fixtures/studio-traffic-view";
 import { projectFixture } from "../fixtures/studio-projects";
+import { sectionQuerySchema } from "../../plugins/studio/src/section-contract";
+import { sectionFixture } from "../fixtures/studio-section";
 import type { createBoardFixture } from "../fixtures/studio-board";
 import type { createMemoryFixture } from "../fixtures/studio-memory";
 import type { createSyncViewFixture } from "../fixtures/studio-sync-view";
@@ -804,6 +806,14 @@ export function createFixtureRoutes(
       ? json(await context.workViews.home())
       : undefined;
 
+  const section: FixtureRoute = (_request, url) => {
+    if (url.pathname !== "/studio/api/section") return undefined;
+    const { id } = sectionQuerySchema.parse(
+      Object.fromEntries(url.searchParams),
+    );
+    return json(sectionFixture(id));
+  };
+
   const syncStatus: FixtureRoute = (_request, url) =>
     url.pathname === "/studio/api/sync-status"
       ? json({
@@ -937,6 +947,7 @@ header{display:flex;justify-content:space-between;padding:28px 64px;font:600 15p
     collectionMembers,
     comments,
     home,
+    section,
     syncStatus,
     consoleJump,
     fixtureSite,

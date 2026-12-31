@@ -43,6 +43,12 @@ describe("studioWorkspaces", () => {
       "studio:appearance",
       "studio:account",
       "studio:history",
+      "studio:work",
+      "studio:library",
+      "studio:types",
+      "studio:publishing",
+      "studio:brain",
+      "studio:settings",
     ]);
   });
 });
