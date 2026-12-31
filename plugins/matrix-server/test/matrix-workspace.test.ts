@@ -16,6 +16,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createMatrixServerPackage } from "../src";
 import { personStateSchema, type PersonState } from "../src/person-devices";
+import { writtenRecoveryKey } from "../src/recovery-key";
 import type { PendingApproval } from "../src/devices/protocol";
 import type {
   AttachAuthIdentityInput,
@@ -63,6 +64,8 @@ async function fixture(
   get(path: string): Promise<Response>;
   /** Auth-service tells the brain an identity came with a linked brain. */
   announce(linked: AuthIdentityLinkedPayload): Promise<unknown>;
+  /** What people did about the keys another app made. */
+  otherKeys: string[];
   sent: { to: string; body: string }[];
   unlinked: { userId: string; identityId: string }[];
   view(userId: string, query?: Record<string, string>): Promise<string>;
@@ -89,6 +92,7 @@ async function fixture(
   const harness = createPluginHarness<Plugin>({ logContext: "matrix-test" });
   harnesses.push(harness);
   const shell = harness.getMockShell();
+  const otherKeys: string[] = [];
   const sent: { to: string; body: string }[] = [];
   const unlinked: { userId: string; identityId: string }[] = [];
   const attached: AttachAuthIdentityInput[] = [];
@@ -155,6 +159,15 @@ async function fixture(
       sendMatrixMessage: async (to, body): Promise<void> => {
         sent.push({ to, body });
       },
+      otherKeys: {
+        take: async (userId, recoveryKey): Promise<boolean> => {
+          otherKeys.push(`${userId} ${recoveryKey}`);
+          return recoveryKey === THEIR_KEY;
+        },
+        startOver: async (userId): Promise<void> => {
+          otherKeys.push(`${userId} starts over`);
+        },
+      },
       approvals: {
         pending: (userId): PendingApproval | undefined =>
           approvals.pending.get(userId),
@@ -182,6 +195,8 @@ async function fixture(
               "decline-device",
               "unlink-account",
               "show-recovery-key",
+              "enter-recovery-key",
+              "start-over",
               "link-account",
             ].filter((name) => z.safeParse(action, name).success)
           : [],
@@ -202,6 +217,7 @@ async function fixture(
         actor: { kind: "user", userId },
         userPermissionLevel: "trusted",
       }),
+    otherKeys,
     sent,
     unlinked,
     attached,
@@ -236,6 +252,7 @@ async function fixture(
   };
 }
 
+const THEIR_KEY = writtenRecoveryKey();
 const HELD: PersonState = {
   keys: "held",
   matrixUserId: "@ada:brain.example.com",
@@ -360,7 +377,7 @@ describe("the Matrix workspace", () => {
       ada: { keys: "elsewhere", matrixUserId: "@ada:brain.example.com" },
     });
 
-    expect(await state.view("ada")).toContain("elsewhere");
+    expect(await state.view("ada")).toContain("Another Matrix app");
     expect(await refusal(state.act("ada", "show-recovery-key"))).toContain(
       "does not hold",
     );
@@ -368,6 +385,69 @@ describe("the Matrix workspace", () => {
     expect(await refusal(state.act("cleo", "show-recovery-key"))).toContain(
       "does not hold",
     );
+  });
+
+  describe("for someone whose keys another app made", () => {
+    const elsewhere: PersonState = {
+      keys: "elsewhere",
+      matrixUserId: "@ada:brain.example.com",
+    };
+
+    it("takes their recovery key, however it was pasted", async () => {
+      const state = await fixture({ ada: elsewhere });
+      expect(await state.view("ada")).toContain("enter-recovery-key");
+      expect(
+        await state.act("ada", "enter-recovery-key", {
+          recoveryKey: ` ${THEIR_KEY.replaceAll(" ", "\n")} `,
+        }),
+      ).toEqual({ opened: true });
+      expect(state.otherKeys).toEqual([`ada ${THEIR_KEY}`]);
+    });
+
+    it("says so when the key is incomplete, or not the one", async () => {
+      const state = await fixture({ ada: elsewhere });
+      const enter = (recoveryKey: string): Promise<string> =>
+        refusal(state.act("ada", "enter-recovery-key", { recoveryKey }));
+
+      expect(await enter(THEIR_KEY.slice(0, 30))).toContain("not a complete");
+      expect(state.otherKeys).toEqual([]);
+      const another = writtenRecoveryKey();
+      const answer = await enter(another);
+      expect(answer).toContain("does not open your messages");
+      expect(answer).not.toContain(another.slice(0, 4));
+    });
+
+    it("starts over only once they confirm that older messages may be lost", async () => {
+      const state = await fixture({ ada: elsewhere });
+      const view = await state.view("ada");
+      expect(view).toContain("start-over");
+      expect(view).toContain("This cannot be undone.");
+      expect(await state.act("ada", "start-over")).toEqual({ started: true });
+      expect(state.otherKeys).toEqual(["ada starts over"]);
+    });
+
+    it("offers neither to someone whose keys the brain holds or is making", async () => {
+      const state = await fixture({
+        ada: HELD,
+        bob: {
+          keys: "starting-over",
+          matrixUserId: "@bob:brain.example.com",
+          recoveryKey: "BOB KEY",
+        },
+      });
+      for (const userId of ["ada", "bob", "new-person"]) {
+        const view = await state.view(userId);
+        expect(view).not.toContain("start-over");
+        expect(view).not.toContain("BOB KEY");
+        expect(await refusal(state.act(userId, "start-over"))).toContain(
+          "Your brain has your keys",
+        );
+        const recoveryKey = THEIR_KEY;
+        await refusal(state.act(userId, "enter-recovery-key", { recoveryKey }));
+      }
+      expect(state.otherKeys).toEqual([]);
+      expect(await state.view("bob")).toContain("Not set up yet");
+    });
   });
 
   it("shows a new device waiting for the person, with the emoji to compare, and settles it as they answer", async () => {

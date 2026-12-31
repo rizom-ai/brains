@@ -15,6 +15,7 @@ import {
   uploadMatrixMedia,
 } from "@brains/utils/matrix-media";
 import { z } from "@brains/utils/zod";
+import { openedSecrets, type OpenedSecrets } from "./account-secrets";
 import { answerRooms } from "./answer-rooms";
 import type { MatrixFetch } from "./bot-account";
 import type { BotSession } from "./bot-session";
@@ -32,16 +33,17 @@ import {
   personStateSchema,
   type PersonStateStore,
 } from "./person-devices";
-import { signInAsPerson, type PersonSession } from "./person-sign-in";
+import {
+  confirmAsPerson,
+  signInAsPerson,
+  type PersonSession,
+} from "./person-sign-in";
+import { replaceAccountKeys } from "./replace-account-keys";
 import type { ActingAccount } from "./room-making";
 import { sealedFields } from "./sealed-state";
 import { teamRoomKeeper } from "./team-room-keeper";
-import {
-  TeamRooms,
-  type EveryoneRoom,
-  type RoomAccount,
-  type TeamPerson,
-} from "./team-rooms";
+import { TeamRooms, type TeamPerson } from "./team-rooms";
+import type { EveryoneRoom, RoomAccount } from "./team-rooms-deps";
 import { acceptedInvitationSchema } from "./visit-machine";
 import { leftRoomSchema, VisitingTeams } from "./visiting-teams";
 
@@ -69,6 +71,8 @@ export interface StartTeamInput {
   >;
   brainChats: { delete(userId: string): Promise<boolean> };
   doorStore: DoorStore;
+  /** Where in Studio a person sees to their own Matrix account. */
+  accountPage(): string;
   /** Told once of each person's device, when it first runs. */
   onStarted(userId: string, session: PersonSession): void;
 }
@@ -101,6 +105,7 @@ export async function startTeam(input: StartTeamInput): Promise<StartedTeam> {
     peopleState,
     brainChats,
     doorStore,
+    accountPage,
     onStarted,
   } = input;
   const logout = async (accessToken: string): Promise<void> => {
@@ -140,6 +145,28 @@ export async function startTeam(input: StartTeamInput): Promise<StartedTeam> {
         fetch: fetchFn,
       }),
     logout,
+    otherKeys: {
+      openedBy: (session, recoveryKey): Promise<OpenedSecrets> =>
+        openedSecrets({
+          homeserverUrl: config.homeserverUrl,
+          session,
+          recoveryKey,
+        }),
+      replace: ({ userId, session, recoveryKey }): Promise<void> =>
+        replaceAccountKeys({
+          homeserverUrl: config.homeserverUrl,
+          session,
+          recoveryKey,
+          confirm: (uiaSession) =>
+            confirmAsPerson({
+              homeserverUrl: config.homeserverUrl,
+              userId,
+              authorize: (input) => auth.authorizeForUser(input),
+              uiaSession,
+              fetch: fetchFn,
+            }),
+        }),
+    },
     logger: runtime.logger,
     onStarted: (userId, session): void => {
       onStarted(userId, session);
@@ -230,6 +257,7 @@ export async function startTeam(input: StartTeamInput): Promise<StartedTeam> {
     }),
     people: (): TeamPerson[] => keeper.team(),
     everyone: (): EveryoneRoom | undefined => keeper.everyone(),
+    accountPage,
     isDoor: (id): boolean => doorAccounts.isOurs(id),
     doors: async (): Promise<ReadonlyMap<string, RoomDoorPlate>> =>
       new Map(

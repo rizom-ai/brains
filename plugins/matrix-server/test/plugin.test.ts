@@ -493,10 +493,11 @@ describe("the team's room", () => {
     await until(() => asked.some((what) => what.startsWith("join")));
     expect(asked).toContain("create as Bearer bot");
     expect(asked).toContain("join as Bearer ADA");
-    expect([...members.keys()]).toEqual([
+    // Her other accounts need not wait for her device.
+    expect([...members.keys()].sort()).toEqual([
       ada,
-      "@ada:work.example",
       "@ada:matrix.org",
+      "@ada:work.example",
     ]);
     const roomsOf = async (userId: string): Promise<unknown> =>
       shell.getMessageBus().send({
@@ -527,6 +528,40 @@ describe("the team's room", () => {
     await until(
       async () => !JSON.stringify(await roomsOf("usr_ada")).includes("!team"),
     );
+  });
+});
+
+describe("the team's room without anyone's device", () => {
+  it("is there from the start", async () => {
+    const asked: string[] = [];
+    const { process: devices } = deviceProcess();
+    const { plugins } = await installed({
+      fetch: async (input) => {
+        const { pathname } = new URL(String(input));
+        if (pathname.includes("/directory/room/")) {
+          return Response.json({ errcode: "M_NOT_FOUND" }, { status: 404 });
+        }
+        if (pathname.endsWith("/createRoom")) asked.push("create");
+        return Response.json({
+          room_id: "!team:brain.example.com",
+          user_id: "@_brain:brain.example.com",
+          access_token: "bot",
+          device_id: "DEV",
+        });
+      },
+      auth: {
+        listUsers: async () => [person("usr_ada", "active")],
+        listUserIdentities: async () => [],
+        // Her keys are in another app, so no device of hers ever starts.
+        authorizeForUser: () => new Promise(() => undefined),
+      },
+      devices,
+    });
+    await Promise.all(
+      plugins.map((plugin) => plugin.ready?.() ?? Promise.resolve()),
+    );
+    await until(() => asked.length > 0);
+    expect(asked).toEqual(["create"]);
   });
 });
 

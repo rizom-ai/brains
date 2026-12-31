@@ -221,13 +221,17 @@ describe("a room with another team", () => {
       kind: "team",
       name: "Everyone",
       access: "keys-elsewhere",
+      unlockPath: "/studio/my-account",
       people: [],
     };
     await render(
       <RoomList rooms={[everyone]} activeRoomId={null} onSelect={() => {}} />,
     );
-    expect(shown()).toContain("In your Matrix app");
-    expect(shown()).toContain("Your other rooms are there too");
+    expect(shown()).toContain("Locked here for now");
+    expect(shown()).toContain("Your rooms are locked here");
+    expect(document.querySelector("a")?.getAttribute("href")).toBe(
+      "/studio/my-account",
+    );
     expect(shown()).not.toContain("Nothing said yet");
     await render(
       <AnswerInvitation

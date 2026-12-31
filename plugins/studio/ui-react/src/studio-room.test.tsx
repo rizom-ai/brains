@@ -200,6 +200,10 @@ async function show(
 }
 
 const shown = (): string => document.body.textContent;
+const unlockLink = (): string | null | undefined =>
+  [...document.querySelectorAll("a")]
+    .find((one) => one.textContent === "Open your rooms here too")
+    ?.getAttribute("href");
 const button = (label: string): HTMLButtonElement => {
   const found = [...document.querySelectorAll("button")].find(
     (one) => one.textContent === label,
@@ -782,9 +786,14 @@ describe("a room in Studio", () => {
   });
 
   it("says why it cannot be read here", async () => {
-    await show({ ...ROOM, access: "keys-elsewhere" });
-    expect(shown()).toContain("Another Matrix app holds the keys");
+    await show({
+      ...ROOM,
+      access: "keys-elsewhere",
+      unlockPath: "/studio/my-account",
+    });
+    expect(shown()).toContain("made the keys to your messages");
     expect(document.querySelector("textarea")).toBeNull();
+    expect(unlockLink()).toBe("/studio/my-account");
   });
 
   it("is listed only where there are rooms", async () => {

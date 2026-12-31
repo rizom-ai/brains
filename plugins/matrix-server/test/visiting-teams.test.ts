@@ -9,11 +9,8 @@ import {
 import { z } from "@brains/utils/zod";
 import type { AccountRoom } from "../src/account-rooms";
 import type { ActingAccount } from "../src/room-making";
-import {
-  TeamRooms,
-  type RoomAccount,
-  type TeamPerson,
-} from "../src/team-rooms";
+import { TeamRooms, type TeamPerson } from "../src/team-rooms";
+import type { RoomAccount } from "../src/team-rooms-deps";
 import { VisitingTeams, type LeftRoom } from "../src/visiting-teams";
 
 const JUNIPER = "juniper.test";
@@ -242,6 +239,7 @@ class Side {
       brain: (): RoomPerson => ({ id: bot, name: brain }),
       people: (): TeamPerson[] => this.people,
       everyone: (): undefined => undefined,
+      accountPage: (): string => "/studio/my-account",
       isDoor: (): boolean => false,
       doors: async (): Promise<ReadonlyMap<string, RoomDoorPlate>> => new Map(),
       isGroupRoom: (): boolean => false,

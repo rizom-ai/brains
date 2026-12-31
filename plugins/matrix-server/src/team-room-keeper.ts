@@ -15,7 +15,8 @@ import {
 import type { MatrixServerConfig } from "./matrix-server-config";
 import type { PersonAccounts } from "./person-accounts";
 import { storedValue } from "./stored-value";
-import type { EveryoneRoom, TeamPerson } from "./team-rooms";
+import type { TeamPerson } from "./team-rooms";
+import type { EveryoneRoom } from "./team-rooms-deps";
 import { introductions, trustedTeams } from "./trusted-teams";
 
 export interface TeamRoomKeeperInput {

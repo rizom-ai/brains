@@ -11,7 +11,7 @@ import type { PersonStateStore } from "./person-devices";
 import { personRequest } from "./person-request";
 import type { PersonSession } from "./person-sign-in";
 import type { ActingAccount } from "./room-making";
-import type { TeamRoomsDeps } from "./team-rooms";
+import type { TeamRoomsDeps } from "./team-rooms-deps";
 
 const readMarkSchema = z.object({ event_id: z.string() });
 

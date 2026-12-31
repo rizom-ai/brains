@@ -3,7 +3,7 @@ import type { MatrixFetch } from "./bot-account";
 import type { KeysDevice, KeysOutcome } from "./bot-keys";
 import type { SetUpBotKeysOptions } from "./bot-keys-device";
 import type { DeviceProcess } from "./devices/device-client";
-import type { ApprovalsLike } from "./matrix-workspace";
+import type { ApprovalsLike, OtherKeysLike } from "./matrix-workspace";
 
 export const matrixServerConfigSchema: z.ZodObject<{
   homeserverUrl: z.ZodURL;
@@ -51,6 +51,8 @@ export interface MatrixServerDeps {
     ((matrixUserId: string, body: string) => Promise<void>) | undefined;
   /** Replaces the device approvals the Matrix workspace reads and settles. */
   approvals?: ApprovalsLike | undefined;
+  /** Replaces what is done with keys that another app made. */
+  otherKeys?: OtherKeysLike | undefined;
   /** Replaces the set-up of the bot's keys, which needs a real homeserver. */
   setUpBotKeys?:
     | ((input: SetUpBotKeysOptions) => Promise<{

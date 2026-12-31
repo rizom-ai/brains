@@ -8,14 +8,12 @@ import { z } from "@brains/utils/zod";
 import type { CryptoMachine } from "./crypto-machine";
 import { HomeserverError, type HomeserverApi } from "./homeserver-api";
 import { JsonReader } from "./json-reader";
-import { SecretStorage, type AccountData } from "./secret-storage";
+import {
+  ACCOUNT_SECRETS as SECRETS,
+  SecretStorage,
+  type AccountData,
+} from "./secret-storage";
 
-const SECRETS = {
-  master: "m.cross_signing.master",
-  selfSigning: "m.cross_signing.self_signing",
-  userSigning: "m.cross_signing.user_signing",
-  backup: "m.megolm_backup.v1",
-};
 const BACKUP_ALGORITHM = "m.megolm_backup.v1.curve25519-aes-sha2";
 
 const queriedKeysSchema = z.object({

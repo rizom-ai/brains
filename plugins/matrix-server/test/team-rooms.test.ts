@@ -11,13 +11,12 @@ import {
 import type { AccountRoom } from "../src/account-rooms";
 import { RoomGlimpses } from "../src/room-glimpses";
 import { downloadMatrixMedia } from "@brains/utils/matrix-media";
-import {
-  TeamRooms,
-  type RoomAccount,
-  type EveryoneRoom,
-  type TeamPerson,
-  type TeamRoomsDeps,
-} from "../src/team-rooms";
+import { TeamRooms, type TeamPerson } from "../src/team-rooms";
+import type {
+  RoomAccount,
+  EveryoneRoom,
+  TeamRoomsDeps,
+} from "../src/team-rooms-deps";
 
 const ROOM = "!team:brain";
 const ADA = "@ada:brain";
@@ -59,6 +58,7 @@ beforeEach(() => {
       leave: unused,
       leftBy: async (): Promise<[]> => [],
     },
+    accountPage: (): string => "/studio/my-account",
     isDoor: (id): boolean => id.startsWith("@_door_") && id.endsWith(":brain"),
     doors: async (): Promise<ReadonlyMap<string, RoomDoorPlate>> =>
       new Map(door ? [[ROOM, door]] : []),
@@ -307,7 +307,10 @@ describe("the team's room, for one person", () => {
       matrixUserId: ADA,
       access: "keys-elsewhere",
     });
-    expect((await theRoom())?.access).toBe("keys-elsewhere");
+    expect(await theRoom()).toMatchObject({
+      access: "keys-elsewhere",
+      unlockPath: "/studio/my-account",
+    });
     expect((await rooms.list("ada")).waitsFor).toBe("keys-elsewhere");
   });
 

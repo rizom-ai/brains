@@ -4,6 +4,7 @@ import {
   personStateSchema,
   type PersonState,
 } from "../src/person-devices";
+import type { OpenedSecrets } from "../src/account-secrets";
 import type { PersonSession } from "../src/person-sign-in";
 import type {
   OpenDevice,
@@ -30,6 +31,11 @@ class World {
   processUp = true;
   signInFails = false;
   logoutFails = false;
+  /** The recovery key that opens the account's keys, and how much of them. */
+  opens = { key: "their key", backup: true };
+  replacing: (recoveryKey: string) => Promise<void> = async (recoveryKey) => {
+    this.opens = { key: recoveryKey, backup: true };
+  };
   private signIns = 0;
   readonly devices: PersonDevices;
 
@@ -100,6 +106,20 @@ class World {
           deviceId: `NEW${this.signIns}`,
           accessToken: `token${this.signIns}`,
         };
+      },
+      otherKeys: {
+        openedBy: async (
+          { accessToken },
+          recoveryKey,
+        ): Promise<OpenedSecrets> => {
+          this.events.push(`try a key with ${accessToken}`);
+          const identity = recoveryKey === this.opens.key;
+          return { identity, backup: identity && this.opens.backup };
+        },
+        replace: async ({ session, recoveryKey }): Promise<void> => {
+          this.events.push(`replace with ${session.accessToken}`);
+          await this.replacing(recoveryKey);
+        },
       },
       logout: async (accessToken): Promise<void> => {
         if (this.logoutFails) throw new Error("homeserver down");
@@ -328,6 +348,116 @@ describe("the brain's devices on people's accounts", () => {
       "open NEW1",
       "log out token1",
     ]);
+  });
+
+  describe("on an account whose keys another app set up", () => {
+    const elsewhere: PersonState = {
+      keys: "elsewhere",
+      matrixUserId: "@ada:brain",
+    };
+    const world = (state: PersonState = elsewhere): World => {
+      const made = new World({ ada: state });
+      made.people = active("ada");
+      return made;
+    };
+
+    it("runs once the person hands over the recovery key of those keys", async () => {
+      const ada = world();
+      await ada.devices.round();
+      expect(ada.events).toEqual([]);
+
+      expect(await ada.devices.takeKeys("ada", "their key")).toBe(true);
+      expect(ada.devices.runs("ada")).toBe(true);
+      expect(ada.held("ada")).toMatchObject({
+        recoveryKey: "their key",
+        accessToken: "token1",
+      });
+      expect(ada.events).toEqual([
+        "sign in ada",
+        "try a key with token1",
+        "open NEW1",
+        "started ada token1",
+      ]);
+    });
+
+    it("stays away when the key does not open them, and leaves no session behind", async () => {
+      const ada = world();
+      expect(await ada.devices.takeKeys("ada", "another key")).toBe(false);
+      expect(ada.state.get("ada")).toEqual(elsewhere);
+      expect(ada.events).toEqual([
+        "sign in ada",
+        "try a key with token1",
+        "log out token1",
+      ]);
+    });
+
+    it("runs with new keys once the person starts over", async () => {
+      const ada = world();
+      await ada.devices.startOver("ada");
+      expect(ada.devices.runs("ada")).toBe(true);
+      expect(ada.held("ada").recoveryKey).toBe(ada.opens.key);
+      expect(ada.opens.key).not.toBe("their key");
+      expect(ada.events).toEqual([
+        "sign in ada",
+        "try a key with token1",
+        "replace with token1",
+        "try a key with token1",
+        // The device they were made with had them in memory only.
+        "log out token1",
+        "sign in ada",
+        "open NEW2",
+        "started ada token2",
+      ]);
+    });
+
+    it("goes on starting over after a restart, with the recovery key it kept", async () => {
+      const ada = world();
+      ada.replacing = async (): Promise<void> => {
+        throw new Error("homeserver down");
+      };
+      await ada.devices.startOver("ada");
+      const kept = ada.state.get("ada");
+      if (kept?.keys !== "starting-over") throw new Error("Not kept");
+      expect(ada.running.size).toBe(0);
+      expect(ada.events).toContain("log out token1");
+
+      const next = world(kept);
+      await next.devices.round();
+      expect(next.held("ada").recoveryKey).toBe(kept.recoveryKey);
+      expect(next.opens.key).toBe(kept.recoveryKey);
+    });
+
+    it("does not replace the new keys once more when only the restart came between", async () => {
+      const kept: PersonState = {
+        keys: "starting-over",
+        matrixUserId: "@ada:brain",
+        recoveryKey: "new key",
+      };
+      const done = world(kept);
+      done.opens = { key: "new key", backup: true };
+      await done.devices.round();
+      expect(done.devices.runs("ada")).toBe(true);
+      expect(done.events).not.toContain("replace with token1");
+
+      // Without a backup under the new key, it was not finished.
+      const halfway = world(kept);
+      halfway.opens = { key: "new key", backup: false };
+      await halfway.devices.round();
+      expect(halfway.events).toContain("replace with token1");
+      expect(halfway.devices.runs("ada")).toBe(true);
+    });
+
+    it("never takes or replaces keys the brain holds", async () => {
+      const ada = world(inUse);
+      ada.opens.key = "ada's recovery key";
+      await ada.devices.round();
+      await ada.devices.startOver("ada");
+      expect(await ada.devices.takeKeys("ada", "ada's recovery key")).toBe(
+        false,
+      );
+      expect(ada.held("ada").accessToken).toBe("my token");
+      expect(ada.events.join()).not.toContain("replace");
+    });
   });
 
   it("does not take the place of a person another start is setting up", async () => {

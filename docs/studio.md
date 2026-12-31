@@ -346,7 +346,7 @@ Tap your initial → **Account**, or go straight to **Security**, **Connected ac
 - **Appearance**: choose System, Light or Dark for Studio and Dashboard on this device. This does not change the public website.
 - **Security**: your passkeys, active sessions and linked brains.
 - **Connected accounts**: linked identities and personal plugin settings, such as your mailbox.
-- **Matrix**: on a brain with its own Matrix server, your Matrix account, your recovery key, new devices waiting for approval, and your Matrix accounts elsewhere: the one on a brain you linked comes along by itself, others you link here.
+- **Matrix**: on a brain with its own Matrix server, your Matrix account, your recovery key, new devices waiting for approval, and your Matrix accounts elsewhere: the one on a brain you linked comes along by itself, others you link here. If another Matrix app made the keys to your messages first, your rooms are locked in Studio. Open them here with the recovery key that app gave you, or start over with new keys if you no longer have it.
 - **Apps & devices**: installation, **AI tools** for the MCP address, and **Drive** for app passwords. Only available options appear. See [The Drive and Obsidian](./drive-and-obsidian.md).
 
 ### <a name="connect-an-assistant"></a>Connect Claude or ChatGPT
