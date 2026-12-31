@@ -64,7 +64,7 @@ describe("the LinkedIn token at publish time", () => {
         linkedInConnectionToken(answering({ status: "not-connected" })),
       ),
     ).toBe(
-      "LinkedIn is not connected: connect it in Studio, under Publish → LinkedIn",
+      "LinkedIn is not connected: connect it in Studio, under Settings → Connections → LinkedIn",
     );
   });
 
@@ -72,7 +72,7 @@ describe("the LinkedIn token at publish time", () => {
     expect(
       await failure(linkedInConnectionToken(answering({ status: "expired" }))),
     ).toBe(
-      "LinkedIn connection expired: reconnect in Studio, under Publish → LinkedIn",
+      "LinkedIn connection expired: reconnect in Studio, under Settings → Connections → LinkedIn",
     );
   });
 

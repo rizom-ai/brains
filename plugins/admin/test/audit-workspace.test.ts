@@ -85,7 +85,7 @@ describe("Administration Audit tab", () => {
     });
     expect(data).toMatchObject({
       view: {
-        title: "Administration",
+        title: "People",
         blocks: [{ type: "tabs", defaultTab: "audit" }],
       },
     });

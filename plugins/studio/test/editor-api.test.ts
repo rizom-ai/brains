@@ -1489,9 +1489,9 @@ describe("studio editor api", () => {
       sub: "Library",
       href: "/studio/entities/post",
     });
-    // The mock registers every type as content; system types read "System".
+    // The site's details are the Site page's settings, wherever it is shown.
     expect(admin).toContainEqual(
-      expect.objectContaining({ title: "Site info", sub: "Library" }),
+      expect.objectContaining({ title: "Site info", sub: "Publishing" }),
     );
 
     const visitor = JSON.stringify(await ask("public"));

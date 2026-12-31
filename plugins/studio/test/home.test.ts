@@ -310,7 +310,7 @@ describe("Home", () => {
       tone: "good",
       text: "Brain running.",
       history: {
-        label: "History",
+        label: "Activity",
         href: "/studio/workspaces/studio%3Ahistory",
       },
     });

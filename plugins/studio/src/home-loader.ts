@@ -25,7 +25,7 @@ export interface StudioHomeSources {
 }
 
 /** The content types this person may read, where drafts and posts live. */
-async function readableContentTypes(
+export async function readableContentTypes(
   context: StudioContext,
   access: StudioRequestAccess,
 ): Promise<string[]> {
@@ -86,8 +86,9 @@ async function recentEntries(
     .slice(0, ENTRY_LIMIT);
 }
 
-function entryOf(
-  sources: StudioHomeSources,
+/** An entry as Home and the section pages name it. */
+export function homeEntryOf(
+  sources: Pick<StudioHomeSources, "context" | "entityDisplay" | "routePath">,
   entity: BaseEntity,
 ): {
   id: string;
@@ -152,11 +153,11 @@ export async function loadStudioHome(
     contributions,
     failedJobs,
     drafts: drafts.map(({ entity, at }) => ({
-      ...entryOf(sources, entity),
+      ...homeEntryOf(sources, entity),
       updated: at,
     })),
     published: published.map(({ entity, at }) => ({
-      ...entryOf(sources, entity),
+      ...homeEntryOf(sources, entity),
       publishedAt: at,
     })),
     facts,

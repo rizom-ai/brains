@@ -1,5 +1,4 @@
 /** @jsxImportSource react */
-import type { GroupingNavigation, MediaNavigation } from "./grouping-url-query";
 import {
   Button,
   DropdownMenu,
@@ -22,15 +21,23 @@ import {
 } from "./studio-climate";
 import { STUDIO_ACCOUNT_WORKSPACE_ID } from "../../src/account-workspace";
 import { studioWorkspacePath } from "../../src/studio-paths";
-import type { EntityTypeInfo, StudioWorkspaceInfo } from "./api";
 import { getStudioRouterBasePath } from "./studio-router";
 import { chromeStyles as chrome } from "./studio-chrome.styles";
 import {
   navigationClassName as navClass,
   navigationStyles as nav,
 } from "./studio-navigation.styles";
-import { studioArea } from "./studio-areas";
-import { TypeSwitcher } from "./studio-type-navigation";
+import {
+  deriveNavigationModel,
+  navigationPageHref,
+  openNavigationPage,
+  type NavigationModel,
+  type NavigationProps,
+} from "./studio-navigation-model";
+import { StudioNavigationDrawer } from "./studio-navigation-drawer";
+import { pageParts, StudioPageMenu } from "./studio-page-parts";
+import { isPlainLinkClick } from "./link-click";
+import { useNavigationTree } from "./use-navigation-tree";
 import { studioDocumentTitle } from "./studio-document-title";
 import { clearUnsentMarks } from "./chat-marks-unsent";
 import { clearDrafts } from "./draft-store";
@@ -42,7 +49,6 @@ import { usePhoneLayout } from "./use-phone-layout";
 import { ACCOUNT_PANELS } from "./account/account-panels";
 import { workspaceUrlHref } from "./workspace-url-query";
 import { useStudioInstall } from "./studio-install";
-import type { SelectWorkspace } from "./use-studio-navigation-actions";
 
 function clearBrowserDrafts(principalId: string): void {
   clearTabPlaces(principalId);
@@ -151,19 +157,62 @@ const SignOutIcon = (): ReactElement => (
   </Icon>
 );
 
-export interface StudioChromeNavigation {
+export interface StudioChromeNavigation extends NavigationProps {
+  /** Where the sidebar's fold control is drawn. */
   toggleRef?: (node: HTMLSpanElement | null) => void;
-  groupings?: GroupingNavigation | undefined;
-  media?: MediaNavigation | undefined;
-  types: EntityTypeInfo[];
-  workspaces: StudioWorkspaceInfo[];
-  activeEntityType: string | null;
-  activeWorkspaceId: string | null;
-  workspaceBadges: Record<string, number>;
-  selectEntityType: (entityType: string) => void;
-  selectWorkspace: SelectWorkspace;
-  /** An entry is open: it has its own bar and way back, so no tab bar. */
-  editing?: boolean | undefined;
+}
+
+/** One step of the path to the open page. */
+interface Crumb {
+  readonly label: string;
+  readonly href?: string | undefined;
+  readonly open?: (() => void) | undefined;
+}
+
+/**
+ * Where you are, as a path: the section, the page it lists, and the open
+ * entry. Each step above the open page leads back to it.
+ */
+function pathCrumbs(
+  props: StudioChromeProps,
+  model: NavigationModel | undefined,
+): Crumb[] {
+  const { contextLabel, pageTitle, navigation } = props;
+  const place = model?.place;
+  const link = (
+    page: Parameters<typeof openNavigationPage>[0],
+    label: string,
+  ): Crumb => ({
+    label,
+    href: navigationPageHref(getStudioRouterBasePath(), page),
+    ...(navigation && { open: () => openNavigationPage(page, navigation) }),
+  });
+  const parts = pageParts(place ?? null);
+  const page = parts.length > 0 ? place?.item?.label : undefined;
+  const title = pageTitle && pageTitle !== contextLabel ? pageTitle : undefined;
+  // The list an open entry came from, where the menu knows its page.
+  const context: Crumb =
+    title && place?.page.label === contextLabel
+      ? link(place.page, contextLabel)
+      : { label: page ?? contextLabel };
+  const crumbs: Crumb[] = [];
+  if (place && place.section.landing.key !== place.page.key)
+    crumbs.push(link(place.section.landing, place.section.label));
+  // A thing's settings, and what lies inside its entries, are under it.
+  if (
+    place?.item &&
+    parts.length === 0 &&
+    place.item.label !== contextLabel &&
+    (place.item.key !== place.page.key ||
+      navigation?.types.some(
+        ({ entityType, containedIn }) =>
+          entityType === navigation.active && containedIn !== undefined,
+      ))
+  )
+    crumbs.push(link(place.item, place.item.label));
+  crumbs.push(context);
+  if (title) crumbs.push({ label: title });
+  return crumbs;
 }
 
 export function StudioChrome(props: StudioChromeProps): ReactElement {
@@ -179,7 +228,6 @@ interface StudioChromeProps {
   contextLabel: string;
   /** The open page's own name, such as an entry's title, ahead of its context. */
   pageTitle?: string | undefined;
-  onContextClick?: (() => void) | undefined;
   navigation?: StudioChromeNavigation | undefined;
   /** Whether Ask is offered; by default, whether this brain has chat. */
   canAsk?: boolean | undefined;
@@ -216,16 +264,12 @@ function TopBar(props: StudioChromeProps): ReactElement {
     STUDIO_ACCOUNT_WORKSPACE_ID,
   );
 
-  const area = props.navigation
-    ? studioArea(
-        props.navigation.types.find(
-          (type) => type.entityType === props.navigation?.activeEntityType,
-        ) ?? null,
-        props.navigation.workspaces.find(
-          (workspace) => workspace.id === props.navigation?.activeWorkspaceId,
-        ) ?? null,
-      )
-    : null;
+  const { navigation } = props;
+  const model = navigation && deriveNavigationModel(navigation);
+  const tree = useNavigationTree({
+    currentArea: model?.place?.section.id ?? null,
+    current: model?.current ?? null,
+  });
   const install = useStudioInstall();
   const hasApps = Boolean(
     install ??
@@ -239,13 +283,13 @@ function TopBar(props: StudioChromeProps): ReactElement {
   ];
   const openAccount = (section?: string): void => {
     const query = section ? { section } : undefined;
-    if (props.navigation)
-      props.navigation.selectWorkspace(STUDIO_ACCOUNT_WORKSPACE_ID, query);
+    if (navigation?.onSelectWorkspace)
+      navigation.onSelectWorkspace(STUDIO_ACCOUNT_WORKSPACE_ID, query);
     else navigate(workspaceUrlHref(accountHref, query ?? {}));
   };
   const phone = usePhoneLayout();
   const accountCurrent =
-    props.navigation?.activeWorkspaceId === STUDIO_ACCOUNT_WORKSPACE_ID;
+    navigation?.activeWorkspace === STUDIO_ACCOUNT_WORKSPACE_ID;
   // On a phone the open page puts its way back, name and action here.
   const bar = usePhoneBar();
   const focused = bar?.mode === "focused";
@@ -253,22 +297,8 @@ function TopBar(props: StudioChromeProps): ReactElement {
   const canAsk = props.canAsk ?? storeCanAsk;
   const climate = useClimate();
   const climateChoice = useClimateChoice();
-  // Where you are, as a path: a collection's section, its name, then the
-  // open page. Workspaces such as Administration and Chat are named alone.
-  const section =
-    area && props.navigation?.activeEntityType
-      ? `${area.charAt(0).toUpperCase()}${area.slice(1)}`
-      : "";
-  const crumbs = [
-    section && section !== props.contextLabel ? section : null,
-    props.contextLabel,
-    props.pageTitle && props.pageTitle !== props.contextLabel
-      ? props.pageTitle
-      : null,
-  ].filter((crumb): crumb is string => Boolean(crumb));
+  const crumbs = pathCrumbs(props, model);
   const current = crumbs.length - 1;
-  const linkedContext =
-    props.onContextClick && crumbs[current - 1] === props.contextLabel;
 
   return (
     <header
@@ -298,13 +328,27 @@ function TopBar(props: StudioChromeProps): ReactElement {
           Skip to content
         </Button>
       )}
+      {navigation && model && (
+        <div
+          className={navClass(
+            "studio-chrome-menu",
+            bar?.back === undefined ? chrome.menuHost : chrome.menuHostTablet,
+          )}
+        >
+          <StudioNavigationDrawer
+            model={model}
+            tree={tree}
+            navigation={navigation}
+            brandName={brandName}
+          />
+        </div>
+      )}
       {/* The brain, named once, heads the sidebar's column. */}
       <a
         className={navClass(
           "studio-chrome-brand",
           chrome.brand,
-          bar?.back !== undefined && chrome.phoneGone,
-          bar?.mode === "labelled" && chrome.narrowGone,
+          navigation !== undefined && chrome.railOnly,
         )}
         href={studioPath}
         aria-label={`${brandName} Studio`}
@@ -319,29 +363,6 @@ function TopBar(props: StudioChromeProps): ReactElement {
           <BrandText name={brandName} />
         </span>
       </a>
-
-      {props.navigation ? (
-        <div
-          className={navClass(
-            "studio-chrome-mobile-navigation",
-            nav.mobileHost,
-          )}
-        >
-          <TypeSwitcher
-            renderMode="mobile"
-            groupings={props.navigation.groupings}
-            media={props.navigation.media}
-            types={props.navigation.types}
-            active={props.navigation.activeEntityType}
-            onSelect={props.navigation.selectEntityType}
-            workspaces={props.navigation.workspaces}
-            activeWorkspace={props.navigation.activeWorkspaceId}
-            workspaceBadges={props.navigation.workspaceBadges}
-            onSelectWorkspace={props.navigation.selectWorkspace}
-            focus={props.navigation.editing === true}
-          />
-        </div>
-      ) : null}
 
       <div
         className={navClass(
@@ -419,19 +440,17 @@ function TopBar(props: StudioChromeProps): ReactElement {
           )}
           aria-label="You are here"
         >
-          {crumbs.map((crumb, index) => {
+          {crumbs.map(({ label, href, open }, index) => {
             const isCurrent = index === current;
-            const backToContext =
-              props.onContextClick !== undefined &&
-              crumb === props.contextLabel &&
-              !isCurrent;
+            // Where the row is narrow, one step back is kept.
+            const ancestor = index < current - 1 || (!isCurrent && !open);
             return (
               <span
-                key={`${index}:${crumb}`}
+                key={`${index}:${label}`}
                 className={navClass(
                   "",
                   chrome.crumbItem,
-                  !isCurrent && !backToContext && chrome.ancestor,
+                  ancestor && chrome.ancestor,
                 )}
               >
                 {index > 0 && (
@@ -439,23 +458,14 @@ function TopBar(props: StudioChromeProps): ReactElement {
                     className={navClass(
                       "",
                       chrome.crumbSeparator,
-                      !(isCurrent && linkedContext) && chrome.ancestor,
+                      index < current && chrome.ancestor,
                     )}
                     aria-hidden="true"
                   >
                     ›
                   </span>
                 )}
-                {backToContext ? (
-                  <button
-                    type="button"
-                    className={navClass("", chrome.crumb, chrome.crumbLink)}
-                    data-studio-crumb=""
-                    onClick={props.onContextClick}
-                  >
-                    {crumb}
-                  </button>
-                ) : (
+                {isCurrent || !open ? (
                   <span
                     className={navClass(
                       "",
@@ -464,13 +474,29 @@ function TopBar(props: StudioChromeProps): ReactElement {
                     data-studio-crumb=""
                     aria-current={isCurrent ? "page" : undefined}
                   >
-                    {crumb}
+                    {label}
                   </span>
+                ) : (
+                  <a
+                    href={href}
+                    className={navClass("", chrome.crumb, chrome.crumbLink)}
+                    data-studio-crumb=""
+                    onClick={(event) => {
+                      if (!isPlainLinkClick(event)) return;
+                      event.preventDefault();
+                      open();
+                    }}
+                  >
+                    {label}
+                  </a>
                 )}
               </span>
             );
           })}
         </nav>
+        {navigation && model && !props.pageTitle && (
+          <StudioPageMenu place={model.place} navigation={navigation} />
+        )}
       </div>
 
       {/* On phones the page action takes Ask's place. Search still offers Ask. */}
@@ -629,7 +655,7 @@ function TopBar(props: StudioChromeProps): ReactElement {
               }}
             >
               <PersonIcon />
-              Your account
+              Account
               <span className={navClass("", chrome.arrow)} aria-hidden="true">
                 →
               </span>

@@ -189,6 +189,7 @@ export class StudioWorkspaceRegistry {
       id: parsed.id,
       pluginId: parsed.pluginId,
       label: parsed.label,
+      ...(parsed.description && { description: parsed.description }),
       ...(parsed.keywords && { keywords: parsed.keywords }),
       rendererName: parsed.rendererName,
       priority: parsed.priority,
@@ -264,15 +265,34 @@ export class StudioWorkspaceRegistry {
   /** Every registered workspace, for offering by floor; access is checked on open. */
   listOffered(): Pick<
     StoredStudioWorkspace,
-    "id" | "label" | "permission" | "priority" | "keywords"
+    | "id"
+    | "label"
+    | "description"
+    | "permission"
+    | "priority"
+    | "keywords"
+    | "section"
+    | "opens"
   >[] {
     return Array.from(this.workspaces.values()).map(
-      ({ id, label, permission, priority, keywords }) => ({
+      ({
+        id,
+        label,
+        description,
+        permission,
+        priority,
+        keywords,
+        section,
+        opens,
+      }) => ({
         id,
         label,
         permission,
         priority,
+        ...(description && { description }),
         ...(keywords && { keywords }),
+        ...(section && { section }),
+        ...(opens && { opens }),
       }),
     );
   }
@@ -461,6 +481,9 @@ export class StudioWorkspaceRegistry {
             id: workspace.id,
             pluginId: workspace.pluginId,
             label: workspace.label,
+            ...(workspace.description && {
+              description: workspace.description,
+            }),
             rendererName: workspace.rendererName,
             priority: workspace.priority,
             permission: workspace.permission,

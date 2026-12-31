@@ -129,7 +129,7 @@ checkout, is shown while it lasts and is not recorded. Once pulls have failed fo
 the first to the latest, the `git-progress` operational health check reports a `warning`: the brain
 stays operational, so a deploy goes on.
 
-Dashboard's existing read-only Content sync card links to the workspace when Studio returns a
+Dashboard's existing read-only Sync card links to the workspace when Studio returns a
 management URL. Without Studio, tools, messages, watcher, periodic sync, and Git automation
 continue unchanged.
 

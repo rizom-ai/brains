@@ -484,3 +484,42 @@ describe("a suggested addition to the brief", () => {
     },
   );
 });
+
+describe("the projects as a board", () => {
+  it("puts each project under how far it is, with who carries it and its next step", async () => {
+    const went: string[] = [];
+    const listed = [
+      row("project", "harbor", {
+        grouping: "projects",
+        value: "Harbor",
+        phase: "active",
+        carrier: ["user:u-mara"],
+      }),
+      row("project", "reading-room", {
+        grouping: "projects",
+        value: "Reading room",
+        phase: "planned",
+      }),
+    ];
+    answer = (request): Response | undefined =>
+      new URL(request.url).searchParams.get("type") === "project"
+        ? Response.json({ entities: listed, total: listed.length })
+        : undefined;
+    await open("?view=board", (href) => went.push(href));
+    const column = (phase: string): string =>
+      document.querySelector(`[data-project-phase="${phase}"]`)?.textContent ??
+      "";
+    expect(column("planned")).toContain("Planned · 1");
+    expect(column("planned")).toContain("Without a carrier");
+    expect(column("active")).toContain("harbor");
+    expect(column("active")).toContain("Carried by Mara");
+    expect(column("completed")).toContain("None.");
+
+    const list = [...document.querySelectorAll("button")].find(
+      ({ textContent }) => textContent === "List",
+    );
+    expect(list?.getAttribute("aria-pressed")).toBe("false");
+    await act(async () => list?.click());
+    expect(went).toEqual(["/studio/workspaces/studio%3Aprojects"]);
+  });
+});

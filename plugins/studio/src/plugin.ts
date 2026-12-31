@@ -98,6 +98,7 @@ import {
   STUDIO_CHAT_WORKSPACE_ID,
 } from "./chat-workspace";
 import { loadStudioHome } from "./home-loader";
+import { STUDIO_SECTION_PAGES } from "./section-pages";
 import {
   STUDIO_HISTORY_WORKSPACE_ID,
   STUDIO_OVERVIEW_WORKSPACE_ID,
@@ -353,6 +354,7 @@ const studioService = defineServicePlugin(
           STUDIO_MODELS_ID,
           STUDIO_CHAT_WORKSPACE_ID,
           "studio:projects",
+          ...STUDIO_SECTION_PAGES.map(({ id }) => id),
           STUDIO_OVERVIEW_WORKSPACE_ID,
           STUDIO_HISTORY_WORKSPACE_ID,
           STUDIO_CAPACITY_WORKSPACE_ID,

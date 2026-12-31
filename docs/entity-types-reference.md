@@ -383,7 +383,7 @@ Each SWOT item has a `title` and optional `detail`. The file states `derivedAt` 
 
 The brain picks up memory in the chat spaces listed under `spaces` in `brain.yaml`. As messages arrive there, it records tasks and decisions, and insights when the plugin's `captureInsights` option is on (it is off by default). With `captureComments` on (also off by default), what people say there about a passage of an entry they linked to is proposed as a [comment](#comment) on it, for a person to accept or dismiss. The same is proposed from a room about an entry, which is read for that and nothing else. It announces each batch in the channel, on Discord and Slack each line with an Undo, in Matrix rooms as plain text (a project's room shows its Undo in Studio); a notice it could not post becomes an Inbox item. What it records takes the plugin's `memoryVisibility`: `restricted` unless set, `shared` with the `team` bundle. Where guests can read along, it uses only [what team members say](interface-setup.md#what-the-brain-shows-in-a-shared-place), never what a guest says.
 
-People see it in Studio: tasks on the **Tasks** page under Home (with the `action-board` add-on), blocked ones also in the **Inbox**; decisions and insights on the **Memory** page under Library, open to trusted members, with who decided or stated each, where it came from, whether it still holds, and what it replaced or was replaced by.
+People see it in Studio: tasks on the **Tasks** page under Work (with the `action-board` add-on), blocked ones also in the **Inbox**; decisions and insights on the **Memory** page under Brain, open to trusted members, with who decided or stated each, where it came from, whether it still holds, and what it replaced or was replaced by.
 
 ### `decision`
 

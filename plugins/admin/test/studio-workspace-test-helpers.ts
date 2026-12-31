@@ -49,7 +49,7 @@ export function administrationTab(
   registrations: StudioWorkspaceRegistration[],
   tab: "people" | "groups" | "invitations" | "audit",
 ): StudioWorkspaceRegistration {
-  const workspace = workspaceByLabel(registrations, "Administration");
+  const workspace = workspaceByLabel(registrations, "People");
   return {
     ...workspace,
     dataProvider: (

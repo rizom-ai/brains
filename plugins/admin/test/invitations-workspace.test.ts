@@ -141,7 +141,7 @@ describe("Administration Invitations tab", () => {
     const initial = await workspace.dataProvider(actor);
     expect(initial).toMatchObject({
       view: {
-        title: "Administration",
+        title: "People",
         primaryAction: {
           actionId: "create-invitation",
           label: "Add a person",

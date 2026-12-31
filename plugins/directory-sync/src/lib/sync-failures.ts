@@ -43,7 +43,7 @@ export function noteFailedSync(
   failures[kind] = { since: failures[kind]?.since ?? at, latest: at };
 }
 
-/** What Content sync says while syncs of this kind fail. */
+/** What the Sync page says while syncs of this kind fail. */
 export function failingSyncText(
   failures: SyncFailures,
   kind: string,

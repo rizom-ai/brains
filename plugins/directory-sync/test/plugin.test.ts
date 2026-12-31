@@ -104,7 +104,7 @@ describe("DirectorySyncPlugin", () => {
       expect(workspaces.at(-1)).toMatchObject({
         id: "directory-sync:sync",
         pluginId: "directory-sync",
-        label: "Content sync",
+        label: "Sync",
         rendererName: "DeclarativeOperatorWorkspace",
         priority: 50,
       });

@@ -86,7 +86,7 @@ Exact steps: [Directory sync and git](/docs/directory-sync-git).
 
 ## Back up and recover a local brain
 
-**Saved** means the brain accepted the edit. File sync runs separately. Check **Brain → Content sync** for problems and verify recent edits, especially visibility changes, in the files. A copy of `brain-data/` alone is not a backup of the running brain.
+**Saved** means the brain accepted the edit. File sync runs separately. Check **Settings → Sync** for problems and verify recent edits, especially visibility changes, in the files. A copy of `brain-data/` alone is not a backup of the running brain.
 
 1. Stop the brain normally and wait for both web and worker processes to exit. Resolve export errors before relying on the Markdown copy.
 2. Copy the stopped instance to protected storage, including `data/` (databases and passkeys), `brain-data/`, `brain.yaml`, package manifest, `bun.lock`, local source and any custom storage paths. Secure secrets separately. Keep the backup out of Git.

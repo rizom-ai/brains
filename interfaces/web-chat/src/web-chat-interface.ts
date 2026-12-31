@@ -299,7 +299,7 @@ class WebChatHost {
   }
 
   /**
-   * The budget is set in Brain → Spending, and used up or renewed with the
+   * The budget is set in Spending, and used up or renewed with the
    * month: each maintenance cycle and once every plugin answers, the Ask box
    * record follows the door, and a change asks for a site build, which
    * renders the box from it. A budget that cannot be read changes nothing.

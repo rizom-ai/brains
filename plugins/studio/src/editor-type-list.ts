@@ -37,6 +37,7 @@ import { entityStarters } from "./editor-schema";
 import { postDraftAudiences } from "./post-draft";
 import { publishedShelves } from "./published-library";
 import { SITE_TEXT_TYPE } from "./section-fields";
+import { listStudioSectionPages } from "./section-pages";
 import {
   isGroupingContributorType,
   type StudioContext,
@@ -155,11 +156,13 @@ export async function handleListTypes(
             priority: 14,
             permission: "trusted",
             entityTypes: [],
-            section: "home",
+            description: "What you carry together, and who carries it.",
+            section: "work",
             urlQuery: true,
           } as const,
         ]
       : []),
+    ...listStudioSectionPages(access.permissionLevel),
     ...listBuiltInStudioChatWorkspaces(
       access.permissionLevel,
       resolveStudioChatApiPath(context),

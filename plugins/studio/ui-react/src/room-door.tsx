@@ -491,7 +491,7 @@ function LinkPerson(props: {
           The brain also gives that {app} account the same rights as the person
           has here, so be sure it is theirs.
         </li>
-        <li>An admin can undo this under Administration, People.</li>
+        <li>An admin can undo this under Settings, People.</li>
       </Points>
     </Ask>
   );

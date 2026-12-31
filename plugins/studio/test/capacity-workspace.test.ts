@@ -16,12 +16,12 @@ const actor = (
 });
 
 describe("Capacity workspace", () => {
-  it("is for admins only, under Brain", async () => {
+  it("is for admins only, under Settings", async () => {
     const workspace = createStudioCapacityWorkspace(
       await studioContextOn(createMockShell()),
     );
     expect(workspace.permission).toBe("admin");
-    expect(workspace.section).toBe("brain");
+    expect(workspace.section).toBe("settings");
     expect(await workspace.accessHandler(actor("admin"))).toBe(true);
     expect(await workspace.accessHandler(actor("trusted"))).toBe(false);
   });

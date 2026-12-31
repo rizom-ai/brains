@@ -121,12 +121,12 @@ async function refusal(promise: Promise<unknown>): Promise<string> {
 }
 
 describe("where alerts go, in Studio", () => {
-  it("is a workspace under Brain, for admins only", async () => {
+  it("is a workspace under Settings, for admins only", async () => {
     const { workspace } = await fixture();
 
     expect(workspace).toMatchObject({
       label: "Alerts",
-      section: "brain",
+      section: "settings",
       permission: "admin",
     });
   });

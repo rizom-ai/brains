@@ -84,7 +84,7 @@ describe("Administration as the brain's agent sees it", () => {
     expect(
       workspaceByLabel(
         await captureAdminWorkspaces(await brainWithAuth()),
-        "Administration",
+        "People",
       ).agent,
     ).toBeUndefined();
   });

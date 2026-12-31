@@ -36,9 +36,34 @@ export const home: Record<
   | "empty"
   | "form"
   | "subheading"
-  | "wrap",
+  | "wrap"
+  | "board"
+  | "column"
+  | "card",
   stylex.StyleXStyles
 > = stylex.create({
+  board: {
+    display: "grid",
+    gridTemplateColumns: {
+      default: "repeat(3, minmax(0, 1fr))",
+      [narrow]: "minmax(0, 1fr)",
+    },
+    alignItems: "start",
+    gap: 24,
+    marginTop: 28,
+  },
+  column: { display: "grid", gridTemplateColumns: "minmax(0,1fr)", gap: 10 },
+  card: {
+    display: "grid",
+    gridTemplateColumns: "minmax(0,1fr)",
+    gap: 7,
+    padding: 14,
+    borderWidth: 1,
+    borderStyle: "solid",
+    borderColor: "var(--console-rule)",
+    borderRadius: 8,
+    backgroundColor: "var(--console-card)",
+  },
   talking: { marginRight: { default: 400, [narrow]: 0 } },
   beside: {
     position: "fixed",

@@ -365,7 +365,7 @@ export function googleConnection(deps: GoogleConnectionDeps): GoogleConnection {
     if (!(await app.active())) {
       return {
         status: "not-set-up",
-        next: "An Admin adds a Google app under Brain, Connections, Google Calendar. Then the Anchor connects here.",
+        next: "An Admin adds a Google app under Settings, Connections, Google Calendar. Then the Anchor connects here.",
       };
     }
     const current = await connected();

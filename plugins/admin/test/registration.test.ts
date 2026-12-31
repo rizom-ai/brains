@@ -95,7 +95,7 @@ describe("the admin package's registered surface", () => {
     }).toEqual({
       id: "admin:administration",
       pluginId: "admin",
-      label: "Administration",
+      label: "People",
       rendererName: "DeclarativeOperatorWorkspace",
       priority: 10,
       permission: "admin",

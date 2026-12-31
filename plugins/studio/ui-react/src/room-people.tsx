@@ -177,7 +177,7 @@ export function RoomPeople(props: {
       {room.kind === "group" && (
         <Part
           title="Who gets in"
-          text={`Whoever is in the group ${room.name} is in this room. An admin keeps the group under Administration.`}
+          text={`Whoever is in the group ${room.name} is in this room. An admin keeps the group under Settings → People.`}
         />
       )}
       <RoomDoor room={room} doors={doors} onChanged={props.onChanged} />

@@ -11,6 +11,7 @@ import {
   STUDIO_SHARED_RENDERER,
 } from "../../src/account-workspace";
 import { STUDIO_CLEANUP_WORKSPACE_ID } from "../../src/cleanup-contract";
+import { STUDIO_SECTION_RENDERER } from "../../src/section-pages";
 import { studioWorkspacePath } from "../../src/studio-paths";
 import type { AccountBootstrap } from "./account/account-view";
 import { parseDriveConnect } from "./account/drive-connect";
@@ -24,6 +25,8 @@ import type { LibraryNavigation } from "./grouping-url-query";
 import type { StudioChatDraftStore } from "./studio-chat-drafts";
 import { NoteDraftContext, type StudioNoteDrafts } from "./studio-note-drafts";
 import { principalRole } from "./studio-principal";
+import { workspaceRailBadges } from "./studio-app-model";
+import type { NavigationProps } from "./studio-navigation-model";
 import { StudioStatus } from "./studio-status";
 import { loadStudioWorkspace } from "./studio-workspace-load";
 import type { SelectWorkspace } from "./use-studio-navigation-actions";
@@ -47,6 +50,7 @@ const LazySharedRecords = lazy(() =>
     return { default: module.SharedRecords };
   }),
 );
+const LazySection = lazy(() => import("./studio-section-page"));
 const LazyCleanup = lazy(() => import("./studio-cleanup"));
 const LazyConnections = lazy(() => import("./studio-connections"));
 const LazyModels = lazy(() => import("./studio-models"));
@@ -102,6 +106,7 @@ export interface StudioPrivatePage {
   shared: boolean;
   projects: boolean;
   cleanup: boolean;
+  section: boolean;
   publishedType: string | undefined;
 }
 
@@ -119,6 +124,7 @@ export function studioPrivatePage(
   const shared = activeWorkspace?.rendererName === STUDIO_SHARED_RENDERER;
   const projects = activeWorkspace?.rendererName === "StudioProjects";
   const cleanup = activeWorkspace?.id === STUDIO_CLEANUP_WORKSPACE_ID;
+  const section = activeWorkspace?.rendererName === STUDIO_SECTION_RENDERER;
   const publishedType =
     activeWorkspace?.rendererName === STUDIO_PUBLISHED_RENDERER
       ? activeWorkspace.entityTypes[0]
@@ -127,6 +133,7 @@ export function studioPrivatePage(
     (activeAccount ||
       projects ||
       cleanup ||
+      section ||
       shared ||
       publishedType ||
       connections ||
@@ -145,6 +152,7 @@ export function studioPrivatePage(
       shared,
       projects,
       cleanup,
+      section,
       publishedType,
     };
   }
@@ -193,22 +201,25 @@ export function StudioPrivatePageView(props: {
     shared,
     projects,
     cleanup,
+    section,
     publishedType,
   } = props.page;
   const accountPath = studioWorkspacePath(
     studioBasePath,
     STUDIO_ACCOUNT_WORKSPACE_ID,
   );
+  const menu: NavigationProps = {
+    ...libraryNavigation,
+    types,
+    workspaces,
+    workspaceBadges: workspaceRailBadges(workspaces),
+    active: null,
+    activeWorkspace: activeWorkspace.id,
+    onSelect: selectEntityType,
+    onSelectWorkspace: selectWorkspace,
+  };
   return (
-    <StudioPrivateWorkspaceView
-      libraryNavigation={libraryNavigation}
-      label={activeAccount ? "Your account" : activeWorkspace.label}
-      types={types}
-      workspaces={workspaces}
-      workspaceId={activeWorkspace.id}
-      selectEntityType={selectEntityType}
-      selectWorkspace={selectWorkspace}
-    >
+    <StudioPrivateWorkspaceView label={activeWorkspace.label} navigation={menu}>
       <Suspense
         fallback={
           <StudioStatus>
@@ -236,6 +247,13 @@ export function StudioPrivatePageView(props: {
             key={publishedType}
             entityType={publishedType}
             label={activeWorkspace.label}
+          />
+        ) : section ? (
+          <LazySection
+            key={activeWorkspace.id}
+            workspace={activeWorkspace}
+            navigation={menu}
+            onNavigate={(href) => history.push(href)}
           />
         ) : cleanup ? (
           <LazyCleanup basePath={studioBasePath} />

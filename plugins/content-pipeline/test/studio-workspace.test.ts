@@ -196,7 +196,6 @@ describe("content-pipeline Studio workspace registration", () => {
               { id: "failed" },
             ],
           },
-          { id: "publishing-calendar-card" },
         ],
       },
     });
@@ -292,7 +291,7 @@ describe("content-pipeline Studio workspace registration", () => {
     expect(registration).toMatchObject({
       id: "content-pipeline:publishing",
       pluginId: "content-pipeline",
-      label: "Publishing",
+      label: "Queue",
       rendererName: "DeclarativeOperatorWorkspace",
       priority: 40,
     });
@@ -321,7 +320,7 @@ describe("content-pipeline Studio workspace registration", () => {
     expect(await registration.accessHandler(adminActor)).toBe(true);
     const workspace = await registration.dataProvider(adminActor);
     expect(workspace).toMatchObject({
-      view: { title: "Publishing" },
+      view: { title: "Queue" },
     });
     expect(JSON.stringify(workspace)).toContain('"title":"Queued post"');
     expect(JSON.stringify(workspace)).toContain('"entityType":"social-post"');
@@ -380,7 +379,6 @@ describe("content-pipeline Studio workspace registration", () => {
               { id: "published", items: [] },
             ],
           },
-          { id: "publishing-calendar-card" },
         ],
       },
     });
@@ -671,7 +669,7 @@ describe("content-pipeline Studio workspace registration", () => {
     ).toBe(true);
     const trustedWorkspace = await registration.dataProvider(trustedActor);
     expect(trustedWorkspace).toMatchObject({
-      view: { title: "Publishing" },
+      view: { title: "Queue" },
     });
     const trustedSerialized = JSON.stringify(trustedWorkspace);
     expect(trustedSerialized).toContain("shared-queued");
@@ -994,33 +992,27 @@ describe("publishing at a chosen time", () => {
     const view = z
       .object({
         view: z.object({
+          viewQuery: z.unknown(),
           blocks: z.array(
-            z
-              .object({
-                id: z.string().optional(),
-                blocks: z
-                  .array(
-                    z
-                      .object({
-                        items: z
-                          .array(z.object({ title: z.string() }))
-                          .optional(),
-                      })
-                      .passthrough(),
-                  )
-                  .optional(),
-              })
-              .passthrough(),
+            z.looseObject({
+              id: z.string().optional(),
+              items: z.array(z.object({ title: z.string() })).optional(),
+            }),
           ),
         }),
       })
-      .parse(await registration?.dataProvider(adminActor));
+      .parse(
+        await registration?.dataProvider(adminActor, { view: "calendar" }),
+      );
+    expect(view.view.viewQuery).toMatchObject({ value: "calendar" });
     const calendar = view.view.blocks.find(
-      (block) => block.id === "publishing-calendar-card",
-    )?.blocks?.[0];
+      (block) => block.id === "publishing-calendar",
+    );
     expect(calendar?.items?.map((item) => item.title)).toEqual(["First post"]);
     expect(
-      JSON.stringify(await registration?.dataProvider(adminActor)),
+      JSON.stringify(
+        await registration?.dataProvider(adminActor, { view: "calendar" }),
+      ),
     ).toContain('"label":"Scheduled","tone":"neutral"');
 
     await act?.({ actionId: "unschedule", input: target }, adminActor);

@@ -86,7 +86,7 @@ function contributionItem(
 
 /** The brain's health in one line: worst first, nothing when there is nothing. */
 function statusLine(facts: BrainFacts, history: string): StudioHome["status"] {
-  const link = { label: "History", href: history };
+  const link = { label: "Activity", href: history };
   if (facts.degraded)
     return {
       tone: "error",

@@ -5,6 +5,7 @@ import type { ReactElement } from "react";
 // need a little more weight than the enclosed conversation bubble.
 type PhoneIcon =
   | "microphone"
+  | "menu"
   | "back"
   | "next"
   | "down"
@@ -28,6 +29,7 @@ type PhoneIcon =
   | "apps"
   | "saved";
 const glyphs: Record<PhoneIcon, ReactElement> = {
+  menu: <path d="M3 5.5h16M3 11h16M3 16.5h16" />,
   microphone: (
     <>
       <rect x="8" y="2" width="6" height="12" rx="3" />

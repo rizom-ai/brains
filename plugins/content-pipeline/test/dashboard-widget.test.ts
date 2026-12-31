@@ -209,7 +209,7 @@ describe("dashboard widget registration", () => {
       type: "links",
       items: [
         {
-          label: "Open Publishing",
+          label: "Open queue",
           target: {
             kind: "launch",
             launch: { target: "publishing" },

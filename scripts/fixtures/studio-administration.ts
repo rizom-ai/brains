@@ -102,7 +102,7 @@ export async function createAdministrationFixture(
     };
     const workspace = workspaceByLabel(
       await captureAdminWorkspaces(shell),
-      "Administration",
+      "People",
     );
     if (state !== "empty") {
       const invitationView = await workspace.dataProvider(actor, {

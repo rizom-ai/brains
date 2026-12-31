@@ -6,6 +6,7 @@ import type { StudioWorkspaceActor, WebRouteDefinition } from "@brains/plugins";
 import { createEditorRoutes } from "../src/editor-routes";
 import { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
 import { studioContextOn } from "./studio-plugins";
+import { contributedWorkspaces } from "./contributed-workspaces";
 
 const principal: AuthPrincipal = {
   userId: "usr_workspace_editor",
@@ -136,7 +137,7 @@ describe("Studio workspace access", () => {
     );
     const body = await response.json();
 
-    expect(body).toMatchObject({
+    expect(contributedWorkspaces(body)).toMatchObject({
       workspaces: [
         { id: "studio:account" },
         { id: "studio:shared" },

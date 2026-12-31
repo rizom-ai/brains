@@ -1,6 +1,4 @@
 /** @jsxImportSource react */
-import type { SelectWorkspace } from "./use-studio-navigation-actions";
-import { tabBarStyles } from "./studio-tab-bar.styles";
 import * as stylex from "@stylexjs/stylex";
 import { askStyles } from "./studio-ask-panel.styles";
 import { askFields, type AskDraft } from "./ask-panel-model";
@@ -22,7 +20,7 @@ import {
 } from "./studio-account.styles";
 import { useStudioNavigationCollapsed } from "./studio-navigation-state";
 import { editorClassName as editorClass } from "./studio-editor.styles";
-import type { EntityTypeInfo, StudioWorkspaceInfo, TypeSchema } from "./api";
+import type { TypeSchema } from "./api";
 import { DeleteDialog } from "./editor-status";
 import { entityTitle } from "./ui-utils";
 import { StudioChrome } from "./studio-chrome";
@@ -32,17 +30,19 @@ import {
 } from "./studio-navigation.styles";
 
 import type { MobileEditorPane, StudioAppViewProps } from "./app-view-props";
+import { STUDIO_MEDIA_PAGES } from "./grouping-url-query";
+import { deriveStudioAppModel } from "./studio-app-model";
 import {
-  STUDIO_MEDIA_PAGES,
-  type LibraryNavigation,
-} from "./grouping-url-query";
-import { deriveStudioAppModel, workspaceRailBadges } from "./studio-app-model";
-import { menuWorkspace } from "./studio-navigation-model";
+  deriveNavigationModel,
+  menuWorkspace,
+  type NavigationProps,
+} from "./studio-navigation-model";
+import { pageParts, StudioPageParts } from "./studio-page-parts";
 
 import { StudioEditorPane } from "./studio-editor-pane";
 import { StudioLibraryPane } from "./studio-library-pane";
 import { StudioWorkspacePane } from "./studio-workspace-pane";
-import { TypeSwitcher } from "./studio-type-navigation";
+import { StudioSidebar } from "./studio-type-navigation";
 export type { MobileEditorPane, StudioAppViewProps } from "./app-view-props";
 
 /** Pane preferences are presentation-only and stay in the mounted app. */
@@ -72,7 +72,6 @@ export function StudioAppStatus(props: {
         "studio",
         library.frame,
         typographyStyles.operatorRoles,
-        tabBarStyles.space,
       )}
       data-studio-shell=""
     >
@@ -103,41 +102,27 @@ export function StudioAppStatus(props: {
 }
 
 export function StudioPrivateWorkspaceView(props: {
-  libraryNavigation: LibraryNavigation;
   label: string;
-  types: EntityTypeInfo[];
-  workspaces: StudioWorkspaceInfo[];
-  workspaceId: string;
-  selectEntityType: (entityType: string) => void;
-  selectWorkspace: SelectWorkspace;
+  navigation: NavigationProps;
   children: ReactNode;
 }): ReactElement {
   const navigationCollapsed = useStudioNavigationCollapsed();
   const [toggleHost, setToggleHost] = useState<HTMLSpanElement | null>(null);
+  const { navigation } = props;
+  const { place } = deriveNavigationModel(navigation);
   return (
     <div
       className={editorClass(
         "studio",
         library.frame,
         typographyStyles.operatorRoles,
-        tabBarStyles.space,
       )}
       data-view="account"
       data-studio-shell=""
     >
       <StudioChrome
         contextLabel={props.label}
-        navigation={{
-          toggleRef: setToggleHost,
-          ...props.libraryNavigation,
-          types: props.types,
-          workspaces: props.workspaces,
-          activeEntityType: null,
-          activeWorkspaceId: props.workspaceId,
-          workspaceBadges: workspaceRailBadges(props.workspaces),
-          selectEntityType: props.selectEntityType,
-          selectWorkspace: props.selectWorkspace,
-        }}
+        navigation={{ ...navigation, toggleRef: setToggleHost }}
       />
       <div
         className={navClass(
@@ -145,23 +130,14 @@ export function StudioPrivateWorkspaceView(props: {
           layout.body,
           nav.shell,
           navigationCollapsed && nav.shellCollapsed,
+          pageParts(place).length > 0 && nav.shellParts,
         )}
         data-studio-body=""
       >
         <aside className={navClass("rail", nav.rail)}>
-          <TypeSwitcher
-            renderMode="desktop"
-            toggleHost={toggleHost}
-            {...props.libraryNavigation}
-            types={props.types}
-            active={null}
-            onSelect={props.selectEntityType}
-            workspaces={props.workspaces}
-            activeWorkspace={props.workspaceId}
-            workspaceBadges={workspaceRailBadges(props.workspaces)}
-            onSelectWorkspace={props.selectWorkspace}
-          />
+          <StudioSidebar {...navigation} toggleHost={toggleHost} />
         </aside>
+        <StudioPageParts place={place} navigation={navigation} />
         <main
           className={accountClass("account-studio-pane", accountLayout.pane)}
         >
@@ -194,14 +170,27 @@ export function StudioAppView(props: StudioAppViewProps): ReactElement {
   const model = deriveStudioAppModel(props);
   const askPanel = askPanelFor(props, model) ?? commentsPanelFor(props);
   const { editing, canDelete, collectionLabel, workspaceBadges } = model;
-  const menuPage = menuWorkspace(activeWorkspaceId, props.workspaceQuery);
+  const navigation: NavigationProps = {
+    groupings: props.groupings,
+    media: props.media,
+    types,
+    workspaces,
+    active:
+      activeWorkspaceId || props.groupings?.active || props.media?.active
+        ? null
+        : entityType,
+    activeWorkspace: menuWorkspace(activeWorkspaceId, props.workspaceQuery),
+    workspaceBadges,
+    onSelect: selectEntityType,
+    onSelectWorkspace: selectWorkspace,
+  };
+  const { place } = deriveNavigationModel(navigation);
   return (
     <div
       className={editorClass(
         "studio",
         library.frame,
         typographyStyles.operatorRoles,
-        tabBarStyles.space,
       )}
       data-studio-shell=""
       data-view={
@@ -227,23 +216,7 @@ export function StudioAppView(props: StudioAppViewProps): ReactElement {
           )?.label ??
           collectionLabel
         }
-        navigation={{
-          toggleRef: setToggleHost,
-          groupings: props.groupings,
-          media: props.media,
-          types,
-          workspaces,
-          activeEntityType:
-            activeWorkspaceId || props.groupings?.active || props.media?.active
-              ? null
-              : entityType,
-          activeWorkspaceId: menuPage,
-          workspaceBadges,
-          selectEntityType,
-          selectWorkspace,
-          // A singleton is a page of its own: the tab bar stays below it.
-          editing: editing && !model.entitySchema.isSingleton,
-        }}
+        navigation={{ ...navigation, toggleRef: setToggleHost }}
       />
       <div
         className={navClass(
@@ -251,6 +224,7 @@ export function StudioAppView(props: StudioAppViewProps): ReactElement {
           layout.body,
           nav.shell,
           navigationCollapsed && nav.shellCollapsed,
+          pageParts(place).length > 0 && nav.shellParts,
         )}
         data-studio-body=""
       >
@@ -258,27 +232,13 @@ export function StudioAppView(props: StudioAppViewProps): ReactElement {
           className={navClass("rail", nav.rail)}
           aria-label="Studio navigation"
         >
-          <TypeSwitcher
-            renderMode="desktop"
+          <StudioSidebar
+            {...navigation}
             toggleHost={toggleHost}
             focus={editing}
-            groupings={props.groupings}
-            media={props.media}
-            types={types}
-            active={
-              activeWorkspaceId ||
-              props.groupings?.active ||
-              props.media?.active
-                ? null
-                : entityType
-            }
-            onSelect={selectEntityType}
-            workspaces={workspaces}
-            activeWorkspace={menuPage}
-            workspaceBadges={workspaceRailBadges(workspaces)}
-            onSelectWorkspace={selectWorkspace}
           />
         </aside>
+        <StudioPageParts place={place} navigation={navigation} />
         {props.groupingView ??
           props.mediaView ??
           props.homeView ??

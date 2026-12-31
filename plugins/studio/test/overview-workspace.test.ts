@@ -47,6 +47,7 @@ import {
   studioActivityDescriber,
   type OverviewActivity,
 } from "../src/overview-workspace";
+import { contributedWorkspaces } from "./contributed-workspaces";
 
 /** The routing the job queue gives every job it reports on. */
 /** History's log: the list block inside its one card. */
@@ -60,7 +61,7 @@ const JOB_METADATA: JobProgressEvent["metadata"] = {
   operationType: "data_processing",
 };
 
-it("shows an empty History without hiding the brain's standing state", async () => {
+it("shows an empty Activity without hiding the brain's standing state", async () => {
   const registry = new StudioOverviewRegistry();
   const workspace = createStudioHistoryWorkspace({
     context: await studioContextOn(createMockShell()),
@@ -69,7 +70,7 @@ it("shows an empty History without hiding the brain's standing state", async () 
   const empty = await workspace.dataProvider(admin, {});
   expect(empty).toMatchObject({
     view: {
-      title: "History",
+      title: "Activity",
       facts: [
         { label: "Brain running", tone: "good" },
         { label: "Queue idle" },
@@ -698,12 +699,12 @@ describe("Studio Overview workspace", () => {
       request("/studio/api/types", cookie),
     );
     expect(navigation.status).toBe(200);
-    expect(await navigation.json()).toMatchObject({
+    expect(contributedWorkspaces(await navigation.json())).toMatchObject({
       workspaces: [
         { id: STUDIO_OVERVIEW_WORKSPACE_ID, label: "Home", badge: 1 },
         { id: "studio:account", label: "Account" },
         { id: "studio:shared", label: "Shared with me", section: "library" },
-        { id: STUDIO_HISTORY_WORKSPACE_ID, label: "History", section: "brain" },
+        { id: STUDIO_HISTORY_WORKSPACE_ID, label: "Activity", section: "home" },
       ],
     });
 
@@ -836,7 +837,7 @@ describe("Studio Overview workspace", () => {
     const navigation = await findRoute(plugin, "/studio/api/types").handler(
       request("/studio/api/types", cookie),
     );
-    expect(await navigation.json()).toMatchObject({
+    expect(contributedWorkspaces(await navigation.json())).toMatchObject({
       workspaces: [
         { id: STUDIO_OVERVIEW_WORKSPACE_ID, badge: 1 },
         { id: "studio:account" },
@@ -914,7 +915,7 @@ describe("Studio Overview workspace", () => {
     const navigation = await findRoute(plugin, "/studio/api/types").handler(
       request("/studio/api/types", cookie),
     );
-    expect(await navigation.json()).toMatchObject({
+    expect(contributedWorkspaces(await navigation.json())).toMatchObject({
       workspaces: [
         { id: STUDIO_OVERVIEW_WORKSPACE_ID },
         { id: "studio:account" },

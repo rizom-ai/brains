@@ -242,12 +242,12 @@ function connectionNotice(data: WorkspaceData): {
 
 const linkedInWorkspace = defineStudioWorkspace({
   id: "linkedin",
-  label: "LinkedIn",
+  label: "LinkedIn profile",
   description:
     "Fill your profile from LinkedIn without touching what you wrote.",
   priority: 70,
   permission: "admin",
-  section: "library",
+  section: "settings",
   query: querySchema,
   // The import action is separate from connection management.
   agent: false,

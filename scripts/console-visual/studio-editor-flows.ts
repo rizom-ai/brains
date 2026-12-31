@@ -28,8 +28,8 @@ import {
 import { verifyNativeDateFits } from "./studio-checks";
 
 /**
- * An open entry folds the navigation to its rail. Browsing an area opens it
- * without leaving the entry, and the fold control ends the browse.
+ * An open entry folds the navigation to its rail. The fold control opens it
+ * without leaving the entry, and folds it again.
  */
 async function verifyEditorFocus(page: Bun.WebView): Promise<void> {
   const railWidth = (width: number): Promise<boolean> =>
@@ -45,12 +45,12 @@ async function verifyEditorFocus(page: Bun.WebView): Promise<void> {
       )),
   );
   const entryPath = await page.evaluate<string>("location.pathname");
-  await clickText(page, ".studio-area-link", "Publish");
-  await waitForPage("browsing opens the navigation", () => railWidth(232));
-  if ((await page.evaluate<string>("location.pathname")) !== entryPath)
-    throw new Error("Browsing Publish left the open entry");
   await clickSelector(page, ".studio-navigation-collapse");
-  await waitForPage("the fold control ends the browse", () => railWidth(68));
+  await waitForPage("the control opens the navigation", () => railWidth(232));
+  if ((await page.evaluate<string>("location.pathname")) !== entryPath)
+    throw new Error("Opening the navigation left the open entry");
+  await clickSelector(page, ".studio-navigation-collapse");
+  await waitForPage("the control folds it again", () => railWidth(68));
 }
 
 /**

@@ -2161,7 +2161,7 @@ describe("guest chat monitor in Studio", () => {
     if (!monitor) throw new Error("Monitor was not registered");
     expect(monitor.label).toBe("Visitor questions");
     expect(monitor.keywords).toContain("Guest chat");
-    expect(monitor.section).toBe("brain");
+    expect(monitor.section).toBe("chat");
     expect(monitor.permission).toBe("admin");
     expect(await monitor.accessHandler(studioActor("trusted"))).toBe(false);
     expect(await monitor.accessHandler(studioActor("admin"))).toBe(true);
@@ -2170,7 +2170,7 @@ describe("guest chat monitor in Studio", () => {
   it("tells the truth about an empty record and a door with no budget", async () => {
     const state = await setup(managed);
     const shown = await view(state);
-    expect(shown).toContain("Off: no budget set under Brain → Spending");
+    expect(shown).toContain("Off: no budget set in Spending");
     expect(shown).toContain("No guest questions yet.");
     expect(shown).toContain("No refusals recorded.");
     expect(shown).toMatch(/0 bytes of [0-9.]+ (KB|MB)/);
@@ -2198,7 +2198,7 @@ describe("guest chat monitor in Studio", () => {
       "Guest chat is on — it spends from the brain's budget",
     );
     expect(open).toContain("guest-budget-note");
-    expect(open).toContain("Brain → Spending");
+    expect(open).toContain("spent, in Spending");
     await events(await browser.client.streamMessages(message()));
     // The one unknown-cost answer took the whole budget.
     expect(await view(state)).toContain("Off: the brain's budget is used up");

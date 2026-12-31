@@ -737,7 +737,7 @@ describe("deriveEditorHead", () => {
     expect(head.heading).toBe("Ask Content");
   });
 
-  it("names a singleton by its singular label under its area", () => {
+  it("names a singleton by its singular label", () => {
     const profile = typeInfo({
       entityType: "anchor-profile",
       classification: "system",
@@ -760,7 +760,7 @@ describe("deriveEditorHead", () => {
     expect(head).toMatchObject({
       heading: "Profile",
       collectionLabel: "Profile",
-      editorHead: { kicker: "brain / singleton", title: "Profile" },
+      editorHead: { kicker: "Profile", title: "Profile" },
     });
   });
 

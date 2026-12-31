@@ -313,6 +313,7 @@ function defineSiteWorkspace(
   return defineStudioWorkspace({
     id: "site",
     label: "Site",
+    description: "Your website: what is live, and what is new since.",
     keywords: ["Site settings", "Website preview", "Live site"],
     permission: "trusted",
     section: "publish",

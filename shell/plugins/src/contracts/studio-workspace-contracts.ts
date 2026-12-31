@@ -129,15 +129,17 @@ const studioWorkspaceAliasSchema: StudioWorkspaceAliasSchema = z
 /**
  * Studio's fixed sections. A workspace names the one it belongs to; plugins
  * cannot add sections, so navigation keeps its shape however many install.
- * "account" is no navigation area: such a workspace is a section of the
+ * "account" is no section of the menu: such a workspace is a part of the
  * person's Account page, for what is theirs alone.
  */
 export const STUDIO_SECTIONS = [
   "home",
+  "work",
   "library",
   "publish",
   "chat",
   "brain",
+  "settings",
   "account",
 ] as const;
 
@@ -337,6 +339,7 @@ type StudioWorkspaceRegistrationSchema = z.ZodObject<{
   id: z.ZodString;
   pluginId: z.ZodString;
   label: z.ZodString;
+  description: z.ZodOptional<z.ZodString>;
   keywords: z.ZodOptional<typeof studioWorkspaceKeywordsSchema>;
   rendererName: z.ZodLiteral<typeof DECLARATIVE_STUDIO_WORKSPACE_RENDERER>;
   priority: z.ZodNumber;
@@ -400,6 +403,8 @@ export const studioWorkspaceRegistrationSchema: StudioWorkspaceRegistrationSchem
     id: z.string().trim().min(1),
     pluginId: z.string().trim().min(1),
     label: z.string().trim().min(1),
+    /** What the page is for; its section's map says it. */
+    description: z.string().trim().min(1).optional(),
     keywords: studioWorkspaceKeywordsSchema.optional(),
     rendererName: z.literal(DECLARATIVE_STUDIO_WORKSPACE_RENDERER),
     priority: z.number().int(),

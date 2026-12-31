@@ -118,6 +118,7 @@
 + studio|handler|GET|/studio/api/room-readers|exact|true
 + studio|handler|GET|/studio/api/rooms|exact|true
 + studio|handler|GET|/studio/api/schema|exact|true
++ studio|handler|GET|/studio/api/section|exact|true
 + studio|handler|GET|/studio/api/shared-file|exact|true
 + studio|handler|GET|/studio/api/shared-records|exact|true
 + studio|handler|GET|/studio/api/sync-status|exact|true

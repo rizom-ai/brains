@@ -778,26 +778,28 @@ export function createStudioHomeWorkspace(
   };
 }
 
-/** History, under Brain: everything that happened in the last week. */
+/** Activity, under Home: everything that happened in the last week. */
 export function createStudioHistoryWorkspace(
   input: HomeSourcesInput,
 ): StudioWorkspaceRegistration {
   return {
     id: STUDIO_HISTORY_WORKSPACE_ID,
     pluginId: "studio",
-    label: "History",
+    label: "Activity",
+    keywords: ["History", "Log"],
+    description: "What happened in the last week.",
     rendererName: DECLARATIVE_STUDIO_WORKSPACE_RENDERER,
-    // Last among the brain's pages: it is read after the rest.
+    // Last under Home: it is read after what asks for something.
     priority: 1000,
     permission: "trusted",
-    section: "brain",
+    section: "home",
     entityTypes: [],
     accessHandler: (actor) => admitted(actor.userPermissionLevel, "trusted"),
     dataProvider: async (actor): Promise<RuntimeStudioWorkspaceData> => {
       const facts = await brainFacts(input.context, actor);
       return {
         view: {
-          title: "History",
+          title: "Activity",
           facts: overviewStatusFacts(facts),
           blocks: [historyCard(await readableHistory(input, actor))],
         },

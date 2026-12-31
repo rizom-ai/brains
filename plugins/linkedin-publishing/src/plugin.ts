@@ -87,7 +87,7 @@ function scopesOf(app: LinkedInApp): readonly string[] {
 /**
  * The Anchor's LinkedIn connection for publishing. An Admin enters the
  * LinkedIn app under Studio's Connections, and the Anchor connects from a
- * workspace in Publish. The app is read at each use and the token asked for at
+ * workspace in Settings. The app is read at each use and the token asked for at
  * each publish, so either can change without a restart.
  */
 export function createLinkedInPublishingPackage(
@@ -110,7 +110,7 @@ export function createLinkedInPublishingPackage(
             definitionId: "linkedin-publishing",
             title: "LinkedIn publishing",
             description:
-              "The LinkedIn connection the brain publishes your posts with. Connect from LinkedIn in Studio's Publish section.",
+              "The LinkedIn connection the brain publishes your posts with. Connect it in Studio, under Settings → Connections → LinkedIn.",
           },
         );
         const account = runtime.classRuntimeState.scoped({

@@ -57,7 +57,7 @@ describe("administration workspace provider", () => {
     expect(registrations).toHaveLength(1);
     expect(registrations[0]).toMatchObject({
       id: "admin:administration",
-      label: "Administration",
+      label: "People",
       permission: "admin",
       urlQuery: true,
       aliases: [

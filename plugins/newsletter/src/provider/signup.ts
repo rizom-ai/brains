@@ -30,7 +30,7 @@ const MAILS_PER_HOUR = 100;
 
 /** What the operator is told while sign-ups cannot be confirmed. */
 export const SIGNUP_NEEDS_MAIL =
-  "Newsletter sign-up is off: this provider sends no confirmation of its own, so the brain mails one, and it cannot send email yet. Set up outgoing email (the email interface, or Studio → Brain → Connections → Outgoing email) and the brain's domain, then rebuild the site.";
+  "Newsletter sign-up is off: this provider sends no confirmation of its own, so the brain mails one, and it cannot send email yet. Set up outgoing email (the email interface, or Studio → Settings → Connections → Outgoing email) and the brain's domain, then rebuild the site.";
 
 const linkSchema = z.object({
   /** The address's hash, to find its other links by. */

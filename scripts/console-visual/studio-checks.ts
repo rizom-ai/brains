@@ -158,65 +158,65 @@ export async function verifyRecordTypography(page: Bun.WebView): Promise<void> {
 }
 
 /**
- * On a phone the sections are a tab bar along the bottom: it sits on the
- * screen's edge, the page above keeps clear of it, and a multi-page tab
- * opens its picker before navigation, even from a different section.
+ * On a phone the sections are behind the menu button: the drawer lists the
+ * same tree as the sidebar, looking around in it leaves the page alone, and
+ * picking a page opens it and closes the drawer.
  */
-export async function verifyStudioTabBar(page: Bun.WebView): Promise<void> {
+export async function verifyStudioDrawer(page: Bun.WebView): Promise<void> {
   const originalPath = await page.evaluate<string>("location.pathname");
-  await waitForSelector(page, "[data-studio-tab-bar]");
+  await clickSelector(page, "[data-studio-menu]");
+  await waitForSelector(
+    page,
+    '[data-studio-drawer] [data-studio-section="home"][aria-current="page"]:focus',
+  );
   const layout = await evaluatePage(page, () => {
-    const bar = document.querySelector("[data-studio-tab-bar]");
-    const frame = document.querySelector("[data-studio-shell]");
-    if (!(bar instanceof HTMLElement) || !(frame instanceof HTMLElement))
-      return "bar or frame missing";
-    const bounds = bar.getBoundingClientRect();
-    if (Math.abs(bounds.bottom - window.innerHeight) > 1)
-      return `bar ends at ${bounds.bottom}, not the screen's edge`;
-    if (parseFloat(getComputedStyle(frame).paddingBottom) < bounds.height - 1)
-      return "the page runs under the bar";
-    const tabs = Array.from(bar.querySelectorAll("[data-studio-tab]"));
-    if (tabs.length < 2 || tabs.length > 5) return `${tabs.length} tabs`;
-    const sizes = tabs.map((tab) => tab.getBoundingClientRect());
-    if (sizes.some(({ width, height }) => width < 44 || height < 44))
-      return "a tab is below the touch size";
-    const widths = sizes.map(({ width }) => width);
-    if (Math.max(...widths) - Math.min(...widths) > 1)
-      return "tab widths differ";
-    const current = bar.querySelector('[aria-current="page"]');
+    const drawer = document.querySelector("[data-studio-drawer]");
+    if (!(drawer instanceof HTMLElement)) return "the drawer is missing";
+    const bounds = drawer.getBoundingClientRect();
+    if (bounds.left !== 0 || bounds.right > innerWidth - 44)
+      return "the drawer leaves no edge of the page to close it with";
+    if (!drawer.contains(document.elementFromPoint(20, innerHeight / 2)))
+      return "the drawer lies under something";
+    const targets = Array.from(drawer.querySelectorAll("a, button"), (target) =>
+      target.getBoundingClientRect(),
+    );
+    if (targets.some(({ width, height }) => width < 44 || height < 44))
+      return "a row is below the touch size";
+    const home = drawer.querySelector('[data-studio-section="home"]');
     // The three summaries already include the three Inbox items as one line.
-    if (current?.getAttribute("aria-label") !== "Home, 3 need you")
-      return "Home should announce the same count as Needs you";
-    return current.getAttribute("data-studio-tab") === "home"
+    return home?.getAttribute("aria-description") === "3 need you"
       ? null
-      : "Home is not the current tab on Home";
+      : "Home should announce the same count as Needs you";
   });
-  if (layout) throw new Error(`Studio tab bar: ${layout}`);
+  if (layout) throw new Error(`Studio drawer: ${layout}`);
 
-  await clickSelector(page, '[data-studio-tab="library"]');
-  await waitForSelector(page, ".studio-tab-sheet");
-  if ((await page.evaluate<string>("location.pathname")) !== originalPath)
-    throw new Error("Opening the Library picker left Home");
   await clickSelector(
     page,
-    '.studio-tab-sheet [data-studio-tab-option^="type:"]',
+    '[data-studio-drawer] button[aria-label="Library pages"]',
   );
-  await waitForPage("choosing a Library destination opens the collection", () =>
-    page.evaluate<boolean>(
-      'location.pathname.startsWith("/studio/entities/") && document.querySelector(\'[data-studio-tab="library"]\')?.getAttribute("aria-current") === "page"',
-    ),
+  await waitForSelector(
+    page,
+    '[data-studio-drawer] [data-studio-page^="type:"]',
   );
-  await clickSelector(page, '[data-studio-tab="library"]');
-  await waitForSelector(page, ".studio-tab-sheet");
-  await waitForSelector(page, '.studio-tab-sheet [aria-current="page"]:focus');
-  const options = await page.evaluate<number>(
-    'document.querySelectorAll(".studio-tab-sheet [data-studio-tab-option]").length',
+  if ((await page.evaluate<string>("location.pathname")) !== originalPath)
+    throw new Error("Looking inside Library left Home");
+  await clickSelector(page, '[data-studio-drawer] [data-studio-page^="type:"]');
+  await waitForPage(
+    "choosing a Library page opens it, without the drawer",
+    () =>
+      page.evaluate<boolean>(
+        'location.pathname.startsWith("/studio/entities/") && !document.querySelector("[data-studio-drawer]")',
+      ),
   );
-  if (options < 2) throw new Error("The Library sheet does not list its pages");
+  await clickSelector(page, "[data-studio-menu]");
+  await waitForSelector(
+    page,
+    '[data-studio-drawer] [data-studio-page][aria-current="page"]:focus',
+  );
   await pressKey(page, ESCAPE_KEY);
-  await waitForPage("the sheet returns focus to its tab", () =>
+  await waitForPage("the drawer returns focus to its button", () =>
     page.evaluate<boolean>(
-      'document.activeElement?.getAttribute("data-studio-tab") === "library"',
+      'document.activeElement?.hasAttribute("data-studio-menu") ?? false',
     ),
   );
   await evaluatePage(page, () => history.back());
@@ -236,25 +236,20 @@ export async function verifyDirectStudioNavigation(
     surface === "studio-chat"
       ? "Chat"
       : surface === "studio-administration"
-        ? "Administration"
-        : "Your account";
-  // Chat is a section; Administration is a page in Brain; Account is in none.
-  const section =
-    surface === "studio-chat"
-      ? "Chat"
-      : surface === "studio-administration"
-        ? "Brain"
-        : null;
+        ? "People"
+        : "Account";
+  // Chat is a section of its own; People and Account are pages in Settings.
+  const section = surface === "studio-chat" ? "Chat" : "Settings";
   const state = await evaluatePage(page, () => ({
     labels: Array.from(
       document.querySelectorAll(".studio-area-link [data-area-label]"),
     ).map((node) => node.getAttribute("data-area-label")),
     current:
       document
-        .querySelector('.studio-area-link[aria-pressed="true"]')
+        .querySelector(".studio-area-link[aria-current]")
         ?.getAttribute("aria-label") ?? null,
     location: document
-      .querySelector(".studio-chrome-location-text")
+      .querySelector('[data-studio-crumb][aria-current="page"]')
       ?.textContent.trim(),
     leaf: document.querySelector(".studio-leaf-rail") !== null,
     mainWidth: Math.round(
@@ -268,10 +263,12 @@ export async function verifyDirectStudioNavigation(
     ),
   }));
   if (
-    state.labels.join("/") !== "Home/Library/Publish/Chat/Brain" ||
-    state.current !== section ||
+    (width > 900 &&
+      (state.labels.join("/") !==
+        "Home/Work/Library/Publishing/Chat/Brain/Settings" ||
+        state.current !== section ||
+        state.leaf !== (section === "Settings"))) ||
     state.location !== expected ||
-    state.leaf !== (section === "Brain") ||
     (width > 900 && state.width !== 232) ||
     (width <= 900 && Math.abs(state.mainWidth - state.viewportWidth) > 1)
   )
@@ -310,12 +307,12 @@ export async function verifyStudioProfileNavigation(
         '[aria-label="Conversation details and options"]',
       );
       await waitForSelector(page, ".studio-chat-details");
-      await clickText(page, ".studio-chat-details button", "Your account");
+      await clickText(page, ".studio-chat-details button", "Account");
       return;
     }
     await pointerDownSelector(page, ".studio-chrome-identity");
     await waitForSelector(page, '[role="menuitem"]');
-    await clickText(page, '[role="menuitem"]', "Your account");
+    await clickText(page, '[role="menuitem"]', "Account");
   };
   if (surface === "studio-account") {
     await fillLabel(page, "Your name", "Unsaved profile name");

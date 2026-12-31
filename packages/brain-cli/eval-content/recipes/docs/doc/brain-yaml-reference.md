@@ -185,7 +185,7 @@ An explicit `provider:` prefix selects the provider; a bare name is matched to o
 
 ### `ownerModels`
 
-An optional per-role policy for **Studio → Brain → Intelligence → Models**. Omit a role to keep it deployment-managed. An exact ID such as `openai:gpt-5.6-luna` permits only that model; `openai:*` delegates compatible models in that provider’s catalog for that task. Existing exact lists stay exact. To offer more models, an operator can add IDs or a provider wildcard and restart.
+An optional per-role policy for **Studio → Settings → Models**. Omit a role to keep it deployment-managed. An exact ID such as `openai:gpt-5.6-luna` permits only that model; `openai:*` delegates compatible models in that provider’s catalog for that task. Existing exact lists stay exact. To offer more models, an operator can add IDs or a provider wildcard and restart.
 
 ```yaml
 ownerModels:
@@ -426,7 +426,7 @@ Set the same stable `BRAIN_ENCRYPTION_KEY` in both processes. Without a key, onl
 
 ### `chat.ownerDiscord`
 
-Set to `true` to let admins add up to ten named Discord bots under **Studio → Brain → Connections**. Each requires a distinct application and separate channels, even while paused. New non-headless scaffolds set this flag. It defaults to `false` for existing installations. Select the `chat` interface and configure a stable `BRAIN_ENCRYPTION_KEY` before saving credentials. A configured `plugins.chat.adapters.discord` or the complete Discord environment trio takes precedence over Studio and makes its settings read-only. See [Discord setup](/docs/interface-setup#studio-managed-bot).
+Set to `true` to let admins add up to ten named Discord bots under **Studio → Settings → Connections**. Each requires a distinct application and separate channels, even while paused. New non-headless scaffolds set this flag. It defaults to `false` for existing installations. Select the `chat` interface and configure a stable `BRAIN_ENCRYPTION_KEY` before saving credentials. A configured `plugins.chat.adapters.discord` or the complete Discord environment trio takes precedence over Studio and makes its settings read-only. See [Discord setup](/docs/interface-setup#studio-managed-bot).
 
 ### `conversation-memory`
 
@@ -528,7 +528,7 @@ plugins:
       repositories: [example-team/brain-content]
 ```
 
-Use supervised `brain start` and a stable `BRAIN_ENCRYPTION_KEY`. An empty, private repository is then connected in **Brain → Services → Connections → GitHub**, with a token for that repository that can read and write its contents. No restart is needed. Until then, and after a disconnect, the brain keeps local history; connecting sends that history along. Everyone who can read the repository sees restricted content, earlier versions and deleted entries. [How connecting works](/docs/directory-sync-git#connect-a-private-github-repository-in-studio).
+Use supervised `brain start` and a stable `BRAIN_ENCRYPTION_KEY`. An empty, private repository is then connected in **Settings → Connections → GitHub**, with a token for that repository that can read and write its contents. No restart is needed. Until then, and after a disconnect, the brain keeps local history; connecting sends that history along. Everyone who can read the repository sees restricted content, earlier versions and deleted entries. [How connecting works](/docs/directory-sync-git#connect-a-private-github-repository-in-studio).
 
 ## Environment interpolation
 

@@ -249,7 +249,8 @@ export async function registerAdministrationWorkspace(
 
   return runtime.studio.register({
     id: "admin:administration",
-    label: "Administration",
+    label: "People",
+    description: "Who is in, what they may do, and who is invited.",
     keywords: [
       "People and access settings",
       "Groups",
@@ -260,7 +261,7 @@ export async function registerAdministrationWorkspace(
     rendererName: DECLARATIVE_STUDIO_WORKSPACE_RENDERER,
     priority: 10,
     permission: "admin",
-    section: "brain",
+    section: "settings",
     // ⌘K offers adding a person from anywhere, opening its form here.
     paletteActions: [
       {
@@ -384,7 +385,7 @@ export async function registerAdministrationWorkspace(
       return {
         view: {
           kicker: "Access administration",
-          title: "Administration",
+          title: "People",
           description:
             "Manage people, invitations, and access to this brain. Use Account for your own profile, sign-in security, and personal settings.",
           ...(primaryAction ? { primaryAction } : {}),
@@ -392,7 +393,7 @@ export async function registerAdministrationWorkspace(
             {
               type: "tabs",
               id: "administration-tabs",
-              label: "Administration sections",
+              label: "People sections",
               defaultTab: query.tab,
               queryKey: "tab",
               tabs: [

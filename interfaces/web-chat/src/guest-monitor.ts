@@ -55,7 +55,7 @@ const monitorDataSchema = z.object({
     managed: z.boolean(),
     open: z.boolean(),
     ready: z.boolean(),
-    /** The brain's budget, set under Brain → Spending. */
+    /** The brain's budget, set under Spending. */
     budget: z.enum(["set", "none", "unreadable"]),
     /** That budget has money left. */
     funded: z.boolean(),
@@ -165,8 +165,7 @@ function managedLabel(door: MonitorData["door"]): string {
   if (door.open) return "Guest chat is on — it spends from the brain's budget";
   if (door.budget === "unreadable")
     return "Off: the brain's budget cannot be read right now";
-  if (door.budget === "none")
-    return "Off: no budget set under Brain → Spending";
+  if (door.budget === "none") return "Off: no budget set in Spending";
   if (!door.funded) return "Off: the brain's budget is used up";
   return "Off: the guest profile is not ready yet";
 }
@@ -194,7 +193,7 @@ const guestMonitor = defineStudioWorkspace({
   keywords: ["Guest chat", "Public Ask"],
   priority: 80,
   permission: "admin",
-  section: "brain",
+  section: "chat",
   data: monitorDataSchema,
   actions: [saveQuestionAction],
   view: ({ data }) => {
@@ -204,7 +203,7 @@ const guestMonitor = defineStudioWorkspace({
       kicker: "Public questions",
       title: "Visitor questions",
       description:
-        "What visitors asked, and what screening turned away. What guest chat may spend is set under Brain → Spending.",
+        "What visitors asked, and what screening turned away. What guest chat may spend is set in Spending.",
       status: {
         label: door.managed
           ? managedLabel(door)
@@ -241,7 +240,7 @@ const guestMonitor = defineStudioWorkspace({
               {
                 type: "notice" as const,
                 id: "guest-budget-note",
-                text: "Guest chat is open while the brain's budget has money left. Set it, and see what guest chat spent, under Brain → Spending.",
+                text: "Guest chat is open while the brain's budget has money left. Set it, and see what guest chat spent, in Spending.",
               },
             ]
           : []),

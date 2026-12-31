@@ -377,7 +377,7 @@ describe("LinkedIn workspace", () => {
     const { workspace } = await fixture();
     if (!workspace) throw new Error("No LinkedIn workspace");
 
-    expect(workspace.label).toBe("LinkedIn");
+    expect(workspace.label).toBe("LinkedIn profile");
     expect(workspace.permission).toBe("admin");
     expect(await workspace.accessHandler(actor())).toBe(true);
     expect(await workspace.accessHandler(actor({ isAnchor: false }))).toBe(

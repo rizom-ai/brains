@@ -156,7 +156,7 @@ describe("Admin-owned Studio Administration workspace", () => {
 
     const workspace = workspaceByLabel(
       await captureAdminWorkspaces(shell),
-      "Administration",
+      "People",
     );
     expect(await workspace.accessHandler(actor)).toBe(true);
     expect(await workspace.accessHandler(deniedActor)).toBe(false);
@@ -164,7 +164,7 @@ describe("Admin-owned Studio Administration workspace", () => {
     const audit = await workspace.dataProvider(actor, { tab: "audit" });
     expect(audit).toMatchObject({
       view: {
-        title: "Administration",
+        title: "People",
         description:
           "Manage people, invitations, and access to this brain. Use Account for your own profile, sign-in security, and personal settings.",
         blocks: [
@@ -188,7 +188,7 @@ describe("Admin-owned Studio Administration workspace", () => {
     const people = await workspace.dataProvider(actor, { tab: "people" });
     expect(people).toMatchObject({
       view: {
-        title: "Administration",
+        title: "People",
         blocks: [{ type: "tabs", defaultTab: "people" }],
       },
     });
@@ -256,7 +256,7 @@ describe("Admin-owned Studio Administration workspace", () => {
     });
     const workspace = workspaceByLabel(
       await captureAdminWorkspaces(shell),
-      "Administration",
+      "People",
     );
     const refusal = async (request: unknown): Promise<unknown> =>
       Promise.resolve(

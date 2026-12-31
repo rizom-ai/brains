@@ -377,7 +377,7 @@ describe("Clients through the real Note and BlogPost adapters", () => {
     );
     expect(await (await request("GET", "types")).json()).toMatchObject({
       workspaces: expect.arrayContaining([
-        expect.objectContaining({ id: "studio:projects", section: "home" }),
+        expect.objectContaining({ id: "studio:projects", section: "work" }),
       ]),
     });
     const saved = {

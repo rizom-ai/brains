@@ -21,6 +21,7 @@ import {
 import { PermissionService } from "@brains/templates";
 import { z } from "@brains/utils/zod";
 import { studioPlugin, type StudioPlugin } from "./studio-plugins";
+import { contributedWorkspaces } from "./contributed-workspaces";
 
 const authPlugins: Plugin[] = [];
 
@@ -125,7 +126,7 @@ async function unregisterWorkspace(
 }
 
 describe("optional Studio workspaces", () => {
-  it("lists the built-in Home, Account, Capacity, Cleanup and History workspaces when no provider registers", async () => {
+  it("lists Home, Account, the section pages, Capacity, Cleanup and Activity when no provider registers", async () => {
     const shell = createMockShell({ domain: "yeehaa.io" });
     const cookie = await createSessionCookie(shell);
     const plugin = studioPlugin();
@@ -142,6 +143,12 @@ describe("optional Studio workspaces", () => {
     expect(payload.workspaces).toEqual([
       { id: "studio:overview" },
       { id: "studio:account" },
+      { id: "studio:brain" },
+      { id: "studio:library" },
+      { id: "studio:publishing" },
+      { id: "studio:settings" },
+      { id: "studio:types" },
+      { id: "studio:work" },
       { id: "studio:capacity" },
       { id: "studio:cleanup" },
       { id: "studio:history" },
@@ -430,7 +437,7 @@ describe("optional Studio workspaces", () => {
       request("/studio/api/types", { cookie }),
     );
 
-    expect(await response.json()).toMatchObject({
+    expect(contributedWorkspaces(await response.json())).toMatchObject({
       workspaces: [
         { id: "studio:overview" },
         { id: "studio:account" },
@@ -603,9 +610,7 @@ describe("optional Studio workspaces", () => {
     const typesResponse = await findRoute(plugin, "/studio/api/types").handler(
       request("/studio/api/types", { cookie }),
     );
-    const typesPayload = z
-      .object({ workspaces: z.array(z.unknown()) })
-      .parse(await typesResponse.json());
+    const typesPayload = contributedWorkspaces(await typesResponse.json());
     expect(typesPayload.workspaces).toEqual([
       {
         id: "studio:overview",
@@ -622,11 +627,12 @@ describe("optional Studio workspaces", () => {
         id: "studio:account",
         pluginId: "studio",
         label: "Account",
+        description: "Your sign-in, devices and apps, and how Studio looks.",
         rendererName: "StudioAccountWorkspace",
         priority: 0,
         permission: "public",
         entityTypes: [],
-        section: "brain",
+        section: "settings",
       },
       {
         id: "publishing",
@@ -642,31 +648,34 @@ describe("optional Studio workspaces", () => {
         id: "studio:capacity",
         pluginId: "studio",
         label: "Capacity",
+        description: "Every limit the brain runs under, and how full it is.",
         rendererName: "DeclarativeOperatorWorkspace",
         priority: 900,
         permission: "admin",
         entityTypes: [],
-        section: "brain",
+        section: "settings",
       },
       {
         id: "studio:cleanup",
         pluginId: "studio",
         label: "Cleanup",
+        description: "What can go, and what stays.",
         rendererName: "DeclarativeOperatorWorkspace",
         priority: 950,
         permission: "admin",
         entityTypes: [],
-        section: "brain",
+        section: "library",
       },
       {
         id: "studio:history",
         pluginId: "studio",
-        label: "History",
+        label: "Activity",
+        description: "What happened in the last week.",
         rendererName: "DeclarativeOperatorWorkspace",
         priority: 1000,
         permission: "trusted",
         entityTypes: [],
-        section: "brain",
+        section: "home",
       },
     ]);
 
@@ -711,12 +720,10 @@ describe("optional Studio workspaces", () => {
     const typesResponse = await findRoute(plugin, "/studio/api/types").handler(
       request("/studio/api/types", { cookie }),
     );
-    const typesPayload = z
-      .object({
-        workspaces: z.array(z.object({ entityTypes: z.array(z.string()) })),
-      })
-      .parse(await typesResponse.json());
-    expect(typesPayload.workspaces).toEqual([
+    const typesPayload = contributedWorkspaces(await typesResponse.json());
+    expect(
+      typesPayload.workspaces.map(({ entityTypes }) => ({ entityTypes })),
+    ).toEqual([
       { entityTypes: [] },
       { entityTypes: [] },
       { entityTypes: ["post", "newsletter"] },
@@ -810,7 +817,7 @@ describe("optional Studio workspaces", () => {
     );
     const payload = await response.json();
 
-    expect(payload).toMatchObject({
+    expect(contributedWorkspaces(payload)).toMatchObject({
       workspaces: [
         { id: "studio:overview", badge: 0 },
         { id: "studio:account" },
@@ -863,7 +870,7 @@ describe("optional Studio workspaces", () => {
     const response = await findRoute(plugin, "/studio/api/types").handler(
       request("/studio/api/types", { cookie }),
     );
-    expect(await response.json()).toMatchObject({
+    expect(contributedWorkspaces(await response.json())).toMatchObject({
       workspaces: [
         { id: "studio:overview" },
         { id: "studio:account" },

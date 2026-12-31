@@ -29,6 +29,7 @@ import type {
   STUDIO_APPEARANCE_RENDERER,
   STUDIO_MODELS_RENDERER,
 } from "../../src/account-workspace";
+import type { STUDIO_SECTION_RENDERER } from "../../src/section-pages";
 import type { STUDIO_CHAT_WORKSPACE_RENDERER } from "../../src/chat-workspace";
 
 /** One entity type in Studio's type list, as the server describes it. */
@@ -44,6 +45,7 @@ export interface StudioWorkspaceInfo extends Omit<
 > {
   rendererName:
     | "StudioProjects"
+    | typeof STUDIO_SECTION_RENDERER
     | typeof STUDIO_PUBLISHED_RENDERER
     | typeof STUDIO_SHARED_RENDERER
     | StudioWorkspaceDescriptor["rendererName"]

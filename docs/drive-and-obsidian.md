@@ -25,7 +25,7 @@ plugins:
 
 File managers and mount tools use an app password rather than a passkey. You need a Trusted or Admin account.
 
-1. In Studio, open your name → **Your account → Apps & devices → Drive**. Copy the drive address from this page.
+1. In Studio, open your name → **Account → Apps & devices → Drive**. Copy the drive address from this page.
 2. Name the computer. Leave **Allow saving changes** off for read-only access. Enable it only if this device should edit your files.
 3. Choose **New app password**. Save the generated username and password securely when shown; you won't see the password again. Try opening a harmless file before relying on the mount.
 4. To disconnect a device, select **Revoke → Revoke app password** for its entry. The old credentials should no longer open a file. Previously downloaded files remain on the device.

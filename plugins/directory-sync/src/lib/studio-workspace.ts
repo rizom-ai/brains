@@ -188,10 +188,11 @@ function activeProgress(
 
 const directorySyncWorkspace = defineStudioWorkspace({
   id: "sync",
-  label: "Content sync",
-  keywords: ["Git sync", "Repository status"],
+  label: "Sync",
+  description: "Whether your files and this brain hold the same.",
+  keywords: ["Content sync", "Git sync", "Repository status"],
   permission: "admin",
-  section: "brain",
+  section: "settings",
   data: directorySyncWorkspaceSnapshotSchema,
   actions: [syncNowAction],
   refresh: ({ data }) => (data.activeRun ? 1_000 : undefined),
@@ -463,7 +464,7 @@ const directorySyncWorkspace = defineStudioWorkspace({
     ];
     return {
       kicker: "Durability operations",
-      title: "Content sync",
+      title: "Sync",
       primaryAction: {
         action: syncNowAction,
         input: {},

@@ -114,7 +114,7 @@ function budgetForm(status: SpendStatus): {
   };
 }
 
-/** Spending, under Brain: the budget, what it spent, and why it refuses. */
+/** Spending, behind Visitor questions in Chat: the budget, what it spent, and why it refuses. */
 export const spendingWorkspace: ReturnType<
   typeof defineStudioWorkspace<
     "spending",
@@ -127,7 +127,7 @@ export const spendingWorkspace: ReturnType<
   keywords: ["Guest AI budget settings", "Spending limits"],
   priority: 60,
   permission: "admin",
-  section: "brain",
+  section: "chat",
   data: spendStatusSchema,
   actions: [setBudgetAction],
   // The agent reads spending in system_capacity. Budget changes stay on public-spend_act.

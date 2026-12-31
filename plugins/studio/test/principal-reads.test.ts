@@ -264,7 +264,16 @@ describe("Studio principal-aware reads behind the rollout gate", () => {
           ? workspace.id
           : undefined,
       ),
-    ).toEqual(["studio:account", "studio:shared"]);
+    ).toEqual([
+      "studio:account",
+      "studio:shared",
+      "studio:brain",
+      "studio:library",
+      "studio:publishing",
+      "studio:settings",
+      "studio:types",
+      "studio:work",
+    ]);
   });
 
   it("allows only visible schemas, lists, and entity details", async () => {

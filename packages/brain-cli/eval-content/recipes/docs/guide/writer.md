@@ -78,7 +78,7 @@ Exact steps: [Content management](/docs/content-management), [Studio](/docs/stud
 
 **Publishing a post and publishing a website are separate.** For a public post that's ready now, an admin can choose **Publish now → This Brain** and confirm. If you scheduled it or imported an already published essay, check its status first.
 
-On a saved, published post, choose **Open Site** or go to **Publish → Site**. Review the preview when available. If the live site needs updating, an admin chooses **Publish site** and confirms. Wait for the build to finish, then open the live URL signed out. Check the text, date and original link.
+On a saved, published post, choose **Open Site** or go to **Publishing → Site**. Review the preview when available. If the live site needs updating, an admin chooses **Publish site** and confirms. Wait for the build to finish, then open the live URL signed out. Check the text, date and original link.
 
 Exact steps: [My post isn't live](/docs/troubleshooting#post-not-live), [Publishing and schedules](/docs/studio#publish).
 

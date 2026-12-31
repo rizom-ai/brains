@@ -59,6 +59,8 @@ import type {
   StudioRequestAccessResolution,
   EditorRouteOptions,
 } from "./editor-contracts";
+import { sectionQuerySchema } from "./section-contract";
+import { loadStudioSection } from "./section-loader";
 import type { StudioContext } from "./studio-context";
 
 export type {
@@ -247,6 +249,31 @@ export function createEditorRoutes(
         if (!options.loadHome)
           return jsonResponse({ error: "Home is unavailable" }, 404);
         return jsonResponse(await options.loadHome(access, request.signal));
+      },
+    ),
+    api(
+      "GET",
+      "section",
+      { level: "trusted" },
+      async (request, access): Promise<Response> => {
+        const query = sectionQuerySchema.safeParse(
+          Object.fromEntries(new URL(request.url).searchParams),
+        );
+        if (!query.success)
+          return jsonResponse({ error: "Unknown section" }, 400);
+        return jsonResponse(
+          await loadStudioSection(
+            {
+              context: getContext(),
+              workspaces: workspaceRegistry,
+              entityDisplay: getEntityDisplay(),
+              routePath,
+            },
+            access,
+            query.data,
+            request.signal,
+          ),
+        );
       },
     ),
     api(
