@@ -1,5 +1,17 @@
 # @brains/job-queue
 
+## 0.2.0-alpha.1308
+
+### Patch Changes
+
+- [#2156](https://github.com/rizom-ai/brains/pull/2156) [`f589503`](https://github.com/rizom-ai/brains/commit/f58950393173b1b89e565fbda95d849191b7e72a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When somebody writes in an entry while the brain is still generating it, the generation is no longer tried three more times. The entry says in plain words why the brain left it alone, without its internal name.
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1308
+  - @brains/db@0.2.0-alpha.1308
+  - @brains/operation-context@0.2.0-alpha.1308
+  - @brains/utils@0.2.0-alpha.1308
+  - @brains/mcp-service@0.2.0-alpha.1308
+
 ## 0.2.0-alpha.1307
 
 ### Patch Changes

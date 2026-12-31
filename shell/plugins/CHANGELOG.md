@@ -1,5 +1,29 @@
 # @brains/plugins
 
+## 0.2.0-alpha.1308
+
+### Patch Changes
+
+- [#2156](https://github.com/rizom-ai/brains/pull/2156) [`f589503`](https://github.com/rizom-ai/brains/commit/f58950393173b1b89e565fbda95d849191b7e72a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When somebody writes in an entry while the brain is still generating it, the generation is no longer tried three more times. The entry says in plain words why the brain left it alone, without its internal name.
+- Updated dependencies [[`f589503`](https://github.com/rizom-ai/brains/commit/f58950393173b1b89e565fbda95d849191b7e72a)]:
+  - @brains/job-queue@0.2.0-alpha.1308
+  - @brains/content-service@0.2.0-alpha.1308
+  - @brains/entity-service@0.2.0-alpha.1308
+  - @brains/recurring-checks@0.2.0-alpha.1308
+  - @brains/ai-service@0.2.0-alpha.1308
+  - @brains/identity-service@0.2.0-alpha.1308
+  - @brains/atproto-contracts@0.2.0-alpha.1308
+  - @brains/content-formatters@0.2.0-alpha.1308
+  - @brains/contracts@0.2.0-alpha.1308
+  - @brains/operation-context@0.2.0-alpha.1308
+  - @brains/site-composition@0.2.0-alpha.1308
+  - @brains/utils@0.2.0-alpha.1308
+  - @brains/conversation-service@0.2.0-alpha.1308
+  - @brains/mcp-service@0.2.0-alpha.1308
+  - @brains/messaging-service@0.2.0-alpha.1308
+  - @brains/runtime-state@0.2.0-alpha.1308
+  - @brains/templates@0.2.0-alpha.1308
+
 ## 0.2.0-alpha.1307
 
 ### Patch Changes

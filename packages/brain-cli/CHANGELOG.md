@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1308
+
+### Patch Changes
+
+- [#2158](https://github.com/rizom-ai/brains/pull/2158) [`3cc24d2`](https://github.com/rizom-ai/brains/commit/3cc24d22f041001a0a445ff0d45de7136196dfe2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The nightly backup now also covers a brain with its own Matrix homeserver: rooms, messages, the files people sent and its secrets go into the same recovery point, while everything keeps running. A homeserver put back from a backup signs every app out once, so that nobody misses new messages and no encryption key is used twice. `restore-homeserver.ts` does the same and then restarts the brain.
+
 ## 0.2.0-alpha.1307
 
 No changes in this release.
