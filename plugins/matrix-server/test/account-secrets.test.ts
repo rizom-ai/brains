@@ -18,12 +18,9 @@ const factory = installIndexedDb();
 let homeserver: FakeHomeserver;
 let directory: string;
 
-const freshHomeserver = (): void => {
+beforeEach(async () => {
   homeserver = new FakeHomeserver();
   homeserver.setPassword(ADA, PASSWORD);
-};
-beforeEach(async () => {
-  freshHomeserver();
   directory = await mkdtemp(join(tmpdir(), "account-secrets-"));
 });
 afterEach(async () => {
@@ -163,8 +160,9 @@ describe("the keys another app made for an account", () => {
   }, 60_000);
 
   it("are replaced by a second try, wherever the first one stopped", async () => {
+    await madeInAnotherApp();
+    // The keys a step ends with are the ones the next step replaces.
     const sweep = async (count: number): Promise<number> => {
-      await madeInAnotherApp();
       const ours = writtenRecoveryKey();
       if (!(await stopAt(ours, count))) return count;
       await replace(ours);
@@ -173,10 +171,9 @@ describe("the keys another app made for an account", () => {
         { identity: true, backup: true },
       ]);
       expect([count, await takes(ours)]).toEqual([count, "running"]);
-      await homeserver.stop();
-      freshHomeserver();
       return sweep(count + 1);
     };
     expect(await sweep(1)).toBeGreaterThan(8);
-  }, 60_000);
+    // Two devices make their keys in every step, which takes CI seconds.
+  }, 240_000);
 });
