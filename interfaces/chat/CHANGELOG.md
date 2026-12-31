@@ -1,5 +1,14 @@
 # @brains/chat
 
+## 0.2.0-alpha.1310
+
+### Patch Changes
+
+- Updated dependencies [[`4883bd5`](https://github.com/rizom-ai/brains/commit/4883bd52b121bbce395a25c53772196e601fe549)]:
+  - @brains/contracts@0.2.0-alpha.1310
+  - @brains/sdk@0.2.0-alpha.1310
+  - @brains/utils@0.2.0-alpha.1310
+
 ## 0.2.0-alpha.1309
 
 ### Patch Changes

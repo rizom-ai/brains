@@ -1,5 +1,19 @@
 # @brains/action-board
 
+## 0.2.0-alpha.1310
+
+### Patch Changes
+
+- [#2159](https://github.com/rizom-ai/brains/pull/2159) [`4883bd5`](https://github.com/rizom-ai/brains/commit/4883bd52b121bbce395a25c53772196e601fe549) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's menu has seven sections: Home, Work, Library, Publishing, Chat, Brain and Settings. Every page has one place and one name, the same in the menu, in the path at the top and in search. A section's name opens its own page: Work shows what is due and what moved, Library the newest entries, Publishing what is on its way out and what went out. The arrow beside a name lists the section's pages without leaving where you are.
+
+  Pages about one thing are now tabs of one page, such as Identity. A page's settings are behind ••• beside the path. On a phone, ☰ opens the same menu. Projects can also be seen as a board, and the publishing queue as a board or a calendar. Administration is now called People, Content sync is Sync, Publishing is Queue and History is Activity. Decisions and newsletters are listed by their title everywhere instead of their file name.
+
+- Updated dependencies [[`4883bd5`](https://github.com/rizom-ai/brains/commit/4883bd52b121bbce395a25c53772196e601fe549)]:
+  - @brains/contracts@0.2.0-alpha.1310
+  - @brains/sdk@0.2.0-alpha.1310
+  - @brains/action-items@0.2.0-alpha.1310
+  - @brains/utils@0.2.0-alpha.1310
+
 ## 0.2.0-alpha.1309
 
 ### Patch Changes

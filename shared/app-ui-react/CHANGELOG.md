@@ -1,5 +1,12 @@
 # @brains/app-ui-react
 
+## 0.2.0-alpha.1310
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1310
+
 ## 0.2.0-alpha.1309
 
 ### Patch Changes
