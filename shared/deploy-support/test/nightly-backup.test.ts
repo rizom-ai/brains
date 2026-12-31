@@ -318,18 +318,10 @@ test("installs valid shell and keeps keys out of the units", async () => {
   expect(script).toContain("enable --now brains-nightly-backup.timer");
 });
 
-test("refuses a brain with Matrix, which no capture supports", async () => {
-  expect(() =>
+test("installs for a brain with a Matrix homeserver like for any other", () => {
+  expect(
     buildNightlyBackupInstallScript({ ...settings, MATRIX_ENABLED: "true" }),
-  ).toThrow("Matrix");
-  // Run by hand there is no MATRIX_ENABLED: the server's own files decide,
-  // before anything is written.
-  const script = buildNightlyBackupInstallScript(settings);
-  const refusal = script.indexOf(
-    "ls -A '/opt/brain-volume/brain/brain-matrix'",
-  );
-  expect(refusal).toBeGreaterThan(-1);
-  expect(refusal).toBeLessThan(script.indexOf("mkdir -p"));
+  ).toBe(buildNightlyBackupInstallScript(settings));
 });
 
 test("passes the optional S3 region only to the uploader and leaves R2 on its default", () => {

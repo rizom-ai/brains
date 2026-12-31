@@ -21,6 +21,7 @@ import { parseBrainYaml } from "./brain-yaml";
 import pkg from "../../package.json" with { type: "json" };
 import {
   databases,
+  homeserver,
   isRetiredAuthFile,
   optionalFiles,
   RecoveryError,
@@ -60,7 +61,7 @@ const instance = z.object({
 });
 
 const supported =
-  "Offline backup covers standard local storage without Matrix, replicas or custom paths.";
+  "Offline backup covers standard local storage without replicas or custom paths.";
 
 /** Name the setting at fault, never its value. */
 function unsupported(setting: string): RecoveryError {
@@ -71,12 +72,13 @@ function unsupported(setting: string): RecoveryError {
 
 /**
  * The domain in brain.yaml names the brain; one without a domain is named by
- * its key fingerprints alone, so `domain` must then be absent too.
+ * its key fingerprints alone, so `domain` must then be absent too. Answers
+ * whether a Matrix homeserver runs beside this brain.
  */
 export async function verifyConfig(
   root: string,
   domain: string | undefined,
-): Promise<void> {
+): Promise<{ usesHomeserver: boolean }> {
   const config = instance.safeParse(parseBrainYaml(root));
   if (!config.success) {
     const path = config.error.issues[0]?.path ?? [];
@@ -86,10 +88,6 @@ export async function verifyConfig(
   const seed = data.plugins?.["directory-sync"]?.seedContentPath;
   if (seed !== undefined && resolve(root, seed) !== join(root, "seed-content"))
     throw unsupported("plugins.directory-sync.seedContentPath");
-  const matrix = [...data.bundles, ...(data.add ?? [])].find((id) =>
-    id.includes("matrix"),
-  );
-  if (matrix) throw unsupported(`bundle ${matrix}`);
   if (data.domain !== domain)
     throw new RecoveryError(
       data.domain === undefined
@@ -107,6 +105,40 @@ export async function verifyConfig(
   )
     throw new RecoveryError(
       "Use the exact @rizom/brain version pinned by this instance.",
+    );
+  return {
+    usesHomeserver: [...data.bundles, ...(data.add ?? [])].some((id) =>
+      id.includes("matrix"),
+    ),
+  };
+}
+
+/**
+ * The homeserver's secrets and its database only work together, and a
+ * database only opens with the list of its tables that it names itself.
+ */
+async function verifyHomeserver(
+  root: string,
+  files: string[],
+  usesHomeserver: boolean,
+): Promise<void> {
+  const { directory, config, database } = homeserver;
+  if (
+    !usesHomeserver &&
+    !files.some((path) => path.startsWith(`${directory}/`))
+  )
+    return;
+  const current = join(database, "CURRENT");
+  const tables = files.includes(current)
+    ? (await Bun.file(join(root, current)).text()).trim()
+    : "";
+  if (
+    !files.includes(config) ||
+    !/^MANIFEST-\d+$/.test(tables) ||
+    !files.includes(join(database, tables))
+  )
+    throw new RecoveryError(
+      "The Matrix homeserver's configuration or database is missing or incomplete.",
     );
 }
 
@@ -245,7 +277,8 @@ export async function verifyInventory(
   files: string[],
   directories: string[],
 ): Promise<Record<string, number>> {
-  await verifyConfig(root, domain);
+  const { usesHomeserver } = await verifyConfig(root, domain);
+  await verifyHomeserver(root, files, usesHomeserver);
   await verifyGit(root, files, directories);
   const migrations: Record<string, number> = {};
   for (const [path, table] of Object.entries(databases)) {
@@ -340,10 +373,14 @@ async function inventory(
       if (destination) await copyFile(source, join(destination, path));
     } else throw new RecoveryError("Backup refuses links and special files.");
   }
-  const names = [
-    ...(await readdir(root)),
-    ...(await readdir(join(root, "data"))).map((name) => join("data", name)),
-  ];
+  const below = async (directory: string): Promise<string[]> =>
+    (await readdir(join(root, directory))).map((name) => join(directory, name));
+  const names = [...(await readdir(root)), ...(await below("data"))];
+  if (names.includes(homeserver.directory)) {
+    names.push(...(await below(homeserver.directory)));
+    if (destination)
+      await mkdir(join(destination, homeserver.directory), { mode: 0o700 });
+  }
   for (const path of [...requiredFiles, ...optionalFiles, ...trees]) {
     if (path in databases) continue;
     if (
@@ -487,6 +524,8 @@ async function checkStorage(
 export interface StageOptions {
   /** Continue past leases a crash left; a fresh lease still refuses. */
   ignoreStaleHeartbeat?: boolean | undefined;
+  /** The instance is a private copy of one instant, which nothing writes to. */
+  frozen?: boolean | undefined;
 }
 
 export async function stageOfflineBrain(
@@ -524,7 +563,11 @@ export async function stageOfflineBrain(
       );
     await mkdir(join(stage, "data/auth"), { recursive: true, mode: 0o700 });
     const before = await inventory(root, stage);
-    await verifyConfig(stage, domain);
+    const { usesHomeserver } = await verifyConfig(stage, domain);
+    if (!options.frozen && usesHomeserver)
+      throw new RecoveryError(
+        "This brain has a Matrix homeserver, which --stopped cannot tell is stopped too. Use --live on its server.",
+      );
     await captureDatabases(
       {
         backupDir: stage,

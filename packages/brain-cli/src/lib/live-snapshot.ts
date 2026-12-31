@@ -49,9 +49,10 @@ export async function snapshotSubvolume(
 const backedUp: readonly string[] = [
   ...[...requiredFiles, ...optionalFiles].filter((path) => !path.includes("/")),
   "data",
-  ...trees,
+  ...trees.map((tree) => tree.split("/")[0] ?? tree),
   deployedTrees.state,
   deployedTrees.runtime,
+  deployedTrees.matrix,
 ];
 const isBackedUp = (path: string): boolean =>
   backedUp.includes(path.split(sep)[0] ?? "");

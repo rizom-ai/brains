@@ -23,7 +23,8 @@
     "./device-client": "./src/devices/device-client.ts",
     "./device-paths": "./src/devices/paths.ts",
     "./device-process": "./src/devices/device-process.ts",
-    "./env-schema": "./src/env-schema.ts"
+    "./env-schema": "./src/env-schema.ts",
+    "./restore": "./src/restore.ts"
   },
   "private": true,
   "scripts": {
