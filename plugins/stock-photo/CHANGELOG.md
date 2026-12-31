@@ -1,5 +1,14 @@
 # @brains/stock-photo
 
+## 0.2.0-alpha.1311
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1311
+  - @brains/image@0.2.0-alpha.1311
+  - @brains/utils@0.2.0-alpha.1311
+
 ## 0.2.0-alpha.1310
 
 ### Patch Changes

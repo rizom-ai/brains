@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1311
+
+### Patch Changes
+
+- [#2160](https://github.com/rizom-ai/brains/pull/2160) [`83d1988`](https://github.com/rizom-ai/brains/commit/83d198857027cb15f0bf7c8dd5bb4e492b35c471) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Your team's rooms can now open in Studio when Element or another Matrix app made the keys to your messages first. Until now Studio only said that the rooms open in that app. The notice now links to Account → Matrix, where you enter the recovery key that app gave you, or start over with new keys if you no longer have it. After starting over, your Matrix app asks you to confirm it again. Once you do, the older messages it can read open in Studio too.
+
+  After a restart of the brain, the Everyone room is in the list at once instead of after up to a minute.
+
 ## 0.2.0-alpha.1310
 
 ### Patch Changes
