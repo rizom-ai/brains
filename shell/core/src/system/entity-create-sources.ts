@@ -201,6 +201,7 @@ async function resolveCreateSource(
         toolContext,
         {
           confirmed: input.confirmed === true,
+          title: input.title,
           ...(toolContext.toolCallId &&
             input.entityType === "doc" &&
             typeof section === "string" && { checkField: section }),
