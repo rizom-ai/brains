@@ -36,7 +36,11 @@ export async function resolveConversationMessageContent(
   services: SystemServices,
   input: ConversationMessageRef,
   toolContext: ToolContext,
-  { confirmed, checkField }: { confirmed: boolean; checkField?: string },
+  {
+    confirmed,
+    checkField,
+    title,
+  }: { confirmed: boolean; checkField?: string; title?: string | undefined },
 ): Promise<
   | {
       success: true;
@@ -136,10 +140,17 @@ export async function resolveConversationMessageContent(
     return { success: true, messageId: message.id, content: message.content };
   }
 
-  const source = markerLinesAsLines(
-    fenceBoundariesAsFrontmatter(input, message.content),
+  const source = instructionEndAsLine(
+    markerLinesAsLines(
+      fenceBoundariesAsFrontmatter(input, message.content),
+      message.content,
+    ),
     message.content,
   );
+  const leftOut = confirmed
+    ? undefined
+    : openingLeftOut(source, message.content, title);
+  if (leftOut) return { success: false, error: leftOut };
   // Name the failing boundary and the way out: a generic refusal led models
   // to ask the user to resend content that a literal prefix selects uniquely.
   const boundary = (
@@ -334,6 +345,61 @@ function markerLinesAsLines(
   return wholeLine(startAfter) && wholeLine(endBefore)
     ? { ...source, boundaryMode: "lines" }
     : source;
+}
+
+/** A message that opens with one line saying what to do with the text below it. */
+function textUnderInstruction(
+  content: string,
+): { instruction: string; gap: string; opening: string } | undefined {
+  const [, instruction, gap, opening] =
+    /^([^\r\n]+)(\r?\n(?:[ \t]*\r?\n)+)([^\r\n]+)/.exec(content) ?? [];
+  return instruction?.trim() && gap && opening
+    ? { instruction, gap, opening }
+    : undefined;
+}
+
+/**
+ * Models name the last sentence of the instruction ("Keep my text.") as the
+ * marker line. It is no whole line, but above a pasted text it can only mean
+ * the instruction it ends.
+ */
+function instructionEndAsLine(
+  source: UserMessageSource,
+  content: string,
+): UserMessageSource {
+  const { boundaryMode, startAfter } = source;
+  if (boundaryMode !== "lines" || !startAfter?.trim()) return source;
+  const instruction = textUnderInstruction(content)?.instruction;
+  return instruction?.trimEnd().endsWith(` ${startAfter.trim()}`)
+    ? { ...source, startAfter: instruction }
+    : source;
+}
+
+/**
+ * Models take startAfter for the line to start at, and the first line of the
+ * pasted text is lost without a word. Refused unless nothing is lost: the
+ * instruction names the line, it is a label or the title, it is one of two
+ * markers and no sentence, or startAfter holds the instruction too, which
+ * says it is meant.
+ */
+function openingLeftOut(
+  { startAfter, endBefore }: UserMessageSource,
+  content: string,
+  title: string | undefined,
+): string | undefined {
+  const pasted = textUnderInstruction(content);
+  if (!pasted || !startAfter) return undefined;
+  const { instruction, gap } = pasted;
+  const opening = collapseWhitespace(pasted.opening);
+  if (
+    collapseWhitespace(startAfter) !== opening ||
+    (endBefore && !/[.!?…]["'”’)]*$/.test(opening)) ||
+    collapseWhitespace(instruction).includes(opening) ||
+    /:$|^\p{L}[\p{L} ]{0,31}: /u.test(opening) ||
+    opening.replace(/^#+ /, "") === collapseWhitespace(title ?? "")
+  )
+    return undefined;
+  return `startAfter ${JSON.stringify(startAfter)} is the first line of the text, and would be left out of it. To save all of the text, use boundaryMode literal with startAfter ${JSON.stringify(instruction + gap)} and no endBefore. Only if the user wants that line left out, let startAfter run from the instruction through that line.`;
 }
 
 /**
