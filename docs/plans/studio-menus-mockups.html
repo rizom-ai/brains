@@ -1,0 +1,1284 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Studio menus — mockups</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400..700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
+    />
+    <style>
+      :root {
+        --paper: #f9f2e6;
+        --side: #ebe1cc;
+        --ink: #1f1b2e;
+        --muted: #6b6257;
+        --line: #d8cdb8;
+        --rust: #b5400f;
+        --rust-soft: #f3dccd;
+        --plum: #4a2a63;
+        --ok: #2f6b4f;
+        --err: #9d2b1f;
+        --note: #fff7d6;
+        --note-ink: #6b4e00;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #efe7d7;
+        color: var(--ink);
+        font:
+          14px/1.5 "IBM Plex Sans",
+          system-ui,
+          sans-serif;
+      }
+      a {
+        color: inherit;
+      }
+      .doc {
+        max-width: 1440px;
+        margin: 0 auto;
+        padding: 40px 32px 120px;
+      }
+      .doc > header h1 {
+        font: 600 34px/1.15 Fraunces, serif;
+        margin: 0 0 12px;
+      }
+      .doc > header p {
+        max-width: 760px;
+        margin: 0 0 10px;
+        font-size: 15px;
+      }
+      nav.index {
+        display: flex;
+        gap: 18px;
+        margin: 18px 0 0;
+        font-size: 13px;
+      }
+      nav.index a {
+        color: var(--rust);
+        text-decoration: none;
+        font-weight: 500;
+      }
+
+      /* Rule table */
+      table.rule {
+        border-collapse: collapse;
+        margin: 22px 0 0;
+        width: 100%;
+        max-width: 980px;
+        background: var(--paper);
+        border: 1px solid var(--line);
+      }
+      table.rule th,
+      table.rule td {
+        text-align: left;
+        padding: 9px 14px;
+        border-bottom: 1px solid var(--line);
+        vertical-align: top;
+      }
+      table.rule th {
+        font: 500 11px/1 "JetBrains Mono", monospace;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+      table.rule td:first-child {
+        font-weight: 600;
+        white-space: nowrap;
+      }
+
+      section.screen {
+        margin-top: 72px;
+      }
+      section.screen > h2 {
+        font: 600 26px/1.2 Fraunces, serif;
+        margin: 0 0 6px;
+      }
+      section.screen > p {
+        max-width: 860px;
+        margin: 0 0 6px;
+      }
+      ul.changes {
+        margin: 8px 0 18px;
+        padding-left: 18px;
+        max-width: 900px;
+      }
+      ul.changes li {
+        margin: 3px 0;
+      }
+      .pair {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 24px;
+      }
+      .pair > figure {
+        margin: 0;
+      }
+      figcaption {
+        font: 500 11px/1 "JetBrains Mono", monospace;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--muted);
+        margin: 0 0 8px;
+      }
+      figcaption b {
+        color: var(--rust);
+      }
+
+      /* The Studio frame */
+      .frame {
+        position: relative;
+        display: grid;
+        grid-template-columns: 172px 1fr;
+        grid-template-rows: 52px 1fr;
+        height: 560px;
+        background: var(--paper);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        overflow: hidden;
+        font-size: 12.5px;
+        box-shadow: 0 8px 28px rgba(60, 40, 10, 0.08);
+      }
+      .frame.tall {
+        height: 620px;
+      }
+      .frame.narrow {
+        grid-template-columns: 48px 1fr;
+      }
+      .side {
+        grid-row: 1 / 3;
+        background: var(--side);
+        border-right: 1px solid var(--line);
+        padding: 12px 8px;
+        overflow: hidden;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font: 600 14px/1 Fraunces, serif;
+        padding: 2px 4px 16px;
+      }
+      .brand i {
+        font-style: italic;
+        color: var(--rust);
+        font-weight: 500;
+      }
+      .mark {
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        border: 1.5px solid var(--rust);
+        color: var(--rust);
+        display: grid;
+        place-items: center;
+        font: 600 12px/1 Fraunces, serif;
+        flex: none;
+      }
+      .nav a {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 8px;
+        border-radius: 6px;
+        text-decoration: none;
+        color: var(--ink);
+      }
+      .nav a .n {
+        margin-left: auto;
+        font: 10px/1 "JetBrains Mono", monospace;
+        color: var(--muted);
+      }
+      .nav a.on {
+        background: var(--paper);
+        box-shadow: inset 0 0 0 1px var(--line);
+      }
+      .nav .ico {
+        width: 14px;
+        text-align: center;
+        color: var(--muted);
+      }
+      .nav .sub {
+        margin-left: 18px;
+        padding: 4px 8px;
+        font-size: 11.5px;
+        border-left: 1px solid var(--line);
+        border-radius: 0;
+      }
+      .nav .sub.on {
+        border-left: 2px solid var(--rust);
+        font-weight: 600;
+        box-shadow: none;
+      }
+      .nav .grp {
+        margin: 10px 0 2px 18px;
+        padding-left: 9px;
+        font: 500 9.5px/1 "JetBrains Mono", monospace;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--muted);
+        border-left: 1px solid var(--line);
+        padding-top: 4px;
+        padding-bottom: 3px;
+      }
+      .nav .grp.odd {
+        color: var(--err);
+      }
+
+      .bar {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 0 14px;
+        border-bottom: 1px solid transparent;
+      }
+      .crumb {
+        font-size: 11px;
+        color: var(--muted);
+      }
+      .crumb b {
+        font: 600 15px/1 Fraunces, serif;
+        color: var(--ink);
+        margin-left: 4px;
+      }
+      .search {
+        margin-left: auto;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        width: 260px;
+        height: 32px;
+        padding: 0 4px 0 12px;
+        border: 1px solid var(--line);
+        border-radius: 20px;
+        background: #fffaf0;
+        color: var(--muted);
+        font-size: 11.5px;
+      }
+      .search kbd,
+      .k {
+        font: 9.5px/1 "JetBrains Mono", monospace;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        padding: 2px 4px;
+        color: var(--muted);
+        background: var(--paper);
+      }
+      .search kbd {
+        margin-left: auto;
+      }
+      .search .ask {
+        background: var(--ink);
+        color: #fff;
+        border-radius: 14px;
+        padding: 5px 10px;
+        font-weight: 600;
+        font-size: 11px;
+      }
+      .climate {
+        display: flex;
+        gap: 2px;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 3px 6px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .avatar {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        background: var(--plum);
+        color: #fff;
+        display: grid;
+        place-items: center;
+        font: 600 12px/1 Fraunces, serif;
+        flex: none;
+      }
+
+      .main {
+        overflow: hidden;
+        padding: 12px 22px 0;
+        position: relative;
+      }
+      .head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        border-bottom: 1.5px solid var(--ink);
+        padding: 6px 0 12px;
+      }
+      .head h3 {
+        font: 600 24px/1.1 Fraunces, serif;
+        margin: 0 auto 0 0;
+      }
+      .head .sub {
+        display: block;
+        font: 400 11.5px/1.4 "IBM Plex Sans", sans-serif;
+        color: var(--muted);
+        margin-top: 4px;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 28px;
+        padding: 0 11px;
+        border-radius: 6px;
+        border: 1px solid var(--line);
+        background: #fffaf0;
+        font: 600 11.5px/1 "IBM Plex Sans", sans-serif;
+        color: var(--ink);
+        white-space: nowrap;
+      }
+      .btn.primary {
+        background: var(--rust);
+        border-color: var(--rust);
+        color: #fff;
+      }
+      .btn.quiet {
+        border-color: transparent;
+        background: none;
+      }
+      .btn.more {
+        width: 28px;
+        padding: 0;
+        justify-content: center;
+        border-color: transparent;
+        background: none;
+        font-size: 16px;
+        letter-spacing: 1px;
+      }
+      .btn.more.open {
+        background: var(--side);
+      }
+      .saved {
+        font-size: 11px;
+        color: var(--muted);
+      }
+
+      /* Menus */
+      .menu {
+        position: absolute;
+        z-index: 5;
+        width: 214px;
+        background: #fffaf0;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        box-shadow: 0 10px 30px rgba(40, 25, 5, 0.16);
+        padding: 5px;
+        font-size: 12px;
+      }
+      .menu .who {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        padding: 6px 7px 8px;
+        border-bottom: 1px solid var(--line);
+        margin-bottom: 4px;
+      }
+      .menu .who b {
+        font: 600 13px/1.2 Fraunces, serif;
+        display: block;
+      }
+      .menu .who small {
+        color: var(--muted);
+        font-size: 10.5px;
+      }
+      .menu .it {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 8px;
+        border-radius: 5px;
+      }
+      .menu .it.hi {
+        background: var(--rust-soft);
+      }
+      .menu .it span:last-child {
+        margin-left: auto;
+        color: var(--muted);
+        font-size: 10.5px;
+      }
+      .menu .it.danger {
+        color: var(--err);
+      }
+      .menu .sep {
+        height: 1px;
+        background: var(--line);
+        margin: 4px 2px;
+      }
+      .menu .lbl {
+        font: 500 9.5px/1 "JetBrains Mono", monospace;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--muted);
+        padding: 7px 8px 3px;
+      }
+      .seg3 {
+        display: inline-flex;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 1px;
+        font-size: 10.5px;
+        margin-left: auto;
+      }
+      .seg3 i {
+        font-style: normal;
+        padding: 2px 6px;
+        border-radius: 10px;
+      }
+      .seg3 i.on {
+        background: var(--paper);
+        box-shadow: inset 0 0 0 1px var(--line);
+      }
+
+      /* Flags on the 'before' drawings */
+      .flag {
+        position: absolute;
+        z-index: 6;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: var(--err);
+        color: #fff;
+        font: 600 11px/20px "IBM Plex Sans", sans-serif;
+        text-align: center;
+        box-shadow: 0 0 0 3px rgba(157, 43, 31, 0.18);
+      }
+      .flag.good {
+        background: var(--ok);
+        box-shadow: 0 0 0 3px rgba(47, 107, 79, 0.18);
+      }
+      ol.flags {
+        margin: 10px 0 0;
+        padding-left: 0;
+        list-style: none;
+        font-size: 12.5px;
+      }
+      ol.flags li {
+        display: flex;
+        gap: 8px;
+        margin: 4px 0;
+      }
+      ol.flags li i {
+        font-style: normal;
+        flex: none;
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: var(--err);
+        color: #fff;
+        font: 600 10.5px/18px "IBM Plex Sans", sans-serif;
+        text-align: center;
+        margin-top: 1px;
+      }
+      ol.flags.good li i {
+        background: var(--ok);
+      }
+
+      /* Page contents */
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .row .t {
+        font-weight: 600;
+        font-size: 13px;
+      }
+      .row .m {
+        color: var(--muted);
+        font-size: 11px;
+      }
+      .row .end {
+        margin-left: auto;
+        display: flex;
+        gap: 4px;
+        align-items: center;
+      }
+      .lnk {
+        color: var(--rust);
+        font-weight: 500;
+        font-size: 11.5px;
+      }
+      .tabs {
+        display: flex;
+        gap: 18px;
+        border-bottom: 1px solid var(--line);
+        margin: 14px 0 4px;
+        font-weight: 600;
+        font-size: 12px;
+      }
+      .tabs span {
+        padding: 6px 0;
+      }
+      .tabs span.on {
+        border-bottom: 2px solid var(--rust);
+      }
+      .tabs span em {
+        font: normal 10px "JetBrains Mono", monospace;
+        color: var(--muted);
+        margin-left: 4px;
+      }
+      .disc {
+        padding: 9px 0;
+        border-bottom: 1px solid var(--line);
+        font-weight: 600;
+      }
+      .sitegrid {
+        display: grid;
+        grid-template-columns: 1.15fr 1fr;
+        gap: 16px;
+        margin-top: 14px;
+      }
+      .preview {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        height: 200px;
+        padding: 10px;
+        background: #fbf6ec;
+      }
+      .preview .bar2 {
+        display: flex;
+        justify-content: space-between;
+        font: 10px "JetBrains Mono", monospace;
+        color: var(--muted);
+        border-bottom: 1px solid var(--line);
+        padding-bottom: 6px;
+      }
+      .preview h4 {
+        font: 600 17px/1.1 Fraunces, serif;
+        margin: 22px 0 10px;
+      }
+      .preview .tiles {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 6px;
+      }
+      .preview .tiles b {
+        height: 56px;
+        background: #e8dfcf;
+        border-radius: 4px;
+      }
+      .preview .tiles b:first-child {
+        background: #c96a36;
+      }
+      .changes2 h5 {
+        font-size: 13px;
+        margin: 0 0 8px;
+        border-left: 2px solid var(--ink);
+        padding-left: 10px;
+      }
+      .changes2 .c {
+        padding: 6px 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .changes2 .c small {
+        display: block;
+        font: 10px "JetBrains Mono", monospace;
+        color: var(--muted);
+      }
+      .acts {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 10px;
+      }
+      .alert {
+        border-left: 2px solid var(--rust);
+        padding: 6px 12px;
+        margin: 14px 0;
+        display: flex;
+        align-items: center;
+      }
+      .alert b {
+        font-size: 13px;
+      }
+      .alert small {
+        display: block;
+        color: var(--muted);
+      }
+      .alert .btn {
+        margin-left: auto;
+      }
+
+      /* Editor */
+      .back {
+        color: var(--muted);
+        font-size: 11.5px;
+        font-weight: 500;
+        margin: 4px 0 6px;
+      }
+      .fmt {
+        display: flex;
+        gap: 12px;
+        padding: 9px 0;
+        border-bottom: 1px solid var(--line);
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .fmt .wc {
+        margin-left: auto;
+        font: 10px "JetBrains Mono", monospace;
+      }
+      .body {
+        display: grid;
+        grid-template-columns: 1fr 170px;
+        gap: 0;
+        height: 100%;
+      }
+      .write {
+        padding: 14px 16px 0 0;
+      }
+      .write h4 {
+        font: 600 19px/1.2 Fraunces, serif;
+        margin: 0 0 10px;
+      }
+      .write p {
+        margin: 0 0 8px;
+        font-size: 12.5px;
+      }
+      .props {
+        background: var(--side);
+        border-left: 1px solid var(--line);
+        padding: 12px;
+        font-size: 11px;
+      }
+      .props .lbl {
+        font: 500 9.5px/1 "JetBrains Mono", monospace;
+        letter-spacing: 0.1em;
+        color: var(--muted);
+        margin-bottom: 10px;
+        display: flex;
+        justify-content: space-between;
+      }
+      .props .f {
+        margin-bottom: 10px;
+      }
+      .props .f div {
+        height: 24px;
+        border: 1px solid var(--line);
+        border-radius: 5px;
+        background: #fffaf0;
+        margin-top: 4px;
+      }
+      .foot {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 34px;
+        border-top: 1px solid var(--line);
+        background: var(--paper);
+        padding: 9px 22px;
+        font-size: 11.5px;
+        color: var(--muted);
+      }
+      .ctx {
+        font-size: 10px;
+        font-weight: 500;
+        opacity: 0.8;
+      }
+      .note {
+        background: var(--note);
+        color: var(--note-ink);
+        border: 1px solid #ecd98a;
+        border-radius: 8px;
+        padding: 10px 14px;
+        font-size: 13px;
+        max-width: 900px;
+        margin: 14px 0 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="doc">
+      <header>
+        <h1>Studio menus: one kind of thing per place</h1>
+        <p>
+          Studio's five sections hold up. What has grown is where options sit
+          inside them. The same option shows up in two places, actions land in
+          page bodies, and Brain's sidebar groups mix what the brain is with the
+          machinery that keeps it running. These mockups take today's screens
+          (the visual baselines on main) and apply one rule.
+        </p>
+        <p>
+          Each <b>before</b> panel redraws a current baseline, with numbered
+          flags on what breaks the rule. Each <b>after</b> panel shows the same
+          screen with the rule applied.
+        </p>
+        <table class="rule">
+          <tr>
+            <th>Place</th>
+            <th>Holds</th>
+            <th>Never holds</th>
+          </tr>
+          <tr>
+            <td>Sidebar</td>
+            <td>
+              Places. Groups named for what's in them, never for how it's built
+            </td>
+            <td>Actions, settings, an "Other" or "Pages" bucket</td>
+          </tr>
+          <tr>
+            <td>Top bar</td>
+            <td>
+              Find (⌘K), Ask (⌘J, about the open page), you (account menu)
+            </td>
+            <td>Anything the account menu or the page already has</td>
+          </tr>
+          <tr>
+            <td>Account menu</td>
+            <td>Your account, appearance, public dashboard, sign out</td>
+            <td>Search, which the bar already has</td>
+          </tr>
+          <tr>
+            <td>Page head</td>
+            <td>
+              Save state, one primary action, at most one secondary, then
+              <b>•••</b> for every other action on the page
+            </td>
+            <td>A second way back, a second "Saved", Ask</td>
+          </tr>
+          <tr>
+            <td>Page body</td>
+            <td>
+              Content. Rows carry one verb plus •••. An alert carries the action
+              that fixes it
+            </td>
+            <td>Loose rows of page-level buttons</td>
+          </tr>
+          <tr>
+            <td>⌘K</td>
+            <td>Every place and every action you're allowed to use</td>
+            <td>—</td>
+          </tr>
+        </table>
+        <nav class="index">
+          <a href="#brain">1. Brain's sidebar</a>
+          <a href="#site">2. A page's actions</a>
+          <a href="#editor">3. The bar and the editor head</a>
+          <a href="#rows">4. Rows</a>
+        </nav>
+      </header>
+
+      <!-- 1. BRAIN -->
+      <section class="screen" id="brain">
+        <h2>1. Brain's sidebar</h2>
+        <p>
+          Today Brain lists ten items under five headings. Two headings name
+          code, not content: "Pages" means "a plugin page", and "Site" holds one
+          entry whose page lives under Publish. The brain's own peers sit in a
+          disclosure inside Administration, away from Agents.
+        </p>
+        <ul class="changes">
+          <li>
+            Four groups, each named for what it holds:
+            <b>Identity</b>, <b>Skills</b>, <b>Connections</b> and
+            <b>Upkeep</b>.
+          </li>
+          <li>
+            People (today's Administration) and Agents sit together under
+            Connections. External brains become a tab of Agents, not a
+            disclosure in Administration.
+          </li>
+          <li>
+            Site settings move to Publish → Site, behind its •••. The site's
+            settings sit beside the site.
+          </li>
+          <li>
+            Plugins name a group as well as a section, from a fixed list per
+            section. Nothing lands in "Pages" or "Other".
+          </li>
+        </ul>
+        <div class="pair">
+          <figure>
+            <figcaption>Before · today</figcaption>
+            <div class="frame tall">
+              <aside class="side">
+                <div class="brand"><span class="mark">R</span>Rover <i>Collective</i></div>
+                <div class="nav">
+                  <a><span class="ico">⌂</span>Home<span class="n">6</span></a>
+                  <a><span class="ico">▯</span>Library</a>
+                  <a><span class="ico">↥</span>Publish</a>
+                  <a><span class="ico">▭</span>Chat</a>
+                  <a class="on"><span class="ico">◑</span>Brain<span class="n">1</span></a>
+                  <div class="grp">Identity</div>
+                  <a class="sub">Anchor Profile</a>
+                  <a class="sub">Brain Character</a>
+                  <a class="sub">Style Guide</a>
+                  <div class="grp">Intelligence</div>
+                  <a class="sub">Prompts<span class="n">18</span></a>
+                  <a class="sub">Skills<span class="n">3</span></a>
+                  <div class="grp">Network</div>
+                  <a class="sub">Agents<span class="n">15</span></a>
+                  <div class="grp odd">Site</div>
+                  <a class="sub">Site settings</a>
+                  <div class="grp odd">Pages</div>
+                  <a class="sub">Content sync</a>
+                  <a class="sub on">Administration<span class="n">1</span></a>
+                  <a class="sub">History</a>
+                </div>
+              </aside>
+              <div class="bar">
+                <span class="crumb"><b>Administration</b></span>
+                <span class="search">⌕ Search, open, or ask<kbd>⌘K</kbd><span class="ask">Ask</span></span>
+                <span class="climate">☀ ☾</span>
+                <span class="avatar">M</span>
+              </div>
+              <div class="main">
+                <div class="head"><h3>Administration</h3></div>
+                <div class="tabs">
+                  <span class="on">People</span><span>Invitations</span><span>Access activity</span>
+                </div>
+                <div class="row">
+                  <div><div class="t">Mira Reyes</div><div class="m">Admin · Active · You</div></div>
+                  <div class="end"><span class="lnk">Account →</span></div>
+                </div>
+                <div class="row">
+                  <div><div class="t">Alex Morgan</div><div class="m">Trusted · Active</div></div>
+                  <div class="end"><span class="lnk">Manage person</span></div>
+                </div>
+                <div class="row">
+                  <div><div class="t">Rover collective</div><div class="m">Admin · Protected brain identity</div></div>
+                  <div class="end"><span class="lnk">View protection</span></div>
+                </div>
+                <div class="disc">▸ External brains</div>
+                <div class="disc">▸ Access reference</div>
+              </div>
+              <span class="flag" style="left: 104px; top: 455px">1</span>
+              <span class="flag" style="left: 110px; top: 509px">2</span>
+              <span class="flag" style="left: 330px; top: 341px">3</span>
+            </div>
+            <ol class="flags">
+              <li><i>1</i>"Site" holds one item. The Site page itself is under Publish.</li>
+              <li><i>2</i>"Pages" names how something is built, not what it's for.</li>
+              <li><i>3</i>The brain's peers hide in a disclosure here, while Agents sit under Network.</li>
+            </ol>
+          </figure>
+          <figure>
+            <figcaption><b>After</b></figcaption>
+            <div class="frame tall">
+              <aside class="side">
+                <div class="brand"><span class="mark">R</span>Rover <i>Collective</i></div>
+                <div class="nav">
+                  <a><span class="ico">⌂</span>Home<span class="n">6</span></a>
+                  <a><span class="ico">▯</span>Library</a>
+                  <a><span class="ico">↥</span>Publish</a>
+                  <a><span class="ico">▭</span>Chat</a>
+                  <a class="on"><span class="ico">◑</span>Brain<span class="n">1</span></a>
+                  <div class="grp">Identity</div>
+                  <a class="sub">Profile</a>
+                  <a class="sub">Character</a>
+                  <a class="sub">Style guide</a>
+                  <div class="grp">Skills</div>
+                  <a class="sub">Skills<span class="n">3</span></a>
+                  <a class="sub">Prompts<span class="n">18</span></a>
+                  <div class="grp">Connections</div>
+                  <a class="sub on">People<span class="n">1</span></a>
+                  <a class="sub">Agents and brains<span class="n">15</span></a>
+                  <div class="grp">Upkeep</div>
+                  <a class="sub">Content sync</a>
+                  <a class="sub">History</a>
+                </div>
+              </aside>
+              <div class="bar">
+                <span class="crumb">Brain ›<b>People</b></span>
+                <span class="search">⌕ Search, open, or ask<kbd>⌘K</kbd><span class="ask">Ask</span></span>
+                <span class="avatar">M</span>
+              </div>
+              <div class="main">
+                <div class="head">
+                  <h3>People</h3>
+                  <span class="btn primary">Invite someone</span>
+                  <span class="btn more">•••</span>
+                </div>
+                <div class="tabs">
+                  <span class="on">People<em>3</em></span><span>Invitations<em>1</em></span><span>Access activity</span>
+                </div>
+                <div class="row">
+                  <div><div class="t">Mira Reyes</div><div class="m">Admin · Active · You</div></div>
+                  <div class="end"><span class="btn quiet">Open</span><span class="btn more">•••</span></div>
+                </div>
+                <div class="row">
+                  <div><div class="t">Alex Morgan</div><div class="m">Trusted · Active</div></div>
+                  <div class="end"><span class="btn quiet">Open</span><span class="btn more">•••</span></div>
+                </div>
+                <div class="row">
+                  <div><div class="t">Rover collective</div><div class="m">Admin · Protected brain identity</div></div>
+                  <div class="end"><span class="btn quiet">Open</span><span class="btn more">•••</span></div>
+                </div>
+              </div>
+            </div>
+            <ol class="flags good">
+              <li><i>✓</i>Four groups, each named for what it holds. Ten items become nine.</li>
+              <li><i>✓</i>"Invite someone" is the page's primary action, not one tab's.</li>
+              <li><i>✓</i>External brains sit with Agents. Access reference moves to •••.</li>
+            </ol>
+          </figure>
+        </div>
+      </section>
+
+      <!-- 2. SITE -->
+      <section class="screen" id="site">
+        <h2>2. A page's actions</h2>
+        <p>
+          The Site page has five actions: one in the head, four in a loose row in
+          the body. Content sync puts Sync now in the head and View diagnostics
+          in the body. No page follows the same pattern as another.
+        </p>
+        <ul class="changes">
+          <li>
+            The head holds every page-level action: one primary, at most one
+            secondary, and the rest in •••.
+          </li>
+          <li>
+            The body keeps content only. An alert keeps the one action that
+            fixes it ("View diagnostics" on a failed sync).
+          </li>
+          <li>Site settings land in the Site page's •••, out of Brain.</li>
+        </ul>
+        <div class="pair">
+          <figure>
+            <figcaption>Before · today</figcaption>
+            <div class="frame">
+              <aside class="side">
+                <div class="brand"><span class="mark">R</span>Rover <i>Collective</i></div>
+                <div class="nav">
+                  <a><span class="ico">⌂</span>Home<span class="n">6</span></a>
+                  <a><span class="ico">▯</span>Library</a>
+                  <a class="on"><span class="ico">↥</span>Publish</a>
+                  <a class="sub">Publishing</a>
+                  <a class="sub on">Site</a>
+                  <a class="sub">Traffic</a>
+                  <a><span class="ico">▭</span>Chat</a>
+                  <a><span class="ico">◑</span>Brain<span class="n">1</span></a>
+                </div>
+              </aside>
+              <div class="bar">
+                <span class="crumb"><b>Site</b></span>
+                <span class="search">⌕ Search, open, or ask<kbd>⌘K</kbd><span class="ask">Ask</span></span>
+                <span class="climate">☀ ☾</span>
+                <span class="avatar">M</span>
+              </div>
+              <div class="main">
+                <div class="head">
+                  <h3>Site<span class="sub">● example.com</span></h3>
+                  <span class="btn primary">Publish site</span>
+                </div>
+                <div class="sitegrid">
+                  <div class="preview">
+                    <div class="bar2"><span>127.0.0.1</span><span>Preview</span></div>
+                    <h4>Notes from the rhizome</h4>
+                    <div class="tiles"><b></b><b></b><b></b></div>
+                  </div>
+                  <div class="changes2">
+                    <h5>The preview is 3 changes ahead of your live site.</h5>
+                    <div class="c">Urban Sensing Networks<small>new post</small></div>
+                    <div class="c">About<small>edited</small></div>
+                    <div class="acts">
+                      <span class="btn">Open preview</span><span class="btn">Open live site</span><span class="btn">Edit site settings</span><span class="btn">Build preview</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <span class="flag" style="left: 488px; top: 346px">1</span>
+            </div>
+            <ol class="flags">
+              <li><i>1</i>Four page actions sit in the body, all with the same weight. One of them opens a Brain entry.</li>
+            </ol>
+          </figure>
+          <figure>
+            <figcaption><b>After</b> · ••• open</figcaption>
+            <div class="frame">
+              <aside class="side">
+                <div class="brand"><span class="mark">R</span>Rover <i>Collective</i></div>
+                <div class="nav">
+                  <a><span class="ico">⌂</span>Home<span class="n">6</span></a>
+                  <a><span class="ico">▯</span>Library</a>
+                  <a class="on"><span class="ico">↥</span>Publish</a>
+                  <a class="sub">Publishing</a>
+                  <a class="sub on">Site</a>
+                  <a class="sub">Traffic</a>
+                  <a><span class="ico">▭</span>Chat</a>
+                  <a><span class="ico">◑</span>Brain<span class="n">1</span></a>
+                </div>
+              </aside>
+              <div class="bar">
+                <span class="crumb">Publish ›<b>Site</b></span>
+                <span class="search">⌕ Search, open, or ask<kbd>⌘K</kbd><span class="ask">Ask</span></span>
+                <span class="avatar">M</span>
+              </div>
+              <div class="main">
+                <div class="head">
+                  <h3>Site<span class="sub">● example.com</span></h3>
+                  <span class="btn">Open preview</span>
+                  <span class="btn primary">Publish site</span>
+                  <span class="btn more open">•••</span>
+                </div>
+                <div class="menu" style="right: 22px; top: 70px">
+                  <div class="it">Build preview</div>
+                  <div class="it">Open live site<span>↗</span></div>
+                  <div class="sep"></div>
+                  <div class="it hi">Site settings</div>
+                  <div class="it">Build history</div>
+                </div>
+                <div class="sitegrid">
+                  <div class="preview">
+                    <div class="bar2"><span>127.0.0.1</span><span>Preview</span></div>
+                    <h4>Notes from the rhizome</h4>
+                    <div class="tiles"><b></b><b></b><b></b></div>
+                  </div>
+                  <div class="changes2">
+                    <h5>The preview is 3 changes ahead of your live site.</h5>
+                    <div class="c">Urban Sensing Networks<small>new post</small></div>
+                    <div class="c">About<small>edited</small></div>
+                    <div class="c">Resilience Is Not Redundancy<small>edited</small></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <ol class="flags good">
+              <li><i>✓</i>One primary, one secondary, the rest in •••. Every workspace page uses the same head.</li>
+              <li><i>✓</i>Site settings are where the site is. Brain loses its one-item "Site" group.</li>
+            </ol>
+          </figure>
+        </div>
+      </section>
+
+      <!-- 3. EDITOR -->
+      <section class="screen" id="editor">
+        <h2>3. The bar and the editor head</h2>
+        <p>
+          Light and dark sit in the bar and again in the account menu. Search
+          sits in the bar and again in the account menu. On an entry, Ask
+          appears in the bar and in the head, the way back appears as a
+          breadcrumb and as a link, and "Saved" appears in the head and in the
+          footer.
+        </p>
+        <ul class="changes">
+          <li>
+            The bar keeps search, Ask and you. Appearance lives in the account
+            menu (and ⌘K: "Switch light and dark").
+          </li>
+          <li>
+            The bar's Ask takes the open page as context ("Ask about this field
+            note", ⌘J), so the head drops its own Ask.
+          </li>
+          <li>
+            The breadcrumb is the way back. "Saved" sits in the head only.
+          </li>
+          <li>
+            The head holds Details, the primary Publish and •••. Brain entries
+            use the same head. Their "Save changes" button follows the
+            autosave rule, as field notes already do.
+          </li>
+        </ul>
+        <div class="pair">
+          <figure>
+            <figcaption>Before · today</figcaption>
+            <div class="frame narrow">
+              <aside class="side" style="padding: 12px 6px">
+                <div class="mark" style="margin: 0 auto 18px">R</div>
+                <div class="nav" style="text-align: center; color: var(--muted); line-height: 2.4">⌂<br />▯<br />↥<br />▭<br />◑</div>
+              </aside>
+              <div class="bar">
+                <span class="crumb">Library › Field notes ›<b>Notes from the rhizome</b></span>
+                <span class="search" style="width: 210px">⌕ Search…<kbd>⌘K</kbd><span class="ask">Ask</span></span>
+                <span class="climate">☀ ☾</span>
+                <span class="avatar">M</span>
+              </div>
+              <div class="main" style="padding-bottom: 40px">
+                <div class="back">← Back to Field notes</div>
+                <div class="head">
+                  <h3>Notes from the rhizome</h3>
+                  <span class="btn quiet">Ask</span><span class="btn quiet">Details</span><span class="saved">Saved</span><span class="btn more">•••</span>
+                </div>
+                <div class="fmt">Heading ▾ <b>B</b> <i>I</i> S ‹› ⛓ ≔ ☑ ❝ ▣ —<span class="wc">151 words M↓</span></div>
+                <div class="body">
+                  <div class="write">
+                    <h4>Notes from the rhizome</h4>
+                    <p>A good console should make dense systems feel calm. Its structure needs to remain legible while the viewport changes around it.</p>
+                  </div>
+                  <div class="props">
+                    <div class="lbl"><span>PROPERTIES</span><span>DRAFT</span></div>
+                    <div class="f">Web address<div></div></div>
+                    <div class="f">Summary<div style="height: 44px"></div></div>
+                  </div>
+                </div>
+              </div>
+              <div class="foot" style="left: 48px">Saved</div>
+              <span class="flag" style="left: 590px; top: 42px">1</span>
+              <span class="flag" style="left: 214px; top: 64px">2</span>
+              <span class="flag" style="left: 444px; top: 108px">3</span>
+              <span class="flag" style="left: 116px; top: 532px">4</span>
+            </div>
+            <ol class="flags">
+              <li><i>1</i>The ☀ ☾ switch repeats Appearance in the account menu (5, below).</li>
+              <li><i>2</i>Two ways back: the breadcrumb and "Back to Field notes".</li>
+              <li><i>3</i>Ask in the bar and in the head. No primary action on a draft.</li>
+              <li><i>4</i>"Saved" in the head and in the footer.</li>
+            </ol>
+          </figure>
+          <figure>
+            <figcaption><b>After</b> · ••• open</figcaption>
+            <div class="frame narrow">
+              <aside class="side" style="padding: 12px 6px">
+                <div class="mark" style="margin: 0 auto 18px">R</div>
+                <div class="nav" style="text-align: center; color: var(--muted); line-height: 2.4">⌂<br />▯<br />↥<br />▭<br />◑</div>
+              </aside>
+              <div class="bar">
+                <span class="crumb">Library › Field notes ›<b>Notes from the rhizome</b></span>
+                <span class="search" style="width: 250px">⌕ Search…<kbd>⌘K</kbd><span class="ask">Ask <span class="ctx">this note</span></span></span>
+                <span class="avatar">M</span>
+              </div>
+              <div class="main">
+                <div class="head" style="margin-top: 8px">
+                  <h3>Notes from the rhizome</h3>
+                  <span class="saved">Saved just now</span><span class="btn quiet">Details</span><span class="btn primary">Publish…</span><span class="btn more open">•••</span>
+                </div>
+                <div class="fmt">Heading ▾ <b>B</b> <i>I</i> S ‹› ⛓ ≔ ☑ ❝ ▣ —<span class="wc">151 words M↓</span></div>
+                <div class="body">
+                  <div class="write">
+                    <h4>Notes from the rhizome</h4>
+                    <p>A good console should make dense systems feel calm. Its structure needs to remain legible while the viewport changes around it.</p>
+                    <p>The interface is not a dashboard pasted onto every screen. It is a continuous instrument with distinct working climates.</p>
+                  </div>
+                  <div class="props">
+                    <div class="lbl"><span>DETAILS</span><span>DRAFT</span></div>
+                    <div class="f">Web address<div></div></div>
+                    <div class="f">Summary<div style="height: 44px"></div></div>
+                    <div class="f">Series<div></div></div>
+                  </div>
+                </div>
+                <div class="menu" style="right: 22px; top: 62px">
+                  <div class="it">Copy link</div>
+                  <div class="it">Show Markdown<span>⌘/</span></div>
+                  <div class="it">Sync details</div>
+                  <div class="sep"></div>
+                  <div class="it danger">Delete…</div>
+                </div>
+              </div>
+            </div>
+            <ol class="flags good">
+              <li><i>✓</i>One of each: one search, one Ask (about this note), one way back, one "Saved".</li>
+              <li><i>✓</i>The draft's next step, Publish, is the primary action. Everything else sits in •••.</li>
+              <li><i>✓</i>No ☀ ☾ switch in the bar: appearance sits in the account menu only.</li>
+            </ol>
+          </figure>
+        </div>
+        <div class="pair" style="margin-top: 28px">
+          <figure>
+            <figcaption>Before · the account menu today</figcaption>
+            <div style="position: relative; height: 230px">
+              <div class="menu" style="left: 0; top: 0; width: 260px">
+                <div class="who"><span class="avatar">M</span><div><b>Mira Reyes</b><small>Admin · Rover Collective</small></div></div>
+                <div class="it">Your account<span>→</span></div>
+                <div class="it hi">Search and commands<span>⌘K</span></div>
+                <div class="it hi">Appearance <span class="seg3"><i class="on">Light</i><i>Auto</i><i>Dark</i></span></div>
+                <div class="sep"></div>
+                <div class="it">Public dashboard<span>new tab ↗</span></div>
+                <div class="it danger">Sign out</div>
+              </div>
+              <span class="flag" style="left: 272px; top: 96px">5</span>
+            </div>
+            <ol class="flags">
+              <li><i>5</i>Search and Appearance repeat what the bar already shows: the search capsule and the ☀ ☾ switch.</li>
+            </ol>
+          </figure>
+          <figure>
+            <figcaption><b>After</b> · the account menu</figcaption>
+            <div style="position: relative; height: 230px">
+              <div class="menu" style="left: 0; top: 0; width: 260px">
+                <div class="who"><span class="avatar">M</span><div><b>Mira Reyes</b><small>Admin · Rover Collective</small></div></div>
+                <div class="it">Your account<span>→</span></div>
+                <div class="it">Appearance <span class="seg3"><i>Light</i><i class="on">Auto</i><i>Dark</i></span></div>
+                <div class="sep"></div>
+                <div class="it">Public dashboard<span>new tab ↗</span></div>
+                <div class="it danger">Sign out</div>
+              </div>
+            </div>
+            <ol class="flags good">
+              <li><i>✓</i>Only things about you. Appearance lives here and nowhere else on screen; ⌘K can still switch it.</li>
+            </ol>
+          </figure>
+        </div>
+      </section>
+
+      <!-- 4. ROWS -->
+      <section class="screen" id="rows">
+        <h2>4. Rows</h2>
+        <p>
+          The row links in one Administration list read "Account →", "Manage
+          person" and "View protection": three wordings for "open this". Other
+          lists use a whole-row link with no action, or a button.
+        </p>
+        <ul class="changes">
+          <li>
+            The whole row opens the item. If a row needs a visible verb, it
+            uses that type's single verb, always in the same position.
+          </li>
+          <li>
+            Every other row action (Remove, Resend, Archive, Move) goes in the
+            row's •••. Destructive ones sit last and ask to confirm.
+          </li>
+          <li>
+            The row's ••• holds the same actions as the open item's •••, so
+            there's one list of actions per type.
+          </li>
+        </ul>
+        <div class="pair">
+          <figure>
+            <figcaption>Before · today</figcaption>
+            <div class="frame" style="height: 300px; grid-template-columns: 0 1fr; grid-template-rows: 0 1fr">
+              <aside class="side" style="padding: 0; border: 0"></aside>
+              <div class="bar"></div>
+              <div class="main" style="padding-top: 18px">
+                <div class="row"><div><div class="t">Mira Reyes</div><div class="m">Admin · Active · You</div></div><div class="end"><span class="lnk">Account →</span></div></div>
+                <div class="row"><div><div class="t">Alex Morgan</div><div class="m">Trusted · Active</div></div><div class="end"><span class="lnk">Manage person</span></div></div>
+                <div class="row"><div><div class="t">Rover collective</div><div class="m">Admin · Protected brain identity</div></div><div class="end"><span class="lnk">View protection</span></div></div>
+                <div class="row"><div><div class="t">MacBook passkey <span class="lnk">Rename</span></div><div class="m">Added 1 Jan 2025</div></div><div class="end"><span class="btn">Remove</span></div></div>
+              </div>
+            </div>
+          </figure>
+          <figure>
+            <figcaption><b>After</b> · a row's ••• open</figcaption>
+            <div class="frame" style="height: 300px; grid-template-columns: 0 1fr; grid-template-rows: 0 1fr">
+              <aside class="side" style="padding: 0; border: 0"></aside>
+              <div class="bar"></div>
+              <div class="main" style="padding-top: 18px">
+                <div class="row"><div><div class="t">Mira Reyes</div><div class="m">Admin · Active · You</div></div><div class="end"><span class="btn quiet">Open</span><span class="btn more">•••</span></div></div>
+                <div class="row"><div><div class="t">Alex Morgan</div><div class="m">Trusted · Active</div></div><div class="end"><span class="btn quiet">Open</span><span class="btn more open">•••</span></div></div>
+                <div class="row"><div><div class="t">Rover collective</div><div class="m">Admin · Protected brain identity</div></div><div class="end"><span class="btn quiet">Open</span><span class="btn more">•••</span></div></div>
+                <div class="row"><div><div class="t">MacBook passkey</div><div class="m">Added 1 Jan 2025</div></div><div class="end"><span class="btn more">•••</span></div></div>
+                <div class="menu" style="right: 22px; top: 106px">
+                  <div class="it">Change role</div>
+                  <div class="it">Link an identity</div>
+                  <div class="sep"></div>
+                  <div class="it danger">Remove access…</div>
+                </div>
+              </div>
+            </div>
+          </figure>
+        </div>
+      </section>
+
+      <div class="note">
+        <b>What plugins declare:</b> a page names its <code>section</code> (as
+        today) and a <code>group</code> from a fixed list per section. An action
+        is marked <code>primary</code>, <code>secondary</code> or left to •••;
+        the host draws the head, the ••• and ⌘K from that one list. A row's
+        actions are the type's actions. No plugin places a button in a page
+        body except on an alert.
+      </div>
+    </div>
+  </body>
+</html>
