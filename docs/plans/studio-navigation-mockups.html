@@ -614,12 +614,15 @@
                   <b>Home<small>what needs you</small></b>
                   <div class="it"><i class="dot c-work"></i>Inbox</div>
                   <div class="it"><i class="dot c-work"></i>Board</div>
+                  <div class="it"><i class="dot c-work"></i>Opportunity board</div>
                 </div>
                 <div class="sec">
                   <b>Library<small>your content</small></b>
                   <div class="it"><i class="dot c-content"></i>Field notes<em>54</em></div>
                   <div class="it"><i class="dot c-content"></i>Documentation<em>7</em></div>
                   <div class="it"><i class="dot c-content"></i>Series<em>2</em></div>
+                  <div class="it"><i class="dot c-content"></i>Projects<em>6</em></div>
+                  <div class="it"><i class="dot c-content"></i>Opportunities<em>12</em></div>
                   <div class="it"><i class="dot c-content"></i>Images<em>31</em></div>
                   <div class="it"><i class="dot c-content"></i>Documents<em>4</em></div>
                   <div class="it"><i class="dot c-content"></i>Groups</div>
@@ -681,8 +684,8 @@
         <div class="rules">
           <div>
             <b>A section holds one kind of thing</b>Its name predicts every item
-            in it. A plugin page goes where its job is, or into Settings if it
-            configures something.
+            in it. A plugin splits by part: the board you work from goes to
+            Home, its entries to Library, its configuration to Settings.
           </div>
           <div>
             <b>Two levels, never three</b>Section, then page. A section with
@@ -730,6 +733,7 @@
                   <a class="sub on">Field notes<span class="n">54</span></a>
                   <a class="sub">Documentation<span class="n">7</span></a>
                   <a class="sub">Series<span class="n">2</span></a>
+                  <a class="sub">Projects<span class="n">6</span></a>
                   <a class="sub">Images<span class="n">31</span></a>
                   <a class="sub">Documents<span class="n">4</span></a>
                   <a class="sub">Groups</a>
@@ -804,6 +808,7 @@
                   <a class="sub on">Field notes<span class="n">54</span></a>
                   <a class="sub">Documentation<span class="n">7</span></a>
                   <a class="sub">Series<span class="n">2</span></a>
+                  <a class="sub">Projects<span class="n">6</span></a>
                   <a class="sub">Images<span class="n">31</span></a>
                   <a class="sub">Documents<span class="n">4</span></a>
                   <a class="sub">Groups</a>
@@ -825,6 +830,8 @@
         <h2>4. Where everything goes</h2>
         <table class="map">
           <tr><th>Today</th><th>Proposed</th><th>Why</th></tr>
+          <tr><td>Opportunities board (a plugin outside this repo)</td><td>Home → Opportunity board; the opportunities themselves in Library</td><td>The board you work from is a queue; its entries are content</td></tr>
+          <tr><td>Projects (portfolio type; the Board filters by project)</td><td>Library → Projects; the Board keeps its project filter</td><td>Projects are entries that collect others</td></tr>
           <tr><td>Home → Memory</td><td>Brain → Memory</td><td>It's what the brain has learned, not something waiting on you</td></tr>
           <tr><td>Library → Pages → LinkedIn</td><td>Settings → Connections; "Import from LinkedIn" in Library's ••• and ⌘K</td><td>A connection is setup; importing is an action</td></tr>
           <tr><td>Library → Groups, Media headings</td><td>Library → Groups, Images, Documents as plain pages</td><td>No headings inside a section</td></tr>
