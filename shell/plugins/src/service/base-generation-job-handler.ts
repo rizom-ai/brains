@@ -359,7 +359,8 @@ export abstract class BaseGenerationJobHandler<
     } catch (error) {
       // A refusal is the job's answer, not a fault of it.
       const refusal = staysHereRefusalIn(error);
-      if (!refusal && !(error instanceof GenerationFailure)) {
+      const refused = refusal !== undefined || error instanceof TakenOver;
+      if (!refused && !(error instanceof GenerationFailure)) {
         this.logger.error(`${this.jobTypeName} job failed`, {
           error,
           jobId,
@@ -383,7 +384,7 @@ export abstract class BaseGenerationJobHandler<
         success: false,
         ...(entityId !== undefined && { entityId }),
         error: errorMessage,
-        ...(refusal && { refused: true }),
+        ...(refused && { refused: true }),
       });
     }
   }
@@ -610,14 +611,8 @@ export abstract class BaseGenerationJobHandler<
     if (!existing) return undefined;
     const placeholder = queuedPlaceholder(data) ?? placeholderOf(existing);
     if (!generationMachine.can(placeholderState(existing, placeholder), "fill"))
-      this.refuseTakenOver(entityId);
+      throw new TakenOver();
     return placeholder;
-  }
-
-  private refuseTakenOver(entityId: string): never {
-    this.failEarly(
-      `${this.entityType}/${entityId} was edited while it waited to be written, so its text was kept and nothing was written over it`,
-    );
   }
 
   /**
@@ -672,7 +667,7 @@ export abstract class BaseGenerationJobHandler<
         `Pre-allocated entity stub not found: ${this.entityType}/${entityId}`,
       );
     }
-    if (outcome === "dropped") this.refuseTakenOver(entityId);
+    if (outcome === "dropped") throw new TakenOver();
     return entityId;
   }
 
@@ -848,5 +843,15 @@ class GenerationFailure extends Error {
   constructor(message: string) {
     super(message);
     this.name = "GenerationFailure";
+  }
+}
+
+/** Somebody changed the entry a generation was to write. */
+class TakenOver extends Error {
+  constructor() {
+    super(
+      "Somebody changed this entry before the brain wrote it, so it stays as they left it",
+    );
+    this.name = "TakenOver";
   }
 }

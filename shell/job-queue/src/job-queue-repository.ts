@@ -16,9 +16,10 @@ import {
 import { jobQueue, jobWorkerSessions } from "./schema/job-queue";
 import type { InsertJobQueue, JobQueue } from "./schema/job-queue";
 import { ReportedError } from "@brains/utils/error";
-import { SdkError, staysHereRefusalIn, toSdkError } from "@brains/contracts";
+import { SdkError, toSdkError } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 import type { Logger } from "@brains/utils/logger";
+import { jobRefusalIn } from "./job-refusal";
 import { JOB_STATUS } from "./schemas";
 import type { LibSQLDatabase } from "drizzle-orm/libsql";
 import {
@@ -389,8 +390,8 @@ export class JobQueueRepository {
     const job = current[0];
     if (!job) return false;
 
-    // A write refused to keep a public entry on the site stays refused.
-    const refused = staysHereRefusalIn(error) !== undefined;
+    // What was refused stays refused, however often it is tried.
+    const refused = jobRefusalIn(error) !== undefined;
     const canRetry = !refused && job.retryCount < job.maxRetries;
     const step = jobMachine.steps[canRetry ? "retry" : "fail"];
     const nextRetryCount = canRetry ? job.retryCount + 1 : job.retryCount;
