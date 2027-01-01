@@ -513,7 +513,6 @@ excludeFiles = [
   "**/fixtures/**",
   "**/*.test.{ts,tsx}",
   "**/*.fixtures.{ts,tsx}",
-  "packages/book-import/**",
 ]
 rules = { "max-lines" = ["error", { "max" = 1000 }] }
 

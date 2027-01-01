@@ -143,6 +143,13 @@ export function retitled(text: string, uses: (word: string) => number): string {
 export const SECTION_NAME: RegExp =
   /^(?:vorwort|vorrede|einleitung|nachwort|nachtrag|anhang|beilagen?|schluß|schluss)(?:\s+(?:[IVX]+|\d+))?(?:\s+zu[mr]?\s+.+)?[.:]?$/iu;
 
+/**
+ * A subsection's number, arabic, roman or after a paragraph sign, and title
+ * set on one line: 2. Beraud über die Freudenmädchen; §. 2. Der Werth.
+ */
+export const NUMBERED_SUBSECTION: RegExp =
+  /^(\d{1,2}|[IVX]{1,4}|§\.?\s*\d{1,2})\.\s+(\p{Lu}.*)$/u;
+
 /** A subtitle is set this much smaller than the title above it. */
 const SUBTITLE_SIZE = 0.85;
 
