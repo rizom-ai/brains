@@ -48,6 +48,7 @@ describe("FileOperations", () => {
       getEntityTypes: (): string[] => [],
       fileExtension: (): ".md" | ".yaml" => ".md",
       deserializeEntity: (): Record<string, never> => ({}),
+      unkeptText: (): string[] => [],
       getEntityTypeConfig: (): { containedIn?: string } => ({}),
     };
 
@@ -448,6 +449,7 @@ describe("FileOperations", () => {
           getEntityTypes: () => ["post", "link"],
           fileExtension: (): ".md" | ".yaml" => ".md",
           deserializeEntity: (): Record<string, never> => ({}),
+          unkeptText: (): string[] => [],
           getEntityTypeConfig: (): { containedIn?: string } => ({}),
         };
         const selectiveFileOps = new FileOperations(testDir, selectiveService);
@@ -479,6 +481,7 @@ describe("FileOperations", () => {
       getEntityTypes: () => ["book", "book-section"],
       fileExtension: (): ".md" | ".yaml" => ".md",
       deserializeEntity: (): Record<string, never> => ({}),
+      unkeptText: (): string[] => [],
       getEntityTypeConfig: (type: string) =>
         type === "book-section" ? { containedIn: "book" } : {},
       openAsset: createMockAssetStore().openAsset,
@@ -1224,6 +1227,7 @@ describe("an asset-backed type's file read back", () => {
       getEntityTypes: (): string[] => [],
       fileExtension: (): ".md" | ".yaml" => ".md",
       deserializeEntity: (): Record<string, never> => ({}),
+      unkeptText: (): string[] => [],
       getEntityTypeConfig: (type: string): { binaryStorage?: "asset" } =>
         type === "piece" ? { binaryStorage: "asset" } : {},
     });

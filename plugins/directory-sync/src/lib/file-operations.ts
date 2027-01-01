@@ -95,6 +95,7 @@ export type FileOperationsEntityService = Pick<
   | "fileExtension"
   | "openAsset"
   | "deserializeEntity"
+  | "unkeptText"
 >;
 
 const sidecarMetadataSchema = z.record(z.string(), z.unknown());
@@ -241,6 +242,11 @@ export class FileOperations {
       content: read.content ?? old,
     });
     if (computeContentHash(asWritten) !== computeContentHash(serialized))
+      return;
+    // Text under its header the record does not hold is its author's.
+    if (
+      this.entityService.unkeptText(old, serialized, entity.entityType).length
+    )
       return;
     await this.removeOwnFile(oldPath);
   }

@@ -1,5 +1,11 @@
 import type { Root, RootContent } from "mdast";
 import type { remark } from "remark";
+import {
+  RefusedTextError,
+  unkeptTextMessage,
+  type UnkeptText,
+} from "@brains/utils/unkept-text";
+import { bodyAccepts, groupAccepts } from "./body-shape";
 import type { FieldMapping } from "./field-mappings";
 import {
   escapeBlockMarkup,
@@ -204,14 +210,43 @@ export class CompactLayout {
       this.mappings,
     ).filter((node) => node !== title && !isPlaceholderComment(node));
     if (lead.length > 0) {
-      throw new Error("Text above the first section belongs to no field");
+      throw new RefusedTextError([
+        unkeptTextMessage(
+          { under: [], text: sourceOf(lead, markdown) },
+          bodyAccepts(this.mappings),
+        ),
+      ]);
     }
     this.ignoringUnknownSections = lenient;
     try {
-      return this.readGroup(tree.children, this.mappings, 2, markdown, true);
+      return this.readGroup(tree.children, this.mappings, 2, markdown);
     } finally {
       this.ignoringUnknownSections = false;
     }
+  }
+
+  /**
+   * The heading with a single # that closes the sections above it, where a
+   * body has one: what hides the sections under it from its reader.
+   */
+  closingHeading(markdown: string): UnkeptText | undefined {
+    const headings = this.processor
+      .parse(markdown)
+      .children.filter((node) => node.type === "heading");
+    const at = headings.findIndex(
+      (node, index) => index > 0 && node.depth === 1,
+    );
+    const closing = headings[at];
+    const above = headings
+      .slice(0, at)
+      .filter((node) => node.depth === 2)
+      .at(-1);
+    return closing && above
+      ? {
+          under: [getHeadingText(above).trim()],
+          text: sourceOf([closing], markdown),
+        }
+      : undefined;
   }
 
   /**
@@ -264,15 +299,20 @@ export class CompactLayout {
   /**
    * One object's fields from the nodes under its heading: subsections named
    * by a field's label, labeled lines, and plain prose for its one prose
-   * field. `top` reads the document's sections, where nothing sits above.
+   * field. Without a `heading` it reads the document's sections, where
+   * nothing sits above.
    */
   private readGroup(
     nodes: readonly RootContent[],
     mappings: readonly FieldMapping[],
     depth: number,
     source: string,
-    top = false,
+    heading?: string,
   ): Record<string, unknown> {
+    const accepts = (): string =>
+      heading === undefined
+        ? bodyAccepts(mappings)
+        : groupAccepts(heading, mappings);
     const result: Record<string, unknown> = {};
     const byLabel = new Map(
       mappings.map((mapping) => [mapping.label.toLowerCase(), mapping]),
@@ -283,10 +323,14 @@ export class CompactLayout {
       const mapping = byLabel.get(section.label.toLowerCase());
       if (!mapping) {
         if (this.ignoringUnknownSections) continue;
-        throw new Error(`Unknown section "${section.label}"`);
+        throw new RefusedTextError([
+          `There is no section “${section.label}” here. ${accepts()}`,
+        ]);
       }
       if (seen.has(mapping.key)) {
-        throw new Error(`Section "${section.label}" is stated twice`);
+        throw new RefusedTextError([
+          `Section “${section.label}” is stated twice. Write it once.`,
+        ]);
       }
       seen.add(mapping.key);
       setValueByPath(
@@ -295,7 +339,7 @@ export class CompactLayout {
         this.readCompactField(section.nodes, mapping, depth, source),
       );
     }
-    if (top) return result;
+    if (heading === undefined) return result;
 
     const lead = this.leadNodes(nodes, depth, source, mappings).filter(
       (node) => !isPlaceholderComment(node),
@@ -318,10 +362,17 @@ export class CompactLayout {
         const label = match?.[1]?.trim() ?? "";
         const mapping = byLabel.get(label.toLowerCase());
         if (mapping?.line !== true) {
-          throw new Error(`Unknown labeled line "${label}"`);
+          throw new RefusedTextError([
+            unkeptTextMessage(
+              { under: [heading], text: `- **${label}:** …` },
+              accepts(),
+            ),
+          ]);
         }
         if (seen.has(mapping.key)) {
-          throw new Error(`Field "${label}" is stated twice`);
+          throw new RefusedTextError([
+            `“${label}” is stated twice under “${heading}”. Write it once.`,
+          ]);
         }
         seen.add(mapping.key);
         const value = match?.[2]?.trim() ?? "";
@@ -342,7 +393,12 @@ export class CompactLayout {
       );
       const [only] = candidates;
       if (!only || candidates.length !== 1) {
-        throw new Error("Text in a section belongs to no single field");
+        throw new RefusedTextError([
+          unkeptTextMessage(
+            { under: [heading], text: sourceOf(prose, source) },
+            accepts(),
+          ),
+        ]);
       }
       const text = getTextFromSection(prose, source);
       setValueByPath(
@@ -377,12 +433,15 @@ export class CompactLayout {
           mapping.children ?? [],
           depth + 1,
           source,
+          mapping.label,
         );
       case "record": {
         const record: Record<string, unknown> = {};
         for (const entry of this.headedSections(content, depth + 1, source)) {
           if (Object.hasOwn(record, entry.label)) {
-            throw new Error(`"${entry.label}" is stated twice`);
+            throw new RefusedTextError([
+              `“${entry.label}” is stated twice under “${mapping.label}”. Write it once.`,
+            ]);
           }
           record[entry.label] = mapping.valueMappings
             ? this.readGroup(
@@ -390,6 +449,7 @@ export class CompactLayout {
                 mapping.valueMappings,
                 depth + 2,
                 source,
+                entry.label,
               )
             : getTextFromSection(entry.nodes, source);
         }
@@ -405,13 +465,19 @@ export class CompactLayout {
           return this.headedSections(content, depth + 1, source).map(
             (item) => ({
               ...(itemTitle !== undefined && { [itemTitle]: item.label }),
-              ...this.readGroup(item.nodes, fields, depth + 2, source),
+              ...this.readGroup(
+                item.nodes,
+                fields,
+                depth + 2,
+                source,
+                item.label,
+              ),
             }),
           );
         }
         return mapping.itemType === "number"
           ? extractSimpleArrayItems(content, source).map(Number)
-          : extractSimpleArrayItems(content, source);
+          : extractSimpleArrayItems(content, source, true);
     }
   }
 }

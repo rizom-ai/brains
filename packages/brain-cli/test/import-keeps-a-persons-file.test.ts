@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import type { RecordConflictRequest } from "@brains/contracts";
 import { DirectorySync, type ImportResult } from "@brains/directory-sync";
 import type { BaseEntity } from "@brains/entity-service";
 import { createSilentLogger, createTestDirectory } from "@brains/test-utils";
@@ -18,6 +19,8 @@ import {
 let store: CanonicalEntityStore;
 let sync: DirectorySync;
 let folder: string;
+/** The edits that lost to a newer version, as the Inbox is given them. */
+let conflicts: RecordConflictRequest[];
 let cleanup: () => Promise<void>;
 
 beforeEach(async () => {
@@ -25,10 +28,31 @@ beforeEach(async () => {
   const directory = await createTestDirectory();
   cleanup = directory.cleanup;
   folder = directory.dir;
+  conflicts = [];
+  const bases = new Map<string, { hash: string; fileBytes?: string }>();
+  const at = (entityType: string, id: string): string => `${entityType}:${id}`;
   sync = new DirectorySync({
     syncPath: folder,
     entityService: store.service,
     logger: createSilentLogger(),
+    conflicts: {
+      base: {
+        get: async (type, id): Promise<string | undefined> =>
+          bases.get(at(type, id))?.hash,
+        fileBytes: async (type, id): Promise<string | undefined> =>
+          bases.get(at(type, id))?.fileBytes,
+        set: async (type, id, hash, fileBytes): Promise<void> => {
+          bases.set(at(type, id), { hash, ...(fileBytes && { fileBytes }) });
+        },
+        delete: async (type, id): Promise<void> => {
+          bases.delete(at(type, id));
+        },
+      },
+      record: async (request): Promise<boolean> => {
+        conflicts.push(request);
+        return true;
+      },
+    },
   });
 });
 
@@ -73,11 +97,16 @@ async function entry(entityType: string, id: string): Promise<BaseEntity> {
 
 /** Save a stored document, as Studio and a drive do. */
 async function saved(entity: BaseEntity): Promise<void> {
+  await stored(entity);
+  await writtenBack();
+}
+
+/** The same, with its file not written yet. */
+async function stored(entity: BaseEntity): Promise<void> {
   await store.service.updateEntity({
     entity,
     options: { contentForm: "document" },
   });
-  await writtenBack();
 }
 
 /** What a person writes above a note, and the title the brain gives it. */
@@ -175,4 +204,73 @@ test("a type that reads past a value leaves the file alone and names the field",
   // Each look at the file says so again: an issue lasts as long as its cause.
   const second = await sync.importEntities(["paperstage/lantern-night.md"]);
   expect(second.issues).toEqual(first.issues);
+});
+
+describe("a file with text its type has no place for", () => {
+  const LOOSE = "Ask Mira for the old notes.";
+  const guide = (under: string): string =>
+    `---\ntitle: Hosting a dinner\nslug: hosting-a-dinner\norder: 1\npersona: host\n---\n## For\n\nPeople who host.\n\n## Material\n${under}\n### The menu\n\n- **Where:** Three courses\n- **Becomes:** note\n- **How:** Paste it in chat\n`;
+  const withLoose = guide(`\n${LOOSE}\n`);
+  const path = "guide/hosting.md";
+
+  /** The guide as someone edits it in the brain. */
+  async function fourCourses(): Promise<BaseEntity> {
+    const held = await entry("guide", "hosting");
+    const content = held.content.replace("Three courses", "Four courses");
+    return {
+      ...held,
+      ...store.service.deserializeEntity(content, "guide"),
+      content,
+    };
+  }
+
+  test("is imported without it, left as written, and its author is told where it stands", async () => {
+    const first = await imported(path, withLoose);
+
+    expect(first).toMatchObject({ imported: 1, quarantined: 0, failed: 0 });
+    expect(first.issues).toEqual([
+      { path, message: expect.stringContaining(LOOSE) },
+    ]);
+    expect(first.issues?.[0]?.message).toContain("under “Material”");
+    expect(fileOf(path)).toBe(withLoose);
+
+    // Each look at the file says so again, and no export writes over it.
+    const second = await sync.importEntities([path]);
+    expect(second.issues).toEqual(first.issues);
+    await sync.exportEntities(["guide"]);
+    expect(fileOf(path)).toBe(withLoose);
+    expect(conflicts).toEqual([]);
+  });
+
+  test("keeps its text as a conflict when the brain's newer version replaces it", async () => {
+    await imported(path, withLoose);
+
+    await saved(await fourCourses());
+
+    expect(conflicts).toMatchObject([
+      { entityType: "guide", entityId: "hosting", text: withLoose },
+    ]);
+    expect(fileOf(path)).toContain("Four courses");
+  });
+
+  test("keeps its text as a conflict when it is read again before the newer version is exported", async () => {
+    await imported(path, withLoose);
+    await stored(await fourCourses());
+
+    await sync.importEntities([path]);
+
+    expect(conflicts).toMatchObject([{ text: withLoose }]);
+    expect((await entry("guide", "hosting")).content).toContain("Four courses");
+  });
+
+  test("is an ordinary file once its author gives the text a place", async () => {
+    await imported(path, withLoose);
+    const settled = guide("").replace("host.", `host. ${LOOSE}`);
+
+    const result = await imported(path, settled);
+
+    expect(result.issues ?? []).toEqual([]);
+    expect((await entry("guide", "hosting")).content).toContain(LOOSE);
+    expect(conflicts).toEqual([]);
+  });
 });

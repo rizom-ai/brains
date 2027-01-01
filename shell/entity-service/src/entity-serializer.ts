@@ -34,6 +34,7 @@ import type { EntityData } from "./entity-data";
 import type { EntityContentForm } from "./entity-write-contracts";
 import { toEntityValidationError } from "./errors";
 import { stableJson } from "./entity-revision";
+import { unkeptBodyText } from "./unkept-body-text";
 import {
   dropFields,
   isEmptyProperty,
@@ -400,8 +401,28 @@ export class EntitySerializer {
         : ordered,
     );
     // A YAML type's document is the one its file holds: its header, and
-    // nothing under it.
-    return yaml ? contentOfYamlFile(yamlFileOf(framed)) : framed;
+    // nothing under it. Text written there is unkept text (below).
+    return yaml
+      ? contentOfYamlFile(yamlFileOf(headerText(framed) ?? framed))
+      : framed;
+  }
+
+  /**
+   * Why text a document holds under its header is not in its stored form, a
+   * message for each passage: what a write refuses, and a file is left with.
+   */
+  public unkeptText(
+    markdown: string,
+    stored: string,
+    entityType: string,
+  ): string[] {
+    const config = this.entityRegistry.getEntityTypeConfig(entityType);
+    return config.binaryStorage === undefined
+      ? unkeptBodyText(markdown, stored, {
+          shape: this.entityRegistry.getAdapter(entityType).bodyShape,
+          fieldsOnly: storedFileExtension(config.storage) === ".yaml",
+        })
+      : [];
   }
 
   /**

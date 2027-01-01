@@ -27,6 +27,8 @@ export interface CanonicalEntityStore {
   service: EntityService;
   /** Every text type the store registers, sorted. */
   textTypes: readonly string[];
+  /** The body a new entry of a type opens with; empty for none. */
+  bodyTemplate(entityType: string): string;
   stored(entityType: string, id: string): Promise<StoredDocument | null>;
   /**
    * Put a row back as an earlier release stored it, last written long ago:
@@ -145,6 +147,8 @@ export async function canonicalEntityStore(): Promise<CanonicalEntityStore> {
   return {
     service,
     textTypes,
+    bodyTemplate: (entityType) =>
+      registry.getAdapter(entityType).getBodyTemplate(),
     async stored(entityType, id): Promise<StoredDocument | null> {
       const result = await db.execute({
         sql: "SELECT content, updated, metadata FROM entities WHERE entityType = ? AND id = ?",

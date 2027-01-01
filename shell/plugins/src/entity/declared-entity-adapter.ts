@@ -187,6 +187,7 @@ function markdownStorage(
   | "bodyFieldsSchema"
   | "documentBodyFields"
   | "headerWrittenByCodec"
+  | "bodyShape"
 > {
   // A type that reads the old stored form as well states the header it
   // writes and the old form's.
@@ -270,6 +271,7 @@ function markdownStorage(
     ...(decodesWholeDocument(definition.markdown) && {
       contentIsDocument: true,
     }),
+    ...(forms?.shape && { bodyShape: forms.shape }),
     ...(forms?.places && { headerKeyPlaces: forms.places }),
     ...(forms?.bodyFields && { bodyFieldKeys: forms.bodyFields }),
     ...(forms?.bodyFieldsSchema && {

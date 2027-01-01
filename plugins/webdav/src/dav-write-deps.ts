@@ -20,6 +20,7 @@ export interface DavWrites {
   stageAsset: ServiceEntityWrites["stageAsset"];
   discardStagedAsset: ServiceEntityWrites["discardStagedAsset"];
   deserializeEntity: ServiceEntityReads["deserializeEntity"];
+  unkeptText: ServiceEntityReads["unkeptText"];
   createEntity: ServiceEntityWrites["createEntity"];
   updateEntity: ServiceEntityWrites["updateEntity"];
   deleteEntity: ServiceEntityWrites["deleteEntity"];

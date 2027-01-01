@@ -452,6 +452,12 @@ export interface EntityServiceClient extends ICoreEntityService, EntityUpdater {
     stored: string,
     entityType: string,
   ): string[];
+  /**
+   * Why text a document holds under its header is not in its stored form, a
+   * message for each passage that names its heading. A write of such a
+   * document is refused.
+   */
+  unkeptText(markdown: string, stored: string, entityType: string): string[];
 
   // Counts
   countEmbeddings(): Promise<number>;

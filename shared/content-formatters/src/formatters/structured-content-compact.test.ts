@@ -258,6 +258,36 @@ Comece
  * its number. The mapping can be derived from the schema, its labels and
  * single-line marking schema metadata.
  */
+describe("StructuredContentFormatter, compact lists of text", () => {
+  const formatter = new StructuredContentFormatter<{ examples: string[] }>(
+    z.object({ examples: z.array(z.string()) }),
+    {
+      title: "Skill",
+      layout: "compact",
+      mappings: [
+        {
+          key: "examples",
+          label: "Examples",
+          type: "array",
+          itemType: "string",
+        },
+      ],
+    },
+  );
+
+  it("reads a paragraph among the items as an item", () => {
+    expect(
+      formatter.parse("## Examples\n\nPlan a week.\n\n- Plan a day\n"),
+    ).toEqual({ examples: ["Plan a week.", "Plan a day"] });
+  });
+
+  it("says what the list takes, for a text that is no item", () => {
+    expect(formatter.shape.accepts(["Examples"])).toBe(
+      "“Examples” takes a list, each item on a line that starts with “- ”.",
+    );
+  });
+});
+
 describe("StructuredContentFormatter, compact lists of objects", () => {
   const swotSchema = z.object({
     strengths: z.array(z.object({ title: z.string(), detail: z.string() })),
@@ -324,6 +354,55 @@ Review.
   // Two items of one list may share a title.
   it("reads back what it writes, titles shared or not", () => {
     expect(swot.parse(markdown)).toEqual(data);
+  });
+
+  it("says what each of its headings takes", () => {
+    expect(swot.shape.accepts(["Strengths"])).toBe(
+      "“Strengths” takes entries, each under its own ### heading.",
+    );
+    expect(swot.shape.accepts(["Strengths", "Fast"])).toBe(
+      "“Fast” takes text.",
+    );
+    expect(swot.shape.accepts(["Steps"])).toBe(
+      "“Steps” takes entries, each under its own heading, such as “### Step 1”.",
+    );
+    expect(swot.shape.accepts([])).toBe("Write it under “Strengths”, “Steps”.");
+  });
+
+  it("lays out no document without the text its fields do not hold", () => {
+    expect(() =>
+      swot.layOut(markdown.replace("### Fast", "Loose words.\n\n### Fast")),
+    ).toThrow(
+      "“Loose words.” has no place under “Strengths”. “Strengths” takes entries, each under its own ### heading.",
+    );
+  });
+
+  it("knows its own headings, which it may write otherwise, from a person's", () => {
+    const states = (text: string, under: string[] = []): boolean =>
+      swot.shape.isLayout({ under, text });
+    expect(
+      ["# SWOT", "## Steps", "Steps\n-----", "### Step 2"].map((text) =>
+        states(text),
+      ),
+    ).toEqual([true, true, true, true]);
+    expect(
+      ["# Notes", "## Later", "Loose words.", "### Fast"].map((text) =>
+        states(text),
+      ),
+    ).toEqual([false, false, false, false]);
+  });
+
+  it("refuses text above the first heading", () => {
+    expect(() => swot.parse(`Loose words.\n\n${markdown}`)).toThrow(
+      "“Loose words.” has no place above the first heading. Write it under “Strengths”, “Steps”.",
+    );
+  });
+
+  it("says which heading closed a section a field is missing from", () => {
+    expect(() => swot.parse(`# Notes\n\n${markdown}`)).not.toThrow();
+    expect(() =>
+      swot.parse("## Steps\n\n# Notes\n\n### Step 1\n\nDraft.\n"),
+    ).toThrow("A heading with a single # closes the section above it");
   });
 
   it("derives the mapping from the schema and its metadata", () => {

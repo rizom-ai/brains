@@ -230,6 +230,8 @@ export interface ServiceEntityReads {
   fileExtension: IEntityService["fileExtension"];
   /** A document parsed as its type's adapter reads it, written nowhere. */
   deserializeEntity: IEntityService["deserializeEntity"];
+  /** Why text a document holds would not be in its stored form. */
+  unkeptText: IEntityService["unkeptText"];
   /**
    * A published asset's bytes. A reference is not access: serve them only
    * for a record read at the caller's scope, never for a bare reference.

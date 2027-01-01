@@ -13,7 +13,9 @@ type StoredSourceSchema = z.ZodObject<{
  * from another brain, that brain. What it quoted is not kept.
  */
 export const storedSourceSchema: StoredSourceSchema = z.object({
-  id: z.string().min(1),
+  id: z
+    .string()
+    .min(1, "Each source is a link of its own: “- [Title](https://…)”."),
   title: z.string().min(1),
   url: z.url().optional(),
   brain: sourceBrainSchema.optional(),

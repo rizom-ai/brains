@@ -26,6 +26,29 @@ describe("the topic type", () => {
     });
   });
 
+  describe("a Sources section", () => {
+    const stored = (body: string): string =>
+      adapter.toMarkdown(
+        createMockTopicEntity({
+          content: `---\ntitle: Test Topic\n---\n${body}`,
+        }),
+      );
+
+    it("is left out when it lists what old topics were made from", () => {
+      expect(
+        stored(
+          "A summary.\n\n## Sources\n- Team Standup (conv-123) [conversation] <entity-1|hash-1>\n",
+        ),
+      ).toBe("---\ntitle: Test Topic\n---\nA summary.\n");
+    });
+
+    it("stays when a person wrote it", () => {
+      const written =
+        "A summary.\n\n## Sources\n\nThe harbor archive, and [the map](https://example.org/map).\n\n## Later\n\nMore.\n";
+      expect(stored(written)).toBe(`---\ntitle: Test Topic\n---\n${written}`);
+    });
+  });
+
   describe("createTopicBody", () => {
     it("should create frontmatter+body format", () => {
       const body = adapter.createTopicBody({

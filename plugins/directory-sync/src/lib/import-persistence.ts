@@ -43,6 +43,7 @@ export interface ImportPersistenceDeps {
     | "serializeEntity"
     | "unknownFrontmatterKeys"
     | "unkeptFrontmatterKeys"
+    | "unkeptText"
     | "upsertEntity"
     | "getEntityTypeConfig"
     | "stageAsset"
@@ -309,6 +310,21 @@ export async function persistImportEntity(
         filePath,
         `The brain does not keep what this file says under ${unkeptKeys.join(", ")}. The file is left as written.`,
       );
+    // So does text under the header that the type has no place for. What the
+    // brain holds is then the document without it, and a file that differs.
+    const unkeptText = deps.entityService.unkeptText(
+      rawEntity.content,
+      stored,
+      rawEntity.entityType,
+    );
+    if (unkeptText.length > 0) {
+      entity.content = stored;
+      recordImportIssue(
+        result,
+        filePath,
+        `The brain does not hold all of this file's text. The file is left as written. ${unkeptText.join(" ")}`,
+      );
+    }
     // The brain keeps none of a field the type has retired or now states
     // elsewhere. Such a file is written back in its stored form, so it stops
     // showing what the brain no longer holds.
@@ -317,6 +333,7 @@ export async function persistImportEntity(
     const writeBack =
       binary.writeBack === true ||
       (unkeptKeys.length === 0 &&
+        unkeptText.length === 0 &&
         (undeclared !== undefined ||
           retainedGroups ||
           dropsFrontmatterFields(rawEntity.content, stored)));
@@ -370,7 +387,14 @@ export async function persistImportEntity(
       const settled = await settleAgainstBase(
         deps,
         deps.conflicts,
-        { rawEntity, entity, existing, filePath, imageFile },
+        {
+          rawEntity,
+          entity,
+          existing,
+          filePath,
+          imageFile,
+          holdsMore: unkeptText.length > 0,
+        },
         result,
       );
       if (settled) return;
@@ -482,17 +506,21 @@ async function settleAgainstBase(
     existing: BaseEntity;
     filePath: string;
     imageFile: boolean;
+    /** The file holds text the brain never took from it. */
+    holdsMore: boolean;
   },
   result: ImportResult,
 ): Promise<boolean> {
-  const { rawEntity, entity, existing, filePath, imageFile } = edit;
+  const { rawEntity, entity, existing, filePath, imageFile, holdsMore } = edit;
   const base = await conflicts.base.get(existing.entityType, existing.id);
-  const verdict = compareWithBase({
+  const compared = compareWithBase({
     base,
     fileHash: entity.contentHash,
     entityHash: existing.contentHash,
   });
-  if (verdict === "import") return false;
+  if (compared === "import") return false;
+  // A stale file is replaced only when the brain holds all it says.
+  const verdict = holdsMore ? "conflict" : compared;
 
   if (verdict === "conflict" && imageFile) {
     // A losing image is not kept for the Inbox: the brain's newer image

@@ -1,4 +1,5 @@
 import type { BaseEntity, EntitySchema } from "@brains/contracts";
+import type { BodyShape } from "@brains/utils/unkept-text";
 import type { z } from "@brains/utils/zod";
 
 /**
@@ -188,6 +189,13 @@ export interface EntityAdapter<
 
   /** Optional: Whether this entity has a free-form markdown body below frontmatter. Defaults to true. When false, Studio omits the body widget. */
   hasBody?: boolean;
+
+  /**
+   * Optional: what the type's body takes at each of its headings, for a type
+   * that reads its body as fields. Words no field holds are refused on every
+   * write, whether or not a type states it; this says where they can go.
+   */
+  bodyShape?: BodyShape;
 
   /** Returns a markdown body template with section headings for this entity type. Empty string for free-form entities. */
   getBodyTemplate(): string;

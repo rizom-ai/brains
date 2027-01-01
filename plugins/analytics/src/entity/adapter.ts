@@ -39,6 +39,15 @@ function summarize(frontmatter: TrafficSnapshotFrontmatter): string {
   ].join("\n");
 }
 
+/** Whether a passage is one `summarize` wrote: the week, its totals, its days. */
+export function isSnapshotSummary(passage: string): boolean {
+  return (
+    /^# Traffic \d{4}-W\d{2}$/u.test(passage) ||
+    /^[\d,]+ pageviews and [\d,]+ visits from \S+ to \S+\.$/u.test(passage) ||
+    passage.startsWith("| Date | Pageviews | Visits |\n")
+  );
+}
+
 function weekTotals(frontmatter: TrafficSnapshotFrontmatter): {
   pageviews: number;
   visits: number;

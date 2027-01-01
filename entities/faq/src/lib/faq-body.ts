@@ -7,6 +7,7 @@ import {
 import { recordFields, type EntityContentForm } from "@brains/contracts";
 import { generateMarkdownWithFrontmatter } from "@brains/sdk/internal/entity-runtime";
 import { getErrorMessage } from "@brains/utils/error";
+import type { BodyShape } from "@brains/utils/unkept-text";
 import { z } from "@brains/utils/zod";
 import {
   faqBodySchema,
@@ -89,6 +90,22 @@ const faqCompactFormatter: StructuredContentFormatter<FaqBody> =
  */
 export const faqBodyCodec: typeof faqBodyFormatter.codec =
   faqCompactFormatter.codec;
+
+/** A heading that only counts an alternative, as older FAQs count them. */
+const COUNTED = /^### (?:item \d+|first|second|third|fourth|fifth)$/iu;
+
+/** A source over what it was quoted for, which older FAQs kept with it. */
+const QUOTED_SOURCE = /^- \[.*(?:\n {2,}>.*)+$/u;
+
+/** What a FAQ's body takes at each of its headings. */
+export const faqBodyShape: BodyShape = {
+  accepts: faqCompactFormatter.shape.accepts,
+  isLayout: (passage) =>
+    faqCompactFormatter.shape.isLayout(passage) ||
+    (passage.under.at(-1) === "Alternative answers" &&
+      COUNTED.test(passage.text)) ||
+    (passage.under.at(-1) === "Sources" && QUOTED_SOURCE.test(passage.text)),
+};
 
 /** A FAQ as its readers take it: its fields, its answer, sources and alternatives. */
 export interface FaqParts {

@@ -598,6 +598,14 @@ export abstract class EntityServiceSurface implements IEntityService {
     );
   }
 
+  public unkeptText(
+    markdown: string,
+    stored: string,
+    entityType: string,
+  ): string[] {
+    return this.entitySerializer.unkeptText(markdown, stored, entityType);
+  }
+
   public deserializeEntity(
     markdown: string,
     entityType: string,

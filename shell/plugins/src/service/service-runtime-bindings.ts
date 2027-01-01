@@ -409,6 +409,8 @@ function entityReadsOf(context: ServicePluginContext): ServiceEntityReads {
     fileExtension: (type) => entityService.fileExtension(type),
     deserializeEntity: (markdown, entityType) =>
       entityService.deserializeEntity(markdown, entityType),
+    unkeptText: (markdown, stored, entityType) =>
+      entityService.unkeptText(markdown, stored, entityType),
     // A reference is not access: a service serves bytes only for a record
     // it read at the caller's scope.
     openAsset: (ref) => entityService.openAsset(ref),

@@ -5,7 +5,7 @@ import {
   withFrontmatterSchema,
 } from "@brains/sdk/internal/entity-runtime";
 import { topicAtproto } from "./atproto-projection";
-import { withoutLegacySources } from "./lib/topic-document";
+import { topicBodyShape, withoutLegacySources } from "./lib/topic-document";
 import { topicFrontmatterSchema } from "./schemas/topic";
 
 /** A topic indexes nothing: its title and text are its document. */
@@ -18,6 +18,7 @@ const storedTopic = storedDocumentCodec<
   header: topicFrontmatterSchema,
   deriveMetadata: () => ({}),
   readAsWritten: true,
+  shape: topicBodyShape,
   // A read is the stored document as written. A write drops the Sources
   // section old topics kept, and states a header that names no title under
   // "Unknown Topic", as the topics class wrote every topic.

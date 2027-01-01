@@ -162,6 +162,22 @@ function parseSection(
 }
 
 /**
+ * The first line of a body's People section that is no person's, where it
+ * has one: the section then reads as the body's text, and names nobody.
+ */
+export function unreadPeopleLine(
+  body: string,
+  lists: readonly PeopleList[],
+): string | undefined {
+  const start = `\n${body}`.lastIndexOf(`\n${HEADING}\n`);
+  if (start < 0) return undefined;
+  const lines = body.slice(start + HEADING.length + 1).split("\n");
+  return lines.find(
+    (_, index) => !parseSection(lines.slice(0, index + 1).join("\n"), lists),
+  );
+}
+
+/**
  * A body read past its closing People section: the body above it and the
  * people it states. A People heading over anything but people lists (a
  * summary entry an author titled so) is the body's own and stays.

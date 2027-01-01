@@ -86,6 +86,7 @@ export {
   ACTION_ITEM_PLACES,
   actionItemNextHeaderSchema,
   inCurrentShape,
+  textAmongPeople,
   inNextForm,
 } from "./stored-form";
 export {

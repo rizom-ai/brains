@@ -716,6 +716,7 @@ describe("a first-party service's read-only view of the entity service", () => {
       "search",
       "searchWithDistances",
       "statAsset",
+      "unkeptText",
     ]);
   });
 });

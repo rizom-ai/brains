@@ -321,6 +321,11 @@ A field whose value the type's codec reads past without keeping, such as
 of its own in that field, an import leaves the file untouched and reports the
 file and the field.
 
+A write is refused when its body holds words the stored document would not. The
+message quotes the text and names the heading it stands under, so a codec that
+reads past a text needs no check of its own. Words a codec moves to the header
+count as kept.
+
 The body is written under the header exactly as the codec's `encode` returns
 it and is never read for a header of its own, so a body may open with a
 horizontal rule (`---`). `encode` receives the body `decode` returned and

@@ -1,5 +1,10 @@
 import { defineEntity, type EntityDefinition } from "@brains/sdk/entities";
-import { readSeminarBody, seminarBody } from "./lib/seminar-body";
+import { storedFormCodec } from "@brains/sdk/internal/entity-runtime";
+import {
+  readSeminarBody,
+  seminarBody,
+  seminarBodyShape,
+} from "./lib/seminar-body";
 import {
   seminarFrontmatterSchema,
   seminarMetadataSchema,
@@ -20,7 +25,7 @@ export const seminar: EntityDefinition<
     "One question put to the brain's approved peers and kept as their exchange: each peer's answer verbatim, with the sources it returned.",
   classification: "content",
   metadata: seminarMetadataSchema,
-  markdown: {
+  markdown: storedFormCodec<typeof seminarMetadataSchema>({
     decode: ({ content, frontmatter }) => ({
       content: content.replace(/^\n+/u, ""),
       metadata: seminarFrontmatterSchema.parse(frontmatter),
@@ -30,7 +35,8 @@ export const seminar: EntityDefinition<
       content: seminarBody(readSeminarBody(content.replace(/^\n+/u, ""))),
       frontmatter: seminarFrontmatterSchema.parse(metadata),
     }),
-  },
+    shape: seminarBodyShape,
+  }),
   config: {
     includeInBroadSearch: true,
     actionPolicy: { create: "never", update: "never", publish: "admin" },

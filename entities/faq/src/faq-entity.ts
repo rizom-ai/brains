@@ -5,6 +5,7 @@ import {
 } from "@brains/sdk/internal/entity-runtime";
 import {
   currentFaqBody,
+  faqBodyShape,
   faqMetadata,
   frontmatterSources,
   writtenFaqBody,
@@ -44,6 +45,7 @@ export const faq: EntityDefinition<"faq", typeof faqMetadataSchema> =
           content: writtenFaqBody(content.replace(/^\n+/u, "")),
           frontmatter: faqFrontmatterSchema.parse(metadata),
         }),
+        shape: faqBodyShape,
       }),
       inbox: faqInbox,
       config: {

@@ -92,6 +92,7 @@ describe("injective entity placement", () => {
         getEntityTypes: (): string[] => [],
         fileExtension: (): ".md" | ".yaml" => ".md",
         deserializeEntity: (): Record<string, never> => ({}),
+        unkeptText: (): string[] => [],
         getEntityTypeConfig: (): { containedIn?: string } => ({}),
       });
       const first = createTestEntity("site-content", {
@@ -153,6 +154,7 @@ describe("injective entity placement", () => {
           getEntityTypes: (): string[] => [],
           fileExtension: (): ".md" | ".yaml" => ".md",
           deserializeEntity: (): Record<string, never> => ({}),
+          unkeptText: (): string[] => [],
           getEntityTypeConfig: (): { containedIn?: string } => ({}),
         });
         // Include an obsolete image representation and a document sidecar: no

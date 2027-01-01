@@ -199,6 +199,8 @@ Typical workflow:
 2. keep the brain running so file watching can import changes, or ask the agent to sync (`directory-sync_act`), or use **Sync now** in Studio
 3. commit content changes if `brain-data/` is backed by git
 
+Some types keep their text in fixed sections, such as a guide's **Material**. Text a type has no place for is never dropped. Studio, the drive and an assistant refuse the save and say what the section takes. A file with such text is imported without it, stays on disk as written, and is listed with the sync's problems.
+
 If `directory-sync.git` is configured, the content directory can sync with a remote content repository:
 
 ```yaml

@@ -16,6 +16,7 @@ import {
   actionItemStoredMetadataSchema,
   inCurrentShape,
   inNextForm,
+  textAmongPeople,
 } from "@brains/action-items";
 import {
   DECISION_RETIRED_FIELDS,
@@ -26,6 +27,7 @@ import { DECISION_ENTITY_TYPE, INSIGHT_ENTITY_TYPE } from "./lib/constants";
 import { decisionCreateRoutes, insightCreateRoutes } from "./lib/memory-create";
 import { memoryCodec } from "./lib/memory-codec";
 import { plainMarkdownLine } from "@brains/utils/markdown";
+import { RefusedTextError, unkeptTextMessage } from "@brains/utils/unkept-text";
 import { headingAndText } from "./lib/channel-pickup/own-claims";
 
 /** An entry is named by its body heading, without marks; its id is a reference. */
@@ -125,13 +127,34 @@ export const insight: EntityDefinition<
 /** Every header field is read as stored; metadata parses its own. */
 const actionItemHeader: z.ZodObject = z.looseObject({});
 
+/**
+ * A card in the next form reads in the current shape. Where its people have
+ * no names because their section holds other text, that text is why.
+ */
+function cardInCurrentShape(
+  document: Parameters<typeof inCurrentShape>[0],
+): ReturnType<typeof inCurrentShape> {
+  const card = inCurrentShape(document);
+  const text = textAmongPeople(document.content);
+  if (
+    text !== undefined &&
+    !actionItemStoredMetadataSchema.safeParse(card.frontmatter).success
+  )
+    throw new RefusedTextError([
+      unkeptTextMessage(
+        { under: ["People"], text },
+        "It lists people under “### Assigned to” and “### Requested by”, each on a line such as “- Mira”.",
+      ),
+    ]);
+  return card;
+}
+
 const storedActionItem = storedDocumentCodec<
   typeof actionItemHeader,
   typeof actionItemMetadataSchema
 >({
   header: actionItemHeader,
-  // A card in the next form reads in the current shape.
-  prepare: inCurrentShape,
+  prepare: cardInCurrentShape,
   deriveMetadata: (header) => actionItemStoredMetadataSchema.parse(header),
 });
 

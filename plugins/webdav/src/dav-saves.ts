@@ -160,9 +160,12 @@ async function updateEntityFile(
   const document = readDocument(writes, request.bytes, existing.entityType);
   if ("status" in document) return document;
   // An edit the type reads to what is already stored changes nothing,
-  // whatever version it was based on.
+  // whatever version it was based on. One with text the type reads past is
+  // an edit all the same, and the write refuses it.
   if (
     readsAsStored(writes, document.parsed, existing) &&
+    writes.unkeptText(document.text, existing.content, existing.entityType)
+      .length === 0 &&
     (document.groups === undefined ||
       sameGroups(document.groups, existing.groups))
   ) {

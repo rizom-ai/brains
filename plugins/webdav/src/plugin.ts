@@ -128,6 +128,8 @@ const service = defineServicePlugin({
             runtime.entityWrites.discardStagedAsset(asset),
           deserializeEntity: (markdown, entityType) =>
             runtime.entityReads.deserializeEntity(markdown, entityType),
+          unkeptText: (markdown, stored, entityType) =>
+            runtime.entityReads.unkeptText(markdown, stored, entityType),
           createEntity: (request) => runtime.entityWrites.createEntity(request),
           updateEntity: (request) => runtime.entityWrites.updateEntity(request),
           deleteEntity: (request) => runtime.entityWrites.deleteEntity(request),

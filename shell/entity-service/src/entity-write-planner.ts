@@ -9,6 +9,7 @@ import {
 } from "@brains/contracts";
 import { peerContentAsk, peerContentRead } from "@brains/operation-context";
 import { createId } from "@brains/utils/id";
+import { RefusedTextError } from "@brains/utils/unkept-text";
 import { z } from "@brains/utils/zod";
 import type { Logger } from "@brains/utils/logger";
 import { computeContentHash } from "@brains/utils/hash";
@@ -32,7 +33,9 @@ import type { EntityWritePrecondition } from "./entity-write-state";
 import { withheldFields, withStoredFields } from "./frontmatter-extensions";
 import { takenOver, writesUngenerated } from "./generation-take-over";
 import { startingVisibility } from "./publish-policy";
+import { sameBodyText } from "./unkept-body-text";
 import {
+  EntityValidationError,
   isSchemaPhaseValidationError,
   toEntityValidationError,
 } from "./errors";
@@ -378,6 +381,8 @@ export class EntityWritePlanner {
         validatedEntity.entityType,
       );
 
+    await this.assertKeepsText(current, markdown);
+
     const contentHash = computeContentHash(markdown);
     const stagedUpload = this.resolveStagedUpload(
       validatedEntity.entityType,
@@ -406,6 +411,29 @@ export class EntityWritePlanner {
       quotedBrains,
       stagedUpload,
     };
+  }
+
+  /**
+   * A write is never answered as done while its document loses words that
+   * were handed in: text its type has no place for refuses it, whoever
+   * writes, and the refusal says where the text stands. An update that hands
+   * the stored text back, `before`, writes no text: it changes fields, and
+   * replaces the words the body states them in.
+   */
+  private async assertKeepsText(
+    { entityType, content }: Pick<BaseEntity, "entityType" | "content">,
+    markdown: string,
+    before?: () => Promise<string | undefined>,
+  ): Promise<void> {
+    const unkept = this.entitySerializer.unkeptText(
+      content,
+      markdown,
+      entityType,
+    );
+    if (unkept.length === 0) return;
+    const replaced = await before?.();
+    if (replaced !== undefined && sameBodyText(replaced, content)) return;
+    throw new EntityValidationError(entityType, new RefusedTextError(unkept));
   }
 
   /** The guarded fields of a type this write has no leave to set. */
@@ -566,6 +594,9 @@ export class EntityWritePlanner {
         validatedEntity.entityType,
         stored,
       );
+    await this.assertKeepsText(current, markdown, () =>
+      this.storedContent(entity),
+    );
 
     // Checked as it is stored: a body sent back alone keeps the stored
     // header, so what that header states, such as a membership, is there.

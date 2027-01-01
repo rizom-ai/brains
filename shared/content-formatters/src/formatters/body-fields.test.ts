@@ -71,6 +71,28 @@ describe("body fields above the author's body", () => {
 
 // An author's text that opens on no heading of its own sits under a stated
 // one, or it would read as the last field's (a style guide's guidance).
+describe("a field that is missing because its section was not read", () => {
+  const whyUnread = (text: string): string | undefined =>
+    fields.read({ title: "T" }, text).unread?.message;
+
+  it("names the text above the sections", () => {
+    expect(whyUnread(`Loose words.\n\n${body}`)).toBe(
+      "“Loose words.” has no place above “For”. Write it under “For”, “Material”.",
+    );
+  });
+
+  it("names a heading with a single # that closes a section", () => {
+    expect(whyUnread("## For\n\n# Notes\n\nIt.\n\n## Material\n")).toContain(
+      "“# Notes” has no place under “For”.",
+    );
+  });
+
+  it("says nothing of a body that reads", () => {
+    expect(whyUnread(body)).toBeUndefined();
+    expect(whyUnread(authored)).toBeUndefined();
+  });
+});
+
 describe("an author's text under its own heading, below fields above it", () => {
   const schema = z.object({
     name: z.string(),

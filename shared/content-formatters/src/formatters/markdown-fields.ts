@@ -170,16 +170,22 @@ export function unescapeBlockMarkup(value: string): string {
 }
 
 /**
- * Extract simple array items from list nodes
+ * Extract simple array items from list nodes. With `paragraphs`, a paragraph
+ * among them is an item too: what a person wrote under a list's heading
+ * without its bullet.
  */
 export function extractSimpleArrayItems(
   content: RootContent[],
   source: string,
+  paragraphs = false,
 ): string[] {
   const items: string[] = [];
 
   for (const node of content) {
-    if (node.type === "list") {
+    if (paragraphs && node.type === "paragraph") {
+      const text = unescapeBlockMarkup(sourceOf([node], source));
+      if (text) items.push(text);
+    } else if (node.type === "list") {
       const listNode = node;
       for (const item of listNode.children) {
         // Each item reads back as the markdown it was written as.
