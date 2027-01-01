@@ -682,6 +682,7 @@ export function BodyEditor(props: {
             view={view}
             writing={view?.hasFocus ?? false}
             onComment={onComment}
+            attaching={comments?.attaching}
             {...(props.docked && {
               modeLabel: MARKDOWN_TOGGLE_LABEL[mode],
               onToggleMode: () => onModeChange(next),
@@ -709,7 +710,12 @@ export function BodyEditor(props: {
         </p>
       )}
       {editable && mode === "write" && (
-        <BodySelectionBar view={view} host={root} onComment={onComment} />
+        <BodySelectionBar
+          view={view}
+          host={root}
+          onComment={onComment}
+          attaching={comments?.attaching}
+        />
       )}
       <div {...stylex.props(s.panes)}>
         {readOnly && mode === "write" ? (

@@ -95,8 +95,19 @@ export function BodyLinkPicker(props: {
   const listId = useId();
   const input = useRef<HTMLInputElement | null>(null);
   const range = view.state.selection.main;
-  const selected = view.state.sliceDoc(range.from, range.to).trim();
-  const [query, setQuery] = useState(selected);
+  // Selected writing is a local label, never a search request.
+  const [query, setQuery] = useState("");
+  const [generation, recheck] = useState(0);
+  useEffect(() => {
+    const refresh = (): void => {
+      setResult(undefined);
+      setActive(0);
+      recheck((value) => value + 1);
+    };
+    window.addEventListener("studio:recheck-access", refresh);
+    return (): void =>
+      window.removeEventListener("studio:recheck-access", refresh);
+  }, []);
   const [result, setResult] = useState<{
     query: string;
     entries: LinkableEntry[] | null;
@@ -156,7 +167,7 @@ export function BodyLinkPicker(props: {
       current = false;
       window.clearTimeout(wait);
     };
-  }, [query, findEntries]);
+  }, [query, findEntries, generation]);
 
   const address = WEB_ADDRESS.test(query.trim())
     ? query.trim().replace(/^www\./i, "https://www.")

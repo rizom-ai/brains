@@ -136,6 +136,22 @@ describe("collection members transport", () => {
 });
 
 describe("related entries transport", () => {
+  it("keeps a link lookup out of the URL and does not search an empty label", async () => {
+    const calls: string[] = [];
+    const api = new StudioApi({
+      basePath: "/studio",
+      fetch: async (input, init): Promise<Response> => {
+        calls.push(String(input));
+        expect(init?.method).toBe("POST");
+        expect(init?.body).toBe(JSON.stringify({ link: "the commons" }));
+        return Response.json({ groups: [] });
+      },
+    });
+    await api.fetchLinkEntries(" ");
+    await api.fetchLinkEntries(" the commons ");
+    expect(calls).toEqual(["/studio/api/related-entries"]);
+  });
+
   it("posts the query as JSON so the same-origin check accepts it", async () => {
     const api = new StudioApi({
       basePath: "/studio",

@@ -37,12 +37,15 @@ const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 7]);
 
 const pictureMetadata = z.object({
   title: z.string().min(1),
-  status: z.enum(["pending", "draft"]).optional(),
+  status: z.enum(["pending", "draft", "failed"]).optional(),
+  processingError: z.string().optional(),
 });
 
 const actionSchema = z.object({
   action: z.enum([
     "save",
+    "finish",
+    "fail",
     "save-other-type",
     "save-invalid",
     "get-stored",
@@ -59,6 +62,8 @@ const saveContract = defineJobContract({
 });
 
 let seen: unknown;
+/** What happens to a record between a job's read of it and its write. */
+let meanwhile: (() => Promise<unknown>) | undefined;
 
 const photoMetadata = z.object({ title: z.string() });
 const photo = defineEntity({
@@ -88,6 +93,35 @@ const picture: EntityDefinition<"picture", typeof pictureMetadata> =
                 { metadata: { title: input.id, status: "draft" } },
                 staged,
               );
+              return {};
+            }
+            case "finish": {
+              const pending = await assets.getStored(picture, input.id);
+              if (!pending) throw new Error("missing");
+              const staged = await assets.stage(PNG);
+              await meanwhile?.();
+              await assets.save(
+                picture,
+                input.id,
+                {
+                  metadata: { title: input.id, status: "draft" },
+                  replace: pending,
+                },
+                staged,
+              );
+              return {};
+            }
+            case "fail": {
+              const pending = await assets.getStored(picture, input.id);
+              if (!pending) throw new Error("missing");
+              await meanwhile?.();
+              await entities.update(picture, pending, {
+                metadata: {
+                  ...pending.metadata,
+                  status: "failed",
+                  processingError: "too large",
+                },
+              });
               return {};
             }
             case "save-other-type": {
@@ -297,6 +331,64 @@ describe("entity runtime assets", () => {
     expect(saved?.metadata).toEqual({ title: "pending", status: "draft" });
     expect(saved?.visibility).toBe("restricted");
   });
+
+  describe.each(["finish", "fail"] as const)(
+    "a job that reads a pending record and then goes to %s it",
+    (action) => {
+      const pending = async (
+        service: EntityService,
+        db: Client,
+      ): Promise<void> => {
+        await service.createEntity({
+          entity: {
+            id: "pending",
+            entityType: "picture",
+            content: "",
+            metadata: { title: "pending", status: "pending" },
+          },
+        });
+        // Stored by an earlier version: its type no longer reads this field.
+        await db.execute(
+          "UPDATE entities SET metadata = json_set(metadata, '$.retired', 'x')",
+        );
+      };
+      const status = async (db: Client): Promise<unknown> =>
+        (
+          await db.execute(
+            "SELECT json_extract(metadata, '$.status') AS status FROM entities WHERE id = 'pending'",
+          )
+        ).rows[0]?.["status"];
+
+      it("writes it, though its type reads it otherwise than it is stored", async () => {
+        const { shell, service, db } = await install();
+        await pending(service, db);
+        meanwhile = undefined;
+
+        await run(shell, { action, id: "pending" });
+
+        expect(await status(db)).toBe(action === "finish" ? "draft" : "failed");
+      });
+
+      it("leaves it alone once someone else changed it", async () => {
+        const { shell, service, db } = await install();
+        await pending(service, db);
+        // The same empty content, so only the record's own fields tell.
+        meanwhile = (): Promise<unknown> =>
+          db.execute(
+            "UPDATE entities SET metadata = json_set(metadata, '$.title', 'Renamed')",
+          );
+
+        const refusal = await run(shell, { action, id: "pending" }).catch(
+          (error: unknown) => error,
+        );
+
+        meanwhile = undefined;
+        expect(String(refusal)).toContain("changed after it was read");
+        expect(await status(db)).toBe("pending");
+        expect(await count(db, "assets")).toBe(0);
+      });
+    },
+  );
 
   it("reads any type's record as its stored reference", async () => {
     const { shell } = await install();

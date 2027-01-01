@@ -65,7 +65,7 @@ function selectedLines(state: EditorState): number[] {
   const lines = new Set<number>();
   for (const range of state.selection.ranges) {
     const first = state.doc.lineAt(range.from).number;
-    const last = state.doc.lineAt(range.to).number;
+    const last = state.doc.lineAt(range.empty ? range.to : range.to - 1).number;
     for (let line = first; line <= last; line += 1) lines.add(line);
   }
   return [...lines].sort((left, right) => left - right);
@@ -98,6 +98,18 @@ export function setBlock(state: EditorState, kind: BlockKind): TransactionSpec {
   };
 }
 
+/** Leave spaces and line breaks outside the Markdown, including a word's
+ * trailing space selected by a double click. */
+export function selectedWords(
+  state: EditorState,
+  range: { from: number; to: number },
+): { from: number; to: number; text: string } {
+  const raw = state.sliceDoc(range.from, range.to);
+  const text = raw.trim();
+  const from = range.from + raw.length - raw.trimStart().length;
+  return { from, to: from + text.length, text };
+}
+
 /**
  * Wraps the selection in a mark, or unwraps it where it is already wrapped,
  * selected inside the marks or with them. With nothing selected it opens a
@@ -110,35 +122,46 @@ export function toggleInline(
   const size = mark.length;
   return {
     ...state.changeByRange((range) => {
-      const before = state.sliceDoc(range.from - size, range.from);
-      const after = state.sliceDoc(range.to, range.to + size);
-      const text = state.sliceDoc(range.from, range.to);
-      if (!range.empty && before === mark && after === mark)
-        return {
-          changes: [
-            { from: range.from - size, to: range.from },
-            { from: range.to, to: range.to + size },
-          ],
-          range: EditorSelection.range(range.from - size, range.to - size),
-        };
-      if (
-        text.length >= size * 2 &&
-        text.startsWith(mark) &&
-        text.endsWith(mark)
-      )
-        return {
-          changes: [
-            { from: range.from, to: range.from + size },
-            { from: range.to - size, to: range.to },
-          ],
-          range: EditorSelection.range(range.from, range.to - size * 2),
-        };
+      const { from, to, text } = selectedWords(state, range);
+      if (!range.empty && !text) return { range };
+      // A run of two stars is bold, not two italic marks. Work from
+      // the inner words even when the selection includes the delimiters.
+      const marks = mark === "*" || mark === "**" ? ["***", "**", "*"] : [mark];
+      const inside =
+        marks.find(
+          (m) =>
+            text.length > 2 * m.length &&
+            text.startsWith(m) &&
+            text.endsWith(m),
+        )?.length ?? 0;
+      const outside = range.empty
+        ? 0
+        : (marks.find(
+            (m) =>
+              from >= m.length &&
+              state.sliceDoc(from - m.length, from) === m &&
+              state.sliceDoc(to, to + m.length) === m,
+          )?.length ?? 0);
+      const count = inside + outside;
+      const remove = mark === "*" ? count % 2 === 1 : count >= size;
+      const start = from + inside;
+      const end = to - inside;
+      const shift = remove ? -size : size;
+      const forward = range.anchor <= range.head;
       return {
-        changes: [
-          { from: range.from, insert: mark },
-          { from: range.to, insert: mark },
-        ],
-        range: EditorSelection.range(range.from + size, range.to + size),
+        changes: remove
+          ? [
+              { from: start - size, to: start },
+              { from: end, to: end + size },
+            ]
+          : [
+              { from: start, insert: mark },
+              { from: end, insert: mark },
+            ],
+        range: EditorSelection.range(
+          (forward ? start : end) + shift,
+          (forward ? end : start) + shift,
+        ),
       };
     }),
     scrollIntoView: true,

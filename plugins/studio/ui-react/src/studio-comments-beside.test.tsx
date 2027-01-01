@@ -385,6 +385,28 @@ describe("comments beside an entry", () => {
     expect(text()).not.toContain("These words are no longer in the entry.");
   });
 
+  it("carries replacement words across a closed sheet without starting a new comment", async () => {
+    threads = [
+      thread("a", {
+        passage: {
+          quote: "The missing paragraph in that note",
+          before: "",
+          after: "",
+        },
+      }),
+    ];
+    await show();
+    await press("Select new words");
+    expect(state?.open).toBe(false);
+    await act(async () => state?.begin(PASSAGE));
+    expect(state?.open).toBe(true);
+    expect(state?.draft).toBeNull();
+    expect(acted).toEqual([]);
+    await press("Attach to the selected words");
+    expect(acted).toEqual([{ act: "attach", threadId: "a", passage: PASSAGE }]);
+    expect(state?.attaching).toBeNull();
+  });
+
   it("reads unchanged threads just once and follows the snapshot cursor", async () => {
     await show();
     expect(reads).toBe(1);

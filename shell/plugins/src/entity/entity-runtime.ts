@@ -311,6 +311,8 @@ export interface EntityRuntimeAssets {
     record: {
       readonly metadata: EntityMetadataInput<TDefinition["metadata"]>;
       readonly visibility?: EntityVisibility | undefined;
+      /** Replace only this stored revision, never create or upsert. */
+      readonly replace?: EntityOf<TDefinition> | undefined;
     },
     asset: StagedAsset,
   ): Promise<{ readonly entityId: string }>;
