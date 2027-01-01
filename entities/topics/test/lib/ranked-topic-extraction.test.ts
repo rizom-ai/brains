@@ -83,18 +83,15 @@ function fixture(
       entities.get(`${entityType}:${id}`) ?? null,
   });
   const sourceListLimits: (number | undefined)[] = [];
-  // Honours paging like the real store: id order, limit and offset.
+  // Honours paging like the real store: id order and exclusive cursor.
   service.listEntities = mock(async ({ entityType, options }) => {
     if (entityType !== "topic") sourceListLimits.push(options?.limit);
+    const afterId = options?.filter?.afterId;
     return [...entities.values()]
       .filter((entity) => entity.entityType === entityType)
+      .filter(({ id }) => afterId === undefined || id > afterId)
       .sort((left, right) => left.id.localeCompare(right.id))
-      .slice(
-        options?.offset ?? 0,
-        options?.limit === undefined
-          ? undefined
-          : (options.offset ?? 0) + options.limit,
-      );
+      .slice(0, options?.limit);
   });
   const createdTopics: string[] = [];
   service.createEntity = mock(async ({ entity }) => {

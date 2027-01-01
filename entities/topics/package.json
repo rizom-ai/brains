@@ -12,8 +12,10 @@
     "@rizom/brain-ui": "workspace:*"
   },
   "devDependencies": {
+    "@brains/db": "workspace:*",
     "@brains/entity-service": "workspace:*",
     "@brains/plugins": "workspace:*",
+    "@brains/runtime-state": "workspace:*",
     "@brains/test-utils": "workspace:*",
     "@brains/typescript-config": "workspace:*",
     "@types/bun": "^1.5.0",
@@ -26,6 +28,7 @@
   "main": "./src/index.ts",
   "private": true,
   "scripts": {
+    "bench:topics": "bun test/topic-benchmark.ts",
     "eval": "cd evals && bun run brain-eval",
     "test": "bun test",
     "typecheck": "bun check --no-script --declaration"

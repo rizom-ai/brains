@@ -634,8 +634,10 @@
         "@rizom/brain-ui": "workspace:*",
       },
       "devDependencies": {
+        "@brains/db": "workspace:*",
         "@brains/entity-service": "workspace:*",
         "@brains/plugins": "workspace:*",
+        "@brains/runtime-state": "workspace:*",
         "@brains/test-utils": "workspace:*",
         "@brains/typescript-config": "workspace:*",
         "@types/bun": "^1.5.0",

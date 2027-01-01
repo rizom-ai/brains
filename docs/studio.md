@@ -139,7 +139,7 @@ Under it, the menu lists Notes and up to six more types you have entries of, alw
 
 - Use Back to return to your place in a list. If you have unsaved changes, **Keep editing** returns the keyboard to the field you were editing. When you reopen the same saved version of a document in this tab, Studio remembers your reading position and cursor without opening the keyboard.
 - Search within a collection by title or content. Use **Filters** on a phone to change visibility or sort order. In a flat list, the count and page controls sit together. **Compact** hides excerpts and covers where available.
-- A collection type, such as a series or a topic, lists its members when opened, and its row says how many it holds ("12 posts").
+- A series or topic shows how many members you can read. Open it to see the most recently updated entries first. For more than 50 members, use **Next** and **Previous** below the list. If the list fails to load, choose **Retry**.
 - **Images** is a grid of the brain's images, each marked when it has no alt text. Opening one shows its title and alt text to edit and the entries that use it. Images can be uploaded there.
 - **Groups** appear when the brain defines groupings (on **Groups**, under **•••**). Each group lists its values and the entries that carry each one, across types.
 - **••• → Import from LinkedIn** (Anchor only, with the `linkedin-import` add-on) fills the Anchor profile from LinkedIn; see [Publishing Integrations](./publishing-integrations.md#linkedin-profile-import).

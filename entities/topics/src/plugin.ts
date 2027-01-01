@@ -54,13 +54,9 @@ import {
   readTopicVotes,
   topicExtractionStores,
 } from "./lib/topic-extraction-run";
-import {
-  countTopicSources,
-  topicSourcesBySlug,
-} from "./lib/topic-source-counts";
+import { countTopicSources } from "./lib/topic-source-counts";
 import { answerTopicMembers } from "./lib/topic-members";
 import { TopicService } from "./lib/topic-service";
-import { readVisibleSources } from "./lib/topic-visible-sources";
 import { topicsContextOf, type TopicsContext } from "./lib/topics-context";
 import { TOPIC_ENTITY_TYPE } from "./lib/constants";
 
@@ -251,44 +247,12 @@ const topicsService = withJobHandlers<
       // Which entries belong to a topic, for Studio: the visible sources
       // whose current votes support it, counted as the distribution counts.
       if (!runtime.executionOnly) {
+        await extraction.stores.votes.backfill();
         runtime.answer(collectionTypesContract, async () => ({
           types: [TOPIC_ENTITY_TYPE],
         }));
         runtime.answer(collectionMembersContract, ({ request }) =>
-          answerTopicMembers(request, {
-            listTopics: async (visibilityScope) =>
-              (
-                await context.entityService.listEntities({
-                  entityType: TOPIC_ENTITY_TYPE,
-                  options: { filter: { visibilityScope } },
-                })
-              ).map((stored) => ({
-                id: stored.id,
-                title: getTopicTitle(stored),
-              })),
-            readSources: async (visibilityScope) =>
-              (
-                await readVisibleSources(
-                  context.entityService,
-                  {
-                    isSourceType: (type) =>
-                      isTopicSourceType(
-                        type,
-                        config,
-                        context.entityService.getEntityTypeConfig(type),
-                      ),
-                    isEligibleSource: (entity: BaseEntity) =>
-                      isTopicSourceEligible(entity, config),
-                  },
-                  visibilityScope,
-                )
-              ).filter((source) => source.eligible),
-            sourcesBySlug: async (sources) =>
-              topicSourcesBySlug({
-                sources,
-                ...(await readTopicVotes(extraction)),
-              }).bySlug,
-          }),
+          answerTopicMembers(request, extraction),
         );
       }
       runtime.analyticsReport(

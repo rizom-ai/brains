@@ -1,6 +1,14 @@
-import { asc, desc, eq, isNotNull, sql, type SQL } from "drizzle-orm";
+import {
+  asc,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNotNull,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import type { ListOptions } from "./entity-list-options";
-import type { SharingTarget } from "./entity-sharing";
 import { admitKept } from "./kept-targets";
 import {
   publishedStatusCondition,
@@ -8,7 +16,6 @@ import {
 } from "./published-condition";
 import { readerConditions } from "./reader-conditions";
 import { entities } from "./schema/entities";
-import type { ContentVisibility } from "./types";
 
 /** Case-insensitive substring match over stored content, used by every read. */
 export function contentContainsCondition(term: string): SQL {
@@ -38,16 +45,23 @@ export function contentContainsCondition(term: string): SQL {
 export function buildWhereConditions(
   entityType: string,
   publishedOnly?: boolean,
-  metadataFilter?: Record<string, unknown>,
-  visibilityScope?: ContentVisibility,
+  filter?: ListOptions["filter"],
   publishedStatuses?: PublishGate,
-  contentContains?: string,
-  visibility?: ContentVisibility,
-  metadataPrefix?: Record<string, string>,
-  metadataIncludes?: Record<string, Record<string, string>>,
-  keptTargets?: readonly SharingTarget[],
 ): SQL[] {
+  const {
+    ids,
+    afterId,
+    metadata: metadataFilter,
+    visibilityScope,
+    contentContains,
+    visibility,
+    metadataPrefix,
+    metadataIncludes,
+    keptTargets,
+  } = filter ?? {};
   const conditions: SQL[] = [eq(entities.entityType, entityType)];
+  if (ids) conditions.push(inArray(entities.id, [...ids]));
+  if (afterId !== undefined) conditions.push(gt(entities.id, afterId));
 
   if (publishedOnly) {
     conditions.push(
@@ -98,7 +112,9 @@ export function buildOrderByClauses(
     !sortFields || sortFields.length === 0
       ? [desc(entities.updated)]
       : buildSortFieldClauses(sortFields);
-  return [...requested, asc(entities.id)];
+  return sortFields?.some(({ field }) => field === "id")
+    ? requested
+    : [...requested, asc(entities.id)];
 }
 
 function buildSortFieldClauses(

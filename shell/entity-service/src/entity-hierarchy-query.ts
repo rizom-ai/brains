@@ -39,7 +39,12 @@ const hierarchyRequestSchema = z.object({
   sortFields: listOptionsSchema.shape.sortFields,
   filter: listOptionsSchema.shape.filter
     .unwrap()
-    .omit({ visibilityScope: true, keptTargets: true })
+    .omit({
+      visibilityScope: true,
+      keptTargets: true,
+      ids: true,
+      afterId: true,
+    })
     .optional(),
   signal: z.instanceof(AbortSignal).optional(),
   source: listOptionsSchema.shape.source,
@@ -63,18 +68,11 @@ export async function queryEntityHierarchy(
   const prefix = input.prefix ?? null;
   signal?.throwIfAborted();
   const path = entityIdHierarchyExpressions(entities.id, prefix);
-  const conditions = buildWhereConditions(
-    entityType,
-    undefined,
-    filter?.metadata,
-    input.visibilityScope,
-    undefined,
-    filter?.contentContains,
-    filter?.visibility,
-    filter?.metadataPrefix,
-    filter?.metadataIncludes,
-    input.keptTargets,
-  );
+  const conditions = buildWhereConditions(entityType, undefined, {
+    ...filter,
+    visibilityScope: input.visibilityScope,
+    keptTargets: input.keptTargets,
+  });
   if (filter?.currentOnly)
     conditions.push(currentEntities(entityRegistry, entityType));
   if (input.membership) {

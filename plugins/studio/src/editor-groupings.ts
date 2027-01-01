@@ -1,7 +1,5 @@
 import {
   decodeEntityIdPath,
-  GROUPING_PAGE_LIMIT,
-  GROUPING_MAX_PAGE_LIMIT,
   groupingSearchSchema,
   groupingSortSchema,
   groupingValueSchema,
@@ -22,7 +20,10 @@ import type {
 } from "./grouping-definitions-contract";
 import { ownView } from "./group-notes";
 import { isGroupingContributorType } from "./studio-context";
-import { studioGroupingUsageQuerySchema } from "./grouping-query";
+import {
+  studioGroupingPageSchema,
+  studioGroupingUsageQuerySchema,
+} from "./grouping-query";
 import type { StudioContext } from "./studio-context";
 
 const querySchema = studioGroupingUsageQuerySchema.extend({
@@ -30,18 +31,7 @@ const querySchema = studioGroupingUsageQuerySchema.extend({
   value: groupingValueSchema.optional(),
   q: groupingSearchSchema.default(""),
   sort: groupingSortSchema.default("updated-desc"),
-  offset: z.coerce
-    .number()
-    .int()
-    .min(0)
-    .max(Number.MAX_SAFE_INTEGER)
-    .default(0),
-  limit: z.coerce
-    .number()
-    .int()
-    .min(1)
-    .max(GROUPING_MAX_PAGE_LIMIT)
-    .default(GROUPING_PAGE_LIMIT),
+  ...studioGroupingPageSchema.shape,
 });
 
 /** Descriptors cannot disclose contributing types the caller cannot read. */

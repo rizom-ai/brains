@@ -54,11 +54,12 @@ describe("topic members for Studio", () => {
         await harness.sendMessage(collectionMembersContract.name, {
           entityType: "topic",
           ids: ["ecosystem-architecture", "private-plans"],
+          memberTypes: ["note"],
           visibilityScope: "public",
         }),
       ),
     ).toEqual({
-      collections: [{ id: "ecosystem-architecture", members: [] }],
+      collections: [{ id: "ecosystem-architecture", counts: [], members: [] }],
     });
   });
 
@@ -95,6 +96,8 @@ describe("topic members for Studio", () => {
         await harness.sendMessage(collectionMembersContract.name, {
           entityType: "topic",
           ids: ["architecture"],
+          memberTypes: ["note"],
+          page: { offset: 0, limit: 50 },
           visibilityScope: "public",
         }),
       ),
@@ -102,6 +105,7 @@ describe("topic members for Studio", () => {
       collections: [
         {
           id: "architecture",
+          counts: [{ entityType: "note", count: 1 }],
           members: [{ entityType: "note", id: "one" }],
         },
       ],

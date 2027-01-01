@@ -4,11 +4,15 @@ import {
 } from "@brains/contracts";
 import {
   GROUPING_MAX_PAGE_LIMIT,
-  GROUPING_PAGE_LIMIT,
   type BaseEntity,
 } from "@brains/sdk/internal/entity-runtime";
-import { entityTypeLabels, type StudioEntityDisplayMap } from "./config";
-import { getTypeCapabilities } from "./editor-access";
+import type { z } from "@brains/utils/zod";
+import {
+  entityTypeLabels,
+  TRANSLATION_TYPE,
+  type StudioEntityDisplayMap,
+} from "./config";
+import { deriveTypeCapabilities, visibleEntityCounts } from "./editor-access";
 import type {
   EditorRouteOptions,
   StudioRequestAccess,
@@ -41,12 +45,15 @@ export interface MemberCount {
   label: string;
 }
 
-/** The most members an opened collection lists. */
-const MEMBER_PAGE_LIMIT = GROUPING_PAGE_LIMIT;
+type MemberRequest = z.output<typeof collectionMembersContract.schema>;
+type MemberPage = NonNullable<MemberRequest["page"]>;
+type Members = z.output<
+  typeof collectionMembersContract.response
+>["collections"][number]["members"];
 
-interface MemberRef {
-  entityType: string;
-  id: string;
+interface Answer {
+  counts: Map<string, number>;
+  members: Members;
 }
 
 function isMemberGroup(context: StudioContext, entityType: string): boolean {
@@ -98,6 +105,18 @@ function memberCount(
   return { count, label: memberLabel(scope, count, types) };
 }
 
+function answeredCount(
+  scope: CollectionScope,
+  counts: ReadonlyMap<string, number> | undefined,
+): MemberCount {
+  const entries = [...(counts ?? [])].filter(([, count]) => count > 0);
+  return memberCount(
+    scope,
+    entries.reduce((total, [, count]) => total + count, 0),
+    entries.map(([type]) => type),
+  );
+}
+
 /** A series' group value: its title, as its members name it. */
 function groupValue(context: StudioContext, entity: BaseEntity): string {
   const title = entity.metadata["title"];
@@ -111,34 +130,50 @@ async function answeredMembers(
   scope: CollectionScope,
   entityType: string,
   ids: string[],
-): Promise<Map<string, MemberRef[]>> {
-  const answered = await scope.context.messaging.gather(
-    collectionMembersContract,
-    { entityType, ids, visibilityScope: scope.access.visibilityScope },
-  );
-  const collections =
-    answered.status === "answered"
-      ? answered.answers.flatMap((answer) => answer.collections)
-      : [];
-  const types = [
-    ...new Set(
-      collections.flatMap((collection) =>
-        collection.members.map((member) => member.entityType),
-      ),
-    ),
-  ];
+  page?: MemberPage,
+): Promise<Map<string, Answer> | null> {
+  const { context, access } = scope;
+  // Match the types a Studio user can open. Excluding one after paging
+  // would leave holes in pages and give the wrong offset for the next one.
+  const visible = await visibleEntityCounts(context, access);
   const readable = new Set<string>();
-  for (const type of types)
+  for (const type of context.entityService.getEntityTypes())
     if (
-      scope.context.entityService.getEntityTypes().includes(type) &&
-      (await getTypeCapabilities(scope.context, type, scope.access))
+      type !== TRANSLATION_TYPE &&
+      context.entities.getEffectiveFrontmatterSchema(type) &&
+      (await deriveTypeCapabilities(
+        context,
+        type,
+        visible.get(type) ?? 0,
+        access,
+      ))
     )
       readable.add(type);
+  const answered = await context.messaging.gather(collectionMembersContract, {
+    entityType,
+    ids,
+    visibilityScope: access.visibilityScope,
+    memberTypes: [...readable],
+    ...(page && { page }),
+  });
+  if (answered.status !== "answered") return null;
+  const collections = answered.answers.flatMap((answer) => answer.collections);
+  if (collections.length === 0 && answered.failures.length > 0) return null;
   return new Map(
-    collections.map((collection) => [
-      collection.id,
-      collection.members.filter((member) => readable.has(member.entityType)),
-    ]),
+    collections.map(({ id, counts, members }) => {
+      const admitted = new Map(
+        counts
+          .filter((entry) => readable.has(entry.entityType))
+          .map((entry) => [entry.entityType, entry.count]),
+      );
+      return [
+        id,
+        {
+          counts: admitted,
+          members: members.filter((member) => admitted.has(member.entityType)),
+        },
+      ];
+    }),
   );
 }
 
@@ -189,18 +224,12 @@ export async function collectionMemberCounts(
     entityType,
     entities.map((entity) => entity.id),
   );
+  if (!members) return null;
   return new Map(
-    entities.map((entity) => {
-      const refs = members.get(entity.id) ?? [];
-      return [
-        entity.id,
-        memberCount(
-          scope,
-          refs.length,
-          refs.map((ref) => ref.entityType),
-        ),
-      ];
-    }),
+    entities.map(({ id }) => [
+      id,
+      answeredCount(scope, members.get(id)?.counts),
+    ]),
   );
 }
 
@@ -212,13 +241,16 @@ export interface CollectionMembersPage extends MemberCount {
 
 /**
  * The members of one collection the viewer can read, or none when it is
- * not a collection, cannot be read, or its group is not ready.
+ * not a collection or cannot be read. A failed read is distinct from an
+ * empty collection, so the caller can offer a retry.
  */
 export async function collectionMembersPage(
   scope: CollectionScope,
   entityType: string,
   id: string,
-): Promise<CollectionMembersPage | null> {
+  pagination: MemberPage,
+  signal: AbortSignal,
+): Promise<CollectionMembersPage | "unavailable" | null> {
   const { context, access } = scope;
   const collects =
     isMemberGroup(context, entityType) ||
@@ -229,6 +261,7 @@ export async function collectionMembersPage(
     id,
     ...(await ownView(context, access)),
     source: true,
+    signal,
   });
   if (!entity) return null;
   if (isMemberGroup(context, entityType)) {
@@ -238,8 +271,9 @@ export async function collectionMembersPage(
       entityType,
       scope.getDefinitions,
     );
-    if (!descriptor || !(await context.entityService.ensureGroupingsReady()))
-      return null;
+    if (!descriptor) return null;
+    if (!(await context.entityService.ensureGroupingsReady()))
+      return "unavailable";
     const page = await context.entityService.queryGroupingMembers({
       grouping: descriptor.key,
       entityTypes: descriptor.types,
@@ -247,8 +281,8 @@ export async function collectionMembersPage(
       value: groupValue(context, entity),
       q: "",
       sort: "updated-desc",
-      offset: 0,
-      limit: MEMBER_PAGE_LIMIT,
+      ...pagination,
+      signal,
       source: true,
     });
     return {
@@ -257,29 +291,48 @@ export async function collectionMembersPage(
       entities: page.entities.map((member) => groupMemberRow(context, member)),
     };
   }
-  const refs = (await answeredMembers(scope, entityType, [id])).get(id) ?? [];
-  const checked = refs.slice(0, MEMBER_PAGE_LIMIT);
+  const answers = await answeredMembers(scope, entityType, [id], pagination);
+  if (!answers) return "unavailable";
+  const answer = answers.get(id);
+  if (!answer) return { ...memberCount(scope, 0, []), total: 0, entities: [] };
+  const members = await readMembers(scope, answer, signal);
+  const summary = answeredCount(scope, answer.counts);
+  return {
+    ...summary,
+    total: summary.count,
+    entities: members.map((member) => groupMemberRow(context, member)),
+  };
+}
+
+/** Read one batch per type at the viewer's current scope, preserving the
+ * owner's cross-type order. A member may have disappeared since the answer. */
+async function readMembers(
+  { context, access }: CollectionScope,
+  { counts, members }: Answer,
+  signal: AbortSignal,
+): Promise<BaseEntity[]> {
   const view = await ownView(context, access);
-  const read = await Promise.all(
-    checked.map((ref) =>
-      context.entityService.getEntityRaw({
-        ...ref,
-        ...view,
-        source: true,
+  const idsByType = new Map<string, string[]>();
+  for (const { entityType, id } of members) {
+    const ids = idsByType.get(entityType);
+    if (ids) ids.push(id);
+    else idsByType.set(entityType, [id]);
+  }
+  const batches = new Map(
+    await Promise.all(
+      [...idsByType].map(async ([entityType, ids]) => {
+        const rows = await context.entityService.listEntities({
+          entityType,
+          options: { source: true, signal, filter: { ...view, ids } },
+        });
+        return [entityType, new Map(rows.map((row) => [row.id, row]))] as const;
       }),
     ),
   );
-  const members = read
-    .filter((member): member is BaseEntity => member !== null)
-    .sort((left, right) => right.updated.localeCompare(left.updated));
-  const total = refs.length - (checked.length - members.length);
-  return {
-    ...memberCount(
-      scope,
-      total,
-      members.map((member) => member.entityType),
-    ),
-    total,
-    entities: members.map((member) => groupMemberRow(context, member)),
-  };
+  return members.flatMap(({ entityType, id }) => {
+    const row = batches.get(entityType)?.get(id);
+    if (row) return [row];
+    counts.set(entityType, (counts.get(entityType) ?? 1) - 1);
+    return [];
+  });
 }

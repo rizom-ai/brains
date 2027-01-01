@@ -17,10 +17,7 @@ export async function carryRestatedSources(
     const key = sourceKey({ entityType: row.entityType, id: row.entityId });
     const vote = await stores.votes.get(key);
     if (vote?.contentHash === row.previousHash) {
-      await stores.votes.compareAndSet(key, vote, {
-        ...vote,
-        contentHash: row.contentHash,
-      });
+      await stores.votes.restate(key, vote, row.contentHash);
     }
     const failure = await stores.failures.get(key);
     if (failure?.contentHash === row.previousHash) {

@@ -201,3 +201,28 @@ export async function getTypeCapabilities(
   });
   return deriveTypeCapabilities(context, entityType, visibleCount, access);
 }
+
+/** Visible counts for a Studio read that needs to admit several types. */
+export async function visibleEntityCounts(
+  context: StudioContext,
+  access: StudioRequestAccess,
+): Promise<Map<string, number>> {
+  const view = await ownView(context, access);
+  const counts = new Map(
+    (await context.entityService.getEntityCounts(view.visibilityScope)).map(
+      (entry) => [entry.entityType, entry.count],
+    ),
+  );
+  // Counted by role above. Only types kept for their groups need another read.
+  for (const entityType of new Set(
+    view.keptTargets?.map((target) => target.entityType),
+  ))
+    counts.set(
+      entityType,
+      await context.entityService.countEntities({
+        entityType,
+        options: { filter: view },
+      }),
+    );
+  return counts;
+}

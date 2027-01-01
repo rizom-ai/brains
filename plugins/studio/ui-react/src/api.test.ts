@@ -104,7 +104,8 @@ describe("studioApiPath", () => {
 });
 
 describe("collection members transport", () => {
-  it("asks for one collection's members by type and id", async () => {
+  it("asks for one collection's page by type, id and offset", async () => {
+    const { signal } = new AbortController();
     const page = {
       count: 1,
       label: "1 post",
@@ -121,16 +122,19 @@ describe("collection members transport", () => {
     };
     const api = new StudioApi({
       basePath: "/studio",
-      fetch: async (input): Promise<Response> => {
+      fetch: async (input, init): Promise<Response> => {
         const url = new URL(String(input), "https://studio.test");
         expect(url.pathname).toBe("/studio/api/collection-members");
         expect(url.searchParams.get("type")).toBe("series");
         expect(url.searchParams.get("id")).toBe("cities/old town");
+        expect(url.searchParams.get("offset")).toBe("50");
+        expect(url.searchParams.get("limit")).toBe("50");
+        expect(init?.signal).toBe(signal);
         return Response.json(page);
       },
     });
     expect(
-      await api.fetchCollectionMembers("series", "cities/old town"),
+      await api.fetchCollectionMembers("series", "cities/old town", 50, signal),
     ).toEqual(page);
   });
 });

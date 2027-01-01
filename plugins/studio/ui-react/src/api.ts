@@ -10,6 +10,7 @@ import type {
   EntityGroupingUsage,
 } from "@brains/sdk/internal/entity-runtime";
 import {
+  GROUPING_PAGE_LIMIT,
   studioGroupingQuerySchema,
   studioGroupingUsageQuerySchema,
   type StudioGroupingQuery,
@@ -401,11 +402,18 @@ export class StudioApi {
   async fetchCollectionMembers(
     entityType: string,
     id: string,
+    offset: number,
+    signal: AbortSignal,
   ): Promise<CollectionMembersPage> {
+    const params = new URLSearchParams({
+      type: entityType,
+      id,
+      offset: String(offset),
+      limit: String(GROUPING_PAGE_LIMIT),
+    });
     return this.requests.requestJson<CollectionMembersPage>(
-      this.requests.path(
-        `collection-members?type=${encodeURIComponent(entityType)}&id=${encodeURIComponent(id)}`,
-      ),
+      this.requests.path(`collection-members?${params}`),
+      { signal },
     );
   }
 

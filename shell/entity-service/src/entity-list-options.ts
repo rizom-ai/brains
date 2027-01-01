@@ -25,6 +25,8 @@ export const listOptionsSchema: z.ZodObject<{
   sortFields: z.ZodOptional<z.ZodArray<typeof sortFieldSchema>>;
   filter: z.ZodOptional<
     z.ZodObject<{
+      ids: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
+      afterId: z.ZodOptional<z.ZodString>;
       metadata: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
       metadataPrefix: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
       metadataIncludes: z.ZodOptional<
@@ -58,6 +60,8 @@ export const listOptionsSchema: z.ZodObject<{
   sortFields: z.array(sortFieldSchema).optional(),
   filter: z
     .object({
+      ids: z.array(z.string()).max(500).readonly().optional(),
+      afterId: z.string().optional(),
       metadata: z.record(z.string(), z.unknown()).optional(),
       /** String metadata fields that start with a prefix, found by range. */
       metadataPrefix: z.record(z.string(), z.string().min(1)).optional(),

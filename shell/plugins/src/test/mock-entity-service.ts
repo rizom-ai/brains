@@ -177,6 +177,13 @@ export function createMockEntityService(
     let results = Array.from(store.entities.values())
       .filter((e) => e.entityType === request.entityType)
       .filter(readableAt(request.options?.filter?.visibilityScope));
+    const { ids, afterId } = request.options?.filter ?? {};
+    if (ids) {
+      const selected = new Set(ids);
+      results = results.filter(({ id }) => selected.has(id));
+    }
+    if (afterId !== undefined)
+      results = results.filter(({ id }) => compareIds(id, afterId) > 0);
     const exactVisibility = request.options?.filter?.visibility;
     if (exactVisibility)
       results = results.filter(

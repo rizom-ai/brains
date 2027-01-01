@@ -37,22 +37,30 @@ export function topicSoftCeiling(
   return Math.min(24, Math.max(5, Math.ceil(sourceCount / sourceRatio)));
 }
 
+/** One contribution per name. A stronger proposal wins over existing support. */
+export function sourceSupport(
+  vote: TopicVote,
+): Iterable<TopicVote["supported"][number]> {
+  if (!vote.proposal && vote.supported.length <= 1) return vote.supported;
+  const perSource = new Map(
+    vote.supported.map((supported) => [supported.slug, supported]),
+  );
+  if (vote.proposal) {
+    const current = perSource.get(vote.proposal.slug);
+    if (!current || current.relevanceScore < vote.proposal.relevanceScore) {
+      perSource.set(vote.proposal.slug, vote.proposal);
+    }
+  }
+  return perSource.values();
+}
+
 export function tallyTopicVotes(
   sources: readonly { vote: TopicVote; weight: number; canMint: boolean }[],
   config: TopicsPluginConfig,
 ): Map<string, TopicTally> {
   const tally = new Map<string, TopicTally>();
   for (const { vote, weight, canMint } of sources) {
-    const perSource = new Map(
-      vote.supported.map((supported) => [supported.slug, supported]),
-    );
-    if (vote.proposal) {
-      const current = perSource.get(vote.proposal.slug);
-      if (!current || current.relevanceScore < vote.proposal.relevanceScore) {
-        perSource.set(vote.proposal.slug, vote.proposal);
-      }
-    }
-    for (const supported of perSource.values()) {
+    for (const supported of sourceSupport(vote)) {
       if (supported.relevanceScore < config.minRelevanceScore) continue;
       const entry = tally.get(supported.slug) ?? {
         slug: supported.slug,
@@ -78,6 +86,22 @@ export function tallyTopicVotes(
   return tally;
 }
 
+/** Follow absorbed names the same way when indexing and counting votes. */
+export function canonicalTopicSlug(
+  slug: string,
+  aliases: ReadonlyMap<string, string>,
+): string {
+  if (!aliases.has(slug)) return slug;
+  const seen = new Set<string>();
+  let current = slug;
+  for (;;) {
+    const next = aliases.get(current);
+    if (next === undefined || seen.has(next)) return current;
+    seen.add(current);
+    current = next;
+  }
+}
+
 /**
  * Support for a slug merged into another counts for the topic it was merged
  * into, following merges in turn; the merged slug never stands on its own.
@@ -86,15 +110,9 @@ export function foldTopicAliases(
   tally: ReadonlyMap<string, TopicTally>,
   aliases: ReadonlyMap<string, string>,
 ): Map<string, TopicTally> {
-  const canonical = (slug: string, seen = new Set<string>()): string => {
-    const next = aliases.get(slug);
-    return next === undefined || seen.has(next)
-      ? slug
-      : canonical(next, new Set([...seen, slug]));
-  };
   const folded = new Map<string, TopicTally>();
   for (const entry of tally.values()) {
-    const slug = canonical(entry.slug);
+    const slug = canonicalTopicSlug(entry.slug, aliases);
     const existing = folded.get(slug);
     if (!existing) {
       folded.set(slug, { ...entry, slug, proposals: [...entry.proposals] });

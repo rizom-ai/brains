@@ -44,6 +44,10 @@ export const studioGroupingQuerySchema: z.ZodType<
   StudioGroupingQuery,
   unknown
 > = schema;
+export const studioGroupingPageSchema: z.ZodObject<{
+  offset: z.ZodDefault<z.ZodCoercedNumber<unknown>>;
+  limit: z.ZodDefault<z.ZodCoercedNumber<unknown>>;
+}> = schema.pick({ offset: true, limit: true });
 export { GROUPING_PAGE_LIMIT };
 
 /** HTTP callers never supply their own visibility scope or admitted type set. */
