@@ -1,12 +1,14 @@
 import { distinctBrains } from "@brains/contracts";
 import { documentFormatOfExtension, documentOrigin } from "@brains/document";
-import { DOCUMENT_EXTENSIONS } from "@brains/entity-placement";
+import {
+  DOCUMENT_EXTENSIONS,
+  DOCUMENT_SIDECAR_SUFFIX,
+} from "@brains/entity-placement";
 import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
 import { computeContentHash, stableJson } from "@brains/utils/hash";
 import { extname } from "path";
 
-export { DOCUMENT_EXTENSIONS };
-export const DOCUMENT_SIDECAR_SUFFIX: string = ".meta.json";
+export { DOCUMENT_EXTENSIONS, DOCUMENT_SIDECAR_SUFFIX };
 
 export function isDocumentFile(filePath: string): boolean {
   const ext = extname(filePath).toLowerCase();

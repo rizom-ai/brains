@@ -10,6 +10,7 @@ import type { DirectorySyncOperationStatusService } from "./directory-sync-opera
 import type { DirectorySyncRuntime } from "./directory-sync-runtime";
 import {
   drainDurableEntityExports,
+  type DurableEntityExportFailure,
   type DurableEntityExportIntent,
 } from "./durable-entity-export";
 
@@ -21,6 +22,24 @@ import type {
 
 const DEFAULT_RECONCILIATION_INTERVAL_MS = 5_000;
 const MAX_DRAIN_PASSES = 100;
+
+/** Every other change is exported; the files of these could not be changed. */
+class EntityExportsFailedError extends Error {
+  readonly failures: readonly DurableEntityExportFailure[];
+
+  constructor(failures: readonly DurableEntityExportFailure[]) {
+    const names = failures.map(
+      ({ intent }) => `${intent.entityType}/${intent.entityId}`,
+    );
+    const first = failures[0]?.error;
+    super(
+      `${names.length === 1 ? names[0] : `${names.length} entries, ${names[0]} among them,`} could not be exported: ${getErrorMessage(first)}`,
+      { cause: first },
+    );
+    this.name = "EntityExportsFailedError";
+    this.failures = failures;
+  }
+}
 
 export interface DurableEntityExportEntityService {
   listPendingEntityExports(): Promise<DurableEntityExportIntent[]>;
@@ -196,6 +215,7 @@ export class DurableEntityExportDispatcher {
             // Persist the standing issue before the helper acknowledges this
             // refusal. Status-store failures must keep the intent retryable.
             this.logger.warn("Entity placement refused", { error });
+            await this.operationStatus?.clearEntityIssues(error);
             await this.operationStatus?.recordIssue({
               kind: "placement",
               path: `${entity.entityType}/${entity.id}`,
@@ -261,6 +281,10 @@ export class DurableEntityExportDispatcher {
       await this.operationStatus?.exportsDrained(pushed);
       return true;
     }
+    if (result.failures.length > 0) {
+      await this.operationStatus?.exportsDrained(pushed);
+      throw new EntityExportsFailedError(result.failures);
+    }
     if (result.processed === 0) {
       throw new Error("Durable entity exports could not make progress");
     }
@@ -269,12 +293,21 @@ export class DurableEntityExportDispatcher {
   }
 
   private async recordFailure(error: unknown): Promise<void> {
-    const message = getErrorMessage(error, "Entity export failed");
     this.logger.error("Durable entity export failed", { error });
     try {
+      if (error instanceof EntityExportsFailedError) {
+        await this.operationStatus?.recordExportFailures(
+          error.failures.map(({ intent, error: reason }) => ({
+            entityType: intent.entityType,
+            entityId: intent.entityId,
+            message: `${intent.operation === "delete" ? "Deleted, but its file is still there" : "Saved but not exported"}: ${getErrorMessage(reason)}`,
+          })),
+        );
+        return;
+      }
       await this.operationStatus?.recordIssue({
         kind: "export",
-        message,
+        message: getErrorMessage(error, "Entity export failed"),
       });
     } catch (statusError) {
       this.logger.error("Failed to record durable entity export issue", {

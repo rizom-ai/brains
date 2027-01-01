@@ -8,7 +8,7 @@ import {
   createMockServicePluginContext,
   createMockShell,
 } from "@brains/plugins/test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { FileOperations } from "../src/lib/file-operations";
@@ -21,6 +21,7 @@ async function fixture(): Promise<{
   dispatcher: DurableEntityExportDispatcher;
   status: DirectorySyncOperationStatusService;
   files: FileOperations;
+  dir: string;
   queue: (id: string, operation?: "upsert" | "delete") => void;
   pending: () => DurableEntityExportIntent[];
   close: () => Promise<void>;
@@ -75,6 +76,7 @@ async function fixture(): Promise<{
     dispatcher,
     status,
     files,
+    dir,
     queue: (id, operation = "upsert"): void => {
       pending.push({
         entityType: "note",
@@ -165,6 +167,69 @@ describe("durable placement refusals", () => {
     }
   });
 
+  test("a name no disk takes is reported, and every other entry is written and removed as before", async () => {
+    const f = await fixture();
+    try {
+      // 260 letters, 270 bytes of Chinese, and one the drive once took.
+      const tooLong = ["x".repeat(260), "長".repeat(90), "y".repeat(300)];
+      // Fits the disk; only a longer temporary name would not.
+      const long = "長".repeat(79);
+      for (const id of [...tooLong, long, "later"]) f.queue(id);
+      await f.dispatcher.settleBeforeCleanup();
+
+      expect(f.pending()).toEqual([]);
+      expect((await readdir(f.dir)).sort()).toEqual(["later.md", `${long}.md`]);
+      const { issues } = await f.status.getSnapshot();
+      expect(issues.map(({ kind, path }) => [kind, path])).toEqual(
+        [...tooLong]
+          .reverse()
+          .map((id) => ["placement", `note/${id}`.slice(0, 300)]),
+      );
+      expect(issues[1]?.message).toBe(
+        "Saved but not exported: its file name would be longer than the 255 bytes a disk takes. Copy the text into a new entry with a shorter name, then delete this one.",
+      );
+
+      for (const id of [...tooLong, long]) f.queue(id, "delete");
+      await f.dispatcher.settleBeforeCleanup();
+      expect(f.pending()).toEqual([]);
+      expect(await readdir(f.dir)).toEqual(["later.md"]);
+      expect((await f.status.getSnapshot()).issues).toEqual([]);
+    } finally {
+      await f.close();
+    }
+  });
+
+  test("an entry whose file cannot be written waits by itself, by name", async () => {
+    const f = await fixture();
+    try {
+      // A folder where the note's file belongs.
+      await mkdir(join(f.dir, "blocked.md", "inside"), { recursive: true });
+      await f.status.recordIssue({ kind: "export", message: "An old failure" });
+      f.queue("blocked");
+      f.queue("later");
+      await expect(f.dispatcher.settleBeforeCleanup()).rejects.toThrow(
+        "note/blocked",
+      );
+
+      expect(await Bun.file(join(f.dir, "later.md")).exists()).toBe(true);
+      expect(f.pending().map((intent) => intent.entityId)).toEqual(["blocked"]);
+      expect((await f.status.getSnapshot()).issues).toEqual([
+        expect.objectContaining({
+          kind: "export",
+          path: "note/blocked.md",
+          message: expect.stringContaining("Saved but not exported: "),
+        }),
+      ]);
+
+      await rm(join(f.dir, "blocked.md"), { recursive: true });
+      await f.dispatcher.settleBeforeCleanup();
+      expect(f.pending()).toEqual([]);
+      expect((await f.status.getSnapshot()).issues).toEqual([]);
+    } finally {
+      await f.close();
+    }
+  });
+
   test("persists the issue before acknowledging and retries if status persistence fails", async () => {
     const f = await fixture();
     try {
@@ -173,7 +238,7 @@ describe("durable placement refusals", () => {
       spyOn(f.status, "recordIssue").mockRejectedValueOnce(error);
       expect(
         await f.dispatcher.settleBeforeCleanup().catch((e: unknown) => e),
-      ).toBe(error);
+      ).toMatchObject({ cause: error });
       expect(f.pending()).toHaveLength(1);
       await f.dispatcher.settleBeforeCleanup();
       expect(f.pending()).toEqual([]);
@@ -193,7 +258,7 @@ describe("durable placement refusals", () => {
       f.queue("valid");
       expect(
         await f.dispatcher.settleBeforeCleanup().catch((e: unknown) => e),
-      ).toBe(error);
+      ).toMatchObject({ cause: error });
       expect(f.pending()).toHaveLength(1);
     } finally {
       await f.close();

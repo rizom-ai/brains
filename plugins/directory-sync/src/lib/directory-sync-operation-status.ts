@@ -29,6 +29,7 @@ import {
 import {
   directorySyncIssueSchema,
   isImportIssue,
+  MAX_ISSUE_PATH_LENGTH,
   sanitizeMessage,
   standingKind,
   type DirectorySyncIssue,
@@ -511,10 +512,26 @@ export class DirectorySyncOperationStatusService {
     });
   }
 
+  /** Entities whose files could not be changed: each a problem until it is. */
+  recordExportFailures(
+    failures: Array<{ entityType: string; entityId: string; message: string }>,
+  ): Promise<void> {
+    return this.mutate((status) => {
+      for (const failure of failures) {
+        this.prependIssue(status, {
+          kind: "export",
+          path: this.exportPath(failure),
+          message: failure.message,
+        });
+      }
+    });
+  }
+
   /**
-   * Every change waiting to be exported is. A file an earlier export could
-   * not write was not among them unless it was written now. Only a push
-   * reached the repository, and it is refused while the repository is ahead.
+   * Every change waiting to be exported is, but for those with a problem of
+   * their own. A file an earlier export could not write was not among them
+   * unless it was written now. Only a push reached the repository, and it is
+   * refused while the repository is ahead.
    */
   exportsDrained(pushed: boolean): Promise<void> {
     return this.mutate((status) => {
@@ -863,7 +880,8 @@ export class DirectorySyncOperationStatusService {
     const issue: DirectorySyncIssue = {
       id: `${input.kind}:${safePath ?? sanitizeMessage(input.message, 80)}`,
       kind: input.kind,
-      ...(safePath ? { path: safePath } : {}),
+      // The id tells two issues apart; the path is for reading.
+      ...(safePath ? { path: safePath.slice(0, MAX_ISSUE_PATH_LENGTH) } : {}),
       message: sanitizeMessage(input.message),
       occurredAt: new Date(this.now()).toISOString(),
     };
@@ -944,5 +962,5 @@ function parseStoredJobResult(result: unknown): unknown {
 
 function normalizeRelativePath(path: string): string {
   const normalized = path.replaceAll("\\", "/").replace(/^\.\//, "");
-  return normalized.slice(0, 300) || "content file";
+  return normalized.slice(0, MAX_ISSUE_PATH_LENGTH) || "content file";
 }

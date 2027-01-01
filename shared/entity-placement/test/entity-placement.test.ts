@@ -83,6 +83,7 @@ describe("entity placement", () => {
       relativePath: "post/first.md",
       owner: { entityType: "post", id: "first" },
       writable: true,
+      nameTooLong: false,
     });
     expect(
       resolveEntityPlacement("book-section", "dune:intro", ".md", books),
@@ -96,6 +97,36 @@ describe("entity placement", () => {
     expect(resolveEntityPlacement("post", "a:..:b", ".md", none).writable).toBe(
       false,
     );
+  });
+
+  it("admits no name longer than a disk takes, counted in bytes", () => {
+    const place = (
+      type: string,
+      id: string,
+      extension = ".md",
+    ): { writable: boolean; nameTooLong?: true } => {
+      const { writable, nameTooLong } = resolveEntityPlacement(
+        type,
+        id,
+        extension,
+        books,
+      );
+      return { writable, ...(nameTooLong && { nameTooLong }) };
+    };
+    const fits = { writable: true };
+    const tooLong = { writable: false, nameTooLong: true as const };
+
+    expect(place("note", "x".repeat(252))).toEqual(fits);
+    expect(place("note", "x".repeat(253))).toEqual(tooLong);
+    expect(place("note", "長".repeat(84))).toEqual(fits);
+    expect(place("note", "長".repeat(85))).toEqual(tooLong);
+    expect(place("post", "x".repeat(251), ".yaml")).toEqual(tooLong);
+    // Every folder on the way has a name too, and only its own length.
+    expect(place("book-section", `${"長".repeat(85)}:x`)).toEqual(fits);
+    expect(place("book-section", `${"長".repeat(86)}:x`)).toEqual(tooLong);
+    // A document's details are a second file beside it, with a longer name.
+    expect(place("document", "x".repeat(241), ".pdf")).toEqual(fits);
+    expect(place("document", "x".repeat(242), ".pdf")).toEqual(tooLong);
   });
 
   it("names the file extension an entity is stored under", () => {
@@ -192,6 +223,7 @@ describe("a language version's placement", () => {
       relativePath: "form/brand-test.fr.yaml",
       owner: { entityType: "translation", id: "form:brand-test:fr" },
       writable: true,
+      nameTooLong: false,
     });
   });
 
