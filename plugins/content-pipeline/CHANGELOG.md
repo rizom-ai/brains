@@ -1,5 +1,15 @@
 # @brains/content-pipeline
 
+## 0.2.0-alpha.1315
+
+### Patch Changes
+
+- [#2167](https://github.com/rizom-ai/brains/pull/2167) [`3f06b6d`](https://github.com/rizom-ai/brains/commit/3f06b6dd8d6721528fd2404d56b7f2b812db3086) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A confirmed publication can still be marked published when the receipt store fails. Cleanup no longer reports a successful publication as failed. When neither store can record a send, the scheduler keeps it blocked across restarts and asks the owner to check the provider.
+- Updated dependencies [[`b1e3b74`](https://github.com/rizom-ai/brains/commit/b1e3b74a77c1a1de39275dc2bc25e15484f551f6), [`3d41b1b`](https://github.com/rizom-ai/brains/commit/3d41b1bc4e2dfcde946fb50e47779cbd41af63f4)]:
+  - @brains/utils@0.2.0-alpha.1315
+  - @brains/sdk@0.2.0-alpha.1315
+  - @brains/contracts@0.2.0-alpha.1315
+
 ## 0.2.0-alpha.1314
 
 ### Patch Changes

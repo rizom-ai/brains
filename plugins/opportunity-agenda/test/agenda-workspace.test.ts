@@ -1972,11 +1972,23 @@ describe("the agent's agenda tools", () => {
     const read = z
       .object({
         data: z.object({
-          open: z.object({ text: z.string(), wordsRevision: z.string() }),
+          open: z.object({
+            text: z.string(),
+            revision: z.string(),
+            wordsRevision: z.string(),
+          }),
         }),
       })
       .parse(await list.handler({ opportunity: "fund-a" }, adaInChat));
     expect(read.data.open.text).toBe("Pays for open tools.");
+    // The whole record's version: a review compares against it later.
+    expect(
+      await agenda.service.getEntity({
+        entityType: "opportunity",
+        id: "fund-a",
+        visibilityScope: "restricted",
+      }),
+    ).toMatchObject({ contentHash: read.data.open.revision });
 
     const reword = (text: string): ReturnType<typeof act.handler> =>
       act.handler(

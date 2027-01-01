@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1315
+
+### Patch Changes
+
+- [#2167](https://github.com/rizom-ai/brains/pull/2167) [`dbe53e1`](https://github.com/rizom-ai/brains/commit/dbe53e1299791408fe4fef9c7865b2bb249e0967) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Run `brain diagnostics reconciliation` to list jobs that need an external check before retrying. The report shows only job IDs, types and timestamps without starting a worker.
+
 ## 0.2.0-alpha.1314
 
 ### Patch Changes
