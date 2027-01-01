@@ -8,6 +8,7 @@ id: A43
 # Media details review at alpha.1203: saving an image's or document's details that loses a race now answers a conflict; what this capability offers is unchanged.
 # Reviewed at alpha.1203: discussion drafts do not write notes.
 theme: Capture and retain what people know
+# The sidebar count uses the selected section color while a note is open for refinement.
 title: Refine notes
 # The new type defaults leave note refinement and its source restrictions unchanged.
 # Connection setup at alpha.1190 does not alter note refinement or replacement.

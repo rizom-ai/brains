@@ -9,6 +9,7 @@ id: A3
 # Setup guidance at alpha.1190 neither captures credentials nor changes note creation.
 # Forgotten thread review: buttons and finished jobs answer in a thread that was idle or forgotten in a restart; what this capability offers is unchanged.
 theme: Capture and retain what people know
+# The section count is a navigation cue. Saving a conversation still uses the same action.
 title: Capture from a conversation
 # Decisions and insights captured from conversation start shared. A new event starts restricted.
 # Field guidance at alpha.1190 still requires type-specific values supplied by the user.

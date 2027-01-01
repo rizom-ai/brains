@@ -7,6 +7,7 @@ id: A8
 # Media details review at alpha.1203: saving an image's or document's details that loses a race now answers a conflict; what this capability offers is unchanged.
 # Reviewed at alpha.1203: decision drafts stay separate from entity saves.
 theme: Capture and retain what people know
+# The section count stays readable while editing. Saving an entry is unchanged.
 title: Edit content in a browser
 # New events start restricted in the editor. The visibility on an existing event stays as saved.
 # At alpha.1190 field suggestions apply to connection forms only, not content editors.

@@ -9,6 +9,7 @@ id: A11
 # Local preview review at alpha.1203: the preview framed in Studio on localhost signs in with a frame-bound cookie; who may open it is unchanged.
 # Reviewed at alpha.1203: no new MCP actions or delegated tool authority.
 theme: Find answers and ask questions
+# Studio draws the count locally. The assistant tools return the same results.
 title: Use it from an existing AI assistant
 # The create tool uses the entry type’s starting audience when an assistant supplies none.
 # Clarifying connection requests at alpha.1190 leaves the MCP sign-in flow unchanged.

@@ -59,7 +59,7 @@ Notifications stay on in this browser for up to a year, even when your session e
 
 ## <a name="the-sections"></a>The sections
 
-Studio's sidebar has seven sections, always in the same order: **Home**, **Work**, **Library**, **Publishing**, **Chat**, **Brain** and, at the foot, **Settings**. A section appears only when there is something in it for you. The number beside it says how many things in it wait for you: the sum of the numbers beside its pages.
+Studio's sidebar has seven sections, always in the same order: **Home**, **Work**, **Library**, **Publishing**, **Chat**, **Brain** and, at the foot, **Settings**. A section appears only when there is something in it for you. The number beside a section totals the items waiting on its pages. It stays visible when you select that section.
 
 - **A section's name opens its own page.** Work shows what is due and what moved, Library the newest entries, Publishing what is on its way out and what went out. Brain shows what it learned lately, such as decisions and topics, and the gaps its latest assessment sees. Settings shows what needs attention: an invitation nobody accepted yet, or a connection that stopped working. Each lists the section's pages, with how they stand. Where nothing is due or waiting, the page offers a way to start, such as **New task** or **New post**.
 - **The arrow beside a name lists the pages in the section** without leaving the page you are on.
