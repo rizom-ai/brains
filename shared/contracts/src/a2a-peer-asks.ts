@@ -45,7 +45,7 @@ type A2AAskRequestSchema = z.ZodObject<{
   agent: z.ZodString;
   question: z.ZodString;
   userPermissionLevel: z.ZodOptional<typeof askerLevelSchema>;
-  /** Use only public contacts and never present this Brain's credentials on a site visitor's behalf. */
+  /** Use only public contacts and never present this Brain's credentials, for an asker who may read only public entries. */
   publicOnly: z.ZodOptional<z.ZodLiteral<true>>;
   signal: z.ZodOptional<typeof askSignalSchema>;
 }>;

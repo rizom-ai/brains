@@ -1,5 +1,15 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1320
+
+### Patch Changes
+
+- [#2174](https://github.com/rizom-ai/brains/pull/2174) [`2f1cd06`](https://github.com/rizom-ai/brains/commit/2f1cd063ddf576f069471b97407af302d5fc1c03) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Show the next steps after `brain init`, including how to sign in or connect an MCP client. The Studio quickstart includes a practice note and question.
+
+  Generated packages include `bun run verify` and show how to rerun the starter test as you edit.
+
+- [#2174](https://github.com/rizom-ai/brains/pull/2174) [`44e7bfa`](https://github.com/rizom-ai/brains/commit/44e7bfaa0ba8b5430819e4cd05595cdf0a48e5a4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - CLI packages include only the current Studio assets, even after repeated builds in the same checkout.
+
 ## 0.2.0-alpha.1319
 
 ### Patch Changes

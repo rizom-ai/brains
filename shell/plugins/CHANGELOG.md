@@ -1,5 +1,31 @@
 # @brains/plugins
 
+## 0.2.0-alpha.1320
+
+### Patch Changes
+
+- [#2174](https://github.com/rizom-ai/brains/pull/2174) [`2d3486f`](https://github.com/rizom-ai/brains/commit/2d3486f8caa154ed2f91c272d6cd9b0eef7be285) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An empty publishing queue can open a new draft in Studio when the author has permission. The board and calendar remain available. Site shows build failures and the last served version above the preview, and explains what goes live before publishing. Sync keeps unexpected file statuses visible for diagnosis.
+
+- [#2174](https://github.com/rizom-ai/brains/pull/2174) [`82cabaf`](https://github.com/rizom-ai/brains/commit/82cabafa11d9e9f0a01c3d996ec31611e67d7cb3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio looks up topic members through a persistent index and checks their latest votes and visibility before counting and paging. Topic scans use an ID cursor, and popular topics no longer copy the whole member list for each new entry.
+- Updated dependencies [[`60c240f`](https://github.com/rizom-ai/brains/commit/60c240f8b06287ff8020d63e2dac8a04768d5fcc), [`82cabaf`](https://github.com/rizom-ai/brains/commit/82cabafa11d9e9f0a01c3d996ec31611e67d7cb3), [`9985f8d`](https://github.com/rizom-ai/brains/commit/9985f8d4f5610d96407bcda981a32b306a8aead4), [`82cabaf`](https://github.com/rizom-ai/brains/commit/82cabafa11d9e9f0a01c3d996ec31611e67d7cb3)]:
+  - @brains/entity-service@0.2.0-alpha.1320
+  - @brains/contracts@0.2.0-alpha.1320
+  - @brains/runtime-state@0.2.0-alpha.1320
+  - @brains/ai-service@0.2.0-alpha.1320
+  - @brains/content-service@0.2.0-alpha.1320
+  - @brains/identity-service@0.2.0-alpha.1320
+  - @brains/atproto-contracts@0.2.0-alpha.1320
+  - @brains/content-formatters@0.2.0-alpha.1320
+  - @brains/operation-context@0.2.0-alpha.1320
+  - @brains/site-composition@0.2.0-alpha.1320
+  - @brains/conversation-service@0.2.0-alpha.1320
+  - @brains/job-queue@0.2.0-alpha.1320
+  - @brains/mcp-service@0.2.0-alpha.1320
+  - @brains/messaging-service@0.2.0-alpha.1320
+  - @brains/templates@0.2.0-alpha.1320
+  - @brains/recurring-checks@0.2.0-alpha.1320
+  - @brains/utils@0.2.0-alpha.1320
+
 ## 0.2.0-alpha.1319
 
 ### Patch Changes

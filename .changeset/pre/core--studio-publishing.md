@@ -1,6 +1,10 @@
 ---
+"@brains/plugins": patch
 "@brains/content-pipeline": patch
+"@brains/dashboard": patch
+"@brains/site-builder-plugin": patch
+"@brains/directory-sync": patch
 "@brains/studio": patch
 ---
 
-Schedule a draft directly in Publishing without first making it eligible for the next queue run. Explain visibility restrictions before publication, separate scheduled and queued positions, and distinguish publication in the Brain from updating a live website.
+An empty publishing queue can open a new draft in Studio when the author has permission. The board and calendar remain available. Site shows build failures and the last served version above the preview, and explains what goes live before publishing. Sync keeps unexpected file statuses visible for diagnosis.
