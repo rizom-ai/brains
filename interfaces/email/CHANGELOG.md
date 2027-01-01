@@ -1,5 +1,15 @@
 # @brains/email
 
+## 0.2.0-alpha.1315
+
+### Patch Changes
+
+- [#2167](https://github.com/rizom-ai/brains/pull/2167) [`5f299b4`](https://github.com/rizom-ai/brains/commit/5f299b483eac1b2e0d4b9c22c1dd15c55086e3a3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The SMTP sender no longer repeats a message after a timeout or broken connection that could have hidden the relay's acceptance. It reports `smtp_delivery_unconfirmed` so you can check the relay before resending. A shared 24-hour reservation guards confirmed and uncertain deliveries against caller retries, including after a restart.
+- Updated dependencies [[`b1e3b74`](https://github.com/rizom-ai/brains/commit/b1e3b74a77c1a1de39275dc2bc25e15484f551f6), [`3d41b1b`](https://github.com/rizom-ai/brains/commit/3d41b1bc4e2dfcde946fb50e47779cbd41af63f4)]:
+  - @brains/utils@0.2.0-alpha.1315
+  - @brains/sdk@0.2.0-alpha.1315
+  - @brains/contracts@0.2.0-alpha.1315
+
 ## 0.2.0-alpha.1314
 
 ### Patch Changes

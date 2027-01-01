@@ -1,5 +1,15 @@
 # @brains/book-import
 
+## 0.2.0-alpha.1315
+
+### Patch Changes
+
+- [#2167](https://github.com/rizom-ai/brains/pull/2167) [`a408c78`](https://github.com/rizom-ai/brains/commit/a408c78262cd2081f77a3448b3d95280b72a5495) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Speed up page numbering in long scanned books by grouping matching running heads instead of scanning every head again for each page.
+- Updated dependencies [[`b1e3b74`](https://github.com/rizom-ai/brains/commit/b1e3b74a77c1a1de39275dc2bc25e15484f551f6), [`3d41b1b`](https://github.com/rizom-ai/brains/commit/3d41b1bc4e2dfcde946fb50e47779cbd41af63f4)]:
+  - @brains/utils@0.2.0-alpha.1315
+  - @brains/plugins@0.2.0-alpha.1315
+  - @brains/book@0.2.0-alpha.1315
+
 ## 0.2.0-alpha.1314
 
 ### Patch Changes
