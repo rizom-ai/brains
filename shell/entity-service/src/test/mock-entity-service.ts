@@ -229,6 +229,7 @@ export function createMockEntityService(
     serializeEntity: mock(() => ""),
     deserializeEntity: mock(() => ({})),
     unknownFrontmatterKeys: mock(() => []),
+    unkeptFrontmatterKeys: mock(() => []),
     getAsyncJobStatus: mock(() =>
       Promise.resolve({ status: "completed" as const }),
     ),
