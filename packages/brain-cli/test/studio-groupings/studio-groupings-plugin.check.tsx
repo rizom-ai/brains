@@ -326,7 +326,12 @@ test("member editing preserves image-like memberships, unclaimed fields and auth
     ).toContain(literal);
     await ui.input("Title", "Preview-safe edit");
     await ui.click("Save changes");
-    await waitForStudio(() => document.body.textContent.includes("Saved."));
+    await waitForStudio(
+      () =>
+        document
+          .querySelector("[data-studio-save-state]")
+          ?.textContent.startsWith("Saved") === true,
+    );
     const saved = await runtime.service.getEntityRaw({
       source: true,
       entityType: "note",

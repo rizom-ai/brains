@@ -14,6 +14,7 @@ import { Face } from "./room-face";
 import { Quote, Words } from "./room-message-text";
 import { bodyText } from "./room-words";
 import { useStudioApi } from "./studio-api-context";
+import { StudioStatus } from "./studio-status";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
 import { roomStyles } from "./studio-rooms.styles";
 
@@ -206,7 +207,9 @@ function PickupNotice({
           {action.label}
         </Button>
       ))}
-      {undoing.failure && <p role="alert">{undoing.failure}</p>}
+      {undoing.failure && (
+        <StudioStatus tone="error">{undoing.failure}</StudioStatus>
+      )}
     </div>
   );
 }

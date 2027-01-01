@@ -120,7 +120,7 @@ ${CONSOLE_THEME_CSS}
       options.siteHref
         ? ` data-studio-site-href="${escapeHtml(options.siteHref)}"`
         : ""
-    }><p class="${classes.boot}">Opening the content studio…</p></div>
+    }><p class="${classes.boot}" role="status">Loading Studio…</p></div>
     <script type="module" src="${escapeHtml(options.assetPath)}"></script>
   </body>
 </html>`;

@@ -741,7 +741,7 @@ function useConversations(apiPath: string | undefined): {
  */
 export function StudioHomeView(props: StudioHomeProps): ReactElement {
   const api = useStudioApi();
-  const { data, error } = useQuery({
+  const { data, error, refetch } = useQuery({
     queryKey: ["studio", "home"],
     queryFn: () => api.fetchHome(),
     refetchInterval: HOME_REFRESH_MS,
@@ -753,11 +753,13 @@ export function StudioHomeView(props: StudioHomeProps): ReactElement {
   if (!data) {
     return (
       <main className={cx(styles.page)}>
-        <StudioStatus {...(error ? { tone: "error" as const } : {})}>
-          {error
-            ? "Home could not be read. It tries again shortly."
-            : "Loading…"}
-        </StudioStatus>
+        {error ? (
+          <StudioStatus tone="error" onRetry={() => void refetch()}>
+            Could not load Home. Studio will try again shortly.
+          </StudioStatus>
+        ) : (
+          <StudioStatus tone="busy">Loading Home…</StudioStatus>
+        )}
       </main>
     );
   }

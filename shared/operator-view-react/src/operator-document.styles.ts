@@ -28,12 +28,14 @@ export const documentStyles: Record<
   },
   mount: { flex: 1, minHeight: 0, display: "flex", flexDirection: "column" },
   boot: {
-    fontFamily: "var(--console-mono)",
-    fontSize: 12,
-    letterSpacing: ".14em",
-    textTransform: "uppercase",
+    fontFamily: "var(--console-ui)",
+    fontSize: 14,
+    lineHeight: 1.5,
     color: "var(--console-text-muted)",
-    padding: 48,
+    padding: {
+      default: 36,
+      "@media (max-width: 640px)": "calc(24px + env(safe-area-inset-top)) 16px",
+    },
   },
   body: {
     minHeight: "100%",

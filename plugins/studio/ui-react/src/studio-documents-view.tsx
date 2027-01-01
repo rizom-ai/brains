@@ -115,7 +115,21 @@ export function StudioDocumentsView(props: {
         <MediaUploadStatus upload={upload} />
       </div>
       {library.error ? (
-        <StudioStatus tone="error">{errorMessage(library.error)}</StudioStatus>
+        <StudioStatus
+          placement="section"
+          tone="error"
+          onRetry={() => void library.refetch()}
+        >
+          Could not load documents. {errorMessage(library.error)}
+        </StudioStatus>
+      ) : library.isPending ? (
+        <StudioStatus placement="section" tone="busy">
+          Loading documents…
+        </StudioStatus>
+      ) : !total && !upload.running ? (
+        <StudioStatus placement="section">
+          No documents yet. Upload a document to get started.
+        </StudioStatus>
       ) : null}
       <div {...stylex.props(styles.layout)}>
         <ul {...stylex.props(styles.list)} aria-label="Documents">

@@ -229,19 +229,23 @@ export function StudioLibraryPane(
   const phone = usePhoneLayout();
   // Keep paging below folders when the collection has two separate lists.
   const phonePage = phone && !entitySchema.isSingleton && !props.folders.length;
+  // A pending or failed read is not an empty collection. Only the list
+  // should announce it, not the heading and pager as well.
+  const unknown = entityListLoading || (!!props.readError && !entities?.length);
   const page = {
     label: `${activeType?.label ?? "Entity"} pagination`,
     offset: entityOffset,
     count: Math.max(0, pageEnd - entityOffset),
     total: entityTotal,
-    loading: entityListLoading,
+    loading: unknown,
     hasNext: entityOffset + entityLimit < entityTotal,
     onPrevious: (): void =>
       changeEntityPage(Math.max(0, entityOffset - entityLimit)),
     onNext: (): void => changeEntityPage(entityOffset + entityLimit),
   };
-  const head =
-    phonePage && !collectionFiltered && !props.collectionQuery.prefix
+  const head = unknown
+    ? { ...listingHead, metadata: [] }
+    : phonePage && !collectionFiltered && !props.collectionQuery.prefix
       ? { ...listingHead, metadata: listingHead.metadata?.slice(1) }
       : listingHead;
   return (
@@ -255,17 +259,6 @@ export function StudioLibraryPane(
         if (event.key === "Escape" && picking && !refine.asking) refine.clear();
       }}
     >
-      {props.readError && (
-        <StudioStatus tone="error">
-          {entities?.length && !scoped
-            ? "Showing previously loaded entries. "
-            : ""}
-          {props.readError}
-          <Button type="button" variant="ghost" onClick={props.onRetryRead}>
-            Retry
-          </Button>
-        </StudioStatus>
-      )}
       <StudioPageHead
         barMode={picking ? "focused" : undefined}
         {...(picking ? { barTitle: `${refine.picked.length} picked` } : {})}
@@ -368,12 +361,24 @@ export function StudioLibraryPane(
           query={props.collectionQuery}
           fields={entitySchema.fields}
           places={Boolean(views?.map)}
-          total={entityTotal}
+          {...(!unknown && { total: entityTotal })}
           {...(listing && phonePage && { phonePage: page, collectionLabel })}
           onChange={props.onCollectionQueryChange}
           {...(listing &&
             compactable && { density, onDensityChange: setDensity })}
         />
+      )}
+      {props.readError && (
+        <StudioStatus
+          placement="section"
+          tone="error"
+          onRetry={props.onRetryRead}
+        >
+          {entities?.length && !scoped
+            ? "Showing previously loaded entries. "
+            : ""}
+          {props.readError}
+        </StudioStatus>
       )}
       {!entityListLoading && (
         <StudioFolderRows
@@ -410,8 +415,8 @@ export function StudioLibraryPane(
         !phonePage &&
         !entitySchema.isSingleton &&
         entityTotal > 0 && <StudioCollectionPager {...page} />}
-      {listing && entityListLoading && (
-        <StudioStatus className={editorClass("", library.empty)}>
+      {!props.readError && entityListLoading && (listing || !ready) && (
+        <StudioStatus placement="section" tone="busy">
           Loading entries…
         </StudioStatus>
       )}
@@ -436,7 +441,7 @@ export function StudioLibraryPane(
         !entityListLoading &&
         entities?.length === 0 &&
         props.folders.length === 0 && (
-          <StudioStatus className={editorClass("", library.empty)}>
+          <StudioStatus placement="section">
             {props.collectionQuery.q ||
             props.collectionQuery.status ||
             props.collectionQuery.visibility !== "all"

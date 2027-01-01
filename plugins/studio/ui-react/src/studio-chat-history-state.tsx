@@ -1,7 +1,6 @@
 /** @jsxImportSource react */
-import { Button } from "@brains/app-ui-react";
 import type { ReactElement } from "react";
-import { chatClass, chatLayout } from "./studio-chat-layout.styles";
+import { StudioStatus } from "./studio-status";
 import { ChatEmptyState } from "./studio-chat-thread";
 
 /**
@@ -18,7 +17,7 @@ export function StudioChatHistoryState(props: {
   historyReading: boolean;
   hasStoredHistory: boolean;
   retryHistory: () => void;
-}): ReactElement {
+}): ReactElement | null {
   const {
     sessionId,
     messageCount,
@@ -29,43 +28,36 @@ export function StudioChatHistoryState(props: {
     hasStoredHistory,
     retryHistory,
   } = props;
-  return (
-    <>
-      {isGone && (
-        <p
-          role="status"
-          className={chatClass("studio-chat-gone", chatLayout.empty)}
-        >
-          This chat is not open to you. It was deleted, or it is no longer
-          shared with you.
-        </p>
-      )}
-      {historyFailed && !isGone && (
-        <section role="alert">
-          <p>
-            {hasStoredHistory ? "Showing previously loaded messages. " : ""}
-            Conversation could not be loaded.
-          </p>
-          <Button
-            type="button"
-            variant="ghost"
-            disabled={historyReading}
-            onClick={retryHistory}
-          >
-            Retry conversation
-          </Button>
-        </section>
-      )}
-      {historyOpening && sessionId && messageCount === 0 ? (
-        <p className={chatClass("studio-chat-empty", chatLayout.empty)}>
-          Opening conversation…
-        </p>
-      ) : null}
-      {!historyFailed &&
-      (!sessionId || !historyOpening) &&
-      messageCount === 0 ? (
-        <ChatEmptyState />
-      ) : null}
-    </>
-  );
+  if (isGone)
+    return (
+      <StudioStatus placement="section" className="studio-chat-gone">
+        This chat is not open to you. It was deleted, or it is no longer shared
+        with you.
+      </StudioStatus>
+    );
+  if (historyFailed)
+    return (
+      <StudioStatus
+        placement="section"
+        tone="error"
+        onRetry={retryHistory}
+        retrying={historyReading}
+        retryLabel="Retry conversation"
+      >
+        {hasStoredHistory ? "Showing previously loaded messages. " : ""}
+        Conversation could not be loaded.
+      </StudioStatus>
+    );
+  if (messageCount > 0) return null;
+  if (historyOpening && sessionId)
+    return (
+      <StudioStatus
+        tone="busy"
+        placement="section"
+        className="studio-chat-empty"
+      >
+        Loading conversation…
+      </StudioStatus>
+    );
+  return <ChatEmptyState />;
 }

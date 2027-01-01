@@ -173,9 +173,9 @@ function ImageDetailsPanel(
 
   if (panel.kind === "unavailable")
     return (
-      <p {...stylex.props(styles.source)}>
+      <StudioStatus tone="error">
         This image's title and alt text are not available here.
-      </p>
+      </StudioStatus>
     );
 
   // Who may read it changed. The fields still hold what they were opened
@@ -212,6 +212,9 @@ function ImageDetailsPanel(
       />
       <Tucked tucked={props.tucked === true}>
         <div {...stylex.props(styles.fields)}>
+          {!details && (
+            <StudioStatus tone="busy">Loading image details…</StudioStatus>
+          )}
           {(details?.audienceUnknown === true ||
             (shared ?? Boolean(details?.audience))) && (
             <StudioStatus>
@@ -295,11 +298,13 @@ function ImageDetailsPanel(
               {review.text}
             </ConfirmDialog>
           )}
-          <div role="status" aria-live="polite">
-            {status && (
-              <StudioStatus tone={status.tone}>{status.text}</StudioStatus>
-            )}
-          </div>
+          {saving ? (
+            <StudioStatus tone="busy">Saving details…</StudioStatus>
+          ) : status &&
+            (status.tone === "error" ||
+              (title === details?.title && alt === details.alt)) ? (
+            <StudioStatus tone={status.tone}>{status.text}</StudioStatus>
+          ) : null}
           {details?.usedIn && (
             <section data-studio-image-uses="" {...stylex.props(styles.uses)}>
               <h3 {...stylex.props(f.label)}>Used in</h3>

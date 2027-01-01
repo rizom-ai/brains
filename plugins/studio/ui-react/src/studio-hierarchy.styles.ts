@@ -14,7 +14,6 @@ export const hierarchyStyles: Record<
   | "input"
   | "saveAs"
   | "value"
-  | "error"
   | "context"
   | "destinationFrame"
   | "creationBody"
@@ -151,11 +150,6 @@ export const hierarchyStyles: Record<
     fontFamily: "var(--console-mono)",
     overflowWrap: "anywhere",
     whiteSpace: "pre-wrap",
-  },
-  error: {
-    color: "var(--console-text)",
-    fontFamily: "var(--console-ui)",
-    fontSize: 12,
   },
   context: {
     display: "block",

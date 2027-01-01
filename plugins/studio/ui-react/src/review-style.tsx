@@ -1,3 +1,4 @@
+import { StudioStatus } from "./studio-status";
 import { Button, useAction } from "@brains/app-ui-react";
 import { useRef, type ReactElement } from "react";
 import {
@@ -128,9 +129,13 @@ export function ReviewPreferences({
           )}
         </>
       )}
-      <span role="status">
-        {busy ? "Checking…" : (loading.failure ?? shown?.notice)}
-      </span>
+      {busy ? (
+        <StudioStatus tone="busy">Checking preferences…</StudioStatus>
+      ) : loading.failure ? (
+        <StudioStatus tone="error">{loading.failure}</StudioStatus>
+      ) : (
+        shown?.notice && <StudioStatus tone="info">{shown.notice}</StudioStatus>
+      )}
     </div>
   );
 }

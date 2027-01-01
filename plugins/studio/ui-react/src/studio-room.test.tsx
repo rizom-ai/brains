@@ -902,7 +902,7 @@ describe("a room in Studio", () => {
     await press('[role="checkbox"]');
     refuse = true;
     await click("Add to the room");
-    expect(shown()).toContain("This did not work");
+    expect(shown()).toContain("Could not update room membership");
     refuse = false;
     await click("Add to the room");
     expect(changes.slice(1)).toEqual([
@@ -977,7 +977,7 @@ describe("a room in Studio", () => {
     });
     await choose("Message somebody");
     await choose("Cy");
-    expect(shown()).toContain("This did not work");
+    expect(shown()).toContain("Could not start the conversation");
     expect(happened).toEqual([]);
     await choose("Cy");
     expect(opened[1]).toEqual({ kind: "person", person: "@cy:brain" });

@@ -386,6 +386,9 @@ it("uploads an EPUB the browser gave no type, as the type its name says", async 
   });
   await act(async () => root.render(<Harness api={recording} />));
   await settle(() => document.body.textContent.includes("0 documents"));
+  expect(document.querySelector('[role="status"]')?.textContent).toContain(
+    "No documents yet",
+  );
   const audience = document.querySelector<HTMLSelectElement>(
     'select[aria-label="Who can read the uploaded document"]',
   );

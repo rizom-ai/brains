@@ -430,7 +430,7 @@ describe("a section's own page", () => {
   it("says when it could not be read, and keeps the map", async () => {
     answer = (): number => 500;
     await show("studio:publishing");
-    expect(document.body.textContent).toContain("could not be read");
+    expect(document.body.textContent).toContain("Could not load this page.");
     expect(link("Queue")).toBeDefined();
   });
 });

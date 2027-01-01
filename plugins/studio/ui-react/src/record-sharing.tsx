@@ -16,6 +16,7 @@ import type {
 } from "../../src/record-sharing";
 import type { EntitySummary } from "./api";
 import { useStudioApi } from "./studio-api-context";
+import { StudioStatus } from "./studio-status";
 import {
   accountClass as cx,
   accountStyles as s,
@@ -232,8 +233,8 @@ export function RecordSharing({
                   : `Readers can see this ${noun} and future edits. They cannot edit it or grant access to anyone else.`}
             </DialogDescription>
           </DialogHeader>
-          {busy && <p role="status">Checking access…</p>}
-          {failure && <p role="alert">{failure.text}</p>}
+          {busy && <StudioStatus tone="busy">Checking access…</StudioStatus>}
+          {failure && <StudioStatus tone="error">{failure.text}</StudioStatus>}
           {(failure ?? isRetrying) && (
             <Button
               type="button"
@@ -389,9 +390,7 @@ export function RecordSharing({
             </>
           )}
           {sending.state.kind === "done" && (
-            <p role="status" className={cx("", s.note)}>
-              {sending.state.said}
-            </p>
+            <StudioStatus tone="good">{sending.state.said}</StudioStatus>
           )}
         </DialogContent>
       </Dialog>

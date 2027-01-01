@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { StudioStatus } from "./studio-status";
 import { Button, NativeSelect } from "@brains/app-ui-react";
 import { useState, type ReactElement } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -68,11 +69,11 @@ export function AssignmentHandoff({
       ) : (
         <>
           {!data ? (
-            <small role="status">
+            <StudioStatus inline tone={lookup.isError ? "error" : "busy"}>
               {lookup.isError
                 ? "Refresh the assignment and check your access."
                 : "Checking the assignment…"}
-            </small>
+            </StudioStatus>
           ) : (
             <>
               <label>

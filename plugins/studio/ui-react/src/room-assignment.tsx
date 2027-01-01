@@ -25,6 +25,7 @@ import {
   type AssignmentPanel,
 } from "./room-assignment-machine";
 import { useStudioApi } from "./studio-api-context";
+import { StudioStatus } from "./studio-status";
 import { WorkDraft } from "./work-draft";
 import { studioPrincipalId } from "./ui-utils";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
@@ -87,7 +88,11 @@ function ShareUpdate({
   };
   if (status !== "resting")
     return (
-      <p role="status">
+      <StudioStatus
+        tone={
+          status === "failed" ? "error" : status === "running" ? "busy" : "good"
+        }
+      >
         {status === "failed" ? (
           "Check the room before sharing again."
         ) : status === "running" ? (
@@ -97,7 +102,7 @@ function ShareUpdate({
         ) : (
           "Posted."
         )}
-      </p>
+      </StudioStatus>
     );
   if (text === undefined)
     return (
@@ -113,12 +118,12 @@ function ShareUpdate({
         progress stays private until you share again.
       </p>
       {taken !== state && (
-        <p role="status">
+        <StudioStatus tone="info">
           The answer is now {state}. Your text is as you left it.{" "}
           <Button size="sm" variant="ghost" onClick={review}>
             Start again from the {state === "ready" ? "answer" : "question"}
           </Button>
-        </p>
+        </StudioStatus>
       )}
       <Textarea
         aria-label="Room update"
@@ -205,11 +210,11 @@ export function RoomAssignment({
     >
       <div className={chatClass("", roomStyles.missedText)}>
         {panel.kind === "unconfirmed" ? (
-          <p role="alert">
+          <StudioStatus tone="error">
             Couldn’t confirm your question arrived. Check before asking again.
-          </p>
+          </StudioStatus>
         ) : !view ? (
-          <p role="status">Checking…</p>
+          <StudioStatus tone="busy">Checking assignment…</StudioStatus>
         ) : view.state === "idle" ? (
           <>
             {handoff && handoff.instruction.length > 1200 && (
@@ -268,7 +273,15 @@ export function RoomAssignment({
                 {view.partial && ". Some messages were left out."}
               </small>
             )}
-            <p role="status">
+            <StudioStatus
+              tone={
+                view.state === "working"
+                  ? "busy"
+                  : view.state === "failed"
+                    ? "error"
+                    : "info"
+              }
+            >
               {
                 {
                   busy: "The brain is busy with another question of yours.",
@@ -280,7 +293,7 @@ export function RoomAssignment({
                   ready: "Ready",
                 }[view.state]
               }
-            </p>
+            </StudioStatus>
             {view.result?.split("\n").map((line, i) => (
               <p key={i}>{line}</p>
             ))}
