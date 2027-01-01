@@ -231,11 +231,8 @@ describe("a process that stopped while it prepared a publish", () => {
     // No sign of life for longer than a publish under way is held for.
     pipeline.advance(LEASE_MS + 1);
     const other = pipeline.process();
-    const failed: unknown[] = [];
-    await other.settleInterrupted(async (entry) => {
-      failed.push(entry);
-    });
-    expect(failed).toEqual([]);
+    await other.settleInterrupted();
+    expect(await pipeline.status()).toBe("queued");
     const taking = other.publish(target);
     await waitUntil(() => pipeline.prepared() === 2, "the other prepares");
     pipeline.finish(2);

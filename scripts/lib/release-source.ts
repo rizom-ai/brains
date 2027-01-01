@@ -1,5 +1,5 @@
 import { unfinishedGraduation, type Graduation } from "./graduation";
-import type { Git, GitResult } from "./version-commit";
+import { gitFailure, runGitOrThrow, type Git } from "./version-commit";
 
 /** The identity release workflows commit version bumps under. */
 export const RELEASE_BOT_EMAIL =
@@ -86,7 +86,7 @@ export async function releaseSource(options: {
   startedCi: CiStarted;
 }): Promise<ReleaseSource> {
   const { git, main, inScope, startedCi } = options;
-  const tip = await succeed(git, ["rev-parse", `${main}^{commit}`]);
+  const tip = await runGitOrThrow(git, ["rev-parse", `${main}^{commit}`]);
   const tested = (commit: MainCommit): boolean =>
     !isReleaseCommit(commit) && commit.files.some(inScope);
 
@@ -101,7 +101,7 @@ export async function releaseSource(options: {
     return { release: true, sha: tip, verified: newest.sha };
   }
 
-  const verified = await succeed(git, [
+  const verified = await runGitOrThrow(git, [
     "rev-parse",
     `${options.verified}^{commit}`,
   ]);
@@ -111,7 +111,7 @@ export async function releaseSource(options: {
       release: false,
       reason: `The verified commit ${verified} is not on main (${tip}).`,
     };
-  if (onMain.exitCode !== 0) throw failure("git merge-base", onMain);
+  if (onMain.exitCode !== 0) throw gitFailure("merge-base", onMain);
 
   const later = await commits(git, ["--first-parent", `${verified}..${tip}`]);
   const newer = later.find(tested);
@@ -136,8 +136,7 @@ export async function releaseSource(options: {
     verified,
     before,
   ]);
-  if (holdsVerified.exitCode > 1)
-    throw failure("git merge-base", holdsVerified);
+  if (holdsVerified.exitCode > 1) throw gitFailure("merge-base", holdsVerified);
   return {
     release: true,
     sha: holdsVerified.exitCode === 0 ? before : verified,
@@ -172,7 +171,7 @@ async function commits(
   git: Git,
   range: readonly string[],
 ): Promise<MainCommit[]> {
-  const out = await succeed(git, [
+  const out = await runGitOrThrow(git, [
     "log",
     `--format=${RECORD}%H%x00%ae%x00%s`,
     "--name-only",
@@ -187,14 +186,4 @@ async function commits(
       const [sha = "", email = "", subject = ""] = header.split("\0");
       return { sha, email, subject, files: files.filter((f) => f !== "") };
     });
-}
-
-async function succeed(git: Git, args: readonly string[]): Promise<string> {
-  const result = await git(args);
-  if (result.exitCode !== 0) throw failure(`git ${args[0]}`, result);
-  return result.stdout;
-}
-
-function failure(command: string, result: GitResult): Error {
-  return new Error(`${command} failed (${result.exitCode}): ${result.stderr}`);
 }

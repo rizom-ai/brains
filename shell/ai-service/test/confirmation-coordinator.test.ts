@@ -1,13 +1,15 @@
 import { describe, it, expect, mock } from "bun:test";
-import { createActor } from "xstate";
-import { agentMachine } from "../src/agent-machine";
+import { createActor, fromPromise, type Actor } from "xstate";
+import {
+  agentMachine,
+  type AgentMachineContext,
+  type RuntimePendingConfirmation,
+} from "../src/agent-machine";
 import {
   canConfirmPendingAction,
   ConfirmationCoordinator,
   resolveConfirmationContext,
 } from "../src/confirmation-coordinator";
-import type { RuntimePendingConfirmation } from "../src/agent-machine";
-import type { AgentMachineContext } from "../src/agent-machine";
 
 type Requester = RuntimePendingConfirmation["requester"];
 
@@ -52,7 +54,63 @@ function machineContext(
   };
 }
 
-describe("pending approval deadlines", () => {
+function coordinatorFor(
+  actor: Actor<typeof agentMachine>,
+  persist: () => Promise<void> = async (): Promise<void> => undefined,
+): ConfirmationCoordinator {
+  return new ConfirmationCoordinator(
+    {
+      peek: (): typeof actor => actor,
+      scheduleEviction: (): void => undefined,
+    },
+    persist,
+  );
+}
+
+describe("pending approvals", () => {
+  it("keeps the other approval after a failure and returns to idle after the last one fails", async () => {
+    const first = pendingConfirmation({ userPermissionLevel: "admin" });
+    const second = { ...first, id: "approval:call-2" };
+    const machine = agentMachine.provide({
+      actors: {
+        executeConfirmedAction: fromPromise(async () => {
+          throw new Error("Execution failed");
+        }),
+      },
+    });
+    const actor = createActor(machine, {
+      snapshot: machine.resolveState({
+        value: "awaitingConfirmation",
+        context: machineContext({
+          pendingConfirmations: [first, second],
+          groupReads: new Set(["previous-group"]),
+        }),
+      }),
+    }).start();
+    try {
+      const coordinator = coordinatorFor(actor);
+      const caller = {
+        userPermissionLevel: "admin" as const,
+        channelId: "other",
+      };
+      const failed = await coordinator.run("conv-a", true, first.id, caller);
+      expect(failed.failureCause).toBe("Execution failed");
+      const waiting = actor.getSnapshot();
+      expect(waiting.matches("awaitingConfirmation")).toBe(true);
+      expect(waiting.context.pendingConfirmations).toEqual([second]);
+      expect(waiting.context.activeConfirmation).toBeNull();
+      expect(waiting.context.channelId).toBe("other");
+      expect(waiting.context.groupReads).toBeUndefined();
+
+      const last = await coordinator.run("conv-a", true, second.id, caller);
+      expect(last.failureCause).toBe("Execution failed");
+      expect(actor.getSnapshot().matches("idle")).toBe(true);
+      expect(actor.getSnapshot().context.pendingConfirmations).toEqual([]);
+    } finally {
+      actor.stop();
+    }
+  });
+
   it("expires a request after 15 minutes by default, not 14", async () => {
     const first = {
       ...pendingConfirmation({ userPermissionLevel: "admin" }),
@@ -71,13 +129,7 @@ describe("pending approval deadlines", () => {
     }).start();
     try {
       const persist = mock(async () => undefined);
-      const coordinator = new ConfirmationCoordinator(
-        {
-          peek: (): typeof actor => actor,
-          scheduleEviction: (): void => undefined,
-        },
-        persist,
-      );
+      const coordinator = coordinatorFor(actor, persist);
       expect(coordinator.remainingLifetime(actor)).toBeLessThanOrEqual(0);
       await coordinator.expire(actor);
       expect(actor.getSnapshot().context.pendingConfirmations).toEqual([

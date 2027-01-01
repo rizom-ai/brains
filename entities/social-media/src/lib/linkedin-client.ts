@@ -1,12 +1,14 @@
 import type { FetchLike } from "@brains/utils/fetch-like";
 import type { Logger } from "@brains/utils/logger";
 import { z } from "@brains/utils/zod";
-import type {
-  PublishProvider,
-  PublishResult,
-  PublishImageData,
-  PublishMediaData,
-  PublishVideoData,
+import {
+  beforePublishing,
+  publishCallError,
+  type PublishProvider,
+  type PublishResult,
+  type PublishImageData,
+  type PublishMediaData,
+  type PublishVideoData,
 } from "@brains/contracts";
 import type { LinkedinConfig } from "../platforms/linkedin-config";
 import type { LinkedInCredential } from "./linkedin-token";
@@ -193,6 +195,22 @@ export class LinkedInClient implements PublishProvider {
     documentData?: PublishMediaData[],
     videoData?: PublishVideoData,
   ): Promise<PublishResult> {
+    const post = await beforePublishing(() =>
+      this.preparePost(content, imageData, documentData, videoData),
+    );
+    return post();
+  }
+
+  /**
+   * Everything up to the one call that puts the post out; what it returns
+   * makes that call.
+   */
+  private async preparePost(
+    content: string,
+    imageData: PublishImageData | undefined,
+    documentData: PublishMediaData[] | undefined,
+    videoData: PublishVideoData | undefined,
+  ): Promise<() => Promise<PublishResult>> {
     if (videoData && videoData.mimeType !== "video/mp4") {
       throw new Error(
         `LinkedIn takes MP4 videos only; this one is ${videoData.mimeType}`,
@@ -220,13 +238,14 @@ export class LinkedInClient implements PublishProvider {
         author,
         videoData,
       );
-      return this.publishDocumentPost(
-        accessToken,
-        author,
-        content,
-        videoUrn,
-        videoData.title ?? videoData.filename,
-      );
+      return () =>
+        this.publishDocumentPost(
+          accessToken,
+          author,
+          content,
+          videoUrn,
+          videoData.title ?? videoData.filename,
+        );
     }
 
     const documentAttachment = documentData?.[0];
@@ -247,15 +266,16 @@ export class LinkedInClient implements PublishProvider {
         author,
         documentAttachment,
       );
-      return this.publishDocumentPost(
-        accessToken,
-        author,
-        content,
-        documentUrn,
-        ("title" in documentAttachment
-          ? documentAttachment.title
-          : undefined) ?? documentAttachment.filename,
-      );
+      return () =>
+        this.publishDocumentPost(
+          accessToken,
+          author,
+          content,
+          documentUrn,
+          ("title" in documentAttachment
+            ? documentAttachment.title
+            : undefined) ?? documentAttachment.filename,
+        );
     } else if (imageData) {
       const assetUrn = await this.uploadImage(accessToken, author, imageData);
       if (assetUrn) {
@@ -263,7 +283,16 @@ export class LinkedInClient implements PublishProvider {
       }
     }
 
-    // Create the post using UGC Posts API
+    return () => this.publishShare(accessToken, author, content, mediaAsset);
+  }
+
+  /** Publish a text or image post via the UGC Posts API. */
+  private async publishShare(
+    accessToken: string,
+    author: string,
+    content: string,
+    mediaAsset: LinkedInShareMediaAsset | null,
+  ): Promise<PublishResult> {
     const shareContent: Record<string, unknown> = {
       shareCommentary: {
         text: content,
@@ -274,33 +303,28 @@ export class LinkedInClient implements PublishProvider {
       }),
     };
 
-    const response = await this.fetch(`${this.apiBaseUrl}/ugcPosts`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        "Content-Type": "application/json",
-        "X-Restli-Protocol-Version": "2.0.0",
+    const response = await this.sendPost(
+      "LinkedIn",
+      `${this.apiBaseUrl}/ugcPosts`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          "Content-Type": "application/json",
+          "X-Restli-Protocol-Version": "2.0.0",
+        },
+        body: JSON.stringify({
+          author,
+          lifecycleState: "PUBLISHED",
+          specificContent: {
+            "com.linkedin.ugc.ShareContent": shareContent,
+          },
+          visibility: {
+            "com.linkedin.ugc.MemberNetworkVisibility": "PUBLIC",
+          },
+        }),
       },
-      body: JSON.stringify({
-        author,
-        lifecycleState: "PUBLISHED",
-        specificContent: {
-          "com.linkedin.ugc.ShareContent": shareContent,
-        },
-        visibility: {
-          "com.linkedin.ugc.MemberNetworkVisibility": "PUBLIC",
-        },
-      }),
-    });
-
-    if (!response.ok) {
-      const errorText = summarizeApiError(await response.text());
-      this.logger.error("LinkedIn API error", {
-        status: response.status,
-        error: errorText,
-      });
-      throw new Error(`LinkedIn API error: ${response.status} - ${errorText}`);
-    }
+    );
 
     // Extract post ID from response headers or body
     const postId = response.headers.get("X-RestLi-Id") ?? "";
@@ -315,6 +339,28 @@ export class LinkedInClient implements PublishProvider {
       result.url = `https://www.linkedin.com/feed/update/${postId}`;
     }
     return result;
+  }
+
+  /**
+   * The one call that puts a post out. LinkedIn has no name to look one up
+   * by, so an answer that got lost leaves it unknown whether it did.
+   */
+  private async sendPost(
+    what: "LinkedIn" | "LinkedIn document post",
+    url: string,
+    init: RequestInit,
+  ): Promise<Response> {
+    const response = await this.fetch(url, init).catch((error: unknown) => {
+      throw publishCallError(error);
+    });
+    if (response.ok) return response;
+    const { status } = response;
+    const error = summarizeApiError(await response.text().catch(() => ""));
+    this.logger.error(`${what} API error`, { status, error });
+    throw publishCallError(
+      new Error(`${what} API error: ${status} - ${error}`),
+      status,
+    );
   }
 
   /**
@@ -478,39 +524,32 @@ export class LinkedInClient implements PublishProvider {
     documentUrn: string,
     title: string,
   ): Promise<PublishResult> {
-    const response = await this.fetch(`${this.restApiBaseUrl}/posts`, {
-      method: "POST",
-      headers: this.getRestHeaders(accessToken),
-      body: JSON.stringify({
-        author,
-        commentary: escapeCommentary(content),
-        visibility: "PUBLIC",
-        distribution: {
-          feedDistribution: "MAIN_FEED",
-          targetEntities: [],
-          thirdPartyDistributionChannels: [],
-        },
-        content: {
-          media: {
-            id: documentUrn,
-            title,
+    const response = await this.sendPost(
+      "LinkedIn document post",
+      `${this.restApiBaseUrl}/posts`,
+      {
+        method: "POST",
+        headers: this.getRestHeaders(accessToken),
+        body: JSON.stringify({
+          author,
+          commentary: escapeCommentary(content),
+          visibility: "PUBLIC",
+          distribution: {
+            feedDistribution: "MAIN_FEED",
+            targetEntities: [],
+            thirdPartyDistributionChannels: [],
           },
-        },
-        lifecycleState: "PUBLISHED",
-        isReshareDisabledByAuthor: false,
-      }),
-    });
-
-    if (!response.ok) {
-      const errorText = summarizeApiError(await response.text());
-      this.logger.error("LinkedIn document post API error", {
-        status: response.status,
-        error: errorText,
-      });
-      throw new Error(
-        `LinkedIn document post API error: ${response.status} - ${errorText}`,
-      );
-    }
+          content: {
+            media: {
+              id: documentUrn,
+              title,
+            },
+          },
+          lifecycleState: "PUBLISHED",
+          isReshareDisabledByAuthor: false,
+        }),
+      },
+    );
 
     const postId = response.headers.get("X-RestLi-Id") ?? "";
     this.logger.info("LinkedIn document post created", {
