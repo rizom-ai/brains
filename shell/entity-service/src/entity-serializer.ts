@@ -4,6 +4,7 @@ import {
   generateMarkdown,
   headerlessDocument,
   readMarkdownFrontmatter,
+  rewordedFields,
 } from "@brains/utils/markdown-frontmatter";
 import { groupsAtVisibility } from "@brains/contracts";
 import { isPlainRecord } from "@brains/utils/predicates";
@@ -34,9 +35,12 @@ import { toEntityValidationError } from "./errors";
 import { stableJson } from "./entity-revision";
 import {
   dropFields,
+  isEmptyProperty,
+  isUnreadField,
   objectShapeOf,
   preserveSourceFrontmatter,
   unwrittenFields,
+  type HeaderSchemas,
   withoutFrontmatterFields,
 } from "./frontmatter-extensions";
 
@@ -66,23 +70,19 @@ function sameValue(left: unknown, right: unknown): boolean {
   return Object.is(left, right);
 }
 
-/**
- * The written document's frontmatter in the order of the document it
- * replaces: each written key where that document has it, the document's
- * own value when it equals the written one (so a nested value keeps its
- * key order), and the keys the document lacks after the rest.
- */
-// The record's dates a file states stay in it; its identity, content and
-// hash are the record's own and never come from a file.
-const KEPT_RECORD_FIELDS: ReadonlySet<string> = new Set(["created", "updated"]);
+/** Whether two values are the same words, one of them perhaps as a list. */
+function saysTheSame(stated: unknown, held: unknown): boolean {
+  const words = (value: unknown): string =>
+    JSON.stringify([value].flat().map(String));
+  return sameValue(stated, held) || words(stated) === words(held);
+}
 
-/** A record date a file states: a parsed date, or text that reads as one. */
-function isStatedDate(value: unknown): boolean {
-  if (value instanceof Date) return !Number.isNaN(value.getTime());
+/** Whether written text is the timestamp an unquoted date in a file reads as. */
+function isSameDate(stated: unknown, written: unknown): boolean {
   return (
-    typeof value === "string" &&
-    /^\d{4}-\d{2}-\d{2}/u.test(value) &&
-    !Number.isNaN(Date.parse(value))
+    stated instanceof Date &&
+    !Number.isNaN(stated.getTime()) &&
+    stated.toISOString() === written
   );
 }
 
@@ -91,11 +91,19 @@ function headerText(markdown: string): string | undefined {
   return HEADER.exec(markdown)?.[0].replace(/\n$/u, "");
 }
 
+/**
+ * The written document's frontmatter in the order of the document it
+ * replaces: each written key where that document has it, the document's
+ * own value when it equals the written one (so a nested value keeps its
+ * key order), and the keys the document lacks after the rest. A field
+ * `keepsText` names stays in its author's words while its value is the same.
+ */
 function inDocumentOrder(
   written: string,
   replaced: string,
   entityType: string,
   places: readonly (readonly string[])[] = [],
+  keepsText: (key: string, value: unknown) => boolean = (): boolean => false,
 ): string {
   // A header the write leaves as the document it replaces states it is
   // kept byte for byte: its author's YAML style is not redrawn.
@@ -121,25 +129,7 @@ function inDocumentOrder(
       );
     }
   }
-  // The record fields a file states stay where it states them, as an
-  // entity plugin class's adapter wrote over existing frontmatter; the
-  // serializer leaves them out of what it writes. Visibility is written
-  // from the record itself. A date the file leaves unquoted is written
-  // back as the quoted timestamp the class wrote.
-  const fields = {
-    ...Object.fromEntries(
-      Object.entries(source)
-        // A forged or malformed date is not the record's; it is not kept.
-        .filter(
-          ([key, value]) => KEPT_RECORD_FIELDS.has(key) && isStatedDate(value),
-        )
-        .map(([key, value]) => [
-          key,
-          value instanceof Date ? value.toISOString() : value,
-        ]),
-    ),
-    ...target.data,
-  };
+  const fields = target.data;
   // A key the written document states in place of one the replaced
   // document holds (one stored form's key for another's) takes its place.
   const standIns = (key: string): string[] =>
@@ -185,10 +175,16 @@ function inDocumentOrder(
   const result = Object.fromEntries(
     ordered.map((key) => [
       key,
-      sameValue(source[key], fields[key]) ? source[key] : fields[key],
+      sameValue(source[key], fields[key]) ||
+      (keepsText(key, source[key]) && isSameDate(source[key], fields[key]))
+        ? source[key]
+        : fields[key],
     ]),
   );
-  return generateMarkdown(result, target.content);
+  return generateMarkdown(result, target.content, {
+    document: replaced,
+    keepsText: (key) => keepsText(key, source[key]),
+  });
 }
 
 /** A document's header, or none when it has none or it does not parse. */
@@ -241,7 +237,9 @@ function withoutUnstatedDefaults(
   });
   if (kept.length === fields.length) return written;
   return kept.length > 0
-    ? generateMarkdown(Object.fromEntries(kept), document.content)
+    ? generateMarkdown(Object.fromEntries(kept), document.content, {
+        document: written,
+      })
     : headerlessDocument(document.content);
 }
 
@@ -330,19 +328,29 @@ export class EntitySerializer {
           ),
           entity.fromBrains ?? [],
         );
+    const yaml =
+      storedFileExtension(
+        this.entityRegistry.getEntityTypeConfig(entity.entityType).storage,
+      ) === ".yaml";
+    const ownerSchema =
+      adapter.writtenFrontmatterSchema ?? adapter.frontmatterSchema;
+    const extensions = this.entityRegistry.getFrontmatterExtensions(
+      entity.entityType,
+    );
+    const groupingFields = this.entityRegistry
+      .getGroupings()
+      .filter((grouping) => grouping.types.includes(entity.entityType))
+      .map((grouping) => grouping.field);
+    // A YAML file is data: a value its type reads past is no property there.
+    const schemas: HeaderSchemas = yaml ? {} : adapter;
     const written = preserveSourceFrontmatter(
       stored === undefined
         ? entity.content
         : unwrittenSource(stored, serialized),
       serialized,
-      assetBacked
-        ? undefined
-        : (adapter.writtenFrontmatterSchema ?? adapter.frontmatterSchema),
-      this.entityRegistry.getFrontmatterExtensions(entity.entityType),
-      this.entityRegistry
-        .getGroupings()
-        .filter((grouping) => grouping.types.includes(entity.entityType))
-        .map((grouping) => grouping.field),
+      assetBacked ? undefined : ownerSchema,
+      extensions,
+      groupingFields,
       [
         ...unwrittenFields(
           this.entityRegistry.getEntityTypeConfig(entity.entityType),
@@ -350,6 +358,7 @@ export class EntitySerializer {
         // A key the type states in the body stays out of the header.
         ...(adapter.bodyFieldKeys ?? []),
       ],
+      schemas,
     );
     // Bytes keep the form they were handed; text takes the stored form.
     if (
@@ -359,11 +368,26 @@ export class EntitySerializer {
       return written;
     }
     const replaced = stored ?? entity.content;
+    // A note's header is its author's text. In another type's, a field the
+    // brain does not write keeps its text where YAML would reword it.
+    const reworded = rewordedFields(replaced);
+    const brainWritten = new Set([
+      "visibility",
+      "groups",
+      "fromBrains",
+      ...Object.keys(ownerSchema?.shape ?? {}),
+      ...extensions.flatMap((schema) => Object.keys(schema.shape)),
+      ...groupingFields,
+    ]);
     const ordered = inDocumentOrder(
       written,
       replaced,
       entity.entityType,
       adapter.headerKeyPlaces ?? [],
+      (key, value) =>
+        entity.entityType === NOTE_ENTITY_TYPE ||
+        (reworded.has(key) &&
+          (!brainWritten.has(key) || isUnreadField(schemas, key, value))),
     );
     const framed = framedDocument(
       adapter.metadataFromFrontmatter === true
@@ -372,11 +396,7 @@ export class EntitySerializer {
     );
     // A YAML type's document is the one its file holds: its header, and
     // nothing under it.
-    return storedFileExtension(
-      this.entityRegistry.getEntityTypeConfig(entity.entityType).storage,
-    ) === ".yaml"
-      ? contentOfYamlFile(yamlFileOf(framed))
-      : framed;
+    return yaml ? contentOfYamlFile(yamlFileOf(framed)) : framed;
   }
 
   /**
@@ -424,6 +444,48 @@ export class EntitySerializer {
             !unwritten.has(`${key}.${nested}`),
         )
         .map((nested) => `${key}.${nested}`);
+    });
+  }
+
+  /**
+   * The header keys of a file whose stored form does not hold what the file
+   * says there, as `key` or `parent.key`: the type reads the field and
+   * keeps nothing of it, or reads past a value it does not accept and states
+   * its own. None for a key the type has retired, or states elsewhere.
+   */
+  public unkeptFrontmatterKeys(
+    markdown: string,
+    stored: string,
+    entityType: string,
+  ): string[] {
+    const adapter = this.entityRegistry.getAdapter(entityType);
+    const config = this.entityRegistry.getEntityTypeConfig(entityType);
+    const shape = adapter.frontmatterSchema?.shape ?? {};
+    const header = headerOf(markdown);
+    const kept = headerOf(stored) ?? {};
+    if (config.binaryStorage !== undefined || !header) return [];
+    const elsewhere = new Set([
+      ...unwrittenFields(config),
+      ...(adapter.bodyFieldKeys ?? []),
+    ]);
+    return Object.entries(header).flatMap(([key, value]) => {
+      // A property left empty says nothing that could be lost.
+      if (
+        !Object.hasOwn(shape, key) ||
+        elsewhere.has(key) ||
+        isEmptyProperty(value)
+      )
+        return [];
+      if (!Object.hasOwn(kept, key)) return [key];
+      const held = kept[key];
+      if (isPlainRecord(value) && isPlainRecord(held))
+        return Object.keys(value)
+          .filter((nested) => !Object.hasOwn(held, nested))
+          .map((nested) => `${key}.${nested}`)
+          .filter((path) => !elsewhere.has(path));
+      return isUnreadField(adapter, key, value) && !saysTheSame(value, held)
+        ? [key]
+        : [];
     });
   }
 
