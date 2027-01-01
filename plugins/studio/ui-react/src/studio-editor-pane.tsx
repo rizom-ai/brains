@@ -28,6 +28,7 @@ import {
 } from "./body-editor";
 import { writePreferredBodyMode } from "./studio-body-view";
 import { useStudioApi } from "./studio-api-context";
+import { useEntryTitle } from "./use-entry-title";
 import { editorSaveBlockReason, isEditorSaveBlocked } from "./editor-save-rule";
 import { createEditorDocument } from "./editor-document";
 import { editorDocumentKey } from "./editor-workflow";
@@ -77,7 +78,7 @@ import { StudioShortcuts } from "./studio-shortcuts";
 import { FieldIssueSource } from "./field-issue-source";
 import { StudioDocumentMenu, StudioSyncDetails } from "./studio-document-menu";
 import { HeadingTitle, headingTitleField } from "./heading-title";
-import { noteHeader, opensWithTitle, noteCardAction } from "./note-writing";
+import { noteHeader, noteCardAction } from "./note-writing";
 import { useNoteDrafts } from "./studio-note-drafts";
 import { noteAudienceLabel } from "./studio-home-model";
 import { NotePostDraft } from "./note-post-draft";
@@ -180,27 +181,29 @@ export function StudioEditorPane(
       : mode.kind === "create" && mode.inboxId
         ? noteAudienceLabel(editor.draft["visibility"])
         : undefined;
-  // Use the saved heading, not each keystroke, so editing the first line
-  // doesn't move the entire page under the cursor.
-  const saved = mode.kind === "edit" && rawNote ? mode.entity.body : undefined;
-  const titled = useMemo(
-    () =>
-      saved !== undefined &&
-      opensWithTitle(saved.slice(noteHeader(saved).length), editorHead.title),
-    [saved, editorHead.title],
-  );
-  const titleInBody = titled && (canEdit || bodyMode === "markdown");
-  // A document's title is its heading, edited in place.
-  const titleField = canEdit
-    ? headingTitleField(entitySchema, presentation)
-    : undefined;
+  const headingField = headingTitleField(entitySchema, presentation);
+  const entryTitle = useEntryTitle({
+    mode,
+    draft: editor.draft,
+    raw: rawNote,
+    field: headingField,
+    canEdit,
+    title: editorHead.title,
+    issues: fieldIssues,
+  });
+  const titleInBody = entryTitle.inBody && (canEdit || bodyMode === "markdown");
+  // A document's title is its heading, edited in place, unless the text
+  // opens with it.
+  const titleField = canEdit && !titleInBody ? headingField : undefined;
   const titleValue =
     typeof editor.draft["title"] === "string" ? editor.draft["title"] : "";
   const titleEditor = titleField ? (
     <HeadingTitle
       descriptor={titleField}
       value={titleValue}
-      placeholder={`Untitled ${props.model.entryLabel.toLowerCase()}`}
+      placeholder={
+        entryTitle.derived ?? `Untitled ${props.model.entryLabel.toLowerCase()}`
+      }
       issues={fieldIssues}
       onChange={(value) =>
         dispatchEditor({
