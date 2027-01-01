@@ -3,6 +3,7 @@ import type {
   ServiceRuntime,
 } from "@brains/sdk/internal/service-runtime";
 import { INSTANCE_BEAT_MS } from "@brains/utils/live-instances";
+import { leaveAdminRoom } from "./admin-room";
 import { ensureBotAccount, type MatrixFetch } from "./bot-account";
 import {
   BotKeys,
@@ -37,20 +38,25 @@ export interface ChatEncryption {
 
 export interface StartBotAccountInput {
   runtime: Pick<ServiceRuntime, "logger">;
-  config: Pick<MatrixServerConfig, "homeserverUrl">;
+  config: Pick<MatrixServerConfig, "homeserverUrl" | "serverName">;
   deps: Pick<MatrixServerDeps, "botRetryDelayMs" | "fetch">;
   held: HomeserverSecrets;
   botUserId: string;
+  botSession: Promise<BotSession | undefined>;
   nameBot(): Promise<void>;
-  /** Told once the homeserver has the account. */
+  /** Told once the homeserver has the account, and it is no admin there. */
   botExists(): void;
 }
 
-/** Try once to make sure the bot's account exists, and keep trying after that. */
+/**
+ * Try once to make sure the bot's account exists and is not an admin of the
+ * homeserver, and keep trying after that.
+ */
 export async function startBotAccount(
   input: StartBotAccountInput,
 ): Promise<void> {
-  const { runtime, config, deps, held, botUserId, nameBot, botExists } = input;
+  const { runtime, config, deps, held, botUserId, botSession } = input;
+  const { nameBot, botExists } = input;
   const ensureBot = async (): Promise<void> => {
     try {
       const outcome = await ensureBotAccount({
@@ -64,6 +70,13 @@ export async function startBotAccount(
         runtime.logger.info("Registered the Matrix bot account", {
           userId: botUserId,
         });
+      }
+      const bot = await botSession;
+      if (bot && (await leaveAdminRoom(bot, config.serverName))) {
+        runtime.logger.info(
+          "The Matrix bot is no longer an admin of its homeserver, and left the admin room",
+          { userId: botUserId },
+        );
       }
       void nameBot();
       botExists();

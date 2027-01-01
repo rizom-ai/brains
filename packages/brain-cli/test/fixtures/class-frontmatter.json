@@ -3209,6 +3209,10 @@
           "studioWidget": "provenance",
           "type": "string"
         },
+        "proved": {
+          "studioWidget": "provenance",
+          "type": "boolean"
+        },
         "gallery": {
           "studioWidget": "provenance",
           "type": "boolean"

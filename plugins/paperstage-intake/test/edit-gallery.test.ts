@@ -64,7 +64,7 @@ describe("editing a paperstage shown in the gallery", () => {
   /** Made, claimed with the gallery box ticked, and approved by the owner. */
   async function shown(s: Setup): Promise<{ key: string; secret: string }> {
     const made = await make(s);
-    await claimIt(s, made.key, MAKER, true);
+    await claimIt(s, made, MAKER, true);
     expect(await approve(s, await onlyClaim(s))).toBe(true);
     expect((await stored(s, made.key))?.visibility).toBe("public");
     return made;
@@ -412,7 +412,7 @@ describe("editing a paperstage shown in the gallery", () => {
   it("shows only the version its owner was offered: one edited meanwhile stays out, and its to-do says so", async () => {
     const s = await setup();
     const made = await make(s);
-    await claimIt(s, made.key, MAKER, true);
+    await claimIt(s, made, MAKER, true);
     const listed = await onlyClaim(s);
     const approval = (await approvalOf(s, listed)) ?? "";
     const asked = paperstageClaimTarget.inbox.item(listed);
@@ -464,7 +464,7 @@ describe("editing a paperstage shown in the gallery", () => {
   it("saves an edit whose to-do could not be told of it, which still approves nothing unseen", async () => {
     const s = await setup();
     const made = await make(s);
-    await claimIt(s, made.key, MAKER, true);
+    await claimIt(s, made, MAKER, true);
     const approval = (await approvalOf(s, await onlyClaim(s))) ?? "";
     const { version } = loaded.parse(await (await load(s, made)).json());
     const saved = await stoppingAt(s, 2).save(
@@ -479,7 +479,7 @@ describe("editing a paperstage shown in the gallery", () => {
   it("changes nothing else for a paperstage not in the gallery", async () => {
     const s = await setup();
     const made = await make(s);
-    await claimIt(s, made.key, MAKER, true);
+    await claimIt(s, made, MAKER, true);
     const saved = await edit(s, made, "# Waiting\n\n## Still waiting\n");
     expect(await saved.json()).toEqual({
       saved: 1,

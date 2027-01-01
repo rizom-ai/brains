@@ -2,12 +2,14 @@ import {
   FORM_COPY,
   answerText,
   formFields,
+  renderForm,
   type BuiltInForm,
   type FormCopy,
   type FormDefinition,
   type FormInboxItem,
   type FormInboxTarget,
   type FormRecord,
+  type FormSectionRenderer,
   type FormSubmission,
 } from "@brains/forms";
 import { defineEntity, type EntityDefinition } from "@brains/sdk/entities";
@@ -18,15 +20,19 @@ import {
   storedDocumentCodec,
   withFrontmatterSchema,
 } from "@brains/sdk/internal/entity-runtime";
+import { sha256Hex } from "@brains/utils/hash";
 import { z } from "@brains/utils/zod";
 import {
   CLAIM_ADMISSION,
+  CLAIM_ID_PREFIX,
   CLAIM_SLOTS,
+  KEY_IN_LINK,
   PASTE_PAGE_PATH,
   idOf,
   keyInLink,
 } from "./state";
 import type { GalleryAsk } from "./pasted-machine";
+import { OWNER_LOGIC } from "./page";
 import { PRIVACY_PATH } from "./paper";
 
 const statusSchema: z.ZodEnum<{ new: "new"; handled: "handled" }> = z.enum([
@@ -46,6 +52,7 @@ type ClaimHeaderSchema = z.ZodObject<
     email: z.ZodOptional<z.ZodString>;
     link: z.ZodString;
     paperstageId: z.ZodOptional<z.ZodString>;
+    proved: z.ZodOptional<z.ZodBoolean>;
     gallery: z.ZodOptional<z.ZodBoolean>;
     edited: z.ZodOptional<z.ZodBoolean>;
     editedAt: z.ZodOptional<z.ZodISODateTime>;
@@ -69,6 +76,8 @@ export const claimHeaderSchema: ClaimHeaderSchema = z.strictObject({
   link: z.string().trim().min(1).max(300).meta({ studioWidget: "provenance" }),
   /** The paperstage the link names, when it names one. */
   paperstageId: z.string().optional().meta({ studioWidget: "provenance" }),
+  /** It came from the browser that made the paperstage. Absent on a claim made before claims had to prove it. */
+  proved: z.boolean().optional().meta({ studioWidget: "provenance" }),
   /** Whether the visitor asked to show it in the site's gallery. */
   gallery: z.boolean().optional().meta({ studioWidget: "provenance" }),
   /** Its paperstage was edited after it was shown in the gallery, and waits to be looked at again. */
@@ -184,6 +193,36 @@ export function claimedPaperstageId(
   return header(claim.content).paperstageId;
 }
 
+/** The id of the claim a paperstage is kept with by signing in. */
+export function keptClaimId(key: string): string {
+  return `${CLAIM_ID_PREFIX}-kept-${key}`;
+}
+
+/** Whether a claim came from the browser that made its paperstage; one made by signing in always did. */
+function claimProved(claim: PaperstageClaim): boolean {
+  return (
+    header(claim.content).proved === true ||
+    claim.id.startsWith(keptClaimId(""))
+  );
+}
+
+/**
+ * The claims that make their email an owner, of all on one paperstage: those
+ * its maker's browser proved. While none did, the first, which a claim had no
+ * way to prove yet: later ones could come from anyone who had the link.
+ */
+export function ownersClaims(claims: PaperstageClaim[]): PaperstageClaim[] {
+  const named = claims.filter((claim) => claimEmail(claim) !== undefined);
+  const proved = named.filter(claimProved);
+  return proved.length > 0
+    ? proved
+    : named
+        .sort((a, b) =>
+          a.metadata.receivedAt.localeCompare(b.metadata.receivedAt),
+        )
+        .slice(0, 1);
+}
+
 /** Whether a claim asks to show its paperstage in the gallery. */
 export function claimAsksGallery(claim: PaperstageClaim): boolean {
   return header(claim.content).gallery === true;
@@ -250,16 +289,35 @@ export function keptClaim(
     email,
     link,
     paperstageId,
+    proved: true,
     receivedAt,
     status: "handled",
     notification: "none",
   });
 }
 
+/** The claim form's field for the proof: the form token the paperstage was made with. */
+const MADE_FIELD = "made";
+/** What a claim from any other browser is told. */
+const NOT_MADE_HERE =
+  "Only the browser this paperstage was made in can keep it. Open its link there and choose Keep it.";
+
 /** The gallery box, ticked. */
 function askedGallery(answers: FormSubmission["answers"]): boolean {
   const value = answers["gallery"];
   return Array.isArray(value) ? value.includes("show") : value === "show";
+}
+
+/**
+ * Whether a claim comes from the browser that made the paperstage it names:
+ * only that browser has the form token it was made with, whose SHA-256 is the
+ * key in the link.
+ */
+function provedClaim(answers: FormSubmission["answers"]): boolean {
+  return (
+    sha256Hex(answerText(answers, MADE_FIELD)) ===
+    keyInLink(answerText(answers, "link"))
+  );
 }
 
 /** Claims, as the claim form produces them. */
@@ -270,22 +328,29 @@ export const paperstageClaimTarget: FormInboxTarget<PaperstageClaim> = {
   refuse(form: FormDefinition): string | undefined {
     const fields = formFields(form);
     const kinds = new Map(fields.map((f) => [f.id, f.kind]));
-    const asks = fields.filter((f) => f.id !== "gallery");
+    const asks = fields.filter(
+      (f) => f.id !== "gallery" && f.id !== MADE_FIELD,
+    );
     if (
       asks.length !== 2 ||
       kinds.get("link") !== "text" ||
       kinds.get("email") !== "email" ||
+      kinds.get(MADE_FIELD) !== "text" ||
       (kinds.has("gallery") && kinds.get("gallery") !== "choices")
     )
-      return `Form "${form.id}": a paperstage claim holds "link" (text) and "email", and may ask "gallery" (choices)`;
+      return `Form "${form.id}": a paperstage claim holds "link" (text), "email" and "${MADE_FIELD}" (text), and may ask "gallery" (choices)`;
     if (!asks.every((f) => f.required))
-      return `Form "${form.id}": a paperstage claim needs both, required`;
+      return `Form "${form.id}": a paperstage claim needs "link" and "email", required`;
     if (!form.notify.enabled)
       return `Form "${form.id}": a paperstage claim always alerts its owner`;
     return form.report
       ? `Form "${form.id}": a paperstage claim has no report`
       : undefined;
   },
+
+  /** A paperstage's link is no secret: only the browser that made it claims it. */
+  refuseAnswers: (answers) =>
+    provedClaim(answers) ? undefined : { link: NOT_MADE_HERE },
 
   record({ answers, receivedAt }: FormSubmission): FormRecord {
     const link = answerText(answers, "link");
@@ -295,6 +360,8 @@ export const paperstageClaimTarget: FormInboxTarget<PaperstageClaim> = {
       email: answerText(answers, "email"),
       link,
       ...(paperstageId !== undefined && { paperstageId }),
+      // The proof itself is a secret: a claim never holds it.
+      ...(provedClaim(answers) && { proved: true }),
       ...(askedGallery(answers) && { gallery: true }),
       receivedAt: new Date(receivedAt).toISOString(),
       status: "new",
@@ -388,6 +455,45 @@ function linkDraft(url: URL): Record<string, string> {
   return key ? { link: `${url.origin}${PASTE_PAGE_PATH}/${key}` } : {};
 }
 
+/**
+ * The claim page's script: sends the proof with the claim, the token this
+ * browser kept when it made the paperstage the link names. Only the brain gets
+ * it, and keeps no copy: no page the brain serves and no address holds it.
+ */
+export const CLAIM_SCRIPT: string = `{
+${OWNER_LOGIC}const form = document.querySelector('[data-form="paperstage-claim"] form');
+const proof = document.createElement("input");
+proof.type = "hidden";
+proof.name = "${MADE_FIELD}";
+form?.append(proof);
+form?.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const key = /${KEY_IN_LINK.source}/.exec(form.querySelector('[name="link"]').value.trim())?.[1];
+  let made = [];
+  try {
+    made = JSON.parse(localStorage.getItem("paperstage-made") || "[]");
+  } catch {}
+  Promise.all((Array.isArray(made) ? made : []).map((token) => madeHere([token], key).then((yes) => (yes ? token : "")))).then((tokens) => {
+    proof.value = tokens.find(Boolean) ?? "";
+    form.submit();
+  });
+});
+}
+`;
+
+/** The claim form as its visitor sees it: the proof is its script's to send, not theirs to fill in. */
+const renderClaim: FormSectionRenderer = (form, options) =>
+  `${renderForm(
+    {
+      ...form,
+      steps: form.steps.map((step) => ({
+        ...step,
+        fields: step.fields.filter((field) => field.id !== MADE_FIELD),
+      })),
+    },
+    options,
+  )}<script>${CLAIM_SCRIPT}</script>`;
+
 /** Keep a pasted paperstage: leave an email, and it no longer expires. */
 export const CLAIM_FORM: BuiltInForm = {
   definition: {
@@ -432,6 +538,12 @@ export const CLAIM_FORM: BuiltInForm = {
               },
             ],
           },
+          {
+            kind: "text",
+            id: MADE_FIELD,
+            label: "What this browser made it with",
+            maxLength: 64,
+          },
         ],
       },
     ],
@@ -439,6 +551,7 @@ export const CLAIM_FORM: BuiltInForm = {
   },
   copy: CLAIM_COPY,
   prefill: linkDraft,
+  render: renderClaim,
   state: {
     admission: CLAIM_ADMISSION.namespace,
     storage: CLAIM_SLOTS.namespace,

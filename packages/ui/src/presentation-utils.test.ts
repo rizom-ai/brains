@@ -93,6 +93,38 @@ describe("parseSlideDirectives", () => {
   });
 });
 
+describe("slide directives reveal.js runs", () => {
+  const attributesOf = (directive: string): Record<string, string> =>
+    parseSlideDirectives(`<!-- .slide: ${directive} -->`).attributes;
+
+  it.each([
+    "javascript:parent.ran=1",
+    "JavaScript:parent.ran=1",
+    " java\tscript:parent.ran=1",
+    "data:text/html,<script>parent.ran=1</script>",
+  ])("frames no script behind a slide: %s", (address) => {
+    expect(attributesOf(`data-background-iframe="${address}"`)).toEqual({});
+    expect(attributesOf(`DATA-Background-Iframe="${address}"`)).toEqual({});
+  });
+
+  it.each(["https://example.com/map", "//example.com/map", "/essays/one"])(
+    "frames a page behind a slide: %s",
+    (address) => {
+      expect(attributesOf(`data-background-iframe="${address}"`)).toEqual({
+        "data-background-iframe": address,
+      });
+    },
+  );
+
+  it("keeps a slide's notes as text", () => {
+    expect(
+      attributesOf('data-notes="Say <img src=x onerror=run()> & wait"'),
+    ).toEqual({
+      "data-notes": "Say &lt;img src=x onerror=run()&gt; &amp; wait",
+    });
+  });
+});
+
 describe("splitColumns", () => {
   it("should return null when no break directive present", () => {
     const result = splitColumns("# Title\n\nSome content");

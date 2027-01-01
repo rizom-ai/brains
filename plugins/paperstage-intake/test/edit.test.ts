@@ -178,7 +178,7 @@ describe("editing a claimed paperstage by its email", () => {
       await (await load(s, { key, secret })).json(),
     );
     // Claiming changes no word, so a save started before it still goes.
-    await claimIt(s, key);
+    await claimIt(s, { key, secret });
     const mine = await load(s, { key }, { cookie: SIGNED_IN });
     expect(mine.status).toBe(200);
     expect(
@@ -220,9 +220,9 @@ describe("My paperstages", () => {
     const first = await make(s);
     const second = await make(s, "# Second talk\n\n## B\n");
     const theirs = await make(s, "# Theirs\n\n## C\n");
-    await claimIt(s, first.key);
-    await claimIt(s, second.key, "MAKER@example.com");
-    await claimIt(s, theirs.key, "other@example.com");
+    await claimIt(s, first);
+    await claimIt(s, second, "MAKER@example.com");
+    await claimIt(s, theirs, "other@example.com");
     const html = await (await open(s, "/paperstage/mine", SIGNED_IN)).text();
     expect(html).toContain("Pasted with a title");
     expect(html).toContain("Second talk");
@@ -347,7 +347,7 @@ describe("My paperstages", () => {
   it("leaves a paperstage claimed with another email to that email", async () => {
     const s = await setup();
     const made = await make(s);
-    await claimIt(s, made.key, "other@example.com");
+    await claimIt(s, made, "other@example.com");
     const kept = await keepMade(s, [made.secret], SIGNED_IN);
     expect(await kept.json()).toEqual({ kept: 0, settled: [made.key] });
     const html = await (await open(s, "/paperstage/mine", SIGNED_IN)).text();
@@ -406,8 +406,8 @@ describe("My paperstages", () => {
 describe("Edit, where it shows", () => {
   it("shows Edit to the claim's email at once, and keeps it from anyone the talk is sent to", async () => {
     const s = await setup();
-    const { key } = await make(s);
-    await claimIt(s, key);
+    const { key, secret } = await make(s);
+    await claimIt(s, { key, secret });
     const edit = `<a class="ps-paste-edit" href="/write?edit=${key}">Edit</a>`;
     const owners = await (
       await open(s, `/paperstage/${key}`, SIGNED_IN)
@@ -501,8 +501,8 @@ describe("a paperstage whose body opens with a `---` block", () => {
       },
       reviewAgain: async () => true,
       askEdited: async () => undefined,
-      claimedBy: async () => [],
-      claimantsOf: async () => [],
+      ownedBy: async () => [],
+      ownersOf: async () => [],
       keep: async () => {},
       state: harness.getMockShell().getRuntimeState(),
     };

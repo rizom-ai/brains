@@ -62,9 +62,9 @@ export interface AnswerSource {
 /** What answering takes from the brain, narrowed to what it uses. */
 export interface AnswerDeps {
   presenter(request: Request): Promise<Presenter | undefined>;
-  /** The paperstage by id, as the presenter may see it. */
+  /** The paperstage its page names by its slug, as the presenter may see it. */
   paperstage(
-    id: string,
+    slug: string,
     presenter: Presenter,
   ): Promise<
     { content: string; visibility: string; status: string } | undefined
@@ -168,12 +168,12 @@ export class PaperstageAnswers {
     const parsed = answerRequestSchema.safeParse(body);
     if (!parsed.success)
       return json({ error: "Ask a question of 3 to 500 characters" }, 400);
-    const { paperstage: id, screen, question } = parsed.data;
+    const { paperstage: slug, screen, question } = parsed.data;
 
-    const paperstage = await this.deps.paperstage(id, presenter);
+    const paperstage = await this.deps.paperstage(slug, presenter);
     if (!paperstage) return json({ error: "No such paperstage" }, 404);
     const admitted = await this.ledger.admit(
-      `${presenter.userId}:${id}`,
+      `${presenter.userId}:${slug}`,
       "answer",
     );
     if (admitted.status === "spent")
