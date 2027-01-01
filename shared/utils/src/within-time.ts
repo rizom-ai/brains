@@ -13,8 +13,10 @@ export async function withinTime<T>(
     timer = setTimeout(() => resolve(undefined), timeoutMs);
   });
   try {
-    // A failed best-effort call reads as no answer, as a late one does.
-    return await Promise.race([call().catch(() => undefined), timedOut]);
+    return await Promise.race([call(), timedOut]);
+  } catch {
+    // Both a synchronous throw and a rejected best-effort call mean no answer.
+    return undefined;
   } finally {
     clearTimeout(timer);
   }

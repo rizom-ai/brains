@@ -76,14 +76,52 @@ describe("LeadingTrailingDebounce", () => {
     expect(calls).toBe(1);
   });
 
-  it("fires a trailing call only when extra triggers arrived", () => {
+  it("counts a trigger from the leading callback as part of the same burst", () => {
+    let calls = 0;
+    const debounce = new LeadingTrailingDebounce(() => {
+      calls++;
+      if (calls === 1) debounce.trigger();
+    }, 40);
+
+    debounce.trigger();
+    expect(calls).toBe(1);
+    jest.advanceTimersByTime(40);
+    expect(calls).toBe(2);
+  });
+
+  it("resets the trailing timer and starts a new burst after it fires", () => {
+    let calls = 0;
+    const debounce = new LeadingTrailingDebounce(() => calls++, 40);
+
+    debounce.trigger();
+    jest.advanceTimersByTime(30);
+    debounce.trigger();
+    jest.advanceTimersByTime(30);
+    expect(calls).toBe(1);
+    jest.advanceTimersByTime(10);
+    expect(calls).toBe(2);
+    debounce.trigger();
+    expect(calls).toBe(3);
+  });
+
+  it("cancels a pending trailing call on dispose", () => {
     let calls = 0;
     const debounce = new LeadingTrailingDebounce(() => calls++, 40);
 
     debounce.trigger();
     debounce.trigger();
+    debounce.dispose();
     jest.advanceTimersByTime(40);
+    expect(calls).toBe(1);
+  });
 
+  it("fires a trailing call only when extra triggers arrived", () => {
+    let calls = 0;
+    const debounce = new LeadingTrailingDebounce(() => calls++, 40);
+
+    for (let i = 0; i < 7; i++) debounce.trigger();
+    expect(calls).toBe(1);
+    jest.advanceTimersByTime(40);
     expect(calls).toBe(2);
   });
 

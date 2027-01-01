@@ -7,7 +7,7 @@ describe("chunkMessage", () => {
     expect(result).toEqual(["Hello world"]);
   });
 
-  it("should return empty array for empty input", () => {
+  it("returns a single empty chunk for empty input", () => {
     expect(chunkMessage("", 2000)).toEqual([""]);
   });
 
@@ -72,6 +72,22 @@ describe("chunkMessage", () => {
     const result = chunkMessage(longWord, 20);
 
     expect(result).toEqual(["a".repeat(20), "a".repeat(20), "a".repeat(10)]);
+  });
+
+  it("keeps both halves of a surrogate pair in the same chunk", () => {
+    expect(chunkMessage("ab😀cd😀e", 3)).toEqual(["ab", "😀c", "d😀", "e"]);
+    expect(chunkMessage("😀😀😀", 3)).toEqual(["😀", "😀", "😀"]);
+  });
+
+  it("allows a one-unit limit only for characters that fit", () => {
+    expect(chunkMessage("ab", 1)).toEqual(["a", "b"]);
+    expect(() => chunkMessage("😀", 1)).toThrow(RangeError);
+  });
+
+  it("rejects invalid limits before splitting", () => {
+    for (const limit of [0, -1, 0.5, NaN, Infinity]) {
+      expect(() => chunkMessage("", limit)).toThrow(RangeError);
+    }
   });
 
   it("should use default max length of 2000", () => {

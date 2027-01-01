@@ -1,7 +1,8 @@
 const DEFAULT_MAX_LENGTH = 2000;
 
 /**
- * Split a message into chunks that fit within a character limit.
+ * Split a message into chunks that fit within a UTF-16 code unit limit.
+ * Throws if the limit is invalid or a single code point cannot fit.
  * Useful for chat platforms with message length restrictions (Discord, Slack, etc.).
  *
  * Strategy:
@@ -14,113 +15,58 @@ export function chunkMessage(
   message: string,
   maxLength: number = DEFAULT_MAX_LENGTH,
 ): string[] {
+  if (!Number.isSafeInteger(maxLength) || maxLength < 1) {
+    throw new RangeError("maxLength must be a positive safe integer");
+  }
   if (message.length <= maxLength) {
     return [message];
   }
 
-  const blocks = splitIntoBlocks(message);
   const chunks: string[] = [];
-  let current = "";
 
-  for (const block of blocks) {
-    const separator = current ? "\n\n" : "";
-    if (current.length + separator.length + block.length <= maxLength) {
-      current += separator + block;
-      continue;
+  // At each boundary, emit complete chunks and return the last fragment so
+  // the caller can still fit the next paragraph, line or word beside it.
+  function pack(
+    parts: string[],
+    separator: string,
+    splitOversized: (part: string) => string,
+  ): string {
+    let current = "";
+    for (const part of parts) {
+      const sep = current ? separator : "";
+      if (current.length + sep.length + part.length <= maxLength) {
+        current += sep + part;
+      } else {
+        if (current) chunks.push(current);
+        current = part.length <= maxLength ? part : splitOversized(part);
+      }
     }
-
-    if (current) {
-      chunks.push(current);
-      current = "";
-    }
-
-    if (block.length <= maxLength) {
-      current = block;
-      continue;
-    }
-
-    // Oversized block — split at line boundaries
-    splitOversizedBlock(block, maxLength, chunks, (remainder: string) => {
-      current = remainder;
-    });
+    return current;
   }
 
-  if (current) {
-    chunks.push(current);
-  }
-
+  const splitLine = (line: string): string =>
+    pack(line.split(" "), " ", (word) => splitWord(word, maxLength, chunks));
+  const splitBlock = (block: string): string =>
+    pack(block.split("\n"), "\n", splitLine);
+  const last = pack(splitIntoBlocks(message), "\n\n", splitBlock);
+  if (last) chunks.push(last);
   return chunks;
 }
 
-function splitOversizedBlock(
-  block: string,
-  maxLength: number,
-  chunks: string[],
-  setRemainder: (value: string) => void,
-): void {
-  let current = "";
-  const lines = block.split("\n");
-
-  for (const line of lines) {
-    const sep = current ? "\n" : "";
-    if (current.length + sep.length + line.length <= maxLength) {
-      current += sep + line;
-      continue;
+/** Emit full slices, leaving the last one available for the next word. */
+function splitWord(word: string, maxLength: number, chunks: string[]): string {
+  let start = 0;
+  while (word.length - start > maxLength) {
+    let end = start + maxLength;
+    // If the last unit starts a surrogate pair, move both to the next chunk.
+    if ((word.codePointAt(end - 1) ?? 0) > 0xffff) end--;
+    if (end === start) {
+      throw new RangeError("maxLength is too small for a single code point");
     }
-
-    if (current) {
-      chunks.push(current);
-      current = "";
-    }
-
-    if (line.length <= maxLength) {
-      current = line;
-      continue;
-    }
-
-    // Oversized line — split at word boundaries
-    splitOversizedLine(line, maxLength, chunks, (remainder) => {
-      current = remainder;
-    });
+    chunks.push(word.slice(start, end));
+    start = end;
   }
-
-  setRemainder(current);
-}
-
-function splitOversizedLine(
-  line: string,
-  maxLength: number,
-  chunks: string[],
-  setRemainder: (value: string) => void,
-): void {
-  let current = "";
-  const words = line.split(" ");
-
-  for (const word of words) {
-    const sep = current ? " " : "";
-    if (current.length + sep.length + word.length <= maxLength) {
-      current += sep + word;
-      continue;
-    }
-
-    if (current) chunks.push(current);
-
-    if (word.length > maxLength) {
-      // Hard-split words that exceed the limit
-      for (let i = 0; i < word.length; i += maxLength) {
-        const slice = word.slice(i, i + maxLength);
-        if (i + maxLength >= word.length) {
-          current = slice;
-        } else {
-          chunks.push(slice);
-        }
-      }
-    } else {
-      current = word;
-    }
-  }
-
-  setRemainder(current);
+  return word.slice(start);
 }
 
 /**

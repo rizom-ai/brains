@@ -1,3 +1,5 @@
+import { deferred } from "./deferred";
+
 /**
  * Serialization primitives for async critical sections.
  *
@@ -23,10 +25,8 @@ export class SerialQueue {
     if (signal?.aborted) return Promise.reject(signal.reason);
 
     const previous = this.tail;
-    let release = (): void => {};
-    this.tail = new Promise<void>((resolve) => {
-      release = resolve;
-    });
+    const { promise, resolve: release } = deferred();
+    this.tail = promise;
 
     let admitted = false;
     const turn = previous.then(async () => {
@@ -60,10 +60,7 @@ export class KeyedSerialQueue {
     operation: () => Promise<T> | T,
   ): Promise<T> {
     const previous = this.tails.get(key);
-    let release = (): void => {};
-    const current = new Promise<void>((resolve) => {
-      release = resolve;
-    });
+    const { promise: current, resolve: release } = deferred();
     this.tails.set(key, current);
     await previous;
     try {
@@ -109,18 +106,10 @@ function waitForTurn<T>(
  * caller that joined, and also releases.
  */
 export class SingleFlight<T> {
-  private active: Promise<T> | undefined;
+  private readonly flight = new KeyedSingleFlight<T>();
 
   public run(operation: () => Promise<T>): Promise<T> {
-    if (this.active) return this.active;
-
-    const current = operation().finally(() => {
-      // Only the run that still owns the slot may clear it. Without this a
-      // finishing call could evict a later one that has already taken over.
-      if (this.active === current) this.active = undefined;
-    });
-    this.active = current;
-    return current;
+    return this.flight.run("single", operation);
   }
 }
 
@@ -132,10 +121,18 @@ export class KeyedSingleFlight<T> {
     const existing = this.active.get(key);
     if (existing) return existing;
 
-    const current = operation().finally(() => {
-      if (this.active.get(key) === current) this.active.delete(key);
+    // Publish the slot before invoking user code. It can synchronously
+    // trigger another caller, or throw before returning a promise.
+    const { promise, resolve, reject } = deferred<T>();
+    const current = promise.finally(() => {
+      this.active.delete(key);
     });
     this.active.set(key, current);
+    try {
+      void operation().then(resolve, reject);
+    } catch (error) {
+      reject(error);
+    }
     return current;
   }
 }
