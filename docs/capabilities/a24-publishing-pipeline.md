@@ -21,6 +21,7 @@ packages:
   - "@brains/studio"
 bundles: [publishing, web]
 docs: [docs/studio]
+# Draft properties stay reachable during a conflict. The choices for saving and publishing are unchanged.
 maturity: Shipped
 note: scheduled publication verified locally; external delivery and retries tested with simulated providers
 # Cleanup neither retries publication nor removes work whose publication failed.

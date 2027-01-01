@@ -208,6 +208,23 @@ export async function exerciseStudioConflict(page: Bun.WebView): Promise<void> {
     )
       throw new Error("Comparison did not restore trigger focus");
     active.blur();
+    if (innerWidth <= 640) return;
+    const card = document.querySelector("[data-studio-conflict]");
+    const properties = document.querySelector("[data-studio-properties]");
+    const series = properties?.querySelector("select");
+    if (!card || !properties || !series)
+      throw Error("Missing Series field or conflict");
+    const top = properties.scrollTop;
+    series.focus();
+    const box = series.getBoundingClientRect();
+    if (
+      document.activeElement !== series ||
+      box.top < properties.getBoundingClientRect().top ||
+      box.bottom > card.getBoundingClientRect().top
+    )
+      throw Error("The conflict card covers the focused Series field");
+    series.blur();
+    properties.scrollTop = top;
   });
 }
 

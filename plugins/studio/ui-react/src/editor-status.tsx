@@ -30,6 +30,25 @@ export function SaveStateNotice(props: {
   // A conflict card can fold to its title, so it never stays over the fields
   // being compared.
   const [folded, setFolded] = useState(false);
+  // A field underneath the notice must still scroll into view on Tab.
+  const conflict = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const card = conflict.current;
+    const form = card?.closest("form");
+    if (!card || !form) return;
+    const observer = new window.ResizeObserver(() => {
+      // Keep the same 12px gap above the card as below it.
+      form.style.setProperty(
+        "--studio-conflict-space",
+        `${card.offsetHeight + 24}px`,
+      );
+    });
+    observer.observe(card);
+    return (): void => {
+      observer.disconnect();
+      form.style.removeProperty("--studio-conflict-space");
+    };
+  }, [state.kind]);
   useLayoutEffect(() => {
     if (state.kind === "error" && state.issues?.length) {
       const first = firstField();
@@ -53,6 +72,7 @@ export function SaveStateNotice(props: {
       <section
         {...stylex.props(s.conflict)}
         role="alert"
+        ref={conflict}
         data-studio-conflict=""
       >
         <div {...stylex.props(s.conflictHead)}>

@@ -20,6 +20,7 @@ packages:
   - "@brains/dashboard"
 bundles: [web]
 docs: [docs/studio]
+# The editor makes room for its conflict notice. The Inbox still lists the same conflicts.
 maturity: Shipped
 # Cleanup is under Brain, not in Home attention counts or the public Dashboard.
 # The Home tab counts summaries once, and Inbox Back restores message focus.

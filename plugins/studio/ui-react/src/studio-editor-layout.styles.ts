@@ -75,6 +75,14 @@ export const editorLayoutStyles: Record<LayoutStyle, stylex.StyleXStyles> =
       borderLeftColor: "var(--console-rule-strong)",
       backgroundColor: "var(--console-card-soft)",
       padding: "26px 26px 60px",
+      "@media (min-width: 641px)": {
+        paddingBottom: {
+          default: null,
+          ":is([data-studio-editor]:has([data-studio-conflict]) *)":
+            "max(60px, var(--studio-conflict-space, 0px))",
+        },
+        scrollPaddingBottom: "var(--studio-conflict-space, 0px)",
+      },
       "@media (min-width: 641px) and (max-width: 900px)": {
         paddingLeft: 20,
         paddingRight: 20,

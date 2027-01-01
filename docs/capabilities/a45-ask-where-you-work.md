@@ -22,6 +22,7 @@ packages:
   - "@brains/neovim-plugin"
 bundles: [web]
 docs: [docs/studio, docs/drive-and-obsidian]
+# The conflict notice adjusts the Studio editor alone. Other clients keep the same question flow.
 maturity:
   - part: Studio
     tag: Shipped

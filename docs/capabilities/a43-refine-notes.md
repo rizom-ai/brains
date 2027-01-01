@@ -21,6 +21,7 @@ packages:
   - "@brains/studio"
 bundles: [core, web]
 docs: [docs/studio]
+# A note’s fields remain reachable during a save conflict. The source note is still retained.
 maturity: Shipped
 # Refine keeps original notes, marks them as history once per job and links the result when visibility allows.
 # Restoring list position leaves note selection and refinement unchanged.

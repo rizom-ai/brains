@@ -19,6 +19,7 @@ packages:
   - "@brains/studio"
 bundles: [web]
 docs: [docs/studio]
+# A focused Properties field stays above the save conflict notice as the notice expands or folds.
 maturity: Shipped
 note: actively evolving
 # The editor identifies superseded entries, links to readable replacements and displays frozen entries read-only.

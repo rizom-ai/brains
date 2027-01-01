@@ -21,6 +21,7 @@ packages:
   - "@brains/conversation-memory"
 bundles: [web, chat]
 docs: [docs/studio]
+# The editor leaves room for a conflict notice. Browsing and filtering decisions are unchanged.
 maturity: Pilot
 # Reviewed at alpha.1242: Cleanup no longer lists superseded decisions and insights. Memory retains them.
 # Back restores the active Library list without changing the records returned.

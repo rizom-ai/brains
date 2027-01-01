@@ -27,6 +27,7 @@ packages:
   - "@brains/studio"
 bundles: [web]
 docs: [docs/feature-overview, docs/studio]
+# Conflict notice spacing leaves save permissions and revision checks unchanged.
 maturity:
   - part: role and visibility checks
     tag: Production
