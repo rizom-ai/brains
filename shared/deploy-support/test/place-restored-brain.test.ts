@@ -131,8 +131,19 @@ describe("the predeploy backup on a restored server", () => {
       stdin: renderPredeployBackupRemoteScript({ hostRoot: server }),
       env: { PATH: `${join(root, "bin")}:${process.env["PATH"] ?? ""}` },
     });
-  const refusal =
-    "pre-deploy snapshot: persistent state exists without an identifiable runtime\n";
+  /** The file as the copy this run makes holds it. */
+  const copied = async (path: string): Promise<string> => {
+    const result = await predeploy();
+    const backup = /^BACKUP=(.+)$/m.exec(result.stdout)?.[1] ?? "none";
+    const held = await runProcess([
+      "tar",
+      "-xOf",
+      join(backup, "state.tar"),
+      path,
+    ]);
+    rmSync(backup, { recursive: true, force: true });
+    return held.stdout;
+  };
 
   test("has nothing to capture before the first deploy, however often it is tried", async () => {
     write(join(restored, "matrix/db/CURRENT"), "MANIFEST-000005\n");
@@ -154,22 +165,24 @@ describe("the predeploy backup on a restored server", () => {
     ["a changed file", "brain-state/brain.db", "entities, and more"],
     ["an added file", "brain-data/written since.md", "new"],
     ["a database in use", "brain-state/brain.db-wal", "wal"],
-    ["a built site", "brain-dist/index.html", "built"],
   ])(
-    "refuses data that is not what was placed: %s",
+    "copies data that is not what was placed: %s",
     async (_name, path, text) => {
       await place();
       write(join(server, path), text);
-      expect(await predeploy()).toMatchObject({ exitCode: 1, stderr: refusal });
+      expect(await copied(path)).toBe(text);
     },
   );
 
-  test("refuses data with a file missing, and data no restore recorded", async () => {
+  test("copies data a brain ran on, data with a file missing, and data no restore recorded", async () => {
     await place();
+    write(join(server, "brain-dist/index.html"), "built");
+    expect(await copied("brain-state/brain.db")).toBe("entities");
+    rmSync(join(server, "brain-dist"), { recursive: true });
     rmSync(join(server, "brain-data/a note.md"));
-    expect(await predeploy()).toMatchObject({ exitCode: 1, stderr: refusal });
+    expect(await copied("brain-state/brain.db")).toBe("entities");
     rmSync(join(server, "brain-state/backups/restored.sha256"));
-    expect(await predeploy()).toMatchObject({ exitCode: 1, stderr: refusal });
+    expect(await copied("brain-state/brain.db")).toBe("entities");
   });
 
   test("forgets the record once a brain runs", async () => {
