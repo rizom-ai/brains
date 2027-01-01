@@ -39,6 +39,7 @@ import {
 import { home as s } from "./project-home.styles";
 import { readOnlyDraft } from "./ask-panel-model";
 import { useStudioApi } from "./studio-api-context";
+import { StudioStatus } from "./studio-status";
 import { editorClassName as css } from "./studio-editor.styles";
 import { getStudioRouterBasePath } from "./studio-router";
 import {
@@ -238,9 +239,9 @@ export default function ProjectHome({
         </div>
       )}
       {!grouping || !principal ? (
-        <p role="alert">
+        <StudioStatus tone="error" placement="section">
           Projects are unavailable. Check the grouping and your access.
-        </p>
+        </StudioStatus>
       ) : opportunity ? (
         creating &&
         grouping.types.includes("opportunity") &&
@@ -268,9 +269,9 @@ export default function ProjectHome({
             }
           />
         ) : (
-          <p role="alert">
+          <StudioStatus tone="error" placement="section">
             Starting a project from this opportunity isn’t available.
-          </p>
+          </StudioStatus>
         )
       ) : creating ? (
         <div className={css("", s.form, s.stack)}>
@@ -282,12 +283,17 @@ export default function ProjectHome({
           />
         </div>
       ) : page.isError ? (
-        <div role="alert">
-          Couldn’t load projects.{" "}
-          <Button onClick={() => void page.refetch()}>Retry</Button>
-        </div>
+        <StudioStatus
+          tone="error"
+          placement="section"
+          onRetry={() => void page.refetch()}
+        >
+          Could not load projects.
+        </StudioStatus>
       ) : !page.data ? (
-        <p role="status">Loading projects…</p>
+        <StudioStatus tone="busy" placement="section">
+          Loading projects…
+        </StudioStatus>
       ) : detail ? (
         page.data[0] ? (
           <>
@@ -334,7 +340,9 @@ export default function ProjectHome({
                     conversation={conversation}
                   />
                 ) : (
-                  <p role="alert">This project view is unavailable.</p>
+                  <StudioStatus tone="error" placement="section">
+                    This project view is unavailable.
+                  </StudioStatus>
                 )
               }
               memory={navigation.workspaces.some(
@@ -346,12 +354,16 @@ export default function ProjectHome({
             />
           </>
         ) : (
-          <p role="status">This project is unavailable or archived.</p>
+          <StudioStatus placement="section">
+            This project is unavailable or archived.
+          </StudioStatus>
         )
       ) : !page.data.length ? (
-        <p className={css("", s.empty)}>
-          No projects yet. Create a brief to bring related work together.
-        </p>
+        <StudioStatus placement="section">
+          No projects yet.
+          {permissions?.canCreate &&
+            " Create a brief to bring related work together."}
+        </StudioStatus>
       ) : onBoard ? (
         <ProjectBoard
           projects={page.data}
@@ -399,7 +411,13 @@ export default function ProjectHome({
     <div className={css("", s.frame)}>
       {projectPage}
       {showTalk && (
-        <Suspense fallback={<p role="status">Opening conversation…</p>}>
+        <Suspense
+          fallback={
+            <StudioStatus tone="busy" placement="page">
+              Loading conversation…
+            </StudioStatus>
+          }
+        >
           <Talk
             key={talkKey}
             chatApiPath={chat.apiPath}

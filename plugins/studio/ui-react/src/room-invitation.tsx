@@ -12,7 +12,8 @@ import {
 } from "@brains/app-ui-react";
 import { useState, type ReactElement } from "react";
 import { PeoplePicker } from "./people-picker";
-import { chatClass, chatLayout } from "./studio-chat-layout.styles";
+import { chatClass } from "./studio-chat-layout.styles";
+import { StudioStatus } from "./studio-status";
 import { roomStyles } from "./studio-rooms.styles";
 
 /** Another team asks this one into a room: who comes, if anyone? */
@@ -40,7 +41,7 @@ export function AnswerInvitation(props: {
         props.onClose();
       },
       // The brain's log has the reason; here they can try it again.
-      { failed: "This did not work. Try it again." },
+      { failed: "Could not answer the invitation. Try again." },
     );
   return (
     <Dialog open onOpenChange={(isOpen) => !isOpen && props.onClose()}>
@@ -71,9 +72,7 @@ export function AnswerInvitation(props: {
           <li>Your team can leave at any time.</li>
         </ul>
         {answering.failure && (
-          <p role="alert" className={chatClass("", chatLayout.error)}>
-            {answering.failure}
-          </p>
+          <StudioStatus tone="error">{answering.failure}</StudioStatus>
         )}
         <DialogFooter>
           <Button

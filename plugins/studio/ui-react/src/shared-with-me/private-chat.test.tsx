@@ -78,7 +78,7 @@ beforeEach(async () => {
       </StudioApiProvider>,
     ),
   );
-  expect(said("status")).toBe("Loading…");
+  expect(said("status")).toBe("Loading private chat…");
   await reply(0, OPEN);
 });
 afterEach(async () => {
@@ -124,5 +124,5 @@ it("does not say that a question is kept once the page was away", async () => {
     window.dispatchEvent(new Event("pagehide"));
   });
   expect(said("alert")).toBeUndefined();
-  expect(said("status")).toBe("Loading…");
+  expect(said("status")).toBe("Loading private chat…");
 });

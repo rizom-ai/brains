@@ -158,7 +158,7 @@ it("offers one way back out of a filtered collection", async () => {
 
 it("keeps density and paging outside the phone filters, including a single match", async () => {
   const actions: string[] = [];
-  const render = async (total: number): Promise<void> =>
+  const render = async (total: number, loading = false): Promise<void> =>
     act(async () =>
       root.render(
         <StudioCollectionControls
@@ -168,7 +168,7 @@ it("keeps density and paging outside the phone filters, including a single match
             total,
             count: Math.min(25, total),
             offset: 0,
-            loading: false,
+            loading,
             hasNext: total > 25,
             onPrevious: () => actions.push("previous"),
             onNext: () => actions.push("next"),
@@ -182,6 +182,10 @@ it("keeps density and paging outside the phone filters, including a single match
         />,
       ),
     );
+  await render(0, true);
+  expect(document.body.textContent).not.toContain("0 matches");
+  expect(document.body.textContent).not.toContain("Loading");
+  expect(document.querySelector('[aria-label="Compact rows"]')).not.toBeNull();
   await render(54);
   const button = (name: string): HTMLButtonElement => {
     const control = document.querySelector<HTMLButtonElement>(

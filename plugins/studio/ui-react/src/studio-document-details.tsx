@@ -91,7 +91,8 @@ function DocumentPreview(props: { documentId: string }): ReactElement {
     loaded?.api === api && loaded.documentId === props.documentId
       ? loaded
       : undefined;
-  if (!current) return <StudioStatus>Loading document…</StudioStatus>;
+  if (!current)
+    return <StudioStatus tone="busy">Loading document…</StudioStatus>;
   if (!current.source)
     return (
       <StudioStatus tone="error">
@@ -323,9 +324,9 @@ export function StudioDocumentDetails(props: {
   // A later read that failed leaves the document that was opened.
   if (details.error && !details.data)
     return (
-      <p {...stylex.props(shared.source)}>
+      <StudioStatus tone="error" onRetry={() => void details.refetch()}>
         This document is not available here.
-      </p>
+      </StudioStatus>
     );
   const loaded = details.data;
   const additional = sharing.additional;
@@ -339,7 +340,7 @@ export function StudioDocumentDetails(props: {
       onFocusCapture={rememberField}
     >
       {!loaded ? (
-        <StudioStatus>Loading document…</StudioStatus>
+        <StudioStatus tone="busy">Loading document…</StudioStatus>
       ) : loaded.contents ? (
         <DocumentContents contents={loaded.contents} />
       ) : (
@@ -444,13 +445,13 @@ export function StudioDocumentDetails(props: {
             {errorMessage(save.error)}
           </AudienceReviewDialog>
         )}
-        <div role="status" aria-live="polite">
-          {save.error && !review ? (
-            <StudioStatus tone="error">{errorMessage(save.error)}</StudioStatus>
-          ) : save.isSuccess ? (
-            <StudioStatus tone="good">Details saved.</StudioStatus>
-          ) : null}
-        </div>
+        {save.isPending ? (
+          <StudioStatus tone="busy">Saving details…</StudioStatus>
+        ) : save.error && !review ? (
+          <StudioStatus tone="error">{errorMessage(save.error)}</StudioStatus>
+        ) : save.isSuccess ? (
+          <StudioStatus tone="good">Details saved.</StudioStatus>
+        ) : null}
         {loaded && (
           <dl {...stylex.props(styles.factList)}>
             {facts(loaded).map(([name, value]) => (

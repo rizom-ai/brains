@@ -13,6 +13,7 @@ import {
 } from "./chat-takeaways";
 import { chatLayout, chatClass } from "./studio-chat-layout.styles";
 import { useStudioApi } from "./studio-api-context";
+import { StudioStatus } from "./studio-status";
 import { saveEntity } from "./mutations";
 import { studioKeys } from "./queries";
 import { errorMessage } from "./studio-chat-errors";
@@ -157,10 +158,10 @@ function Guide({ messages }: { messages: ChatHistoryMessage[] }): ReactElement {
   }
   if (saving.state.kind === "done")
     return (
-      <p role="status">
+      <StudioStatus tone="good">
         Saved playbook/{saving.state.said} as a draft. Review and activate it in
         the Library before starting a run.
-      </p>
+      </StudioStatus>
     );
   if (body === undefined)
     return (
@@ -198,7 +199,9 @@ function Guide({ messages }: { messages: ChatHistoryMessage[] }): ReactElement {
         onChange={(e) => setBody(e.target.value)}
       />
       {id && <small>Restricted · playbook/{id}</small>}
-      {saving.failure && <p role="alert">{saving.failure}</p>}
+      {saving.failure && (
+        <StudioStatus tone="error">{saving.failure}</StudioStatus>
+      )}
       <Button
         type="button"
         variant="outline"

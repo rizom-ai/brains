@@ -126,10 +126,14 @@ it("discards a featured record where none was published", async () => {
 it("says when the page could not be read", async () => {
   expect(said("status")).toBe("Loading appearance…");
   await act(async () => read.resolve(new Response(null, { status: 503 })));
-  expect(said("alert")).toBe(
-    "Could not open Dashboard appearance. Reload to try again.",
-  );
+  expect(said("alert")).toBe("Could not load Dashboard appearance.Retry");
   expect(document.querySelector("textarea")).toBeNull();
+  read = Promise.withResolvers<Response>();
+  await click("Retry");
+  expect(said("alert")).toBeUndefined();
+  expect(said("status")).toBe("Loading appearance…");
+  await act(async () => read.resolve(Response.json(published)));
+  expect(document.querySelector("textarea")).not.toBeNull();
 });
 
 it("saves the draft, and keeps it when the save is not confirmed", async () => {

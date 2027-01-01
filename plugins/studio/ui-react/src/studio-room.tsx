@@ -14,6 +14,7 @@ import { roomStyles } from "./studio-rooms.styles";
 import { usePublishPhoneBar } from "./phone-bar";
 import { usePhoneLayout } from "./use-phone-layout";
 import { useStudioApi } from "./studio-api-context";
+import { StudioStatus } from "./studio-status";
 
 /** One room or direct message, where a conversation would be. */
 export function StudioRoom(props: {
@@ -141,9 +142,9 @@ export function StudioRoom(props: {
               head={phone ? undefined : tools}
             />
           ) : (
-            <p role="status" className={chatClass("", roomStyles.closed)}>
+            <StudioStatus placement="page">
               {CLOSED[room.access]} <UnlockLink room={room} />
-            </p>
+            </StudioStatus>
           )}
         </div>
         {isPeopleOpen && (

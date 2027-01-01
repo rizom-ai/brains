@@ -120,7 +120,9 @@ export function PrivateSelection({
   const workspace = workspaces.find((w) => w.id === data?.selection.provider);
   const lifecycle = workspace?.lifecycle;
   if (current.isFetching)
-    return <StudioStatus>Checking the private selection…</StudioStatus>;
+    return (
+      <StudioStatus tone="busy">Checking the private selection…</StudioStatus>
+    );
   if (
     !principal ||
     current.isError ||

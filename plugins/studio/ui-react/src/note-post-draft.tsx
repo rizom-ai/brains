@@ -12,6 +12,7 @@ import { useId, useState, type ReactElement } from "react";
 import { ApiError, type EntityDetail } from "./api";
 import { studioKeys } from "./queries";
 import { useStudioApi } from "./studio-api-context";
+import { StudioStatus } from "./studio-status";
 import { noteAudienceLabel } from "./studio-home-model";
 import { usePickerBack } from "./studio-picker-back";
 import { refineStyles as s } from "./studio-refine.styles";
@@ -176,13 +177,13 @@ export function WritingDialog(
       onConfirm={confirm}
     >
       {saved ? (
-        <p role="status">
+        <StudioStatus tone={reply ? "good" : "error"}>
           {reply
             ? asNote
               ? "Note saved."
               : "Draft saved. Nothing was published."
             : "Draft saved, but the link to the original note could not be saved."}
-        </p>
+        </StudioStatus>
       ) : (
         <>
           <p>
@@ -243,11 +244,7 @@ export function WritingDialog(
                   ? "Eligible trusted Brains can also read shared drafts."
                   : "Only public posts can be published."}
           </p>
-          {error && (
-            <p role="alert" {...stylex.props(s.siteWarning)}>
-              {error}
-            </p>
-          )}
+          {error && <StudioStatus tone="error">{error}</StudioStatus>}
         </>
       )}
     </ConfirmDialog>

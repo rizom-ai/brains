@@ -95,9 +95,9 @@ export function MediaUploadStatus(props: {
 }): ReactElement {
   const { running, failure, added, openAdded } = props.upload;
   return (
-    <span role="status" aria-live="polite">
+    <>
       {running ? (
-        <StudioStatus>Uploading…</StudioStatus>
+        <StudioStatus tone="busy">Uploading…</StudioStatus>
       ) : failure ? (
         <StudioStatus tone="error">{failure}</StudioStatus>
       ) : (
@@ -110,6 +110,6 @@ export function MediaUploadStatus(props: {
           </StudioStatus>
         )
       )}
-    </span>
+    </>
   );
 }

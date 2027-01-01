@@ -19,6 +19,7 @@ import {
   type PageResults,
 } from "./page-presentation";
 import { useStudioApi } from "./studio-api-context";
+import { StudioStatus } from "./studio-status";
 import type { StudioChatHandoff } from "../../src/chat-handoff-contract";
 import { declarativeStudioPageHead } from "./studio-page-head";
 import { StudioWorkspacePane } from "./studio-workspace-pane";
@@ -340,11 +341,14 @@ export function useChatPage(
               types={props.types}
             />
           ) : (
-            <p role="status">
+            <StudioStatus
+              tone={read.isError ? "error" : "busy"}
+              placement="section"
+            >
               {read.isError
                 ? "Page unavailable. Close it to continue."
-                : "Opening page…"}
-            </p>
+                : "Loading page…"}
+            </StudioStatus>
           )}
         </div>
       </div>

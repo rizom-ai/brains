@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { StudioActionStatus } from "./studio-status";
 import { Button, Textarea, useAction } from "@brains/app-ui-react";
 import type { Room } from "@brains/contracts";
 import { useState, type ReactElement } from "react";
@@ -191,7 +192,7 @@ export function RoomRoutines({ room }: { room: Room }): ReactElement | null {
           </details>
         </>
       )}
-      <small role="status">{changing.said}</small>
+      <StudioActionStatus inline state={changing.state} busy="Saving…" />
     </section>
   );
 }

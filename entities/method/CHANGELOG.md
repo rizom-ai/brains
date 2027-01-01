@@ -1,5 +1,12 @@
 # @brains/method
 
+## 0.2.0-alpha.1327
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1327
+
 ## 0.2.0-alpha.1326
 
 ### Patch Changes

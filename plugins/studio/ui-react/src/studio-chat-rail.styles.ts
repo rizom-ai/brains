@@ -119,15 +119,8 @@ export const chatRailStyles: Record<
     fontWeight: 600,
     color: "var(--console-text)",
   },
-  railEmpty: {
-    margin: 0,
-    paddingBlock: 12,
-    paddingInline: 16,
-    fontFamily: "var(--console-ui)",
-    fontSize: 12,
-    lineHeight: 1.6,
-    color: "var(--console-text-muted)",
-  },
+  // The list already supplies 10px; match the search field's 16px inset.
+  railEmpty: { paddingInline: 6 },
   dayLabel: {
     margin: "14px 16px 4px",
     fontFamily: "var(--console-mono)",

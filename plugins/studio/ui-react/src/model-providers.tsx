@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { StudioStatus } from "./studio-status";
 import { Button, useAction } from "@brains/app-ui-react";
 import {
   connectionPath,
@@ -110,10 +111,17 @@ export function ModelProviderEditor({
         <Button variant="link" onClick={back}>
           ← {backLabel}
         </Button>
-        <p role="alert">{unopened}</p>
+        <StudioStatus tone="error" placement="section">
+          {unopened}
+        </StudioStatus>
       </>
     );
-  if (state.kind !== "done") return <p role="status">Loading provider…</p>;
+  if (state.kind !== "done")
+    return (
+      <StudioStatus tone="busy" placement="section">
+        Loading provider…
+      </StudioStatus>
+    );
   const account = state.said;
   return (
     <ManagedConnection
