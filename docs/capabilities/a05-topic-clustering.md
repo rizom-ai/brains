@@ -10,5 +10,5 @@ bundles: [core]
 docs: [docs/entity-types-reference]
 maturity: Shipped
 note: still being refined
-checkedAt: 0.2.0-alpha.1316 # Entity faults review: a topic renamed to a name once merged away counts its entries again, and a source that failed under an older prompt is tried again; how topics are found is unchanged. Portfolio entries keep their secondary topic role.
+checkedAt: 0.2.0-alpha.1317 # Entity faults review: a topic renamed to a name once merged away counts its entries again, and a source that failed under an older prompt is tried again; how topics are found is unchanged. Portfolio entries keep their secondary topic role.
 ---

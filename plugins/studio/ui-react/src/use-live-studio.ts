@@ -27,10 +27,16 @@ export async function readAgain(
   }: Pick<EntryNews, "changes" | "missed" | "recheck">,
   pages: readonly Page[],
 ): Promise<void> {
+  if (!missed && !recheck && changes.length === 0) return;
+  // Group names, counts and members all derive from readable entries. Cancel
+  // even first reads: invalidation alone can reuse their stale response.
+  const groupings = { queryKey: ["studio", "groupings"] };
+  await client.cancelQueries(groupings);
+  client.removeQueries({ ...groupings, type: "inactive" });
   if (missed) return client.invalidateQueries({ queryKey: studioKeys.all() });
-  if (!recheck && changes.length === 0) return;
   const types = new Set(changes.map(({ entityType }) => entityType));
   await Promise.all([
+    client.invalidateQueries(groupings),
     ...changes.map(({ entityType, entityId }) =>
       client.invalidateQueries({
         queryKey: studioKeys.entity(entityType, entityId),

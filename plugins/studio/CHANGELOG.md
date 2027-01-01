@@ -1,5 +1,22 @@
 # @brains/studio
 
+## 0.2.0-alpha.1317
+
+### Patch Changes
+
+- [#2166](https://github.com/rizom-ai/brains/pull/2166) [`7254bb7`](https://github.com/rizom-ai/brains/commit/7254bb70cd1e32e8b46fcaa24d516c5ce62ecc4e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio no longer cuts content off: Home scrolls to its last line, Chat's filters fit their column, and the editor keeps room to write under a long title, on a small tablet and on a phone held sideways. On a phone, Projects has one heading, its New project button in the top bar and a way back from a project. Ask opens beside a project below the top bar. Buttons, fields and links are easier to hit by touch.
+- Updated dependencies [[`7254bb7`](https://github.com/rizom-ai/brains/commit/7254bb70cd1e32e8b46fcaa24d516c5ce62ecc4e)]:
+  - @brains/app-ui-react@0.2.0-alpha.1317
+  - @brains/operator-view-react@0.2.0-alpha.1317
+  - @brains/sdk@0.2.0-alpha.1317
+  - @brains/brand-rizom@0.2.0-alpha.1317
+  - @brains/console-theme@0.2.0-alpha.1317
+  - @brains/contracts@0.2.0-alpha.1317
+  - @brains/document@0.2.0-alpha.1317
+  - @brains/installable@0.2.0-alpha.1317
+  - @brains/project-evidence@0.2.0-alpha.1317
+  - @brains/utils@0.2.0-alpha.1317
+
 ## 0.2.0-alpha.1316
 
 ### Patch Changes

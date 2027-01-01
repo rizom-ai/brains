@@ -360,7 +360,12 @@ function followable({ target, href = "" }: LiveMark): Decoration | undefined {
     class: "cm-live-link",
     attributes: {
       ...(entry ? { "data-wiki-target": entry } : { "data-page": page ?? "" }),
-      title: "⌘-click to open",
+      role: "link",
+      // Otherwise the browser redirects Enter to the editable ancestor.
+      contenteditable: "false",
+      tabindex: "0",
+      title:
+        "Tap, press Enter or Ctrl/⌘-click to open. Edit the line to change the link.",
     },
   });
 }
@@ -645,13 +650,14 @@ function drawBlocks(state: EditorState): DecorationSet {
 export function livePreview(
   options: { loadImage?: LoadImage } = {},
 ): Extension {
-  return [blocks, livePreviewMarks(options.loadImage), followLinks];
+  return [blocks, livePreviewMarks(options.loadImage), followLinks()];
 }
 
-/** ⌘-click (Ctrl-click) on a link to an entry opens it; a plain click edits. */
-const followLinks = EditorView.domEventHandlers({
-  mousedown: (event, view): boolean => {
-    if (!(event.metaKey || event.ctrlKey) || event.button !== 0) return false;
+/** A plain mouse click still edits. Touch follows a short tap, never a
+ * drag, pinch or a long press to select words. */
+function followLinks(): Extension {
+  let tap: { x: number; y: number; time: number } | undefined;
+  const follow = (event: Event, view: EditorView): boolean => {
     if (!(event.target instanceof Element)) return false;
     const page = event.target.closest("[data-page]")?.getAttribute("data-page");
     if (page) {
@@ -672,8 +678,53 @@ const followLinks = EditorView.domEventHandlers({
       }),
     );
     return true;
-  },
-});
+  };
+  // Handle Enter on the focused link before CodeMirror inserts a newline.
+  const keyboard = ViewPlugin.define((view) => {
+    const enter = (event: KeyboardEvent): void => {
+      if (event.key === "Enter" && !event.isComposing && follow(event, view))
+        event.stopPropagation();
+    };
+    view.dom.addEventListener("keydown", enter, true);
+    return {
+      destroy: (): void => view.dom.removeEventListener("keydown", enter, true),
+    };
+  });
+  return [
+    keyboard,
+    EditorView.domEventHandlers({
+      mousedown: (event, view) =>
+        (event.metaKey || event.ctrlKey) &&
+        event.button === 0 &&
+        follow(event, view),
+      click: (event, view) => event.detail === 0 && follow(event, view),
+      touchstart: (event) => {
+        const first = event.touches[0];
+        tap =
+          event.touches.length === 1 && first
+            ? { x: first.clientX, y: first.clientY, time: event.timeStamp }
+            : undefined;
+        return false;
+      },
+      touchcancel: () => {
+        tap = undefined;
+        return false;
+      },
+      touchend: (event, view) => {
+        const start = tap;
+        tap = undefined;
+        const end = event.changedTouches[0];
+        return Boolean(
+          start &&
+          end &&
+          event.timeStamp - start.time < 450 &&
+          Math.hypot(end.clientX - start.x, end.clientY - start.y) < 10 &&
+          follow(event, view),
+        );
+      },
+    }),
+  ];
+}
 
 function livePreviewMarks(load: LoadImage | undefined): Extension {
   return ViewPlugin.fromClass(

@@ -74,6 +74,27 @@ describe("inserting a link", () => {
     );
   });
 
+  it("keeps surrounding whitespace outside both kinds of link", () => {
+    const state = at(" A \nB", 4, 0);
+    expect(
+      state
+        .update(
+          insertLink(state, {
+            kind: "entry",
+            type: "note",
+            id: "a",
+            title: "First",
+          }),
+        )
+        .state.doc.toString(),
+    ).toBe(" [[note/a|A]] \nB");
+    expect(
+      state
+        .update(insertLink(state, { kind: "web", url: "https://example.org" }))
+        .state.doc.toString(),
+    ).toBe(" [A](https://example.org) \nB");
+  });
+
   it("with nothing selected, links by the entry's title", () => {
     const state = at("See ", 4);
     const next = state.update(

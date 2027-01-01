@@ -8,6 +8,7 @@ import {
 import type { LinkableEntry } from "./body-link-picker";
 import { openOtherBrainEntry, studioCopyHref } from "./entry-link-open";
 import { uploadImage } from "./mutations";
+import type { WritingImage } from "./api-types";
 import { useStudioApi } from "./studio-api-context";
 import { useStudioNotice } from "./studio-notices";
 import { getStudioRouterBasePath } from "./studio-router";
@@ -28,7 +29,7 @@ export function useBodyLinks(
   const api = useStudioApi();
   return useMemo(() => {
     const entriesFor = (query: string): Promise<LinkableEntry[]> =>
-      api.fetchPalette(query).then((palette) =>
+      api.fetchLinkEntries(query).then((palette) =>
         (palette.groups.find((group) => group.id === "entries")?.items ?? [])
           .map((item) => {
             const split = item.id.indexOf(":");
@@ -68,7 +69,7 @@ export function useBodyLinks(
 }
 
 /** The brain's images, newest first, and upload: to add images to the writing. */
-export function useBodyImages(): BodyImageSource {
+export function useBodyImages(writing: WritingImage): BodyImageSource {
   const api = useStudioApi();
   return useMemo(
     (): BodyImageSource => ({
@@ -83,12 +84,12 @@ export function useBodyImages(): BodyImageSource {
             })),
           ),
       upload: (file) =>
-        uploadImage(api, file).then(({ entityId }) => ({
+        uploadImage(api, file, writing).then(({ entityId }) => ({
           id: entityId,
           alt: imageWordsFromFile(file.name),
         })),
     }),
-    [api],
+    [api, writing],
   );
 }
 

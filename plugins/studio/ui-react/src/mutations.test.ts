@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import type { FetchLike } from "@brains/utils/fetch-like";
 import { ApiError, StudioApi } from "./api";
+import { writingImage } from "./writing-images";
 import {
   removeEntity,
   runDeclarativeWorkspaceAction,
@@ -96,6 +97,49 @@ describe("declarative Studio workspace mutation", () => {
 });
 
 describe("Studio upload mutation", () => {
+  it("binds new images to the narrower audience, refusing group-only creation before transport", async () => {
+    const saved = {
+      entityType: "note",
+      id: "n",
+      body: "",
+      frontmatter: { visibility: "shared" },
+      contentHash: "a",
+      created: "",
+      updated: "",
+    };
+    const audiences: string[] = [];
+    stubFetch(async (_url, options) => {
+      if (!(options.body instanceof FormData))
+        throw new Error("Missing multipart form");
+      audiences.push(String(options.body.get("visibility")));
+      expect(options.body.get("writingType")).toBe("note");
+      expect(options.body.get("writingId")).toBe("n");
+      return Response.json({ entityId: "image" });
+    });
+    const file = new File(["pixels"], "a.png", { type: "image/png" });
+    for (const visibility of ["public", "restricted"])
+      await uploadImage(
+        studioApi,
+        file,
+        writingImage("note", saved, { visibility }),
+      );
+    expect(
+      writingImage("note", undefined, { visibility: "public" }).visibility,
+    ).toBe("public");
+    expect(writingImage("note", undefined, {}).visibility).toBe("restricted");
+    await expect(
+      uploadImage(
+        studioApi,
+        file,
+        writingImage("note", undefined, {
+          visibility: "shared",
+          forGroup: "Board",
+        }),
+      ),
+    ).rejects.toThrow("limited to this group");
+    expect(audiences).toEqual(["shared", "restricted"]);
+  });
+
   it("posts the selected file once as multipart form data", async () => {
     let requests = 0;
     let method: string | undefined;

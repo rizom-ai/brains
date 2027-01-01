@@ -138,7 +138,7 @@ export function imagePasteAndDrop(host: BodyImageUploadHost): Extension {
     at: number,
   ): Promise<void> => {
     const held = view.plugin(places);
-    if (!held) return;
+    if (!held || view.state.readOnly) return;
     const id = crypto.randomUUID();
     held.hold(id, at);
     host.started(id, files.length);

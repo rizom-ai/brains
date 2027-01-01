@@ -9,7 +9,13 @@ export type RecoveryWay = "compare" | "latest" | "mine";
 
 export type ConflictRecovery =
   /** latest: as last read; null when it was not, or could not be. */
-  | { kind: "resting"; latest: EntityDetail | null; error: string | null }
+  | {
+      kind: "resting";
+      latest: EntityDetail | null;
+      error: string | null;
+      /** What was asked about changed before the answer: look again. */
+      changed?: true;
+    }
   | { kind: "loading"; way: RecoveryWay }
   | { kind: "confirming-latest"; latest: EntityDetail }
   | { kind: "confirming-mine"; latest: EntityDetail }

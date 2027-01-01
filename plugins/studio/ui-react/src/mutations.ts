@@ -1,6 +1,7 @@
 import type { RuntimeOperatorActionControl } from "@brains/sdk/internal/service-runtime";
 import type { EntityIdPathInput } from "@brains/sdk/internal/entity-runtime";
 import type { StudioApi } from "./api";
+import type { WritingImage } from "./api-types";
 import type { VersionError } from "./translation-mode";
 import { errorMessage } from "./ui-utils";
 
@@ -86,8 +87,15 @@ export function runDeclarativeWorkspaceAction(
 export function uploadImage(
   api: StudioApi,
   file: File,
+  writing?: WritingImage,
 ): Promise<UploadFileResult> {
-  return api.media.uploadFile(file);
+  if (writing?.group)
+    return Promise.reject(
+      new Error(
+        "New images cannot be limited to this group. Choose an existing image instead.",
+      ),
+    );
+  return api.media.uploadFile(file, writing?.visibility, writing);
 }
 
 /** The media types the Documents page takes, by the extension of each. */

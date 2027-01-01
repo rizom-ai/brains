@@ -81,8 +81,9 @@ export interface QueuedCreate {
      */
     readonly attributed?: boolean | QueuedAttribution | undefined;
   };
-  /** Unset, the answer names no attachment. */
-  readonly attachment?: CreateResultAttachment | undefined;
+  /** A deduplicated create names its actual id, not the requested one. */
+  readonly attachment?:
+    CreateResultAttachment | StoredCreate["attachment"] | undefined;
 }
 
 /**

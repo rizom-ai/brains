@@ -830,7 +830,11 @@ export class EntityCreateRouter {
         status: "generating",
         jobId,
         ...(queued.attachment !== undefined && {
-          attachment: createResultAttachmentSchema.parse(queued.attachment),
+          attachment: createResultAttachmentSchema.parse(
+            typeof queued.attachment === "function"
+              ? queued.attachment({ entityId })
+              : queued.attachment,
+          ),
         }),
       },
     };
