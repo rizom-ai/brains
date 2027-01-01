@@ -123,7 +123,6 @@ describe("settling renamed files", () => {
           conflicts.push(text);
           return true;
         },
-        report: async (): Promise<void> => undefined,
       },
     });
   }

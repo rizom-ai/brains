@@ -41,7 +41,7 @@ export interface SyncConflicts {
    */
   record(request: RecordConflictRequest): Promise<boolean>;
   /** Tell people of a file that lost and is no entry's text, so no conflict holds it. */
-  report(path: string, message: string): Promise<void>;
+  report?(path: string, message: string): Promise<void>;
 }
 
 export type BaseVerdict =

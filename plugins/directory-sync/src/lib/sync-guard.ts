@@ -312,7 +312,7 @@ export class SyncGuard {
         });
         if (!entity) return true;
         if (details) {
-          await conflicts.report(path, DETAILS_LEFT_OUT);
+          await conflicts.report?.(path, DETAILS_LEFT_OUT);
           return true;
         }
         const text = path.endsWith(".yaml") ? contentOfYamlFile(file) : file;

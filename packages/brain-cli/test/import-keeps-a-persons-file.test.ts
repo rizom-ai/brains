@@ -56,7 +56,6 @@ beforeEach(async () => {
         if (holds) conflicts.push(request);
         return holds;
       },
-      report: async (): Promise<void> => undefined,
     },
   });
 });
