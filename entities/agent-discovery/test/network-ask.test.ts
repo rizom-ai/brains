@@ -629,6 +629,40 @@ describe("network_ask", () => {
     });
   });
 
+  // A peer that trusts this brain answers a signed question from what it
+  // shares with this brain, which is not for who may only read public entries.
+  it.each(["cli", "mcp", "discord"])(
+    "has a public caller's question sent without this brain's credentials over %s",
+    async (interfaceType) => {
+      const harness = await setup();
+      const asked: unknown[] = [];
+      harness.subscribe(a2aAskContract.name, async ({ payload }) => {
+        asked.push(payload);
+        return {
+          success: true,
+          data: { state: "completed", response: "Use compost.", sources: [] },
+        };
+      });
+      const question = "How do I plan a permaculture garden?";
+      const caller = {
+        ...directContext,
+        interfaceType,
+        peerMessageReview: true as const,
+      };
+      const review = await networkAsk(harness).handler({ question }, caller);
+      if (!("needsConfirmation" in review)) throw new Error("Missing review");
+
+      expectSuccess(await networkAsk(harness).handler(review.args, caller));
+
+      expect(asked).toHaveLength(2);
+      for (const payload of asked)
+        expect(payload).toMatchObject({
+          userPermissionLevel: "public",
+          publicOnly: true,
+        });
+    },
+  );
+
   it("asks the matching approved peers in parallel and attributes what they say", async () => {
     const harness = await setup();
     const asked: Array<{ agent: string; question: string }> = [];
