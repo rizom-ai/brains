@@ -9,14 +9,16 @@ import { z } from "@brains/utils/zod";
  * - draft: Created but not ready for publishing
  * - queued: Ready to publish, waiting in queue
  * - published: Successfully published
- * - failed: Publish error after max retries
+ * - failed: It did not go out
+ * - unconfirmed: It may already have gone out, and nobody knows
  */
 export const publishStatusSchema: z.ZodEnum<{
   draft: "draft";
   queued: "queued";
   published: "published";
   failed: "failed";
-}> = z.enum(["draft", "queued", "published", "failed"]);
+  unconfirmed: "unconfirmed";
+}> = z.enum(["draft", "queued", "published", "failed", "unconfirmed"]);
 
 export type PublishStatus = z.output<typeof publishStatusSchema>;
 

@@ -1,6 +1,10 @@
 import { staysHereRefusalIn } from "@brains/contracts";
 import { EntityWriteConflictError } from "@brains/sdk/internal/entity-runtime";
-import { permissionToVisibilityScope } from "@brains/sdk/internal/interface-runtime";
+import {
+  notePeerContent,
+  permissionToVisibilityScope,
+  sharedContentBrains,
+} from "@brains/sdk/internal/interface-runtime";
 import {
   UserPermissionLevelSchema,
   firstPartyJobHandler,
@@ -253,6 +257,9 @@ async function capture(
       ? { captured: true, ...counted }
       : { captured: false, reason: "not-reusable" };
 
+  // An event queued this, so what the answer's turn had read of other brains
+  // is known from the answer alone. A FAQ that may hold it stays here.
+  notePeerContent(sharedContentBrains(answer));
   const classification = await classifyExchange(
     deps.ai,
     question.content,

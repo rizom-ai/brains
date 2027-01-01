@@ -8,6 +8,7 @@ import {
   groupsAtVisibility,
   editableFieldsOf,
   generateMarkdownWithFrontmatter,
+  isUnreadField,
   makesPublic,
   preserveSourceFrontmatter,
   requiredUpdateActions,
@@ -15,6 +16,7 @@ import {
   type BaseEntity,
 } from "@brains/sdk/internal/entity-runtime";
 import { getErrorMessage } from "@brains/utils/error";
+import { stableJson } from "@brains/utils/hash";
 import { z } from "@brains/utils/zod";
 import { isRawEntityType } from "./config";
 import {
@@ -102,6 +104,29 @@ function withStoredBrainOwnedFields(
   ]);
 }
 
+/**
+ * The fields of a header a save leaves as its file states them, though the
+ * type reads nothing there, such as `status: done` on a note: they stay in
+ * the file as written, and are no reason to refuse an edit of the rest.
+ */
+function unreadFields(
+  schema: z.ZodObject<z.ZodRawShape>,
+  stored: Record<string, unknown>,
+  header: Record<string, unknown>,
+): z.ZodObject<z.ZodRawShape> {
+  return z.object(
+    Object.fromEntries(
+      Object.entries(schema.shape).filter(
+        ([key]) =>
+          Object.hasOwn(stored, key) &&
+          Object.hasOwn(header, key) &&
+          isUnreadField({ frontmatterSchema: schema }, key, stored[key]) &&
+          stableJson(header[key]) === stableJson(stored[key]),
+      ),
+    ),
+  );
+}
+
 export async function handleUpdateEntity(
   context: StudioContext,
   request: Request,
@@ -182,13 +207,21 @@ async function saveStudioEntity(
     ? {}
     : withStoredBrainOwnedFields(schema, source.frontmatter, headerFrontmatter);
 
+  const unread = unreadFields(schema, source.frontmatter, header);
+
   // Validate before anything is written — field-level errors go back to
   // the form, the entity service is never called with invalid frontmatter.
   const frontmatter = raw
     ? z.object({}).safeParse({})
     : // `visibility` is a system field in the editor projection. It is
       // resolved above and must not reach a strict domain schema.
-      schema.safeParse(header);
+      schema.safeParse(
+        Object.fromEntries(
+          Object.entries(header).filter(
+            ([key]) => !Object.hasOwn(unread.shape, key),
+          ),
+        ),
+      );
   if (!frontmatter.success)
     return frontmatterIssueResponse(frontmatter.error, domainFrontmatter);
   // The body fields the brain owns, such as a peer's card, keep what the
@@ -238,7 +271,15 @@ async function saveStudioEntity(
   const content =
     raw || source.malformed
       ? serialized
-      : preserveSourceFrontmatter(existing.content, serialized, schema, []);
+      : preserveSourceFrontmatter(
+          existing.content,
+          serialized,
+          schema,
+          [],
+          [],
+          [],
+          { frontmatterSchema: unread },
+        );
 
   // Re-derive adapter fields (metadata, visibility, etc.) from the finalized
   // content before applying policy. Incoming form data is never the authority.

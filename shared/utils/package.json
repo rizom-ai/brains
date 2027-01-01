@@ -1,7 +1,7 @@
 {
   "name": "@brains/utils",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1327",
+  "version": "0.2.0-alpha.1331",
   "dependencies": {
     "@effect/platform-bun": "4.0.1",
     "effect": "4.0.1",
@@ -26,6 +26,7 @@
     "./atomic-write": "./src/atomic-write.ts",
     "./bytes": "./src/bytes.ts",
     "./chunk-message": "./src/chunk-message.ts",
+    "./comment-threads": "./src/comment-threads.ts",
     "./clone": "./src/clone.ts",
     "./date": "./src/date.ts",
     "./deferred": "./src/deferred.ts",
@@ -49,6 +50,7 @@
     "./http-utils": "./src/http-utils.ts",
     "./http-url": "./src/http-url.ts",
     "./network": "./src/network.ts",
+    "./never-connected": "./src/never-connected.ts",
     "./id": "./src/id.ts",
     "./linked-path": "./src/linked-path.ts",
     "./logger": "./src/logger.ts",

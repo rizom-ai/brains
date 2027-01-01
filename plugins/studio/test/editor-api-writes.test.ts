@@ -590,6 +590,50 @@ describe("studio editor writes and preconditions", () => {
     );
   });
 
+  it("saves an entry around a field its file says another way, as written", async () => {
+    const shell = createEditorTestShell();
+    const cookie = await createSessionCookie(shell);
+    await shell.getEntityService().createEntity({
+      entity: {
+        id: "plan",
+        entityType: "post",
+        content: "---\ntitle: Plan\npublished: soon\n---\nFirst.\n",
+        metadata: { title: "Plan" },
+        visibility: "public",
+        created: "2026-07-01T00:00:00.000Z",
+        updated: "2026-07-01T00:00:00.000Z",
+      },
+    });
+    const plugin = await registerPlugin(shell);
+    const save = async (published: string): Promise<Response> =>
+      findRoute(plugin, "/studio/api/entities", "PUT").handler(
+        apiRequest("/studio/api/entities", {
+          cookie,
+          method: "PUT",
+          body: {
+            entityType: "post",
+            id: "plan",
+            baseContentHash: await versionOf(shell, "post", "plan"),
+            frontmatter: { title: "New plan", published },
+            body: "Second.",
+          },
+        }),
+      );
+
+    expect((await save("soon")).status).toBe(200);
+    const stored = await shell.getEntityService().getEntity({
+      entityType: "post",
+      id: "plan",
+      visibilityScope: "restricted",
+    });
+    expect(stored?.content).toContain("title: New plan");
+    expect(stored?.content).toContain("published: soon");
+    expect(stored?.content).toContain("Second.");
+
+    // A value the person sets is still held to what the field accepts.
+    expect((await save("later")).status).toBe(400);
+  });
+
   it("returns 404 when deleting a missing entity", async () => {
     const shell = createEditorTestShell();
     const cookie = await createSessionCookie(shell);

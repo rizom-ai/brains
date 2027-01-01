@@ -18,7 +18,7 @@ import { isRecord } from "@brains/utils/is-record";
 import { noteAudienceLabel } from "./studio-home-model";
 import { usePhoneLayout } from "./use-phone-layout";
 import { ForYou } from "./for-you";
-import { studioPrincipalId } from "./ui-utils";
+import { isEditingPage, studioPrincipalId } from "./ui-utils";
 import { phoneInbox } from "./studio-inbox";
 import { boardColumn, calendarPlace } from "./tab-places";
 import { workspaceClassName } from "./studio-workspace.styles";
@@ -167,14 +167,7 @@ export function StudioWorkspacePane(
   const commentRow = useRef<string | undefined>(undefined);
   const returnToAsk = useRef<string | null>(null);
   const setAskOpen = props.ask?.setOpen;
-  const editing = (): boolean =>
-    !!frame.current?.querySelector(
-      "textarea, [contenteditable=true], [role=dialog], form input:not([type=search])",
-    ) ||
-    Array.from(
-      frame.current?.querySelectorAll<HTMLInputElement>("input[type=search]") ??
-        [],
-    ).some((field) => field.value !== field.defaultValue);
+  const editing = (): boolean => isEditingPage(frame.current);
   useEffect(() => {
     const back = (): void => {
       if (returnToAsk.current === location.href) setAskOpen?.(true);

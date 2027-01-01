@@ -1,4 +1,4 @@
-import { describe, expect, it, mock, spyOn } from "bun:test";
+import { describe, expect, it, spyOn } from "bun:test";
 import { PublishAttempts } from "../src/publish-attempts";
 import { waitUntil } from "@brains/test-utils";
 import { holdRestoredPublications } from "../src/restore";
@@ -10,6 +10,9 @@ import {
   scheduledPublishPipeline,
   type ScheduledPublishPipeline,
 } from "./scheduled-publish-fixture";
+
+const UNCONFIRMED =
+  "It may already have gone out: nothing confirmed it. Check where it publishes before you send it again.";
 
 async function pipelineCounting(): Promise<{
   pipeline: ScheduledPublishPipeline;
@@ -68,7 +71,7 @@ function breakWrites(
 }
 
 describe("a restored publishing queue", () => {
-  it("holds even a queue entry with no attempt, without blocking new work or an individual retry", async () => {
+  it("holds even a queue entry with no attempt, without blocking new work or a person who sends it again", async () => {
     const { pipeline, sent } = await pipelineCounting();
     await addDraft(pipeline, "later");
     await pipeline.queue.enqueue(POST_TYPE, "first");
@@ -90,8 +93,8 @@ describe("a restored publishing queue", () => {
     expect((await pipeline.post("new")).metadata["status"]).toBe("published");
     for (const id of ["first", "later"])
       expect((await pipeline.post(id)).metadata).toMatchObject({
-        status: "failed",
-        error: expect.stringContaining("restore"),
+        status: "unconfirmed",
+        error: expect.stringContaining("before this Brain was restored"),
       });
     await pipeline.scheduler.stop();
     // A stale file import must not resurrect the held schedule.
@@ -100,11 +103,21 @@ describe("a restored publishing queue", () => {
     await restarted.boot();
     await restarted.backend.tickIntervals();
     expect(sent).toHaveLength(1);
-    await restarted.queue.enqueue(POST_TYPE, "first");
+    await expect(restarted.queue.enqueue(POST_TYPE, "first")).rejects.toThrow(
+      "may already have gone out",
+    );
     await restarted.backend.tickIntervals();
+    expect(sent).toHaveLength(1);
+    await restarted.executor.publish({
+      entityType: POST_TYPE,
+      id: "first",
+      sendAgain: true,
+    });
     expect(sent).toHaveLength(2);
     expect((await pipeline.post("first")).metadata["status"]).toBe("published");
-    expect((await pipeline.post("later")).metadata["status"]).toBe("failed");
+    expect((await pipeline.post("later")).metadata["status"]).toBe(
+      "unconfirmed",
+    );
     await restarted.scheduler.stop();
   });
 });
@@ -143,12 +156,12 @@ it("keeps an unacknowledged provider call suspended after the copied lease expir
   await holdRestoredPublications(pipeline.context.runtimeState, []);
   const restored = pipeline.startProcess();
   await restored.boot();
-  expect((await pipeline.post("first")).metadata["status"]).toBe("failed");
+  expect((await pipeline.post("first")).metadata["status"]).toBe("unconfirmed");
   pipeline.advance(LEASE_MS + 1);
   await restored.backend.tickIntervals();
   await restored.backend.tickIntervals();
   expect(sent).toHaveLength(1);
-  expect((await pipeline.post("first")).metadata["status"]).toBe("failed");
+  expect((await pipeline.post("first")).metadata["status"]).toBe("unconfirmed");
   await restored.scheduler.stop();
 });
 
@@ -193,6 +206,7 @@ describe("a publish the provider sent but the brain could not record", () => {
       expect(result).toEqual({
         error:
           "It was sent, but the delivery could not be recorded. Check the provider and do not send it again.",
+        unconfirmed: true,
       });
       expect(sent).toHaveLength(1);
     } finally {
@@ -227,7 +241,9 @@ describe("a publish the provider sent but the brain could not record", () => {
       await restarted.boot();
       await restarted.backend.tickIntervals();
       expect(sent).toHaveLength(1);
-      expect((await pipeline.post("first")).metadata["status"]).toBe("failed");
+      expect((await pipeline.post("first")).metadata["status"]).toBe(
+        "unconfirmed",
+      );
     } finally {
       await restarted.scheduler.stop();
     }
@@ -245,9 +261,7 @@ describe("a publish the provider sent but the brain could not record", () => {
         id: "first",
       });
       expect(result).toMatchObject({ result: { id: "remote-1" } });
-      const fail = mock(async () => {});
-      await pipeline.executor.settleInterrupted(fail);
-      expect(fail).not.toHaveBeenCalled();
+      await pipeline.executor.settleInterrupted();
       expect(await new PublishAttempts(pipeline.context).list()).toEqual([]);
       expect(sent).toHaveLength(1);
     } finally {
@@ -330,7 +344,7 @@ describe("a publish the provider sent but the brain could not record", () => {
 });
 
 describe("a publish the brain stopped in the middle of", () => {
-  it("is not sent again after a restart, and waits for its owner as failed", async () => {
+  it("is not sent again after a restart, and waits for its owner as unconfirmed", async () => {
     const { pipeline, sent } = await pipelineHeldMidSend();
     await pipeline.queue.enqueue(POST_TYPE, "first");
     void pipeline.executor.publish({ entityType: POST_TYPE, id: "first" });
@@ -352,15 +366,17 @@ describe("a publish the brain stopped in the middle of", () => {
 
     expect(sent).toHaveLength(1);
     expect((await pipeline.post("first")).metadata).toMatchObject({
-      status: "failed",
-      error:
-        "Publishing this was interrupted, so it may already have gone out. Check where it publishes before you retry it.",
+      status: "unconfirmed",
+      error: UNCONFIRMED,
     });
     expect(await restarted.queueManager.list(POST_TYPE)).toEqual([]);
 
     // Its owner decides to send it after all, without another restart.
-    await restarted.queue.enqueue(POST_TYPE, "first");
-    await restarted.backend.tickIntervals();
+    await restarted.executor.publish({
+      entityType: POST_TYPE,
+      id: "first",
+      sendAgain: true,
+    });
     expect(sent).toHaveLength(2);
     expect((await pipeline.post("first")).metadata).toMatchObject({
       status: "published",
@@ -368,27 +384,22 @@ describe("a publish the brain stopped in the middle of", () => {
     await restarted.scheduler.stop();
   });
 
-  it("tells its owner on the next publish when nothing settled it first", async () => {
+  it("tells its owner on each next publish when nothing settled it first", async () => {
     const { pipeline, sent } = await pipelineHeldMidSend();
     void pipeline.executor.publish({ entityType: POST_TYPE, id: "first" });
     await waitUntil(() => sent.length === 1, "the provider is called");
     const restarted = pipeline.startProcess();
     pipeline.advance(LEASE_MS + 1);
 
-    const refused = await restarted.executor.publish({
-      entityType: POST_TYPE,
-      id: "first",
-    });
-    const again = await restarted.executor.publish({
-      entityType: POST_TYPE,
-      id: "first",
-    });
+    const first = { entityType: POST_TYPE, id: "first" };
 
-    expect(refused).toEqual({
-      error:
-        "Publishing this was interrupted, so it may already have gone out. Check where it publishes before you retry it.",
-    });
-    expect(again).toMatchObject({ result: { id: "remote-2" } });
+    const refused = { error: UNCONFIRMED, unconfirmed: true as const };
+    expect(await restarted.executor.publish(first)).toEqual(refused);
+    expect(await restarted.executor.publish(first)).toEqual(refused);
+    expect(sent).toHaveLength(1);
+    expect(
+      await restarted.executor.publish({ ...first, sendAgain: true }),
+    ).toMatchObject({ result: { id: "remote-2" } });
   });
 });
 

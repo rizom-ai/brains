@@ -124,7 +124,9 @@ describe("the newsletter package's registered surface", () => {
       shell.getEntityRegistry().getEntityTypeConfig("newsletter"),
     ).toMatchObject({
       projectionSourceRole: "secondary",
-      publish: { publishStatuses: ["queued", "published", "failed"] },
+      publish: {
+        publishStatuses: ["queued", "published", "failed", "unconfirmed"],
+      },
       retiredFields: ["buttondownId", "resendBroadcastId"],
     });
     expect(

@@ -186,6 +186,28 @@ describe("dashboard widget registration", () => {
     });
   });
 
+  it("counts what may have gone out as needing its owner, not as failed", async () => {
+    await context.entityService.createEntity({
+      entity: {
+        id: "lost-post",
+        entityType: "social-post",
+        content: "lost",
+        metadata: { status: "unconfirmed", title: "Lost post" },
+      },
+    });
+
+    registerDashboardWidget(await pipelineRuntime(mockShell), context, deps);
+    await pluginsRegistered(mockShell);
+    const data = await widgetPayload?.dataProvider(dashboardProviderContext);
+
+    expect(data?.digest).toMatchObject({ attention: 1 });
+    expect(data?.digest?.items).toContainEqual({
+      label: "Awaiting review",
+      value: "0 drafts · 1 may have gone out",
+      tone: "warn",
+    });
+  });
+
   it("derives the host digest from normalized widget data", async () => {
     registerDashboardWidget(await pipelineRuntime(mockShell), context, deps);
     await pluginsRegistered(mockShell);

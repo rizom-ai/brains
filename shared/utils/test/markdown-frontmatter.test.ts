@@ -6,6 +6,7 @@ import {
   mergeMarkdownFrontmatter,
   parseMarkdown,
   readMarkdownFrontmatter,
+  rewordedFields,
   updateFrontmatterField,
 } from "../src/markdown-frontmatter";
 import { fromYaml } from "../src/yaml";
@@ -194,6 +195,74 @@ describe("frontmatter data languages", () => {
     expect(result.frontmatter["__proto__"]).toEqual({ saved: true });
     expect(Object.getPrototypeOf(result.frontmatter)).toBe(Object.prototype);
     expect(result.content).toBe("Body");
+  });
+});
+
+describe("a header its author wrote", () => {
+  const written =
+    '---\ntitle: Plan\n\n# The office\nphone: 0612345678\ncode: 01234\nversion: 1.10\nday: 2026-03-04\nquote: "It\'s on"\ntags: [a, b]\nnotes: |\n  one\n\n  # two\n# closing\n---\nBody\n';
+
+  test("keeps the text of every field an edit leaves at its value", () => {
+    expect(updateFrontmatterField(written, "title", "Other")).toBe(
+      written.replace("title: Plan", "title: Other"),
+    );
+    expect(mergeMarkdownFrontmatter({ tags: ["a"] }, written)).toBe(
+      written.replace("tags: [a, b]", "tags:\n  - a"),
+    );
+    expect(updateFrontmatterField(written, "code", null)).toBe(
+      written.replace("code: 01234\n", ""),
+    );
+    expect(updateFrontmatterField(written, "added", "01")).toBe(
+      written.replace("# closing", "added: '01'\n# closing"),
+    );
+  });
+
+  test("writes only the fields that keep their text in their author's words", () => {
+    expect(
+      generateMarkdown({ code: 668, version: 1.1 }, "Body", {
+        document: "---\ncode: 01234\nversion: 1.10\n---\n",
+        keepsText: (key) => key === "version",
+      }),
+    ).toBe("---\ncode: 668\nversion: 1.10\n---\nBody\n");
+  });
+
+  test("names the fields YAML would write in other words", () => {
+    expect([
+      ...rewordedFields(
+        "---\ncode: 01234\nversion: 1.10\nday: 2026-03-04\nempty:\nbig: 12345678901234567890\n" +
+          'url: https://example.org\nquote: "It\'s on"\ntags: [a, 3]\nat: 2026-03-04T10:00:00.000Z\ndone: true\n---\n',
+      ),
+    ]).toEqual(["code", "version", "day", "empty", "big"]);
+    expect(rewordedFields("No header").size).toBe(0);
+  });
+
+  test("says what its fields say where its text cannot stand alone", () => {
+    const shared = "---\nbase: &b [one]\nsame: *b\ntitle: Plan\n---\nBody\n";
+    expect(
+      parseMarkdown(updateFrontmatterField(shared, "title", "Other"))
+        .frontmatter,
+    ).toEqual({ base: ["one"], same: ["one"], title: "Other" });
+    expect(
+      parseMarkdown(updateFrontmatterField(shared, "base", null)).frontmatter,
+    ).toEqual({ same: ["one"], title: "Plan" });
+    expect(
+      updateFrontmatterField('---\n{"title":"Plan"}\n---\nBody\n', "to", "us"),
+    ).toBe("---\ntitle: Plan\nto: us\n---\nBody\n");
+  });
+
+  test("is read under blank lines, and the first line of a body keeps its indentation", () => {
+    expect(
+      readMarkdownFrontmatter("\n  \n---\nvisibility: restricted\n---\nBody"),
+    ).toMatchObject({ data: { visibility: "restricted" }, content: "Body" });
+    expect(updateFrontmatterField("---\na: 1\n---\n\n    code\n", "a", 2)).toBe(
+      "---\na: 2\n---\n    code\n",
+    );
+    // A body that opens that way is stored under a header of its own.
+    const body = "\n---\na: 1\n---\nRest\n";
+    expect(readMarkdownFrontmatter(generateMarkdown({}, body))).toMatchObject({
+      data: {},
+      content: body,
+    });
   });
 });
 

@@ -57,10 +57,23 @@ export function isWrittenBodyTitle(title: string, body: string): boolean {
   return title === bodyTitle(body, (line) => line);
 }
 
-/** The note fields a document's frontmatter states. */
+/**
+ * The note fields a document's frontmatter states, each read on its own: a
+ * note is markdown people write anywhere, so a field of another kind, as
+ * `status: done` is in a vault, states nothing and takes no other with it.
+ * The store keeps it in the file as written.
+ */
 function statedFields(frontmatter: Record<string, unknown>): NoteFrontmatter {
-  const parsed = noteFrontmatterSchema.safeParse(frontmatter);
-  return parsed.success ? parsed.data : {};
+  return noteFrontmatterSchema.parse(
+    Object.fromEntries(
+      Object.entries(noteFrontmatterSchema.shape).flatMap(([key, field]) =>
+        Object.hasOwn(frontmatter, key) &&
+        field.safeParse(frontmatter[key]).success
+          ? [[key, frontmatter[key]]]
+          : [],
+      ),
+    ),
+  );
 }
 
 /**

@@ -200,22 +200,35 @@ describe("frontmatter extension persistence", () => {
       registry.validateEntity("entry", entity(document("codes: [one, two]\n"))),
     ).toThrow("Two codes are not admitted");
   });
-  it("does not carry system fields into preserved frontmatter", () => {
+  it("keeps a record's name for a field as its author's text, and never its visibility", () => {
     const { serializer } = setup();
     const result = fields(
       serializer.serializeEntity(
         entity(
           document(
-            "id: forged\nentityType: other\nupdated: fabricated\nvisibility: restricted\nclients: [Acme]\n",
+            "id: 20260101-plan\nentityType: other\nupdated: last week\nvisibility: restricted\nclients: [Acme]\n",
           ),
         ),
       ),
     );
-    expect(result).not.toHaveProperty("id");
-    expect(result).not.toHaveProperty("entityType");
-    expect(result).not.toHaveProperty("updated");
+    expect(result).toMatchObject({
+      id: "20260101-plan",
+      entityType: "other",
+      updated: "last week",
+      clients: ["Acme"],
+    });
     expect(result).not.toHaveProperty("visibility");
-    expect(result["clients"]).toEqual(["Acme"]);
+  });
+
+  it("reads no record field from a file that names one", () => {
+    const { serializer } = setup();
+    const read = serializer.deserializeEntity(
+      document("id: forged\nentityType: other\nupdated: fabricated\n"),
+      "entry",
+    );
+    expect(read).not.toHaveProperty("id");
+    expect(read).not.toHaveProperty("updated");
+    expect(read.entityType).not.toBe("other");
   });
 });
 

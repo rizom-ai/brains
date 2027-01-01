@@ -5,6 +5,7 @@ import {
   SYSTEM_CHANNELS,
 } from "@brains/plugins";
 import {
+  isPublishNotSent,
   newsletterSubscribersContract,
   publishRegisterContract,
   type PublishProvider,
@@ -45,6 +46,9 @@ it("a registered publisher follows the current key, refuses a cross-provider cre
     }),
   );
   const calls: string[] = [];
+  const buttondown: { answer: () => Response } = {
+    answer: () => Response.json({ results: [], next: null }),
+  };
   const [plugin] = instantiatePluginPackageDefinition(
     ownerNewsletterPackage(async (url, init) => {
       calls.push(new URL(String(url)).hostname);
@@ -52,6 +56,8 @@ it("a registered publisher follows the current key, refuses a cross-provider cre
         return Response.json({
           data: [{ name: "example.org", status: "verified" }],
         });
+      if (String(url).includes("buttondown") && String(url).includes("/emails"))
+        return buttondown.answer();
       if (init?.method === "POST") return Response.json({ id: "sent" });
       if (String(url).endsWith("/contacts/reader%40example.org"))
         return Response.json({
@@ -111,7 +117,7 @@ it("a registered publisher follows the current key, refuses a cross-provider cre
           action,
           revision,
           input,
-          instanceId: revision === 1 || revision === 2 ? "primary" : undefined,
+          instanceId: [1, 2, 4].includes(revision) ? "primary" : undefined,
         }),
       }),
       { remoteAddress: "127.0.0.1" },
@@ -146,5 +152,29 @@ it("a registered publisher follows the current key, refuses a cross-provider cre
       .status,
   ).toBe(200);
   expect(calls.at(-1)).toContain("buttondown");
+
+  // Whether an issue went out survives, though why it did not is kept back.
+  const attempt = {
+    key: "attempt-1",
+    firstTriedAt: "2026-06-04T12:00:00.000Z",
+    lastTriedAt: "2026-06-04T12:00:00.000Z",
+  };
+  const failure = async (): Promise<unknown> =>
+    publisher.publish("Hello", { subject: "Issue 1" }).then(
+      () => "published",
+      (error: unknown) => error,
+    );
+  expect(await publisher.findPublished?.(attempt, {})).toEqual({
+    outcome: "not-sent",
+  });
+  buttondown.answer = (): Response =>
+    Response.json({ detail: "Key fixture is wrong" }, { status: 401 });
+  const refused = await failure();
+  expect(isPublishNotSent(refused)).toBe(true);
+  expect(String(refused)).toContain("Newsletter provider request failed");
+  buttondown.answer = (): Response => Response.json({}, { status: 502 });
+  expect(isPublishNotSent(await failure())).toBe(false);
+  expect((await change("disconnect", 4)).status).toBe(200);
+  expect(isPublishNotSent(await failure())).toBe(true);
   await harness.reset();
 });

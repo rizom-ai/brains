@@ -10,6 +10,7 @@ import { z } from "@brains/utils/zod";
 import { ProviderRegistry } from "../src/provider-registry";
 import { QueueManager } from "../src/queue-manager";
 import { RetryTracker } from "../src/retry-tracker";
+import { PublishAttempts } from "../src/publish-attempts";
 import {
   getPublicationPipelineSnapshot,
   publicationRefusal,
@@ -100,6 +101,21 @@ describe("publication pipeline snapshot", () => {
       status: "published",
       title: "Published post",
     });
+    await addEntity(context, {
+      entityType: "social-post",
+      id: "lost-post",
+      status: "unconfirmed",
+      title: "Lost post",
+      error: "It may already have gone out.",
+    });
+    // A type without that status, or an edit, leaves another on the entry.
+    await addEntity(context, {
+      entityType: "social-post",
+      id: "edited-post",
+      status: "draft",
+      title: "Edited post",
+    });
+    await new PublishAttempts(context).doubt("social-post", "edited-post");
     // This status-bearing type is not registered with the content pipeline.
     await addEntity(context, {
       entityType: "workflow-card",
@@ -171,9 +187,28 @@ describe("publication pipeline snapshot", () => {
       queued: 1,
       generating: 1,
       failed: 1,
+      unconfirmed: 2,
       published: 1,
-      needsOperator: 2,
+      needsOperator: 4,
     });
+    expect(snapshot.unconfirmed).toEqual([
+      {
+        entityId: "edited-post",
+        entityType: "social-post",
+        title: "Edited post",
+        reason: expect.stringContaining("may already have gone out"),
+        destination: "linkedin",
+        marked: false,
+      },
+      {
+        entityId: "lost-post",
+        entityType: "social-post",
+        title: "Lost post",
+        reason: "It may already have gone out.",
+        destination: "linkedin",
+        marked: true,
+      },
+    ]);
     expect(snapshot.publishableEntityTypes).toEqual(["social-post"]);
     expect(snapshot.typeLabels).toEqual({ "social-post": "Social post" });
     const named = await getPublicationPipelineSnapshot(
@@ -472,6 +507,7 @@ describe("publication pipeline snapshot", () => {
         queued: 0,
         generating: 0,
         failed: 0,
+        unconfirmed: 0,
         published: 0,
         needsOperator: 0,
       },
@@ -479,6 +515,7 @@ describe("publication pipeline snapshot", () => {
       queue: [],
       generating: [],
       failures: [],
+      unconfirmed: [],
       published: [],
       publishableEntityTypes: [],
       typeLabels: {},
