@@ -1,5 +1,28 @@
 # @brains/decks
 
+## 0.2.0-alpha.1334
+
+### Patch Changes
+
+- [#2205](https://github.com/rizom-ai/brains/pull/2205) [`ce375fd`](https://github.com/rizom-ai/brains/commit/ce375fd01f0d350a1cfb744083fc319da5a65141) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Every type Studio offers under New can now be made there. A project could not be created from the Library: its form asked for a grouping it never explained and was then refused for its address. It now offers the brain's own project grouping and the values that grouping allows, and a second project for a value is refused at that value. Opportunities, playbooks, decks, guides and skills failed on save too, most of them with "Save not confirmed" or "Fix the highlighted fields first" while nothing was highlighted.
+
+  - The writing opens with the headings its type needs: a guide, a skill, a playbook, a method, a case study, and two slides for a deck. Templates in an Obsidian vault open the same way.
+  - What is refused in the writing is said in words, such as a playbook without a Finish section. A form whose file name has spaces or capitals is refused at its file name.
+  - An opportunity asks for no visibility, as it is always Restricted. It can still be kept for a group.
+  - Types the form cannot make have no New: links, references, agents, assessments, tasks, contact requests, quiz results, inbox messages and Paperstage claims.
+  - A new Paperstage piece no longer stores home, tutorial and featured as set while the form shows them empty.
+
+- Updated dependencies [[`2fe6fd8`](https://github.com/rizom-ai/brains/commit/2fe6fd8a0ffade0382524023be055b1325f1e768), [`6919c88`](https://github.com/rizom-ai/brains/commit/6919c885131914f44b615586d0f0b46f3dfb2cda)]:
+  - @brains/contracts@0.2.0-alpha.1334
+  - @brains/utils@0.2.0-alpha.1334
+  - @brains/sdk@0.2.0-alpha.1334
+  - @rizom/brain-ui@0.2.0-alpha.1334
+  - @brains/atproto-contracts@0.2.0-alpha.1334
+  - @brains/content-formatters@0.2.0-alpha.1334
+  - @brains/media-page-composer@0.2.0-alpha.1334
+  - @brains/site-composition@0.2.0-alpha.1334
+  - @brains/image@0.2.0-alpha.1334
+
 ## 0.2.0-alpha.1333
 
 ### Patch Changes

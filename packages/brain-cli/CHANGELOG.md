@@ -1,5 +1,37 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1334
+
+### Patch Changes
+
+- [#2191](https://github.com/rizom-ai/brains/pull/2191) [`8624dcc`](https://github.com/rizom-ai/brains/commit/8624dcc8753628f966b197fd5b299bb64ac03c2e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A deploy can now repair a brain, and a failed deploy can be run again. Before, one failed first deploy blocked every later one with "persistent state exists without an identifiable runtime", and a brain that was unhealthy or kept restarting could not be deployed over either. The pre-deploy step now copies such a brain's files as they are, compares the copy with them, and lets the deploy continue. It still stops when the files cannot be copied, and never lets failed repairs push out the last snapshot of a healthy brain.
+
+  A failed deploy also no longer leaves the old brain with the new `brain.yaml`, on which it could fail at its next restart: Deploy puts the old file back. In an existing deployment, run `brain init . --deploy` (or `brains-ops upgrade .` in a fleet repository) to take over `.github/workflows/deploy.yml`, `deploy/scripts/keep-brain-config.ts`, `deploy/scripts/create-predeploy-backup.ts` and `deploy/scripts/predeploy-backup-remote-steps.ts` together.
+
+- [#2203](https://github.com/rizom-ai/brains/pull/2203) [`2fe6fd8`](https://github.com/rizom-ai/brains/commit/2fe6fd8a0ffade0382524023be055b1325f1e768) Thanks [@yeehaa123](https://github.com/yeehaa123)! - With `autoSendOnPublish`, each blog post is mailed once, when it is first published. Before, a post that went back to draft for a correction and was published again was mailed to every subscriber again, and a post published with **Publish now** was not mailed at all.
+
+  The automatic mail is a newsletter entry now, written from the post and sent from the publishing queue. It is on the Publishing board like an issue you write yourself. When the provider refuses it, it is **Failed** with **Retry**. When the provider never answers, it says **May have gone out** and is not sent again until you choose **Send again…**. Before, such a send left only a line in the log.
+
+  A post that was published before this release, or a draft that already has a `publishedAt` date, is not mailed when it is published again. To mail one, write a newsletter from it and publish that.
+
+  Package authors: `publish:completed` is also broadcast after **Publish now**, and has `republished: true` when the entry already had its publication date.
+
+- [#2202](https://github.com/rizom-ai/brains/pull/2202) [`dccbd86`](https://github.com/rizom-ai/brains/commit/dccbd86e15c220185667b51febc84030a3ab6ddf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Failed sign-ins can no longer fill **Access activity** or the brain's database. Anyone could send wrong passkeys, or made-up returns from another brain, without end, and each one got an entry of its own. Now the first 20 failures of a day are listed (5 from one network), and the rest share one entry that says how many there were at least. After 30 failures in ten minutes from one network, or 1,000 from all of them, nothing more is written down and a wrong passkey is answered with "too many requests". A passkey that belongs to the brain always signs in, also from a network that used up its limit, and setup links keep working.
+
+- [#2198](https://github.com/rizom-ai/brains/pull/2198) [`6919c88`](https://github.com/rizom-ai/brains/commit/6919c885131914f44b615586d0f0b46f3dfb2cda) Thanks [@yeehaa123](https://github.com/yeehaa123)! - One visitor can no longer stop everyone else from connecting an app such as Claude, signing in with another brain or using Paperstage when a brain is behind a proxy that `http.proxy` does not name. Every visitor has the proxy's address there, and these three still counted them all as one network. They now keep only the limits for everyone together, as forms and visitor questions already did: 300 new apps a minute, 1,000 started sign-ins in ten minutes, and in Paperstage 30 drawings and 30 outlines an hour within the brain's budget for visitors. Where the proxy names its visitors, as the generated deployment does, the limits for one network stay, and a home connection's IPv6 addresses now count as one network when it connects apps.
+
+- [#2204](https://github.com/rizom-ai/brains/pull/2204) [`c474b5a`](https://github.com/rizom-ai/brains/commit/c474b5ad080acc08e0aaffd694a4fb1e70109974) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A few visitors can no longer use up Paperstage's sign-in and drawing mails for everyone. The brain mails at most 300 of these links an hour, where it was 60, and at most 60 of them go to networks that already had one in that hour. Before, requests from twelve networks stopped all links for an hour; now everyone else still gets one, until 240 networks have asked. One network still gets at most 5 links an hour and one address at most 3.
+
+- [#2201](https://github.com/rizom-ai/brains/pull/2201) [`25bd48c`](https://github.com/rizom-ai/brains/commit/25bd48c606f5e7407d5cbbf3a1188003ba845e82) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Undo in the Studio editor no longer damages what someone else wrote. After another person's change came into your open entry, one Undo could take letters out of their sentences or put your old words into them, and a draft that saves as you type stored the result. Undo and Redo now pass over your edits to sentences that someone else has changed since, and go on to the edit before them. Edits elsewhere in the entry undo as before.
+
+- [#2189](https://github.com/rizom-ai/brains/pull/2189) [`304ea7b`](https://github.com/rizom-ai/brains/commit/304ea7bedb31b8b6152d47628dcd43412e73fe1d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A picture, PDF, social image or translation that came from an entry is no longer readable by someone who cannot read the entry. Until now an image fetched for a private note was public, with the note's title and the image's address. The PDF of a post stayed downloadable for the team after the post was made private, and so did a picture uploaded into a private note. An entry with an emoji in its id left its translations public.
+
+  These files now follow their entry wherever they are listed, searched, opened or downloaded. A file that came from several entries is readable by anyone who can read one of them. When the entry is made public again, its files are readable again. A group that an entry is kept for can read them too.
+
+  A file of its own, such as a library picture, a logo or a profile picture, keeps its own audience whichever entries show it. A file made from an entry that no longer exists is readable by Admins only.
+
+  PDFs, social images, generated pictures and most fetched images from before this release follow their entry too. Pictures uploaded into an entry and stock photos from before this release keep the audience they have, because the brain did not record where they came from. An Admin can find them in Studio under Library → Images, with the Visibility filter on Public.
+
 ## 0.2.0-alpha.1333
 
 No changes in this release.

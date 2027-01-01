@@ -1,5 +1,22 @@
 # @brains/storyfold-intake
 
+## 0.2.0-alpha.1334
+
+### Patch Changes
+
+- [#2198](https://github.com/rizom-ai/brains/pull/2198) [`6919c88`](https://github.com/rizom-ai/brains/commit/6919c885131914f44b615586d0f0b46f3dfb2cda) Thanks [@yeehaa123](https://github.com/yeehaa123)! - One visitor can no longer stop everyone else from connecting an app such as Claude, signing in with another brain or using Paperstage when a brain is behind a proxy that `http.proxy` does not name. Every visitor has the proxy's address there, and these three still counted them all as one network. They now keep only the limits for everyone together, as forms and visitor questions already did: 300 new apps a minute, 1,000 started sign-ins in ten minutes, and in Paperstage 30 drawings and 30 outlines an hour within the brain's budget for visitors. Where the proxy names its visitors, as the generated deployment does, the limits for one network stay, and a home connection's IPv6 addresses now count as one network when it connects apps.
+
+- [#2204](https://github.com/rizom-ai/brains/pull/2204) [`c474b5a`](https://github.com/rizom-ai/brains/commit/c474b5ad080acc08e0aaffd694a4fb1e70109974) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A few visitors can no longer use up Paperstage's sign-in and drawing mails for everyone. The brain mails at most 300 of these links an hour, where it was 60, and at most 60 of them go to networks that already had one in that hour. Before, requests from twelve networks stopped all links for an hour; now everyone else still gets one, until 240 networks have asked. One network still gets at most 5 links an hour and one address at most 3.
+- Updated dependencies [[`2fe6fd8`](https://github.com/rizom-ai/brains/commit/2fe6fd8a0ffade0382524023be055b1325f1e768), [`6919c88`](https://github.com/rizom-ai/brains/commit/6919c885131914f44b615586d0f0b46f3dfb2cda)]:
+  - @brains/contracts@0.2.0-alpha.1334
+  - @brains/utils@0.2.0-alpha.1334
+  - @brains/sdk@0.2.0-alpha.1334
+  - @rizom/brain-ui@0.2.0-alpha.1334
+  - @brains/forms@0.2.0-alpha.1334
+  - @brains/paperstage-format@0.2.0-alpha.1334
+  - @brains/site-composition@0.2.0-alpha.1334
+  - @brains/assets@0.2.0-alpha.1334
+
 ## 0.2.0-alpha.1333
 
 ### Patch Changes

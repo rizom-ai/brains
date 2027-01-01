@@ -1,5 +1,15 @@
 # @brains/admin
 
+## 0.2.0-alpha.1334
+
+### Patch Changes
+
+- [#2202](https://github.com/rizom-ai/brains/pull/2202) [`dccbd86`](https://github.com/rizom-ai/brains/commit/dccbd86e15c220185667b51febc84030a3ab6ddf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Failed sign-ins can no longer fill **Access activity** or the brain's database. Anyone could send wrong passkeys, or made-up returns from another brain, without end, and each one got an entry of its own. Now the first 20 failures of a day are listed (5 from one network), and the rest share one entry that says how many there were at least. After 30 failures in ten minutes from one network, or 1,000 from all of them, nothing more is written down and a wrong passkey is answered with "too many requests". A passkey that belongs to the brain always signs in, also from a network that used up its limit, and setup links keep working.
+- Updated dependencies [[`2fe6fd8`](https://github.com/rizom-ai/brains/commit/2fe6fd8a0ffade0382524023be055b1325f1e768), [`6919c88`](https://github.com/rizom-ai/brains/commit/6919c885131914f44b615586d0f0b46f3dfb2cda)]:
+  - @brains/contracts@0.2.0-alpha.1334
+  - @brains/utils@0.2.0-alpha.1334
+  - @brains/sdk@0.2.0-alpha.1334
+
 ## 0.2.0-alpha.1333
 
 ### Patch Changes

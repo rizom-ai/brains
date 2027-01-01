@@ -1,5 +1,12 @@
 # @brains/operation-context
 
+## 0.2.0-alpha.1334
+
+### Patch Changes
+
+- Updated dependencies [[`2fe6fd8`](https://github.com/rizom-ai/brains/commit/2fe6fd8a0ffade0382524023be055b1325f1e768)]:
+  - @brains/contracts@0.2.0-alpha.1334
+
 ## 0.2.0-alpha.1333
 
 ### Patch Changes

@@ -1,5 +1,41 @@
 # @brains/studio
 
+## 0.2.0-alpha.1334
+
+### Patch Changes
+
+- [#2205](https://github.com/rizom-ai/brains/pull/2205) [`ce375fd`](https://github.com/rizom-ai/brains/commit/ce375fd01f0d350a1cfb744083fc319da5a65141) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Every type Studio offers under New can now be made there. A project could not be created from the Library: its form asked for a grouping it never explained and was then refused for its address. It now offers the brain's own project grouping and the values that grouping allows, and a second project for a value is refused at that value. Opportunities, playbooks, decks, guides and skills failed on save too, most of them with "Save not confirmed" or "Fix the highlighted fields first" while nothing was highlighted.
+
+  - The writing opens with the headings its type needs: a guide, a skill, a playbook, a method, a case study, and two slides for a deck. Templates in an Obsidian vault open the same way.
+  - What is refused in the writing is said in words, such as a playbook without a Finish section. A form whose file name has spaces or capitals is refused at its file name.
+  - An opportunity asks for no visibility, as it is always Restricted. It can still be kept for a group.
+  - Types the form cannot make have no New: links, references, agents, assessments, tasks, contact requests, quiz results, inbox messages and Paperstage claims.
+  - A new Paperstage piece no longer stores home, tutorial and featured as set while the form shows them empty.
+
+- [#2184](https://github.com/rizom-ai/brains/pull/2184) [`ea00e7d`](https://github.com/rizom-ai/brains/commit/ea00e7de1532748cf210bf157626c576e74a0e42) Thanks [@yeehaa123](https://github.com/yeehaa123)! - After a save is refused because someone else saved first, **Keep mine** and **Save my version** in Studio save the text as it is in the editor. Before, they stored the text of the refused save, dropped everything written after it, and said "Saved". A version someone saves after your comparison is no longer overwritten: you compare again. **Replace my draft with latest…** keeps your draft in this browser, where **Restore** brings it back. Members of a group can use **Keep mine** on the group's entries. The bar under an entry no longer says "No changes — already saved." once you write on.
+
+- [#2201](https://github.com/rizom-ai/brains/pull/2201) [`25bd48c`](https://github.com/rizom-ai/brains/commit/25bd48c606f5e7407d5cbbf3a1188003ba845e82) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Undo in the Studio editor no longer damages what someone else wrote. After another person's change came into your open entry, one Undo could take letters out of their sentences or put your old words into them, and a draft that saves as you type stored the result. Undo and Redo now pass over your edits to sentences that someone else has changed since, and go on to the edit before them. Edits elsewhere in the entry undo as before.
+
+- [#2189](https://github.com/rizom-ai/brains/pull/2189) [`304ea7b`](https://github.com/rizom-ai/brains/commit/304ea7bedb31b8b6152d47628dcd43412e73fe1d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A picture, PDF, social image or translation that came from an entry is no longer readable by someone who cannot read the entry. Until now an image fetched for a private note was public, with the note's title and the image's address. The PDF of a post stayed downloadable for the team after the post was made private, and so did a picture uploaded into a private note. An entry with an emoji in its id left its translations public.
+
+  These files now follow their entry wherever they are listed, searched, opened or downloaded. A file that came from several entries is readable by anyone who can read one of them. When the entry is made public again, its files are readable again. A group that an entry is kept for can read them too.
+
+  A file of its own, such as a library picture, a logo or a profile picture, keeps its own audience whichever entries show it. A file made from an entry that no longer exists is readable by Admins only.
+
+  PDFs, social images, generated pictures and most fetched images from before this release follow their entry too. Pictures uploaded into an entry and stock photos from before this release keep the audience they have, because the brain did not record where they came from. An Admin can find them in Studio under Library → Images, with the Visibility filter on Public.
+
+- Updated dependencies [[`2fe6fd8`](https://github.com/rizom-ai/brains/commit/2fe6fd8a0ffade0382524023be055b1325f1e768), [`6919c88`](https://github.com/rizom-ai/brains/commit/6919c885131914f44b615586d0f0b46f3dfb2cda)]:
+  - @brains/contracts@0.2.0-alpha.1334
+  - @brains/utils@0.2.0-alpha.1334
+  - @brains/sdk@0.2.0-alpha.1334
+  - @brains/document@0.2.0-alpha.1334
+  - @brains/project-evidence@0.2.0-alpha.1334
+  - @brains/app-ui-react@0.2.0-alpha.1334
+  - @brains/operator-view-react@0.2.0-alpha.1334
+  - @brains/console-theme@0.2.0-alpha.1334
+  - @brains/brand-rizom@0.2.0-alpha.1334
+  - @brains/installable@0.2.0-alpha.1334
+
 ## 0.2.0-alpha.1333
 
 ### Patch Changes

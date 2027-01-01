@@ -1,5 +1,21 @@
 # @brains/auth-service
 
+## 0.2.0-alpha.1334
+
+### Patch Changes
+
+- [#2202](https://github.com/rizom-ai/brains/pull/2202) [`dccbd86`](https://github.com/rizom-ai/brains/commit/dccbd86e15c220185667b51febc84030a3ab6ddf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Failed sign-ins can no longer fill **Access activity** or the brain's database. Anyone could send wrong passkeys, or made-up returns from another brain, without end, and each one got an entry of its own. Now the first 20 failures of a day are listed (5 from one network), and the rest share one entry that says how many there were at least. After 30 failures in ten minutes from one network, or 1,000 from all of them, nothing more is written down and a wrong passkey is answered with "too many requests". A passkey that belongs to the brain always signs in, also from a network that used up its limit, and setup links keep working.
+
+- [#2198](https://github.com/rizom-ai/brains/pull/2198) [`6919c88`](https://github.com/rizom-ai/brains/commit/6919c885131914f44b615586d0f0b46f3dfb2cda) Thanks [@yeehaa123](https://github.com/yeehaa123)! - One visitor can no longer stop everyone else from connecting an app such as Claude, signing in with another brain or using Paperstage when a brain is behind a proxy that `http.proxy` does not name. Every visitor has the proxy's address there, and these three still counted them all as one network. They now keep only the limits for everyone together, as forms and visitor questions already did: 300 new apps a minute, 1,000 started sign-ins in ten minutes, and in Paperstage 30 drawings and 30 outlines an hour within the brain's budget for visitors. Where the proxy names its visitors, as the generated deployment does, the limits for one network stay, and a home connection's IPv6 addresses now count as one network when it connects apps.
+- Updated dependencies [[`2fe6fd8`](https://github.com/rizom-ai/brains/commit/2fe6fd8a0ffade0382524023be055b1325f1e768), [`6919c88`](https://github.com/rizom-ai/brains/commit/6919c885131914f44b615586d0f0b46f3dfb2cda), [`304ea7b`](https://github.com/rizom-ai/brains/commit/304ea7bedb31b8b6152d47628dcd43412e73fe1d)]:
+  - @brains/contracts@0.2.0-alpha.1334
+  - @brains/utils@0.2.0-alpha.1334
+  - @brains/plugins@0.2.0-alpha.1334
+  - @brains/notifications@0.2.0-alpha.1334
+  - @brains/db@0.2.0-alpha.1334
+  - @brains/console-theme@0.2.0-alpha.1334
+  - @brains/brand-rizom@0.2.0-alpha.1334
+
 ## 0.2.0-alpha.1333
 
 ### Patch Changes
