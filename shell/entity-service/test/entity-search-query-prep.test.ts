@@ -13,36 +13,13 @@ import {
   mockEmbeddingService as mockService,
 } from "./helpers/mock-services";
 
-interface SearchChain {
-  from: (...args: unknown[]) => SearchChain;
-  innerJoin: (...args: unknown[]) => SearchChain;
-  where: (condition: unknown) => SearchChain;
-  orderBy: (...args: unknown[]) => SearchChain;
-  limit: (...args: unknown[]) => SearchChain;
-  offset: (...args: unknown[]) => Promise<unknown[]>;
-}
-
-function createSearchDb(onWhere?: (condition: unknown) => void): EntityDB {
-  const selectResult = mock(() => Promise.resolve([]));
-  const chainableMock: SearchChain = {
-    from: mock(() => chainableMock),
-    innerJoin: mock(() => chainableMock),
-    where: mock((condition: unknown) => {
-      onWhere?.(condition);
-      return chainableMock;
-    }),
-    orderBy: mock(() => chainableMock),
-    limit: mock(() => chainableMock),
-    offset: selectResult,
-  };
-
-  return fakeEntityDb(() => chainableMock);
-}
-
-function createDistanceDb(): EntityDB {
+function createSearchDb(onQuery?: (query: unknown) => void): EntityDB {
   const chainableMock = {
     from: mock(() => chainableMock),
-    innerJoin: mock(() => chainableMock),
+    innerJoin: mock((source: unknown) => {
+      onQuery?.(source);
+      return chainableMock;
+    }),
     where: mock(() => chainableMock),
     orderBy: mock(() => Promise.resolve([])),
   };
@@ -167,7 +144,7 @@ describe("EntitySearch query preparation", () => {
 
   test("applies query preparation to searchWithDistances too", async () => {
     const { entitySearch, embeddingService } = createEntitySearch({
-      db: createDistanceDb(),
+      db: createSearchDb(),
     });
 
     await entitySearch.searchWithDistances("  distance\n   query  ");
@@ -176,28 +153,28 @@ describe("EntitySearch query preparation", () => {
   });
 
   test("excludes queued and failed generation stubs by default", async () => {
-    let whereCondition: unknown;
+    let rankedQuery: unknown;
     const { entitySearch } = createEntitySearch({
       db: createSearchDb((condition) => {
-        whereCondition = condition;
+        rankedQuery = condition;
       }),
     });
 
     await entitySearch.search("queued stub");
 
-    expect(inspect(whereCondition, { depth: 20 })).toContain("generating");
+    expect(inspect(rankedQuery, { depth: 20 })).toContain("generating");
   });
 
   test("can include queued and failed generation stubs for diagnostics", async () => {
-    let whereCondition: unknown;
+    let rankedQuery: unknown;
     const { entitySearch } = createEntitySearch({
       db: createSearchDb((condition) => {
-        whereCondition = condition;
+        rankedQuery = condition;
       }),
     });
 
     await entitySearch.search("queued stub", { includeUngenerated: true });
 
-    expect(inspect(whereCondition, { depth: 20 })).not.toContain("generating");
+    expect(inspect(rankedQuery, { depth: 20 })).not.toContain("generating");
   });
 });

@@ -20,6 +20,25 @@ Entity persistence, markdown serialization, embeddings, and search for Brain app
 - Optional structural event bus for entity lifecycle notifications
 - Separate entity and embedding databases
 
+## Search benchmark
+
+Run `bun run bench:search` in `shell/entity-service` before and after a search
+change on the same machine. Compare `medianMs` by mode and size. The command
+prints one JSON record per case, including all seven timed samples after two
+warmups. It checks the top ten matches and fails on unexpected results.
+
+Each case uses fresh temporary databases at 1,000, 10,000, 100,000 or 200,000 entries.
+One in 100 entries matches the phrase. Hybrid search uses synthetic
+1,536-dimensional vectors and a local query embedder. Timings include the
+entity service read and result conversion. Database setup, provider latency
+and HTTP are outside the measurement. Allow about 2 GB of temporary disk space.
+
+On a quiet benchmark machine, `bun run bench:search --check` enforces median
+budgets of 35 ms for lexical search and 1,200 ms for hybrid search at 200,000
+entries. Both modes check the order of all ten results. Hybrid search still
+compares the query against every eligible vector, so the time grows with the
+number of visible entries and the dimension of the embeddings.
+
 ## Basic usage
 
 ```typescript

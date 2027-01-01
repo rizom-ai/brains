@@ -37,6 +37,7 @@
   "main": "src/index.ts",
   "private": true,
   "scripts": {
+    "bench:search": "bun test/search-benchmark.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "bun src/migrate.ts",
     "db:push": "drizzle-kit push:sqlite",
