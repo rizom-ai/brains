@@ -13,6 +13,7 @@ import type { ChannelDescriptor } from "@brains/plugins";
 import { z } from "@brains/utils/zod";
 import { AuthAuditStore, AuthRuntimeDatabase, AuthService } from "../src";
 import { FailedSignIns } from "../src/failed-sign-ins";
+import { behindProxy } from "./fixtures/behind-proxy";
 import {
   createAuthenticator,
   type Authenticator,
@@ -34,13 +35,14 @@ const DELIVERY = { type: "email", subject: "mira@example.com" };
 const PASSKEY_FAILED = "auth.passkey.authentication_failed";
 const BRAIN_FAILED = "auth.brain_sign_in.failed";
 /** What the host resolves for everyone behind a proxy it was not told about. */
-const UNNAMED_PROXY = "172.18.0.2";
+const UNNAMED_PROXY = behindProxy({ "x-forwarded-for": "203.0.113.7" });
 const ATTACKER = "203.0.113.7";
 
 /** What one network, and all of them, may fail in ten minutes. */
 const PER_NETWORK = 30;
 const TOGETHER = 1_000;
-/** Lines of a day with a failure of their own, and the one the rest share. */
+/** Failures of a day with a line of their own, from one network and together. */
+const LINES_PER_NETWORK = 5;
 const LINES = 20;
 
 const optionsSchema = z.looseObject({ challenge: z.string() });
@@ -142,7 +144,7 @@ const fail = (visitor: string | undefined): Promise<Response> =>
   post("/webauthn/auth/verify", {}, visitor);
 
 /** The owner's own passkey named, on a challenge of this brain, with a signature that is not its. */
-async function forge(visitor: string): Promise<Response> {
+async function forge(visitor: string | undefined): Promise<Response> {
   const options = optionsSchema.parse(
     await (await post("/webauthn/auth/options", {}, visitor)).json(),
   );
@@ -223,6 +225,52 @@ describe("failed passkey sign-ins", () => {
   });
 });
 
+describe("whose limit a failed sign-in counts against", () => {
+  const cloudflare = (address: string): string | undefined =>
+    behindProxy({
+      "cf-connecting-ip": address,
+      "x-forwarded-for": "172.68.10.20",
+    });
+  const counts = async (): Promise<unknown[]> =>
+    (await lines(service, PASSKEY_FAILED)).flatMap(
+      ({ metadata }) => metadata?.["count"] ?? [],
+    );
+
+  it("is each network's own, where the proxy names the visitor", async () => {
+    const [one, other] = [
+      cloudflare("203.0.113.5"),
+      cloudflare("198.51.100.9"),
+    ];
+    await times(LINES_PER_NETWORK, () => fail(one));
+    await times(LINES_PER_NETWORK, () => fail(other));
+    // Each has its own lines, so none is shared yet.
+    expect(await lines(service, PASSKEY_FAILED)).toHaveLength(
+      2 * LINES_PER_NETWORK,
+    );
+    expect(await counts()).toEqual([]);
+
+    await times(PER_NETWORK - LINES_PER_NETWORK, () => fail(one));
+    expect((await fail(one)).status).toBe(429);
+    const rest = await times(PER_NETWORK - LINES_PER_NETWORK, () =>
+      fail(other),
+    );
+    expect(rest.every(({ status }) => status === 400)).toBe(true);
+    expect((await fail(other)).status).toBe(429);
+  });
+
+  it("is everyone's together, behind a proxy the brain was not told about", async () => {
+    await times(LINES, () => fail(UNNAMED_PROXY));
+    expect(await lines(service, PASSKEY_FAILED)).toHaveLength(LINES);
+    expect(await counts()).toEqual([]);
+
+    const rest = await times(TOGETHER - LINES, () => fail(UNNAMED_PROXY));
+    expect(rest.every(({ status }) => status === 400)).toBe(true);
+    expect(await counts()).toEqual([TOGETHER - LINES]);
+    expect((await fail(UNNAMED_PROXY)).status).toBe(429);
+    expect((await fail(cloudflare("198.51.100.9"))).status).toBe(429);
+  });
+});
+
 describe("the owner, while somebody hammers their account", () => {
   it("signs in with their passkey and recovers with a setup link, from any network, with both limits used up", async () => {
     await times(PER_NETWORK, () => forge(ATTACKER));
@@ -248,9 +296,14 @@ describe("the owner, while somebody hammers their account", () => {
   });
 
   it("signs in when everybody has the address of a proxy the brain was not told about", async () => {
-    await times(TOGETHER, () => fail(UNNAMED_PROXY));
-    expect((await fail(UNNAMED_PROXY)).status).toBe(429);
+    await times(PER_NETWORK, () => forge(UNNAMED_PROXY));
+    await times(TOGETHER - PER_NETWORK, () => fail(UNNAMED_PROXY));
+    expect((await forge(UNNAMED_PROXY)).status).toBe(429);
     expect((await signIn(passkey, UNNAMED_PROXY)).status).toBe(200);
+
+    const replacement = createAuthenticator();
+    expect((await recover(replacement, UNNAMED_PROXY)).status).toBe(200);
+    expect((await signIn(replacement, UNNAMED_PROXY)).status).toBe(200);
   });
 });
 

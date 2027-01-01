@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "bun:test";
 import { z } from "@brains/utils/zod";
 import type { BrainSignInNetwork } from "../src/brain-sign-in";
 import { BrainSignIn, BrainSignInError } from "../src/brain-sign-in";
+import { behindProxy } from "./fixtures/behind-proxy";
 import {
   A,
   B,
@@ -171,6 +172,40 @@ describe("starting a sign-in through another brain", () => {
     expect(statuses.at(-1)).toBe(429);
     expect(await start(brain, "203.0.113.1", { person: "usr_ada" })).toBe(200);
   });
+
+  it("counts each visitor Cloudflare names apart, with no proxy configured", async () => {
+    const brain = harness();
+    const visitor = (address: string): string | undefined =>
+      behindProxy({
+        "cf-connecting-ip": address,
+        "x-forwarded-for": "172.68.10.20",
+      });
+    await times(30, () => start(brain, visitor("203.0.113.5")));
+    expect(await start(brain, visitor("203.0.113.5"))).toBe(429);
+    expect(await start(brain, visitor("198.51.100.9"))).toBe(200);
+  });
+
+  it.each([
+    { who: "strangers", person: undefined },
+    { who: "signed-in people", person: "usr_ada" },
+  ])(
+    "holds $who behind a proxy it was not told about to the brain's own limit, not to one network's",
+    async ({ person }) => {
+      const brain = harness();
+      const from = (address: string): Promise<number> =>
+        start(
+          brain,
+          behindProxy({ "x-forwarded-for": address }),
+          person === undefined ? {} : { person },
+        );
+      await times(30, () => from("203.0.113.5"));
+      expect(await from("198.51.100.9")).toBe(200);
+
+      const statuses = await times(1_000, () => from("203.0.113.5"));
+      expect(statuses.filter((status) => status === 200)).toHaveLength(969);
+      expect(statuses.at(-1)).toBe(429);
+    },
+  );
 
   it("reads a brain's configuration again after a minute", async () => {
     const brain = harness();

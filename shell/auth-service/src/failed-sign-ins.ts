@@ -2,25 +2,23 @@ import type {
   AppendAuthAuditEventInput,
   AuthAuditEvent,
 } from "@brains/contracts";
-import { peerNetwork } from "@brains/utils/network";
 import { AttemptLimiter, type AttemptLimits } from "./attempt-limiter";
 import type { AuthAuditStore } from "./audit-store";
 
 /** What is counted at all; past it a failure leaves nothing behind. */
 const COUNTED: AttemptLimits = {
-  perSource: 30,
+  perNetwork: 30,
   overall: 1_000,
   windowSeconds: 10 * 60,
 };
 /** What gets a line of its own in the access log; the rest share one. */
 const WRITTEN_OUT: AttemptLimits = {
-  perSource: 5,
+  perNetwork: 5,
   overall: 20,
   windowSeconds: 24 * 60 * 60,
 };
 /** What a refused failure is told to wait. */
 export const FAILED_SIGN_IN_RETRY_AFTER_SECONDS: number = COUNTED.windowSeconds;
-const UNKNOWN_NETWORK = "unknown";
 
 /** The line a day's further failures of one kind share. */
 interface SharedLine {
@@ -59,9 +57,9 @@ export class FailedSignIns {
     failure: AppendAuthAuditEventInput,
     visitorAddress: string | undefined,
   ): Promise<boolean> {
-    const network = peerNetwork(visitorAddress) ?? UNKNOWN_NETWORK;
-    if (!this.counted.admit(network)) return false;
-    if (this.writtenOut.admit(network)) await this.auditStore().append(failure);
+    if (!this.counted.admit(visitorAddress)) return false;
+    if (this.writtenOut.admit(visitorAddress))
+      await this.auditStore().append(failure);
     else await this.share(failure.action);
     return true;
   }

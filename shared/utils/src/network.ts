@@ -82,6 +82,26 @@ export function isLocalAddress(address: string | undefined): boolean {
   return (first & 0xffc0) === 0xfe80;
 }
 
+/** The network a visitor counts under, and whether it has limits of its own. */
+export interface CountedNetwork {
+  readonly name: string;
+  /** False for a local address: only the limits for the whole site hold. */
+  readonly limited: boolean;
+}
+
+/**
+ * Whose limits a visitor draws on, by the address the host resolved; undefined
+ * when it resolved none. Every limit on one network asks this, so that none of
+ * them becomes everyone's behind a proxy the brain was not told about.
+ */
+export function countedNetwork(
+  address: string | undefined,
+): CountedNetwork | undefined {
+  if (isLocalAddress(address)) return { name: "local", limited: false };
+  const name = peerNetwork(address);
+  return name ? { name, limited: true } : undefined;
+}
+
 const isAddress = (value: string | undefined): value is string =>
   value !== undefined &&
   (ipv4.safeParse(value).success ||

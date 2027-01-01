@@ -167,7 +167,10 @@ export class PaidWaitlist {
     this.networks = new HourlyCount(
       state,
       "paperstage-waitlist-asks",
-      { perAskerPerHour: WAITLIST_LIMITS.perAskerPerHour },
+      {
+        perAskerPerHour: WAITLIST_LIMITS.perAskerPerHour,
+        togetherPerHour: WAITLIST_LIMITS.brainPerHour,
+      },
       now,
     );
     this.addresses = new HourlyCount(

@@ -17,11 +17,20 @@ import {
   SAVE_PATH,
   idOf,
 } from "./state";
-import { HourlyCount, answer, visitorNetwork } from "./visitors";
+import {
+  HourlyCount,
+  answer,
+  visitorNetwork,
+  type VisitorLimits,
+} from "./visitors";
 
 export { EDIT_PATH, MADE_PATH, SAVE_PATH };
 /** How many saves one network may make in an hour. */
 export const SAVES_PER_HOUR = 120;
+const SAVE_LIMITS: VisitorLimits = {
+  perAskerPerHour: SAVES_PER_HOUR,
+  togetherPerHour: 600,
+};
 
 /** What editing takes: the pasted paperstages and the claims on them, through the entity service. */
 export interface EditRuntime {
@@ -152,7 +161,7 @@ export class PaperstageEditing {
     this.saves = new HourlyCount(
       runtime.state,
       "paperstage-edit-saves",
-      { perAskerPerHour: SAVES_PER_HOUR },
+      SAVE_LIMITS,
       now,
     );
   }
