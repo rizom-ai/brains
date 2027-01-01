@@ -5,6 +5,8 @@ import type { IConversationService } from "@brains/plugins";
 import type { PluginTestHarness } from "@brains/plugins/test";
 import { createWebChatPlugin, type WebChatPlugin } from "./web-chat-plugin";
 import {
+  CHAT_ID,
+  REMOTE_CHAT_ID,
   type Conversation,
   createSpyAgentService,
   makeConversation,
@@ -43,7 +45,7 @@ describe("WebChatPlugin", () => {
         method: "POST",
         body: JSON.stringify({
           message: "Evaluate this",
-          conversationId: "remote-conversation",
+          conversationId: REMOTE_CHAT_ID,
         }),
       }),
     );
@@ -56,12 +58,12 @@ describe("WebChatPlugin", () => {
     expect(agent.chatCalls).toEqual([
       {
         message: "Evaluate this",
-        conversationId: "remote-conversation",
+        conversationId: REMOTE_CHAT_ID,
         context: {
           userPermissionLevel: "trusted",
           isAnchor: false,
           interfaceType: "remote-agent",
-          channelId: "remote-conversation",
+          channelId: REMOTE_CHAT_ID,
           channelName: "Remote Agent",
           actor: {
             identity: {
@@ -81,7 +83,7 @@ describe("WebChatPlugin", () => {
   describe("a signed-in browser's requests from another origin", () => {
     const sessionCookie = "__Host-brains_auth_session=session-token";
     const chatBody = JSON.stringify({
-      id: "attacker-chosen",
+      id: CHAT_ID,
       messages: [
         {
           role: "user",
@@ -91,7 +93,7 @@ describe("WebChatPlugin", () => {
     });
     const agentBody = JSON.stringify({
       message: "attacker instruction",
-      conversationId: "attacker-chosen",
+      conversationId: REMOTE_CHAT_ID,
     });
 
     /** Signed in by the session cookie alone, as auth-service resolves it. */
@@ -270,7 +272,7 @@ describe("WebChatPlugin", () => {
         method: "POST",
         body: JSON.stringify({
           message: "Evaluate this",
-          conversationId: "remote-owned",
+          conversationId: REMOTE_CHAT_ID,
         }),
       }),
     );
@@ -278,14 +280,14 @@ describe("WebChatPlugin", () => {
     expect(response.status).toBe(200);
     expect(startCalls).toEqual([
       {
-        sessionId: "remote-owned",
+        sessionId: REMOTE_CHAT_ID,
         interfaceType: "remote-agent",
-        channelId: "remote-owned",
+        channelId: REMOTE_CHAT_ID,
         personId: "prsn_collaborator",
         metadata: {
           channelName: "Remote Agent",
           interfaceType: "remote-agent",
-          channelId: "remote-owned",
+          channelId: REMOTE_CHAT_ID,
         },
       },
     ]);
@@ -339,10 +341,8 @@ describe("WebChatPlugin", () => {
   it("serves remote-agent confirmation JSON through the agent", async () => {
     harness.getMockShell().setConversationService(
       makeFixedConversationService({
-        conversations: [
-          makeConversation("remote-conversation", "remote-agent"),
-        ],
-        messagesByConversation: { "remote-conversation": [] },
+        conversations: [makeConversation(REMOTE_CHAT_ID, "remote-agent")],
+        messagesByConversation: { [REMOTE_CHAT_ID]: [] },
       }),
     );
     const plugin = adminPlugin();
@@ -358,7 +358,7 @@ describe("WebChatPlugin", () => {
       new Request("http://brain/api/agent/chat/confirm", {
         method: "POST",
         body: JSON.stringify({
-          conversationId: "remote-conversation",
+          conversationId: REMOTE_CHAT_ID,
           approvalId: "approval-1",
           confirmed: true,
         }),
@@ -372,21 +372,21 @@ describe("WebChatPlugin", () => {
     });
     expect(agent.confirmCalls).toEqual([
       {
-        conversationId: "remote-conversation",
+        conversationId: REMOTE_CHAT_ID,
         confirmed: true,
         approvalId: "approval-1",
         context: {
           userPermissionLevel: "admin",
           isAnchor: false,
           interfaceType: "remote-agent",
-          channelId: "remote-conversation",
+          channelId: REMOTE_CHAT_ID,
           channelName: "Remote Agent",
           actor: {
             identity: {
               kind: "external",
               externalActorId: createExternalActorId(
                 "remote-agent",
-                "remote-agent:remote-conversation:browser-user",
+                `remote-agent:${REMOTE_CHAT_ID}:browser-user`,
               ),
             },
             interfaceType: "remote-agent",
@@ -411,7 +411,7 @@ describe("WebChatPlugin", () => {
         method: "POST",
         body: JSON.stringify({
           message: "Evaluate this",
-          conversationId: "remote-conversation",
+          conversationId: REMOTE_CHAT_ID,
         }),
       }),
     );
@@ -432,7 +432,7 @@ describe("WebChatPlugin", () => {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          id: "trusted-conversation",
+          id: CHAT_ID,
           messages: [
             {
               role: "user",
@@ -492,7 +492,7 @@ describe("WebChatPlugin", () => {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          id: "owned-conversation",
+          id: CHAT_ID,
           messages: [
             {
               role: "user",
@@ -506,14 +506,14 @@ describe("WebChatPlugin", () => {
     expect(response?.status).toBe(200);
     expect(startCalls).toEqual([
       {
-        sessionId: "owned-conversation",
+        sessionId: CHAT_ID,
         interfaceType: "web-chat",
-        channelId: "owned-conversation",
+        channelId: CHAT_ID,
         personId: "prsn_collaborator",
         metadata: {
           channelName: "Web Chat",
           interfaceType: "web-chat",
-          channelId: "owned-conversation",
+          channelId: CHAT_ID,
         },
       },
     ]);
@@ -545,7 +545,7 @@ describe("WebChatPlugin", () => {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          id: "raced-conversation",
+          id: CHAT_ID,
           messages: [
             {
               role: "user",
