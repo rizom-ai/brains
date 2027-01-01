@@ -16,6 +16,7 @@ import { Part } from "./room-part";
 import { teamNames } from "./room-words";
 import { TeamPicker, unreachedText } from "./team-picker";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
+import { StudioStatus } from "./studio-status";
 import { roomStyles } from "./studio-rooms.styles";
 
 /** Who is in the conversation, what that means, and who can be brought in. */
@@ -84,7 +85,7 @@ export function RoomPeople(props: {
         setChosen(undefined);
       },
       // The brain's log has the reason; here they can try it again.
-      { failed: "This did not work. Try it again." },
+      { failed: "Could not update room membership. Try again." },
     );
   const isOwn = room.kind === "room" && room.access === "ready";
   return (
@@ -164,9 +165,9 @@ export function RoomPeople(props: {
         );
       })}
       {unreached.length > 0 && (
-        <p role="alert" className={chatClass("", chatLayout.error)}>
+        <StudioStatus tone="error">
           {unreachedText(props.teams, unreached)}
-        </p>
+        </StudioStatus>
       )}
       {room.kind === "team" && (
         <Part
@@ -182,9 +183,7 @@ export function RoomPeople(props: {
       )}
       <RoomDoor room={room} doors={doors} onChanged={props.onChanged} />
       {changing.failure && (
-        <p role="alert" className={chatClass("", chatLayout.error)}>
-          {changing.failure}
-        </p>
+        <StudioStatus tone="error">{changing.failure}</StudioStatus>
       )}
       {isOwn && missing.length > 0 && (
         <>

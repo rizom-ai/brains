@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { StudioStatus } from "./studio-status";
 import { Button } from "@brains/app-ui-react";
 import { OperatorActionButton } from "@brains/operator-view-react";
 import { isRecord } from "@brains/utils/is-record";
@@ -68,11 +69,11 @@ export function TaskProposal({
   });
   if (state.kind === "added" || state.kind === "unconfirmed")
     return (
-      <small role="status">
+      <StudioStatus inline tone={state.kind === "added" ? "good" : "error"}>
         {state.kind === "added"
           ? "Added to Tasks."
-          : "Check Tasks before trying again."}
-      </small>
+          : "Could not confirm the task. Check Tasks before trying again."}
+      </StudioStatus>
     );
   if (state.kind === "closed")
     return (
@@ -82,11 +83,11 @@ export function TaskProposal({
     );
   if (query.isError || !query.data)
     return (
-      <small role="status">
+      <StudioStatus inline tone={query.isError ? "error" : "busy"}>
         {query.isError
           ? "Tasks or source unavailable. Refresh to check."
           : "Checking tasks…"}
-      </small>
+      </StudioStatus>
     );
   const { source, action } = query.data;
   return (

@@ -50,8 +50,9 @@ test("application document slots retain native body, mount and boot typography",
     expect(window.getComputedStyle(doc.body).display).toBe("flex");
     expect(window.getComputedStyle(doc.body).fontSize).toBe("14px");
     expect(window.getComputedStyle(mount).flexDirection).toBe("column");
-    expect(window.getComputedStyle(boot).fontSize).toBe("12px");
-    expect(window.getComputedStyle(boot).paddingTop).toBe("48px");
+    expect(window.getComputedStyle(boot).fontSize).toBe("14px");
+    expect(window.getComputedStyle(boot).paddingTop).toBe("36px");
+    expect(window.getComputedStyle(boot).textTransform).not.toBe("uppercase");
     expect(boot.textContent).toBe("Exact boot message");
   } finally {
     await window.happyDOM.close();

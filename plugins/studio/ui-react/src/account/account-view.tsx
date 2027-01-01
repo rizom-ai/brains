@@ -19,6 +19,7 @@ import { useStudioInstall } from "../studio-install";
 import { StudioPageHead, studioAccessRequirement } from "../studio-page-head";
 import { headStyles } from "../studio-page-head.styles";
 import { StudioPhoneIcon } from "../studio-phone-icon";
+import { StudioStatus } from "../studio-status";
 import { typographyStyles } from "../studio-typography.styles";
 import { useTabletLayout } from "../use-phone-layout";
 import { AccountAiToolsSection } from "./account-ai-tools";
@@ -347,25 +348,26 @@ export function AccountApp({
             </div>
           )}
           <div className={cx("account-sections", s.panels)}>
-            <p
-              className={cx(
-                `account-status${error ? " is-error" : ""}`,
-                s.feedback,
-                error && s.feedbackError,
-              )}
-              role="status"
-              aria-live="polite"
-            >
-              {status}
-            </p>
             {!account ? (
-              !error && (
-                <p className={cx("account-loading", s.loading)}>
-                  Reading your account…
-                </p>
-              )
+              <StudioStatus
+                tone={error ? "error" : "busy"}
+                placement="section"
+                onRetry={error ? actions.retryLoad : undefined}
+              >
+                {error
+                  ? `Could not load your account. ${status}`
+                  : "Loading your account…"}
+              </StudioStatus>
             ) : (
               <>
+                <StudioStatus
+                  className={cx("account-status", s.feedback)}
+                  tone={
+                    error ? "error" : busy ? "busy" : status ? "good" : "info"
+                  }
+                >
+                  {status}
+                </StudioStatus>
                 {/* Keep the same form nodes on every route, including the phone index. */}
                 <div hidden={selected?.query !== "profile"}>
                   <AccountProfileSection

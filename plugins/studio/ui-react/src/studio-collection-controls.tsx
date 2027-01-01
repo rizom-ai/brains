@@ -186,8 +186,10 @@ export function StudioCollectionPager(
   },
 ): ReactElement | null {
   const { phone } = props;
-  // No navigation landmark on a single page. Keep the phone controls.
-  if (props.offset === 0 && !props.hasNext && !props.loading) {
+  // The list already announces loading. Do not show a second message or
+  // pretend the result count is zero before the request has finished.
+  // Keep the phone controls in place, even when there is no pager.
+  if (props.loading || (props.offset === 0 && !props.hasNext)) {
     if (!phone) return null;
     const total = props.total ?? props.count;
     return (
@@ -196,14 +198,18 @@ export function StudioCollectionPager(
           aria-live="polite"
           className={editorClassName("", styles.phoneRange)}
         >
-          {total}{" "}
-          {phone.filtered
-            ? total === 1
-              ? "match"
-              : "matches"
-            : total === 1
-              ? "entry"
-              : "entries"}
+          {!props.loading && (
+            <>
+              {total}{" "}
+              {phone.filtered
+                ? total === 1
+                  ? "match"
+                  : "matches"
+                : total === 1
+                  ? "entry"
+                  : "entries"}
+            </>
+          )}
         </span>
         {phone.tools}
       </div>
@@ -223,7 +229,6 @@ export function StudioCollectionPager(
         phone ? styles.phonePage : library.pagination,
       )}
       aria-label={props.label}
-      aria-busy={props.loading}
     >
       <span
         className={editorClassName(
@@ -232,17 +237,11 @@ export function StudioCollectionPager(
         )}
         aria-live="polite"
       >
-        {props.loading ? (
-          "Loading…"
-        ) : (
-          <>
-            {range}
-            {ofTotal && (
-              <span className={editorClassName("", !phone && styles.wideOnly)}>
-                {ofTotal}
-              </span>
-            )}
-          </>
+        {range}
+        {ofTotal && (
+          <span className={editorClassName("", !phone && styles.wideOnly)}>
+            {ofTotal}
+          </span>
         )}
       </span>
       {phone?.tools}
@@ -259,7 +258,7 @@ export function StudioCollectionPager(
             "aria-label": "Previous",
             xstyle: styles.phoneArrow,
           })}
-          disabled={props.loading || props.offset === 0}
+          disabled={props.offset === 0}
           onClick={props.onPrevious}
         >
           {phone ? <StudioPhoneIcon name="back" size={19} /> : "Previous"}
@@ -268,7 +267,7 @@ export function StudioCollectionPager(
           type="button"
           variant="ghost"
           {...(phone && { "aria-label": "Next", xstyle: styles.phoneArrow })}
-          disabled={props.loading || !props.hasNext}
+          disabled={!props.hasNext}
           onClick={props.onNext}
         >
           {phone ? <StudioPhoneIcon name="next" size={19} /> : "Next"}
@@ -283,7 +282,7 @@ export function StudioCollectionControls(props: {
   query: StudioCollectionQuery;
   fields: FieldDescriptor[];
   places?: boolean;
-  total: number;
+  total?: number;
   phonePage?: CollectionPage;
   collectionLabel?: string;
   onChange: (query: StudioCollectionQuery) => void;
@@ -366,7 +365,7 @@ export function StudioCollectionControls(props: {
         trailing={compactToggle(props.phonePage ? "page" : "wide")}
         filterCount={filterCount}
         filtered={filtered}
-        matchingCount={props.total}
+        {...(props.total !== undefined && { matchingCount: props.total })}
         onClear={() => {
           setSearch("");
           setPlace("");

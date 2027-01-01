@@ -30,6 +30,7 @@ import { saveEntity } from "./mutations";
 import { studioKeys } from "./queries";
 import { canvasEntryMachine, type CanvasEntry } from "./canvas-entry-machine";
 import { useStudioApi } from "./studio-api-context";
+import { StudioStatus, type StudioFeedback } from "./studio-status";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
 import { errorMessage } from "./studio-chat-errors";
 import type { CanvasDocument, CanvasSession } from "./chat-canvas-session";
@@ -118,17 +119,13 @@ export function DocumentEditor({
   );
   if (!document)
     return status === "failed" ? (
-      <div role="status" className={chatClass("", chatLayout.actions)}>
+      <StudioStatus
+        tone="error"
+        retryLabel="Retry canvas"
+        onRetry={canvas.refresh}
+      >
         {notice}
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          onClick={canvas.refresh}
-        >
-          Retry canvas
-        </Button>
-      </div>
+      </StudioStatus>
     ) : null;
   const type = types.find(
     (item) => item.entityType === document.entry.entityType,
@@ -139,7 +136,9 @@ export function DocumentEditor({
       (!type.capabilities.canUpdate || !type.hasBody))
   )
     return (
-      <p role="status">This canvas is unavailable with your current access.</p>
+      <StudioStatus tone="info">
+        This canvas is unavailable with your current access.
+      </StudioStatus>
     );
   return (
     <Editor
@@ -248,12 +247,19 @@ function Editor({
       async () => {
         try {
           const { call, slug, outcome, owner } = await write();
-          const receipt =
+          const receipt: StudioFeedback =
             outcome === "linked"
-              ? `Saved and linked note/${slug}. Nothing submitted.`
-              : outcome === "unlinked"
-                ? `Saved note/${slug}. Link unconfirmed. Check the opportunity before editing.`
-                : `Save unconfirmed. Check note/${slug} in Library before saving another copy.`;
+              ? {
+                  tone: "good",
+                  text: `Saved and linked note/${slug}. Nothing submitted.`,
+                }
+              : {
+                  tone: "error",
+                  text:
+                    outcome === "unlinked"
+                      ? `Saved note/${slug}. Link unconfirmed. Check the opportunity before editing.`
+                      : `Save unconfirmed. Check note/${slug} in Library before saving another copy.`,
+                };
           move("save", { kind: "saved", receipt });
           const linked =
             outcome === "linked"
@@ -309,7 +315,9 @@ function Editor({
     selected.trim() &&
     !request &&
     (selected.length > selectionLimit ? (
-      <small role="status">Select up to 8,000 characters to rewrite.</small>
+      <StudioStatus inline tone="info">
+        Select up to 8,000 characters to rewrite.
+      </StudioStatus>
     ) : (
       <Button
         type="button"
@@ -392,7 +400,18 @@ function Editor({
     (entry.displayTitle ?? id);
   const notice = (
     <div className={chatClass("", chatLayout.actions)}>
-      <small role="status">
+      <StudioStatus
+        inline
+        tone={
+          committed
+            ? "good"
+            : conflict || status === "failed" || status === "too-large"
+              ? "error"
+              : status === "pending"
+                ? "busy"
+                : "info"
+        }
+      >
         {committed
           ? "Entry saved"
           : conflict
@@ -407,7 +426,7 @@ function Editor({
                     ? "Syncing draft…"
                     : "Draft synced"}
         {outdated ? " · Saved entry changed" : ""}
-      </small>
+      </StudioStatus>
       {draft.application && <ApplicationCheck sources={draft.application} />}
       {status === "failed" && !conflict && !committed && (
         <Button
@@ -682,11 +701,13 @@ function Editor({
             />
           </div>
           {doing.failure && (
-            <p role="alert" className={chatClass("", chatLayout.error)}>
-              {doing.failure}
-            </p>
+            <StudioStatus tone="error">{doing.failure}</StudioStatus>
           )}
-          {copied.kind !== "none" && <p role="status">{copied.receipt}</p>}
+          {copied.kind !== "none" && (
+            <StudioStatus tone={copied.receipt.tone}>
+              {copied.receipt.text}
+            </StudioStatus>
+          )}
           {approval === draft && !discard && (
             <p>
               Save this text as a restricted Library note visible to

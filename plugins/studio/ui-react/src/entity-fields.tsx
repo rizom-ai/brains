@@ -215,14 +215,12 @@ function ImageField(props: {
           {fileInput}
         </label>
       )}
-      <div role="status" aria-live="polite">
-        {state.kind === "running" && typeof state.said === "string" && (
-          <StudioStatus>{state.said}</StudioStatus>
-        )}
-        {state.kind === "done" && (
-          <StudioStatus tone="good">{state.said}</StudioStatus>
-        )}
-      </div>
+      {state.kind === "running" && typeof state.said === "string" && (
+        <StudioStatus tone="busy">{state.said}</StudioStatus>
+      )}
+      {state.kind === "done" && (
+        <StudioStatus tone="good">{state.said}</StudioStatus>
+      )}
       {state.kind === "failed" && (
         <StudioStatus tone="error">
           <span>

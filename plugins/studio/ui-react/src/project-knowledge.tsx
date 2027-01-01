@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { StudioStatus } from "./studio-status";
 import type { ReactElement } from "react";
 import { studioCollectionPath } from "../../src/studio-paths";
 import type { EntitySummary as Row, StudioNavigation } from "./api";
@@ -72,11 +73,11 @@ export function ProjectKnowledge({
         </div>
       ))}
       {!records.length && (conversation || !types.length) && (
-        <p role="status">
+        <StudioStatus tone="info">
           {conversation
             ? "No decisions or insights linked yet."
             : "No linked entries yet."}
-        </p>
+        </StudioStatus>
       )}
     </nav>
   );

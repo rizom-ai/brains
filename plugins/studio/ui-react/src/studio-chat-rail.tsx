@@ -13,6 +13,7 @@ import { usePublishPhoneBar } from "./phone-bar";
 import { usePhoneLayout } from "./use-phone-layout";
 import { StudioPhoneIcon } from "./studio-phone-icon";
 import { chromeStyles } from "./studio-chrome.styles";
+import { StudioStatus } from "./studio-status";
 import {
   StudioCollectionBar,
   StudioCollectionPager,
@@ -242,14 +243,6 @@ export function SessionRail(props: {
             </small>
           </StudioCollectionBar>
         )}
-        {props.error && (
-          <p role="alert">
-            {props.error}{" "}
-            <Button type="button" variant="ghost" onClick={props.onRetry}>
-              Retry sessions
-            </Button>
-          </p>
-        )}
       </div>
       <div
         className={chatClass(
@@ -287,13 +280,29 @@ export function SessionRail(props: {
           </section>
         )}
         {props.above}
-        {props.loading ? (
-          <p className={chatClass("studio-chat-empty", chatLayout.railEmpty)}>
+        {props.error ? (
+          <StudioStatus
+            className={chatClass("", chatLayout.railEmpty)}
+            placement="section"
+            tone="error"
+            onRetry={props.onRetry}
+            retrying={props.loading}
+          >
+            {props.error}
+          </StudioStatus>
+        ) : props.loading ? (
+          <StudioStatus
+            placement="section"
+            tone="busy"
+            className={chatClass("studio-chat-empty", chatLayout.railEmpty)}
+          >
             Loading conversations…
-          </p>
-        ) : null}
-        {!props.loading && !props.error && props.sessions.length === 0 ? (
-          <p className={chatClass("studio-chat-empty", chatLayout.railEmpty)}>
+          </StudioStatus>
+        ) : props.sessions.length === 0 ? (
+          <StudioStatus
+            placement="section"
+            className={chatClass("studio-chat-empty", chatLayout.railEmpty)}
+          >
             {props.view.query || props.view.focus
               ? "No conversations match these filters."
               : props.view.offset > 0
@@ -303,7 +312,7 @@ export function SessionRail(props: {
                   : props.startsMore
                     ? "No chats about one topic yet."
                     : "No conversations yet."}
-          </p>
+          </StudioStatus>
         ) : null}
         {groups.map((group) => (
           <section key={group.label} aria-label={group.label}>

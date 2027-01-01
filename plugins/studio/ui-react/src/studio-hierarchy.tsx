@@ -20,6 +20,7 @@ import { isPlainLinkClick } from "./link-click";
 import { editorClassName } from "./studio-editor.styles";
 import { libraryStyles } from "./studio-library.styles";
 import { hierarchyStyles as styles } from "./studio-hierarchy.styles";
+import { StudioStatus } from "./studio-status";
 
 /** A display label only — it never participates in stored identity or routing. */
 export function folderLabel(segment: string): string {
@@ -284,18 +285,12 @@ export function StudioDestination(props: {
         </small>
       </label>
       {error && (
-        <p
-          id={`${id}-error`}
-          role="alert"
-          className={editorClassName("", styles.error)}
-        >
+        <StudioStatus id={`${id}-error`} tone="error">
           {error}
-        </p>
+        </StudioStatus>
       )}
       {props.pending && props.segment && (
-        <p role="status" className={editorClassName("", styles.context)}>
-          Checking destination…
-        </p>
+        <StudioStatus tone="busy">Checking destination…</StudioStatus>
       )}
       {preview && (
         <p className={editorClassName("", styles.saveAs)}>

@@ -14,6 +14,7 @@ import {
 import { typographyStyles } from "./studio-typography.styles";
 import { libraryStyles as library } from "./studio-library.styles";
 import { StudioStatus } from "./studio-status";
+import { headStyles } from "./studio-page-head.styles";
 import { editorLayoutStyles as layout } from "./studio-editor-layout.styles";
 import {
   accountClass,
@@ -59,6 +60,7 @@ export function mobileEditorEntry(
 
 export function StudioAppStatus(props: {
   message: string;
+  busy?: boolean;
   error?: boolean;
   onRetry?: () => void;
   onHome?: () => void;
@@ -74,26 +76,22 @@ export function StudioAppStatus(props: {
       data-studio-shell=""
     >
       <StudioChrome contextLabel="Studio" />
-      <main aria-label="Studio status">
+      <main
+        aria-label="Studio status"
+        className={editorClass("", headStyles.inset)}
+      >
         <StudioStatus
-          tone={props.error ? "error" : undefined}
-          className={editorClass("", library.boot)}
+          tone={props.error ? "error" : props.busy ? "busy" : undefined}
+          onRetry={props.onRetry}
         >
           {props.message}
-          {props.onRetry && (
-            <Button type="button" variant="ghost" onClick={props.onRetry}>
-              Retry
-            </Button>
-          )}
           {props.onHome && (
             <Button type="button" variant="ghost" onClick={props.onHome}>
               Open Studio
             </Button>
           )}
         </StudioStatus>
-        {props.children && (
-          <div className={editorClass("", library.boot)}>{props.children}</div>
-        )}
+        {props.children}
       </main>
     </div>
   );
@@ -194,6 +192,15 @@ export function StudioAppView({
     onSelectWorkspace: selectWorkspace,
   };
   const { place } = deriveNavigationModel(navigation);
+  // A pending read replaces the pane, never the navigation around it.
+  const loading = activeWorkspaceId
+    ? !props.declarativeWorkspaceData && !props.workspaceError
+    : entityType && !props.schema && !props.readError;
+  const waiting = (
+    <StudioStatus placement="page" tone="busy">
+      Loading {collectionLabel}…
+    </StudioStatus>
+  );
   return (
     <div
       className={editorClass(
@@ -251,24 +258,14 @@ export function StudioAppView({
         {props.groupingView ??
           props.mediaView ??
           props.homeView ??
-          (activeWorkspaceId ? (
-            <Suspense
-              fallback={
-                <main>
-                  <p role="status">Loading workspace…</p>
-                </main>
-              }
-            >
+          (loading ? (
+            <main>{waiting}</main>
+          ) : activeWorkspaceId ? (
+            <Suspense fallback={<main>{waiting}</main>}>
               <StudioWorkspacePane {...props} model={model} />
             </Suspense>
           ) : !editing ? (
-            <Suspense
-              fallback={
-                <main>
-                  <p role="status">Loading Library…</p>
-                </main>
-              }
-            >
+            <Suspense fallback={<main>{waiting}</main>}>
               <StudioLibraryPane {...props} model={model} />
             </Suspense>
           ) : (
@@ -278,7 +275,7 @@ export function StudioAppView({
               {...stylex.props(askStyles.row, !askPanel && askStyles.closed)}
             >
               <main {...stylex.props(askStyles.grow)}>
-                <Suspense fallback={<p role="status">Loading editor…</p>}>
+                <Suspense fallback={waiting}>
                   <StudioEditorPane {...props} model={model} />
                 </Suspense>
               </main>

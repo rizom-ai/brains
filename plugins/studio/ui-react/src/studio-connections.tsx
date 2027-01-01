@@ -17,6 +17,7 @@ import {
 } from "./studio-account.styles";
 import { StudioPageHead, studioAccessRequirement } from "./studio-page-head";
 import { ManagedConnection } from "./managed-connection";
+import { StudioStatus } from "./studio-status";
 
 /** How soon a status that is still changing is asked again. */
 const STATUS_AGAIN_MS = 3_000;
@@ -208,9 +209,9 @@ export default function StudioConnections({
       ) : (
         <>
           {notice && (
-            <p role="status" className={css("", styles.feedback)}>
+            <StudioStatus tone="good" className={css("", styles.feedback)}>
               {notice}
-            </p>
+            </StudioStatus>
           )}
           {!accounts.length &&
             !pending &&
@@ -232,9 +233,9 @@ export default function StudioConnections({
             </Button>
           </div>
           {pending && (
-            <p role="status" className={css("", styles.note)}>
+            <StudioStatus tone="busy" placement="section">
               Checking connections…
-            </p>
+            </StudioStatus>
           )}
           {accounts.length > 0 && (
             <div className={css("", styles.rows)}>
