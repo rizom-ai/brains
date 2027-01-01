@@ -390,6 +390,7 @@ export class TopicExtractionRun {
       {
         visibility: this.deps.config.extractionVisibility,
         allRead: this.allRead(),
+        hiddenIds: this.standings.hiddenIds,
       },
     );
   }
