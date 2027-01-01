@@ -644,9 +644,13 @@ describe("expiry and claiming", () => {
   it("keeps a claimed paperstage: its expiry goes, and the claim is an Inbox to-do", async () => {
     const { harness, now } = await brain();
     const paste = handlers(harness, now, "paste");
-    const response = await submit(paste.http, "/write", {
-      markdown: OUTLINE,
-    });
+    const made = await formToken(paste.http, "/write");
+    const response = await submit(
+      paste.http,
+      "/write",
+      { markdown: OUTLINE },
+      made,
+    );
     const key = /\/paperstage\/([a-f0-9]{64})/.exec(
       response.headers.get("location") ?? "",
     )?.[1];
@@ -660,6 +664,7 @@ describe("expiry and claiming", () => {
     const claimed = await submit(claim.http, "/paperstage/claim", {
       link: `${origin}/paperstage/${key}`,
       email: "visitor@example.com",
+      made,
     });
     expect(claimed.status).toBe(303);
     expect(claimed.headers.get("location")).toBe(
@@ -964,7 +969,8 @@ describe("asking to show a paperstage in the gallery", () => {
   }> {
     const { harness, now } = await brain();
     const paste = handlers(harness, now, "paste");
-    const response = await submit(paste.http, "/write", { markdown });
+    const made = await formToken(paste.http, "/write");
+    const response = await submit(paste.http, "/write", { markdown }, made);
     const key = /\/paperstage\/([a-f0-9]{64})/.exec(
       response.headers.get("location") ?? "",
     )?.[1];
@@ -973,6 +979,7 @@ describe("asking to show a paperstage in the gallery", () => {
     await submit(claim.http, "/paperstage/claim", {
       link: `${origin}/paperstage/${key}`,
       email: "visitor@example.com",
+      made,
       ...(gallery && { gallery: "show" }),
     });
     const claims = await harness.getEntityService().listEntities({

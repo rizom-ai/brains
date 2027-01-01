@@ -1,5 +1,16 @@
 # @brains/contracts
 
+## 0.2.0-alpha.1320
+
+### Patch Changes
+
+- [#2174](https://github.com/rizom-ai/brains/pull/2174) [`82cabaf`](https://github.com/rizom-ai/brains/commit/82cabafa11d9e9f0a01c3d996ec31611e67d7cb3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio shows the full visible count for a collection and lets readers page through its members, newest updates first. Loading and retry messages distinguish a pending or failed lookup from an empty collection.
+
+- [#2174](https://github.com/rizom-ai/brains/pull/2174) [`9985f8d`](https://github.com/rizom-ai/brains/commit/9985f8d4f5610d96407bcda981a32b306a8aead4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio opens Home with less JavaScript. Library, workspace views and the editor load when opened. The browser and the entity service share grouping validation without pulling server dependencies into Studio. A failed panel download offers a reload with a warning about unsaved edits.
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1320
+  - @brains/utils@0.2.0-alpha.1320
+
 ## 0.2.0-alpha.1319
 
 ### Patch Changes

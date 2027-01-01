@@ -1,5 +1,19 @@
 # @brains/agent-discovery
 
+## 0.2.0-alpha.1320
+
+### Patch Changes
+
+- Updated dependencies [[`82cabaf`](https://github.com/rizom-ai/brains/commit/82cabafa11d9e9f0a01c3d996ec31611e67d7cb3), [`2d3486f`](https://github.com/rizom-ai/brains/commit/2d3486f8caa154ed2f91c272d6cd9b0eef7be285), [`9985f8d`](https://github.com/rizom-ai/brains/commit/9985f8d4f5610d96407bcda981a32b306a8aead4)]:
+  - @brains/contracts@0.2.0-alpha.1320
+  - @brains/dashboard@0.2.0-alpha.1320
+  - @brains/sdk@0.2.0-alpha.1320
+  - @rizom/brain-ui@0.2.0-alpha.1320
+  - @brains/atproto-contracts@0.2.0-alpha.1320
+  - @brains/content-formatters@0.2.0-alpha.1320
+  - @brains/http-signatures@0.2.0-alpha.1320
+  - @brains/utils@0.2.0-alpha.1320
+
 ## 0.2.0-alpha.1319
 
 ### Patch Changes

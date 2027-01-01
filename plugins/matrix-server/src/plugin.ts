@@ -390,6 +390,7 @@ export function createMatrixServerPackage(
             deps,
             held,
             botUserId,
+            botSession,
             nameBot,
             botExists,
           });
@@ -410,7 +411,8 @@ export function createMatrixServerPackage(
             runtime.logger.warn(
               "BRAIN_ENCRYPTION_KEY is not set, so the brain holds no Matrix keys: the bot chats without encryption and people set up their own keys",
             );
-            chatEncryptionReady(undefined);
+            // The chat still waits for the bot's account to be in order.
+            void botAccount.then(() => chatEncryptionReady(undefined));
             return;
           }
           startBotEncryption({

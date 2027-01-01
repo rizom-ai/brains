@@ -84,6 +84,13 @@ export class FormIntake<E extends BaseEntity = BaseEntity> {
           reason: "invalid-submission",
           errors: validation.errors,
         };
+      const refused = this.deps.target.refuseAnswers?.(validation.answers);
+      if (refused)
+        return {
+          kind: "denied",
+          reason: "invalid-submission",
+          errors: refused,
+        };
       const reservation = await this.deps.admission.reserve(
         token,
         validation.answers,

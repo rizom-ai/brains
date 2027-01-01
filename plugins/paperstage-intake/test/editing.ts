@@ -105,15 +105,17 @@ export async function make(
   return { key, secret };
 }
 
+/** Claim a paperstage by the form: with the token it was made with, as its maker's browser does, or by its link alone. */
 export async function claimIt(
   s: Setup,
-  key: string,
+  made: { key: string; secret?: string },
   email: string = MAKER,
   gallery = false,
-): Promise<void> {
-  await submit(s.claim, "/paperstage/claim", {
-    link: `${origin}/paperstage/${key}`,
+): Promise<Response> {
+  return submit(s.claim, "/paperstage/claim", {
+    link: `${origin}/paperstage/${made.key}`,
     email,
+    ...(made.secret !== undefined && { made: made.secret }),
     ...(gallery && { gallery: "show" }),
   });
 }
