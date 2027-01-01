@@ -54,11 +54,17 @@ async function provider(
   config: EmailConfigInput,
   factory: SmtpTransportFactory,
   profileName = "The Fourth",
+  previous?: ReturnType<typeof createPluginHarness>,
+  now: () => number = Date.now,
 ): Promise<{
   send: (input: ChannelDeliveryInput) => Promise<unknown>;
   harness: ReturnType<typeof createPluginHarness>;
 }> {
   const harness = createPluginHarness();
+  if (previous)
+    spyOn(harness.getMockShell(), "getRuntimeState").mockReturnValue(
+      previous.getMockShell().getRuntimeState(),
+    );
   spyOn(harness.getMockShell(), "getProfile").mockReturnValue({
     name: profileName,
   });
@@ -66,6 +72,7 @@ async function provider(
     createEmailPlugin(config, {
       smtpTransportFactory: factory,
       retryDelayMs: 0,
+      now,
     }),
   );
   await harness.finalizeRegistration();
@@ -145,10 +152,10 @@ describe("sending through an SMTP relay", () => {
     });
   });
 
-  it("tries again after a temporary refusal or a lost connection, then sends", async () => {
+  it("tries again after a temporary refusal or a DNS failure, then sends", async () => {
     const { factory, sent } = relay([
       { responseCode: 451 },
-      { code: "ECONNECTION" },
+      { code: "EDNS" },
       "ok",
     ]);
     const { send } = await provider(
@@ -174,11 +181,27 @@ describe("sending through an SMTP relay", () => {
     expect(JSON.stringify(warn.mock.calls)).not.toContain("bea@example.com");
   });
 
-  it("gives up after three attempts that never got through", async () => {
+  it.each(["ETIMEDOUT", "ECONNECTION", "ECONNRESET", "ESOCKET"])(
+    "does not send again when acceptance is uncertain (%s)",
+    async (code) => {
+      const { factory, sent } = relay([{ code }, "ok"]);
+      const { send } = await provider(
+        { transport: "smtp", smtp, from: "brains@example.com" },
+        factory,
+      );
+      expect(await send(message)).toEqual({
+        status: "failed",
+        failureCode: "smtp_delivery_unconfirmed",
+      });
+      expect(sent).toEqual([]);
+    },
+  );
+
+  it("gives up after three temporary refusals", async () => {
     const { factory, sent } = relay([
-      { code: "ETIMEDOUT" },
-      { code: "ETIMEDOUT" },
-      { code: "ETIMEDOUT" },
+      { responseCode: 421 },
+      { responseCode: 451 },
+      { responseCode: 450 },
       "ok",
     ]);
     const { send } = await provider(
@@ -187,9 +210,66 @@ describe("sending through an SMTP relay", () => {
     );
     expect(await send(message)).toEqual({
       status: "failed",
-      failureCode: "smtp_etimedout",
+      failureCode: "smtp_450",
     });
     expect(sent).toEqual([]);
+  });
+
+  it("holds an unconfirmed message across caller retries and worker restarts", async () => {
+    const { factory, opened } = relay([{ code: "ECONNRESET" }, "ok"]);
+    const config = {
+      transport: "smtp",
+      smtp,
+      from: "brains@example.com",
+    } as const;
+    const first = await provider(config, factory);
+    const uncertain = {
+      status: "failed",
+      failureCode: "smtp_delivery_unconfirmed",
+    };
+    expect(await first.send(message)).toEqual(uncertain);
+    const second = await provider(config, factory, "The Fourth", first.harness);
+    expect(await second.send(message)).toEqual(uncertain);
+    expect(opened).toHaveLength(1);
+    expect(
+      await second.send({ ...message, idempotencyKey: "quiz-report:2" }),
+    ).toMatchObject({ status: "sent" });
+  });
+
+  it("sends once under concurrent delivery, rejects changed content and expires the receipt", async () => {
+    const { factory, opened, sent } = relay([]);
+    let now = 10_000;
+    const { send } = await provider(
+      { transport: "smtp", smtp, from: "brains@example.com" },
+      factory,
+      "The Fourth",
+      undefined,
+      () => now,
+    );
+    const deliveries = await Promise.all([send(message), send(message)]);
+    expect(deliveries).toContainEqual(
+      expect.objectContaining({ status: "sent" }),
+    );
+    expect(await send(message)).toMatchObject({ status: "sent" });
+    expect(await send({ ...message, text: "A different report" })).toEqual({
+      status: "failed",
+      failureCode: "smtp_idempotency_conflict",
+    });
+    expect(opened).toHaveLength(1);
+    now += 86_400_000;
+    expect(await send(message)).toMatchObject({ status: "sent" });
+    expect(sent).toHaveLength(2);
+  });
+
+  it("leaves a refused message eligible for a later caller attempt", async () => {
+    const { factory, opened } = relay([{ responseCode: 550 }, "ok"]);
+    const { send } = await provider(
+      { transport: "smtp", smtp, from: "brains@example.com" },
+      factory,
+    );
+    expect(await send(message)).toMatchObject({ failureCode: "smtp_550" });
+    expect(await send(message)).toMatchObject({ status: "sent" });
+    expect(opened).toHaveLength(2);
   });
 
   it("registers no sender without the relay's host or a From address", async () => {

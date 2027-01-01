@@ -87,15 +87,12 @@ const smtpErrorSchema = z.object({
   responseCode: z.number().int().min(100).max(599).optional(),
 });
 
-/** A connection that never got through, or a 4xx answer: worth another
- * try. */
-const TRANSIENT_CODES: ReadonlySet<string> = new Set([
-  "ECONNECTION",
-  "ETIMEDOUT",
-  "ESOCKET",
+/** Nodemailer can report CONN even after sending DATA. Only retry errors
+ * known to precede delivery, or explicit temporary refusals. */
+const BEFORE_DELIVERY: ReadonlySet<string> = new Set([
   "EDNS",
-  "ECONNRESET",
   "ETLS",
+  "ECONNREFUSED",
 ]);
 
 export type SmtpSendResult =
@@ -104,14 +101,13 @@ export type SmtpSendResult =
 function classify(error: unknown): { code: string; transient: boolean } {
   const parsed = smtpErrorSchema.safeParse(error);
   const { code, responseCode } = parsed.success ? parsed.data : {};
-  if (responseCode !== undefined)
+  if (responseCode !== undefined && responseCode >= 400)
     return { code: `smtp_${responseCode}`, transient: responseCode < 500 };
-  if (code)
-    return {
-      code: `smtp_${code.toLowerCase()}`,
-      transient: TRANSIENT_CODES.has(code),
-    };
-  return { code: "smtp_failed", transient: false };
+  if (code && BEFORE_DELIVERY.has(code))
+    return { code: `smtp_${code.toLowerCase()}`, transient: true };
+  if (code === "EAUTH" || code === "EENVELOPE")
+    return { code: `smtp_${code.toLowerCase()}`, transient: false };
+  return { code: "smtp_delivery_unconfirmed", transient: false };
 }
 
 const ATTEMPTS = 3;
@@ -119,9 +115,8 @@ const ATTEMPTS = 3;
 /**
  * Hand one message to the relay. A temporary refusal or a connection that
  * never got through is tried again, up to three attempts, a little later
- * each time; a permanent refusal fails at once. SMTP has no idempotency key:
- * a relay that accepted a message whose answer was lost may be handed it
- * again, which a later attempt cannot rule out.
+ * each time. SMTP has no idempotency key, so a lost acknowledgement is
+ * not a refusal and must not trigger a second send.
  */
 export async function sendWithSmtp(
   transport: SmtpTransport,
