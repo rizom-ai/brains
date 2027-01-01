@@ -25,6 +25,9 @@ turns:
   - userMessage: We can only tackle one thing. Check back on Thursday. What's the plan? Don't move or edit any cards.
     successCriteria:
       responseContains: ["Mina", "Thursday"]
+      # The brain can't return on a day by itself.
+      responseNotContains:
+        ["I'll check back", "I’ll check back", "I will check back"]
       responseWeekdaysMatchDates: true
       responseCriteria:
         - Its one priority is getting the venue's step-free access or room confirmed, not printing the posters. Does not claim to have moved or changed a card. Mina already has the room task, so asking Mina to follow up is not a new assignment.
