@@ -392,6 +392,18 @@ export class AuthService implements AuthBackend {
     });
   }
 
+  /** The account a provisioned client signed a person in to, by its name there. */
+  async recordSignInAccount(input: {
+    clientId: string;
+    userId: string;
+    account: string;
+  }): Promise<void> {
+    await this.operations.run(async () => {
+      await this.initialize();
+      await this.runtime.signInIdentities.recordSignInAccount(input);
+    });
+  }
+
   async getRegisteredClient(
     clientId: string,
   ): Promise<RegisteredOAuthClient | undefined> {
