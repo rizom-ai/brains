@@ -18,7 +18,12 @@ import {
   pageRows,
 } from "./card-queries";
 import { nextSteps } from "./next-steps";
-import { activeProject, projectMembers, unknownProject } from "./projects";
+import {
+  activeProject,
+  projectExists,
+  projectMembers,
+  unknownProject,
+} from "./projects";
 
 /** The brain is told of this many next steps, the last changed first. */
 const STEPS_LISTED = 25;
@@ -67,6 +72,16 @@ export async function readBoard(
     projectKey !== undefined &&
     projectKey === grouping?.key &&
     (await activeProject(context, deps, view, grouping.key, input.project));
+  const refuseUnknown = async (project: string): Promise<never> => {
+    throw new SdkError("invalid_input", {
+      publicMessage: await unknownProject(
+        context,
+        grouping?.key,
+        view,
+        project,
+      ),
+    });
+  };
   if (present) {
     if (card !== undefined || (narrowed && input.view === "board"))
       throw new SdkError("invalid_input", {
@@ -92,14 +107,14 @@ export async function readBoard(
             input.project,
           ))))
     )
-      throw new SdkError("invalid_input", {
-        publicMessage: await unknownProject(
-          context,
-          grouping?.key,
-          view,
-          input.project,
-        ),
-      });
+      await refuseUnknown(input.project);
+  } else if (
+    input.project &&
+    !inProject?.length &&
+    !(grouping && (await projectExists(context, view, grouping, input.project)))
+  ) {
+    // No tasks here would read as none at all, when the name is not one.
+    await refuseUnknown(input.project);
   }
   const columns =
     perspective === "board"

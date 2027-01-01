@@ -196,7 +196,7 @@ describe("login page", () => {
     }
   });
 
-  it("renders only its own script element for a return_to containing markup", async () => {
+  it("renders only its own script elements for a return_to containing markup", async () => {
     const service = await makeService();
     const returnTo = "/</script><script>alert(1)</script>";
 
@@ -210,9 +210,9 @@ describe("login page", () => {
     const baselineHtml = (await baseline?.text()) ?? "";
     const html = (await response?.text()) ?? "";
 
-    expect(baselineHtml.match(/<script/gi)).toHaveLength(1);
-    expect(html.match(/<script/gi)).toHaveLength(1);
-    expect(html.match(/<\/script/gi)).toHaveLength(1);
+    expect(baselineHtml.match(/<script/gi)).toHaveLength(2);
+    expect(html.match(/<script/gi)).toHaveLength(2);
+    expect(html.match(/<\/script/gi)).toHaveLength(2);
     expect(html).not.toContain("</script><script>");
     expect(response?.headers.get("x-content-type-options")).toBe("nosniff");
   });

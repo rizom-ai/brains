@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1318
+
+### Patch Changes
+
+- [#2172](https://github.com/rizom-ai/brains/pull/2172) [`e6a03d0`](https://github.com/rizom-ai/brains/commit/e6a03d015bd8c74c5b9316a54d37541b66dee6ec) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The setup and invitation emails now say what to do after the first note. The owner's email links the guides on docs.rizom.ai for moving in notes, drafts, papers and links. An invited member's email links the steps for joining a team brain and leaving a first decision. Both say where to ask the handbook a question. A Public reader's email is unchanged.
+
+- [#2170](https://github.com/rizom-ai/brains/pull/2170) [`e9bb7bc`](https://github.com/rizom-ai/brains/commit/e9bb7bc3214cb0cd5c1e7a18a3c9ed44ad9eb69b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An image you add to a private or shared text is now saved for the same people as the text, not for everyone. In an entry for a group, Studio asks you to choose an existing image instead. Words you select for a link become its label and are no longer searched. Before Studio replaces your draft with the latest version, it checks whether that version changed while you were comparing. On a phone, tap a link to open it, and select new words for a comment whose words are gone. Bold and italic leave spaces outside the marks, and Projects refreshes when your access changes.
+
 ## 0.2.0-alpha.1317
 
 ### Patch Changes

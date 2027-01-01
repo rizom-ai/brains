@@ -107,6 +107,7 @@ async function brain(
     permits?: Permit[];
     /** A project page for this value of the grouping. */
     brief?: string;
+    phase?: "active" | "archived";
   } = {},
 ): Promise<Brain> {
   const directory = await createTestDirectory();
@@ -195,7 +196,11 @@ async function brain(
         entityType: "project",
         visibility: "shared",
         content: `# ${options.brief}`,
-        metadata: { grouping: key, value: options.brief, phase: "active" },
+        metadata: {
+          grouping: key,
+          value: options.brief,
+          phase: options.phase ?? "active",
+        },
       },
     });
 
@@ -613,6 +618,47 @@ describe("projects on the Board", () => {
     });
     const all = await boardTitles(registration);
     expect(all["open"]).toContain("Water the plants");
+  });
+
+  it("tells the brain there is no such project, not that it has no tasks", async () => {
+    const { handlers } = await brain(CARDS, {
+      brief: "Quay",
+      phase: "archived",
+      permits: [
+        {
+          id: "p",
+          title: "Permit",
+          todo: "Ask the mayor",
+          projects: ["Tower"],
+        },
+      ],
+    });
+    const read = (
+      input: Parameters<typeof handlers.read>[1],
+    ): ReturnType<typeof handlers.read> =>
+      handlers.read(
+        {
+          actor: { id: "u-niels" },
+          ref: niels.actor,
+          permission: "trusted",
+          isAnchor: false,
+        },
+        input,
+      );
+    // The name of a channel, which the brain takes for a project's.
+    for (const narrowed of [{}, { status: "blocked" }, { card: "e" }] as const)
+      await expect(
+        read({ project: "fair-planning", ...narrowed }),
+      ).rejects.toMatchObject({
+        publicMessage: expect.stringContaining("Choose one of: Fair, Hub."),
+      });
+    // A project with no such task, one with only a next step, one archived.
+    for (const known of [
+      { project: "Hub", status: "dropped" },
+      { project: "Tower", status: "blocked" },
+      { project: "Quay" },
+    ] as const)
+      expect(await read(known)).toMatchObject({ cards: [], total: 0 });
   });
 
   it("refuses an incomplete project instead of reporting a partial total", async () => {
