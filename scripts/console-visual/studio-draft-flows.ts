@@ -23,6 +23,18 @@ export async function verifyHomeDraft(page: Bun.WebView): Promise<void> {
   await waitForText(page, "This draft stays in this tab");
   await waitForText(page, "Ask in Chat can sync a copy to your account");
   await evaluatePage(page, () => {
+    const root = document.querySelector("[data-home-composer]");
+    const notice = root
+      ?.querySelector("textarea")
+      ?.getAttribute("aria-describedby");
+    const ask = root?.querySelector("button[aria-keyshortcuts]");
+    if (
+      !notice ||
+      ask?.getAttribute("aria-describedby") !== notice ||
+      !document.getElementById(notice)?.textContent.includes("can sync a copy")
+    ) {
+      throw Error("Home and Ask in Chat must describe draft sync");
+    }
     const field = document.querySelector<HTMLSelectElement>(
       "[data-home-composer] select",
     );
