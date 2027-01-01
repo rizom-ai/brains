@@ -50,7 +50,7 @@ export class BotSession {
 
   /** A JSON request as the bot; undefined when the status is one allowed. */
   async request(
-    method: "GET" | "POST" | "PUT",
+    method: "GET" | "POST" | "PUT" | "DELETE",
     path: string,
     body?: unknown,
     allowedStatuses: readonly number[] = [],

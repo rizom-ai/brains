@@ -1,5 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { PNG } from "pngjs";
+import { renderToStaticMarkup } from "react-dom/server";
+import { PaperstageDetail } from "@brains/paperstage-format";
 import { createTestEntity } from "@brains/entity-service/test";
 import {
   generateMarkdownWithFrontmatter,
@@ -587,6 +589,32 @@ describe("the paperstage document", () => {
         backdrop: expect.anything(),
       }),
     );
+  });
+});
+
+describe("a paperstage's name on its page", () => {
+  it("is its slug, never its record's id: a visitor's talk has the key of its private link there", async () => {
+    const harness = await installed();
+    const shell = harness.getMockShell();
+    const key = "a".repeat(64);
+    shell.addEntities([
+      storedPaperstage(
+        `paperstage-paste-${key}`,
+        { title: "A visitor's", slug: "a-visitors", status: "published" },
+        "# A visitor's\n\n## Files\n\nPlain text.\n",
+      ),
+    ]);
+    const source = harness.getDataSources().get("paperstage:entities");
+    if (!source?.fetch) throw new Error("No paperstage data source");
+    const page = await source.fetch(
+      { entityType: "paperstage", query: { id: "a-visitors" } },
+      z.looseObject({ id: z.string() }),
+      { entityService: shell.getEntityService() },
+    );
+    expect(page.id).toBe("a-visitors");
+    const html = renderToStaticMarkup(PaperstageDetail(page));
+    expect(html).toContain('data-paperstage-id="a-visitors"');
+    expect(html).not.toContain(key);
   });
 });
 

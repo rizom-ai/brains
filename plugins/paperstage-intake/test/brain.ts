@@ -151,8 +151,9 @@ export async function submit(
   http: FormHttpHandlers,
   path: string,
   values: Record<string, string>,
+  issued?: string,
 ): Promise<Response> {
-  const token = await formToken(http, path);
+  const token = issued ?? (await formToken(http, path));
   return http.handle(
     new Request(`${origin}${path}`, {
       method: "POST",

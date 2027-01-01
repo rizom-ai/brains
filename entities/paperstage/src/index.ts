@@ -84,7 +84,9 @@ async function pageOf(
     author: item.metadata.author ?? null,
     // What its page keeps in the player's bar, if it names something.
     action: paperstageAction(item.metadata),
-    id: item.id,
+    // What the player calls it when it asks the brain about it. Not the
+    // record's id: in a visitor's that is the key of its private link.
+    id: item.metadata.slug,
     // Published, other sites may play it: as a frame, or from its markdown.
     embed:
       item.metadata.status === "published"

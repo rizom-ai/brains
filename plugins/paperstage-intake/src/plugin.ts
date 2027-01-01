@@ -59,6 +59,7 @@ import { barSlots } from "./bar-slots";
 import { PaidWaitlist } from "./waitlist";
 import { PaperstageUse } from "./use";
 import { embedRoute, pastePageRoute, useTalkAt } from "./intake-pages";
+import { talkNamed } from "./intake-reads";
 import { runChores, type Chore } from "./maintenance";
 import {
   applyClaim,
@@ -295,23 +296,19 @@ function answerDeps(runtime: ServiceRuntime): AnswerDeps {
         : undefined;
     },
     paperstage: async (
-      id,
+      slug,
       presenter,
     ): Promise<
       { content: string; visibility: string; status: string } | undefined
     > => {
-      const entity = await runtime.entityReads.getEntity({
-        entityType: "paperstage",
-        id,
-        visibilityScope: scopeOf(presenter),
-      });
-      if (!entity) return undefined;
-      const status = entity.metadata["status"];
-      return {
-        content: entity.content,
-        visibility: entity.visibility,
-        status: typeof status === "string" ? status : "draft",
-      };
+      const talk = await talkNamed(runtime, slug, scopeOf(presenter));
+      return (
+        talk && {
+          content: talk.content,
+          visibility: talk.visibility,
+          status: talk.metadata.status,
+        }
+      );
     },
     search: async (query, scope, presenter): Promise<AnswerSource[]> => {
       const results = await runtime.entityReads.search({

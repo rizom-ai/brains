@@ -146,6 +146,7 @@ per_second = 0.05
 
 [global.registration]
 displayname_suffix = ""
+grant_admin_to_first_user = false
 
 [[global.identity_provider]]
 brand = "brain"

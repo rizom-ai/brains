@@ -13,6 +13,8 @@ import {
   galleryAsk,
   reviewAgain,
   keptClaim,
+  keptClaimId,
+  ownersClaims,
   paperstageClaimTarget,
   unclaimedReview,
   type PaperstageClaim,
@@ -37,10 +39,11 @@ import {
   type IntakeWrites,
 } from "./intake-reads";
 
-/** Every claim, read by this package for the reason given. */
-async function allClaims(
+/** Every claim, or those naming one paperstage, read by this package for the reason given. */
+async function readClaims(
   runtime: IntakeReads,
   reason: string,
+  paperstageId?: string,
 ): Promise<PaperstageClaim[]> {
   const claims = await runtime.entityReads.listEntities({
     entityType: "paperstage-claim",
@@ -48,12 +51,34 @@ async function allClaims(
       limit: 1000,
       filter: {
         visibilityScope: internalFullScope(reason),
+        ...(paperstageId !== undefined && { contentContains: paperstageId }),
       },
     },
   });
   return claims.flatMap((entity) => {
     const claim = paperstageClaimSchema.safeParse(entity);
-    return claim.success ? [claim.data] : [];
+    return claim.success &&
+      (paperstageId === undefined ||
+        claimedPaperstageId(claim.data) === paperstageId)
+      ? [claim.data]
+      : [];
+  });
+}
+
+/** Who owns a paperstage, by the person keys of the addresses it is kept with. */
+async function ownersOf(
+  runtime: IntakeReads,
+  paperstageId: string,
+): Promise<string[]> {
+  return ownersClaims(
+    await readClaims(
+      runtime,
+      "a paperstage is edited by its owner",
+      paperstageId,
+    ),
+  ).flatMap((claim) => {
+    const email = claimEmail(claim);
+    return email === undefined ? [] : [personKey(email)];
   });
 }
 
@@ -66,7 +91,7 @@ async function reviewedClaim(
   paperstageId: string,
 ): Promise<PaperstageClaim | undefined> {
   const naming = (
-    await allClaims(runtime, "an edited gallery paperstage is reviewed again")
+    await readClaims(runtime, "an edited gallery paperstage is reviewed again")
   )
     .filter((claim) => claimedPaperstageId(claim) === paperstageId)
     .sort((a, b) => b.metadata.receivedAt.localeCompare(a.metadata.receivedAt));
@@ -123,7 +148,7 @@ export function editRuntime(
     },
     askEdited: async (id, at): Promise<void> => {
       const asking = (
-        await allClaims(runtime, "an edited paperstage's to-do says so")
+        await readClaims(runtime, "an edited paperstage's to-do says so")
       ).filter(
         (claim) => claimedPaperstageId(claim) === id && galleryAsk(claim)?.open,
       );
@@ -139,17 +164,11 @@ export function editRuntime(
         ),
       );
     },
-    claimantsOf: async (id): Promise<string[]> =>
-      (await allClaims(runtime, "a paperstage is kept by one address"))
-        .filter((claim) => claimedPaperstageId(claim) === id)
-        .flatMap((claim) => {
-          const email = claimEmail(claim);
-          return email === undefined ? [] : [personKey(email)];
-        }),
+    ownersOf: (id) => ownersOf(runtime, id),
     keep: async (id, email, receivedAt): Promise<void> => {
       const key = keyOf(id);
       if (!key) return;
-      const claimId = `${CLAIM_ID_PREFIX}-kept-${key}`;
+      const claimId = keptClaimId(key);
       try {
         await runtime.entityWrites.createEntity({
           entity: {
@@ -165,15 +184,22 @@ export function editRuntime(
       }
       await applyClaim(runtime, claimId);
     },
-    claimedBy: async (person): Promise<string[]> =>
-      (
-        await allClaims(runtime, "a visitor's own claims are listed for them")
+    ownedBy: async (person): Promise<string[]> => {
+      const claimed = (
+        await readClaims(runtime, "a visitor's own claims are listed for them")
       ).flatMap((claim) => {
         const email = claimEmail(claim);
         if (email === undefined || personKey(email) !== person) return [];
         const id = claimedPaperstageId(claim);
         return id ? [id] : [];
-      }),
+      });
+      const owned = await Promise.all(
+        [...new Set(claimed)].map(async (id) =>
+          (await ownersOf(runtime, id)).includes(person) ? [id] : [],
+        ),
+      );
+      return owned.flat();
+    },
     state: runtime.classRuntimeState,
   };
 }

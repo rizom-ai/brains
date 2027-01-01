@@ -70,6 +70,9 @@ export interface FormTarget<E extends BaseEntity = BaseEntity> {
   readonly schema: z.ZodType<E>;
   /** Why a form cannot produce this type, or nothing when it can. */
   refuse(form: FormDefinition): string | undefined;
+  /** Why it takes no record for answers its form accepts, by field id, such
+   * as a claim that does not prove what it claims; nothing when it takes one. */
+  refuseAnswers?(answers: FormAnswers): Record<string, string> | undefined;
   /** The new record for a submission, its alert pending, or none when its
    * form sends none. */
   record(submission: FormSubmission): FormRecord;
