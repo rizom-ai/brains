@@ -1,5 +1,19 @@
 # @brains/auth-service
 
+## 0.2.0-alpha.1319
+
+### Patch Changes
+
+- [#2171](https://github.com/rizom-ai/brains/pull/2171) [`8ee9556`](https://github.com/rizom-ai/brains/commit/8ee9556d1214dbe03f315889409267e3ce098603) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The sign-in page and the pages around it (setting up a passkey, approving an app or another brain, an inactive setup link, the admins-only preview notice) now look like Studio: the same colors and typefaces, light or dark as you chose in Studio or as your system is set, and readable on a phone. The page shows the address you are signing in to. While your passkey is being asked for, the button waits and says so, and a cancelled or timed-out attempt is explained in plain words instead of a browser error. These pages no longer load fonts from Google; they request nothing from any other site.
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1319
+  - @brains/brand-rizom@0.2.0-alpha.1319
+  - @brains/console-theme@0.2.0-alpha.1319
+  - @brains/contracts@0.2.0-alpha.1319
+  - @brains/db@0.2.0-alpha.1319
+  - @brains/utils@0.2.0-alpha.1319
+  - @brains/plugins@0.2.0-alpha.1319
+
 ## 0.2.0-alpha.1318
 
 ### Patch Changes

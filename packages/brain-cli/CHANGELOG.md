@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1319
+
+### Patch Changes
+
+- [#2169](https://github.com/rizom-ai/brains/pull/2169) [`05ef750`](https://github.com/rizom-ai/brains/commit/05ef75068f1b197b59afb0815cbed5d4c8f909f0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When the brain looks for tasks in a project that doesn't exist, it is now told so and sees which projects there are. It used to get an empty list, as if there were no tasks, and could miss the one it was asked about.
+
+- [#2171](https://github.com/rizom-ai/brains/pull/2171) [`8ee9556`](https://github.com/rizom-ai/brains/commit/8ee9556d1214dbe03f315889409267e3ce098603) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The sign-in page and the pages around it (setting up a passkey, approving an app or another brain, an inactive setup link, the admins-only preview notice) now look like Studio: the same colors and typefaces, light or dark as you chose in Studio or as your system is set, and readable on a phone. The page shows the address you are signing in to. While your passkey is being asked for, the button waits and says so, and a cancelled or timed-out attempt is explained in plain words instead of a browser error. These pages no longer load fonts from Google; they request nothing from any other site.
+
 ## 0.2.0-alpha.1318
 
 ### Patch Changes

@@ -1,5 +1,16 @@
 # @brains/action-board
 
+## 0.2.0-alpha.1319
+
+### Patch Changes
+
+- [#2169](https://github.com/rizom-ai/brains/pull/2169) [`05ef750`](https://github.com/rizom-ai/brains/commit/05ef75068f1b197b59afb0815cbed5d4c8f909f0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When the brain looks for tasks in a project that doesn't exist, it is now told so and sees which projects there are. It used to get an empty list, as if there were no tasks, and could miss the one it was asked about.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1319
+  - @brains/action-items@0.2.0-alpha.1319
+  - @brains/contracts@0.2.0-alpha.1319
+  - @brains/utils@0.2.0-alpha.1319
+
 ## 0.2.0-alpha.1318
 
 ### Patch Changes
