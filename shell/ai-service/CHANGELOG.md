@@ -1,5 +1,21 @@
 # @brains/ai-service
 
+## 0.2.0-alpha.1317
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1317
+  - @brains/document@0.2.0-alpha.1317
+  - @brains/operation-context@0.2.0-alpha.1317
+  - @brains/utils@0.2.0-alpha.1317
+  - @brains/conversation-service@0.2.0-alpha.1317
+  - @brains/entity-service@0.2.0-alpha.1317
+  - @brains/identity-service@0.2.0-alpha.1317
+  - @brains/mcp-service@0.2.0-alpha.1317
+  - @brains/messaging-service@0.2.0-alpha.1317
+  - @brains/templates@0.2.0-alpha.1317
+
 ## 0.2.0-alpha.1316
 
 ### Patch Changes

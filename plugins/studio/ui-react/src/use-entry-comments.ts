@@ -31,6 +31,9 @@ export interface StudioCommentsState {
   /** The words selected in the entry now, as a passage to comment on. */
   selected: CommentPassage | null;
   setSelected: (passage: CommentPassage | null) => void;
+  /** A sheet covers the writing. Pick a passage, then confirm on this thread. */
+  attaching: { threadId: string; passage?: CommentPassage } | null;
+  selectReplacement: (threadId: string) => void;
   /** The passage a new comment is being written on. */
   draft: CommentPassage | null;
   drafts: CommentDrafts;
@@ -75,7 +78,13 @@ export function useStudioComments(
   const drafts = useMemo(() => new CommentDrafts(), [key, principal]);
   const current = useRef(drafts);
   current.current = drafts;
-  const [open, setOpen] = useState(false);
+  const [open, show] = useState(false);
+  const [attaching, setAttaching] =
+    useState<StudioCommentsState["attaching"]>(null);
+  const setOpen = useCallback((value: boolean): void => {
+    setAttaching(null);
+    show(value);
+  }, []);
   const [selected, setSelected] = useState<CommentPassage | null>(null);
   const [draft, setDraft] = useState<CommentPassage | null>(null);
   const [active, setActive] = useState<string | null>(null);
@@ -87,7 +96,7 @@ export function useStudioComments(
     setActive(null);
     setOpen(false);
     setRead(null);
-  }, [drafts]);
+  }, [drafts, setOpen]);
 
   useEffect(() => {
     if (key === null || entityType === undefined || entityId === undefined)
@@ -176,6 +185,7 @@ export function useStudioComments(
               }
             : now,
         );
+        if (action.act === "attach") setAttaching(null);
         if (action.act === "accept") setActive(answer?.id ?? null);
         if (action.act === "dismiss") setActive(null);
         if (action.act === "open") {
@@ -193,13 +203,26 @@ export function useStudioComments(
     [api, key, drafts, entityType, entityId, principal],
   );
 
-  const begin = useCallback((passage: CommentPassage): void => {
-    setDraft(passage);
-    // Those words are spoken for: the next selection is another passage.
+  const selectReplacement = useCallback((threadId: string): void => {
+    setActive(threadId);
+    setAttaching({ threadId });
     setSelected(null);
-    setActive(null);
-    setOpen(true);
+    show(false);
   }, []);
+  const begin = useCallback(
+    (passage: CommentPassage): void => {
+      setSelected(null);
+      if (attaching && !attaching.passage) {
+        setAttaching({ threadId: attaching.threadId, passage });
+        show(true);
+        return;
+      }
+      setDraft(passage);
+      setActive(null);
+      setOpen(true);
+    },
+    [attaching, setOpen],
+  );
   const cancel = useCallback((): void => {
     if (draft) drafts.for(draft).discard();
     setDraft(null);
@@ -233,6 +256,8 @@ export function useStudioComments(
             away,
             selected,
             setSelected,
+            attaching,
+            selectReplacement,
             draft,
             drafts,
             sent,
@@ -247,6 +272,9 @@ export function useStudioComments(
       shown,
       marked,
       open,
+      setOpen,
+      attaching,
+      selectReplacement,
       away,
       selected,
       draft,

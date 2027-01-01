@@ -6,6 +6,8 @@ import {
   requireEntityAction,
 } from "./editor-access";
 import { defaultVisibility } from "./editor-entity-create";
+import { readWorkEntity } from "./group-notes";
+import { z } from "@brains/utils/zod";
 import type {
   StudioRequestAccess,
   EditorRouteOptions,
@@ -33,6 +35,67 @@ function tooLarge(limitBytes: number): Response {
     },
     413,
   );
+}
+
+const writingSource = z.object({
+  principal: z.string().min(1),
+  entityType: z.string().min(1),
+  id: z.string().min(1).nullable(),
+  visibility: contentVisibilitySchema,
+});
+
+/** The form may narrow an upload, but cannot widen the stored audience. */
+async function checkWriting(
+  context: StudioContext,
+  access: StudioRequestAccess,
+  form: FormData,
+): Promise<Response | null> {
+  const input = writingSource.safeParse({
+    principal: form.get("principal"),
+    entityType: form.get("writingType"),
+    id: form.get("writingId"),
+    visibility: form.get("visibility"),
+  });
+  if (
+    !input.success ||
+    ["principal", "writingType", "writingId"].some(
+      (key) => form.getAll(key).length > 1,
+    )
+  )
+    return jsonResponse({ error: "Invalid image source" }, 400);
+  const { principal, entityType, id, visibility } = input.data;
+  if (principal !== access.principal.userId)
+    return jsonResponse({ error: "Account changed. Reopen the entry." }, 403);
+  if (!context.entities.getEffectiveFrontmatterSchema(entityType))
+    return jsonResponse({ error: "Entry unavailable" }, 404);
+  const denied = await requireEntityAction(
+    context,
+    entityType,
+    id ? "update" : "create",
+    access,
+  );
+  if (denied) return denied;
+  if (!id) return null;
+  const source = await readWorkEntity(context, access, { entityType, id });
+  if (!source) return jsonResponse({ error: "Entry unavailable" }, 404);
+  if (source.viaGroup || source.keptFor.length)
+    return jsonResponse(
+      {
+        error:
+          "New images cannot be limited to this group. Choose an existing image instead.",
+      },
+      403,
+    );
+  const saved = source.entity.visibility;
+  if (
+    (saved === "restricted" && visibility !== saved) ||
+    (saved === "shared" && visibility === "public")
+  )
+    return jsonResponse(
+      { error: "The audience changed. Reopen the entry before uploading." },
+      409,
+    );
+  return null;
 }
 
 export async function handleUpload(
@@ -97,9 +160,16 @@ export async function handleUpload(
   if (
     !visibility.success ||
     requested.length > 1 ||
-    (requested.length && registration.entityType !== "document")
+    (requested.length &&
+      !["document", "image"].includes(registration.entityType))
   )
     return jsonResponse({ error: "Invalid upload visibility" }, 400);
+  if (["writingType", "writingId", "principal"].some((key) => form.has(key))) {
+    if (registration.entityType !== "image")
+      return jsonResponse({ error: "Expected an image" }, 400);
+    const refusal = await checkWriting(context, access, form);
+    if (refusal) return refusal;
+  }
   if (
     visibility.data &&
     !canWriteVisibility(access.permissionLevel, visibility.data)

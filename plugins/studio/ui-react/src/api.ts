@@ -373,7 +373,10 @@ export class StudioApi {
       this.requests.path(
         `entities?type=${encodeURIComponent(entityType)}&id=${encodeURIComponent(id)}`,
       ),
-      principal ? { headers: { "X-Studio-Principal": principal } } : undefined,
+      {
+        cache: "no-store",
+        ...(principal && { headers: { "X-Studio-Principal": principal } }),
+      },
     );
     return entity;
   }
@@ -611,6 +614,18 @@ export class StudioApi {
       await this.requests.sendJson<unknown>(
         this.requests.path("related-entries"),
         { query },
+      ),
+    );
+  }
+
+  /** A deliberate link search, without putting the words in a URL. */
+  async fetchLinkEntries(query: string): Promise<StudioPalette> {
+    const link = query.trim().slice(0, 200);
+    if (link.length < 2) return { groups: [] };
+    return studioPaletteSchema.parse(
+      await this.requests.sendJson<unknown>(
+        this.requests.path("related-entries"),
+        { link },
       ),
     );
   }

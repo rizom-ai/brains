@@ -164,6 +164,7 @@ export function BodyFormatBar(props: {
   view: EditorView | null;
   /** Whether the writing has the focus: on a phone, when the bar shows. */
   writing: boolean;
+  attaching?: boolean | undefined;
   onComment?: (() => void) | undefined;
   modeLabel?: string;
   onToggleMode?: () => void;
@@ -296,8 +297,17 @@ export function BodyFormatBar(props: {
       {/* On a phone: the / menu, and Done to put the keyboard away. */}
       <span {...stylex.props(f.phoneOnly)}>
         {props.onComment ? (
-          <Tool label="Comment on these words" onRun={props.onComment}>
-            <span {...stylex.props(f.askLabel)}>Comment</span>
+          <Tool
+            label={
+              props.attaching
+                ? "Use these words for the comment"
+                : "Comment on these words"
+            }
+            onRun={props.onComment}
+          >
+            <span {...stylex.props(f.askLabel)}>
+              {props.attaching ? "Use words" : "Comment"}
+            </span>
           </Tool>
         ) : (
           <>
@@ -351,6 +361,7 @@ export function BodyFormatBar(props: {
 export function BodySelectionBar(props: {
   view: EditorView | null;
   host: RefObject<HTMLElement | null>;
+  attaching?: boolean | undefined;
   /** Comment on the selected words, where the entry can be commented on. */
   onComment?: (() => void) | undefined;
 }): ReactElement | null {
@@ -426,8 +437,17 @@ export function BodySelectionBar(props: {
         </Tool>
       )}
       {props.onComment && (
-        <Tool label="Comment on these words" onRun={props.onComment}>
-          <span {...stylex.props(f.askLabel)}>Comment</span>
+        <Tool
+          label={
+            props.attaching
+              ? "Use these words for the comment"
+              : "Comment on these words"
+          }
+          onRun={props.onComment}
+        >
+          <span {...stylex.props(f.askLabel)}>
+            {props.attaching ? "Use words" : "Comment"}
+          </span>
         </Tool>
       )}
     </div>

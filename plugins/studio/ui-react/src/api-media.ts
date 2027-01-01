@@ -4,6 +4,7 @@ import type {
   ImageDetails,
   ImageLibraryEntry,
   SavedDetails,
+  WritingImage,
 } from "./api-types";
 import type { StudioRequests } from "./api-request";
 
@@ -130,10 +131,16 @@ export class StudioMediaApi {
   async uploadFile(
     file: File,
     visibility?: string,
+    writing?: WritingImage,
   ): Promise<{ entityId: string; jobId?: string }> {
     const form = new FormData();
     form.set("file", file);
     if (visibility !== undefined) form.set("visibility", visibility);
+    if (writing) {
+      form.set("writingType", writing.entityType);
+      form.set("principal", writing.principal);
+      if (writing.id !== undefined) form.set("writingId", writing.id);
+    }
     return this.requests.requestJson<{ entityId: string; jobId?: string }>(
       this.requests.path("upload"),
       {

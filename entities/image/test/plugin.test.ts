@@ -198,6 +198,7 @@ describe("ImagePlugin", () => {
     expect(createSpy).toHaveBeenCalledWith(
       expect.objectContaining({
         options: {
+          deduplicateId: true,
           eventContext: {
             actor: { kind: "user", userId: "operator" },
             interfaceType: "web-chat",
@@ -254,6 +255,68 @@ describe("ImagePlugin", () => {
       attachmentType: "uploaded",
     });
     expect(entity?.visibility).toBe("shared");
+  });
+
+  it("does not recreate a deleted placeholder or fill a replacement with private bytes", async () => {
+    const store = harness
+      .getMockShell()
+      .getRuntimeUploadRegistry()
+      .scoped({
+        namespace: "upload",
+        refKind: "upload",
+        routePath: "/studio/api/upload",
+        createId: () => "upload-00000000-0000-4000-8000-000000000208",
+      });
+    const record = await store.save({
+      filename: "private.png",
+      mediaType: "image/png",
+      content: Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+        "base64",
+      ),
+    });
+    const registration = harness
+      .getEntityRegistry()
+      .getUploadSaveHandler("image/png");
+    if (!registration) throw new Error("Missing image handler");
+    await registration.handler(
+      {
+        visibility: "restricted",
+        upload: { kind: "upload", id: record.ref.id },
+      },
+      { interfaceType: "studio", actor: { kind: "user", userId: "operator" } },
+    );
+    const service = harness.getEntityService();
+    const address = { entityType: "image", id: "private" };
+    const read = (): ReturnType<typeof service.getEntity> =>
+      service.getEntity({ ...address, visibilityScope: "restricted" });
+    const pending = await read();
+    if (!pending) throw new Error("Missing private placeholder");
+    expect(pending.visibility).toBe("restricted");
+    await service.deleteEntity(address);
+    await runQueuedUploadPromotion();
+    expect(await read()).toBeNull();
+    await service.createEntity({
+      entity: { ...pending, visibility: "public" },
+    });
+    await runQueuedUploadPromotion();
+    expect(await read()).toMatchObject({
+      visibility: "public",
+      content: "",
+      metadata: { status: "pending" },
+    });
+    await service.updateEntity({
+      entity: {
+        ...pending,
+        metadata: { ...pending.metadata, sourceUploadId: "other-upload" },
+      },
+    });
+    await runQueuedUploadPromotion();
+    expect(await read()).toMatchObject({
+      visibility: "restricted",
+      content: "",
+      metadata: { sourceUploadId: "other-upload", status: "pending" },
+    });
   });
 
   it("marks a pending uploaded image failed when promotion processing fails", async () => {

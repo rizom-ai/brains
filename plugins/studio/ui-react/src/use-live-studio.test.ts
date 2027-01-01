@@ -64,6 +64,35 @@ describe("a change in the brain", () => {
     expect(old()).toEqual(["entities/note"]);
   });
 
+  test("access changes retire group counts, including a late first read and cached Back pages", async () => {
+    const client = new QueryClient();
+    const key = ["studio", "groupings", 1, "projects"];
+    const back = [...key, { value: "South quay" }];
+    client.setQueryData(back, ["Harbor"]);
+    const first = Promise.withResolvers<string[]>();
+    let reads = 0;
+    const stop = new QueryObserver(client, {
+      queryKey: key,
+      queryFn: async (): Promise<string[]> =>
+        ++reads === 1 ? first.promise : [],
+    }).subscribe(() => {});
+    try {
+      await readAgain(
+        client,
+        { changes: [], recheck: true, missed: false },
+        pages,
+      );
+      first.resolve(["South quay"]);
+      await first.promise;
+      expect(reads).toBe(2);
+      expect(client.getQueryData(key)).toEqual([]);
+      expect(client.getQueryData(back)).toBeUndefined();
+    } finally {
+      stop();
+      client.clear();
+    }
+  });
+
   test("an unnamed recheck reauthorises a mounted entry without reading other entries", async () => {
     const client = new QueryClient();
     const reads: string[] = [];

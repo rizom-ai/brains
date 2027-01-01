@@ -265,4 +265,60 @@ describe("renderOnboardingEmail", () => {
       }
     });
   });
+
+  describe("guides", () => {
+    const help =
+      "Stuck? Ask the handbook (https://docs.rizom.ai/ask-docs) a question.";
+
+    it("sends the owner to the guides for moving in", () => {
+      const { text, html } = renderOnboardingEmail(anchorSetup());
+
+      expect(text).toContain("Move in what you already have");
+      expect(text).toContain(
+        "Notes, drafts, papers and saved links can come with you. The guides (https://docs.rizom.ai/guides) start from what you want to do and take you through it step by step.",
+      );
+      expect(text).toContain(help);
+      expect(html).toContain('href="https://docs.rizom.ai/guides"');
+      expect(html).toContain('href="https://docs.rizom.ai/ask-docs"');
+    });
+
+    it("sends an invited member to the steps for joining a team", () => {
+      for (const role of ["trusted", "admin"] as const) {
+        const { text, html } = renderOnboardingEmail(invitation({ role }));
+
+        expect(text).toContain("Make it useful to your colleagues");
+        expect(text).toContain(
+          "Start by leaving one decision, and the reason behind it, where your colleagues can find it. Joining a team brain (https://docs.rizom.ai/guides/team#join-your-team) shows how, and how to bring in shared documents.",
+        );
+        expect(text).toContain(help);
+        expect(html).toContain(
+          'href="https://docs.rizom.ai/guides/team#join-your-team"',
+        );
+        expect(text).not.toContain("Move in what you already have");
+      }
+    });
+
+    it("comes after the first steps and before AI tools", () => {
+      const { text } = renderOnboardingEmail(anchorSetup());
+
+      expect(text.indexOf("Your first five minutes")).toBeLessThan(
+        text.indexOf("Move in what you already have"),
+      );
+      expect(text.indexOf("Move in what you already have")).toBeLessThan(
+        text.indexOf("Bring it into your AI tools"),
+      );
+    });
+
+    it("stays when the brain serves no pages of its own", () => {
+      expect(renderOnboardingEmail(anchorSetup({ links: {} })).text).toContain(
+        "https://docs.rizom.ai/guides",
+      );
+    });
+
+    it("is left out for a Public reader", () => {
+      expect(
+        renderOnboardingEmail(invitation({ role: "public" })).text,
+      ).not.toContain("docs.rizom.ai");
+    });
+  });
 });

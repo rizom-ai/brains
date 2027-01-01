@@ -244,6 +244,14 @@ interface SharingDisclosure {
   audienceUnknown?: boolean;
 }
 
+export interface WritingImage {
+  principal: string;
+  entityType: string;
+  id?: string;
+  visibility: string;
+  group: boolean;
+}
+
 export interface EntityDetail
   extends EntitySummary, SharingDisclosure, OtherBrainsDisclosure {
   sourceNoteId?: string;
