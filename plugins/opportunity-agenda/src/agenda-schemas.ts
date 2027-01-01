@@ -240,6 +240,7 @@ const focusSchema: z.ZodObject<{
   title: z.ZodString;
   status: typeof opportunityStatusSchema;
   text: z.ZodString;
+  revision: z.ZodString;
   wordsRevision: z.ZodString;
   canStart: z.ZodOptional<z.ZodBoolean>;
   projects: z.ZodOptional<z.ZodArray<typeof projectLink>>;
@@ -260,6 +261,8 @@ const focusSchema: z.ZodObject<{
   status: opportunityStatusSchema,
   /** The record's own text. */
   text: z.string(),
+  /** The version of the whole record, for a review to compare against. */
+  revision: z.string(),
   /** The version of its title and text alone. */
   wordsRevision: z.string(),
   canStart: z.boolean().optional(),

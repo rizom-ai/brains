@@ -1,5 +1,30 @@
 # @brains/job-queue
 
+## 0.2.0-alpha.1316
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1316
+  - @brains/db@0.2.0-alpha.1316
+  - @brains/operation-context@0.2.0-alpha.1316
+  - @brains/utils@0.2.0-alpha.1316
+  - @brains/mcp-service@0.2.0-alpha.1316
+
+## 0.2.0-alpha.1315
+
+### Patch Changes
+
+- [#2167](https://github.com/rizom-ai/brains/pull/2167) [`dbe53e1`](https://github.com/rizom-ai/brains/commit/dbe53e1299791408fe4fef9c7865b2bb249e0967) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When a handler succeeds but its result cannot be saved, the worker flags the job for reconciliation rather than scheduling the work again. A lost acknowledgement or failed progress notification no longer turns a recorded success into a handler failure.
+
+- [#2167](https://github.com/rizom-ai/brains/pull/2167) [`dbe53e1`](https://github.com/rizom-ai/brains/commit/dbe53e1299791408fe4fef9c7865b2bb249e0967) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Run `brain diagnostics reconciliation` to list jobs that need an external check before retrying. The report shows only job IDs, types and timestamps without starting a worker.
+- Updated dependencies [[`b1e3b74`](https://github.com/rizom-ai/brains/commit/b1e3b74a77c1a1de39275dc2bc25e15484f551f6), [`3d41b1b`](https://github.com/rizom-ai/brains/commit/3d41b1bc4e2dfcde946fb50e47779cbd41af63f4)]:
+  - @brains/utils@0.2.0-alpha.1315
+  - @brains/contracts@0.2.0-alpha.1315
+  - @brains/db@0.2.0-alpha.1315
+  - @brains/mcp-service@0.2.0-alpha.1315
+  - @brains/operation-context@0.2.0-alpha.1315
+
 ## 0.2.0-alpha.1314
 
 ### Patch Changes

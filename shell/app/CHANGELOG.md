@@ -1,5 +1,48 @@
 # @brains/app
 
+## 0.2.0-alpha.1316
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/core@0.2.0-alpha.1316
+  - @brains/plugins@0.2.0-alpha.1316
+  - @brains/chat-repl@0.2.0-alpha.1316
+  - @brains/sdk@0.2.0-alpha.1316
+  - @brains/contracts@0.2.0-alpha.1316
+  - @brains/site-composition@0.2.0-alpha.1316
+  - @brains/theme-base@0.2.0-alpha.1316
+  - @brains/utils@0.2.0-alpha.1316
+  - @brains/conversation-service@0.2.0-alpha.1316
+  - @brains/entity-service@0.2.0-alpha.1316
+  - @brains/job-queue@0.2.0-alpha.1316
+  - @brains/mcp-service@0.2.0-alpha.1316
+  - @brains/messaging-service@0.2.0-alpha.1316
+  - @brains/runtime-state@0.2.0-alpha.1316
+  - @brains/templates@0.2.0-alpha.1316
+
+## 0.2.0-alpha.1315
+
+### Patch Changes
+
+- [#2167](https://github.com/rizom-ai/brains/pull/2167) [`dbe53e1`](https://github.com/rizom-ai/brains/commit/dbe53e1299791408fe4fef9c7865b2bb249e0967) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Run `brain diagnostics reconciliation` to list jobs that need an external check before retrying. The report shows only job IDs, types and timestamps without starting a worker.
+- Updated dependencies [[`dbe53e1`](https://github.com/rizom-ai/brains/commit/dbe53e1299791408fe4fef9c7865b2bb249e0967), [`dbe53e1`](https://github.com/rizom-ai/brains/commit/dbe53e1299791408fe4fef9c7865b2bb249e0967), [`b1e3b74`](https://github.com/rizom-ai/brains/commit/b1e3b74a77c1a1de39275dc2bc25e15484f551f6), [`3d41b1b`](https://github.com/rizom-ai/brains/commit/3d41b1bc4e2dfcde946fb50e47779cbd41af63f4)]:
+  - @brains/job-queue@0.2.0-alpha.1315
+  - @brains/utils@0.2.0-alpha.1315
+  - @brains/core@0.2.0-alpha.1315
+  - @brains/entity-service@0.2.0-alpha.1315
+  - @brains/plugins@0.2.0-alpha.1315
+  - @brains/chat-repl@0.2.0-alpha.1315
+  - @brains/sdk@0.2.0-alpha.1315
+  - @brains/contracts@0.2.0-alpha.1315
+  - @brains/site-composition@0.2.0-alpha.1315
+  - @brains/conversation-service@0.2.0-alpha.1315
+  - @brains/mcp-service@0.2.0-alpha.1315
+  - @brains/messaging-service@0.2.0-alpha.1315
+  - @brains/runtime-state@0.2.0-alpha.1315
+  - @brains/templates@0.2.0-alpha.1315
+  - @brains/theme-base@0.2.0-alpha.1315
+
 ## 0.2.0-alpha.1314
 
 ### Patch Changes

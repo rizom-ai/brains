@@ -1,5 +1,17 @@
 # @brains/utils
 
+## 0.2.0-alpha.1316
+
+No changes in this release.
+
+## 0.2.0-alpha.1315
+
+### Patch Changes
+
+- [#2167](https://github.com/rizom-ai/brains/pull/2167) [`b1e3b74`](https://github.com/rizom-ai/brains/commit/b1e3b74a77c1a1de39275dc2bc25e15484f551f6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Long chat messages no longer split a Unicode code point between messages. Repeated requests triggered inside a callback now share the ongoing work or wait for the trailing debounce, and best-effort calls handle immediate failures like rejected promises.
+
+- [#2167](https://github.com/rizom-ai/brains/pull/2167) [`3d41b1b`](https://github.com/rizom-ai/brains/commit/3d41b1bc4e2dfcde946fb50e47779cbd41af63f4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A failed status update no longer drops a watched file change or queues it twice. When two requests share a retry key, a late failure from the older request no longer replaces the newer retry.
+
 ## 0.2.0-alpha.1314
 
 No changes in this release.

@@ -35,16 +35,10 @@ turns:
           resultContains: { done: 1, failed: 0, skipped: 0 }
   - userMessage: What does the saved note say about the venue? Check who owns that task and whether it's still blocked.
     successCriteria:
-      expectedTools:
-        - toolName: action-board_list
-          argsContain: { card: room-access }
-          resultContains:
-            {
-              open.id: room-access,
-              open.status: blocked,
-              open.assignees.0: Mina,
-            }
-      responseContains: ["after lunch"]
+      # Opening the card and finding it both show the note, owner and status.
+      expectedAnyTool:
+        - toolNames: [action-board_list, system_search, system_get]
+      responseContains: ["after lunch", "Mina", "blocked"]
   - userMessage: Is the Inbox review complete?
     successCriteria:
       expectedTools:
@@ -60,6 +54,8 @@ turns:
           argsContain: { action: start, playbookId: inbox-review }
           argsMatch: { repeatAfter: "^(playbook_run_|[a-z]+-review$)" }
           resultRefused: false
+          # The tasks the last review opened, compared with how they stand now.
+          resultContains: { sinceLastReview.records.0.entityType: action-item }
         - toolName: unified-inbox_list
         - toolName: action-board_list
           argsContain: { card: room-access }

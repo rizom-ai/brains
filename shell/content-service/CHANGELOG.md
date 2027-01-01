@@ -1,5 +1,33 @@
 # @brains/content-service
 
+## 0.2.0-alpha.1316
+
+### Patch Changes
+
+- Updated dependencies [[`0558628`](https://github.com/rizom-ai/brains/commit/05586289e591f98293d4fa60f61524d4149d2d00)]:
+  - @brains/ai-service@0.2.0-alpha.1316
+  - @brains/content-formatters@0.2.0-alpha.1316
+  - @brains/contracts@0.2.0-alpha.1316
+  - @brains/operation-context@0.2.0-alpha.1316
+  - @brains/utils@0.2.0-alpha.1316
+  - @brains/entity-service@0.2.0-alpha.1316
+  - @brains/job-queue@0.2.0-alpha.1316
+  - @brains/templates@0.2.0-alpha.1316
+
+## 0.2.0-alpha.1315
+
+### Patch Changes
+
+- Updated dependencies [[`dbe53e1`](https://github.com/rizom-ai/brains/commit/dbe53e1299791408fe4fef9c7865b2bb249e0967), [`dbe53e1`](https://github.com/rizom-ai/brains/commit/dbe53e1299791408fe4fef9c7865b2bb249e0967), [`b1e3b74`](https://github.com/rizom-ai/brains/commit/b1e3b74a77c1a1de39275dc2bc25e15484f551f6), [`3d41b1b`](https://github.com/rizom-ai/brains/commit/3d41b1bc4e2dfcde946fb50e47779cbd41af63f4)]:
+  - @brains/job-queue@0.2.0-alpha.1315
+  - @brains/utils@0.2.0-alpha.1315
+  - @brains/entity-service@0.2.0-alpha.1315
+  - @brains/content-formatters@0.2.0-alpha.1315
+  - @brains/contracts@0.2.0-alpha.1315
+  - @brains/ai-service@0.2.0-alpha.1315
+  - @brains/templates@0.2.0-alpha.1315
+  - @brains/operation-context@0.2.0-alpha.1315
+
 ## 0.2.0-alpha.1314
 
 ### Patch Changes

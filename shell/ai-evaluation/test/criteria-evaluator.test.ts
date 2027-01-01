@@ -1,5 +1,9 @@
 import { describe, expect, it } from "bun:test";
-import { evaluateCriteria } from "../src/criteria-evaluator";
+import {
+  evaluateCriteria,
+  type CriteriaEvaluationResult,
+} from "../src/criteria-evaluator";
+import type { ToolCallRecord } from "../src/schemas/evaluation-result";
 
 describe("evaluateCriteria", () => {
   it("requires a prior result for every follow-up, not just call order", () => {
@@ -248,6 +252,31 @@ describe("evaluateCriteria", () => {
         passed: false,
       }),
     );
+  });
+
+  it("fails resultNotContains only when some call returned the value", () => {
+    const toolName = "playbook_manage";
+    const completed = { activeRun: { status: "completed" } };
+    const calls = (last: unknown): ToolCallRecord[] =>
+      [{ completedReview: { id: "r" } }, { error: "No new review" }, last].map(
+        (result) => ({ toolName, args: {}, result }),
+      );
+    const judge = (last: unknown): CriteriaEvaluationResult | undefined =>
+      evaluateCriteria(
+        {
+          expectedTools: [
+            {
+              toolName,
+              shouldBeCalled: true,
+              resultNotContains: { "activeRun.status": "active" },
+            },
+          ],
+        },
+        { text: "" },
+        calls(last),
+      ).find(({ criterion }) => criterion === "toolResultNotContains");
+    expect(judge(completed)?.passed).toBe(true);
+    expect(judge({ activeRun: { status: "active" } })?.passed).toBe(false);
   });
 
   it("fails resultRefused when the call was refused", () => {
