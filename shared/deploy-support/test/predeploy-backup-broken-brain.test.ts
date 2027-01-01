@@ -120,6 +120,8 @@ beforeEach(() => {
   mkdirSync(join(root, "bin"));
   writeFileSync(join(root, "bin/docker"), FAKE_DOCKER, { mode: 0o755 });
   command("df", "echo Avail; echo 1000000000000000");
+  // Two rounds of every wait: a hundred take longer than a test may.
+  command("seq", "echo 1; echo 2");
 });
 
 async function backup(env: Record<string, string> = {}): Promise<{
