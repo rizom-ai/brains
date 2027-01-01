@@ -27,6 +27,17 @@ export interface CalendarEntry {
   readonly updated?: Date | undefined;
 }
 
+type UnreadEntrySchema = z.ZodObject<{
+  title: z.ZodString;
+  problem: z.ZodString;
+}>;
+/** An event of another calendar that could not be read, and why. */
+export const unreadEntrySchema: UnreadEntrySchema = z.object({
+  title: z.string(),
+  problem: z.string(),
+});
+export type UnreadEntry = z.output<typeof unreadEntrySchema>;
+
 /** One time an entry happens. */
 export interface Occurrence {
   readonly entry: CalendarEntry;
