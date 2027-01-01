@@ -174,7 +174,7 @@ async function fetchPublishImageData(
 ): Promise<PublishImageData | undefined> {
   // Read at the public scope, as stored: the bytes are read for this image
   // only, never for a reference another image shares.
-  const image = await context.entityService.getEntity({
+  const image = await context.entityService.getEntityRaw({
     entityType: "image",
     id: coverImageId,
   });
@@ -214,7 +214,7 @@ async function fetchPublishDocumentItem(
 ): Promise<PublishMediaData | undefined> {
   // Read at the public scope, as stored: the bytes are read for this
   // document only, never for a reference another document shares.
-  const entity = await context.entityService.getEntity({
+  const entity = await context.entityService.getEntityRaw({
     entityType: "document",
     id: reference.id,
   });
@@ -256,7 +256,7 @@ async function publicTitle(
 ): Promise<string | undefined> {
   if (!entityType || !id || !context.entityService.hasEntityType(entityType))
     return undefined;
-  const entity = await context.entityService.getEntity({ entityType, id });
+  const entity = await context.entityService.getEntityRaw({ entityType, id });
   return parseStringField(entity?.metadata["title"]);
 }
 
@@ -268,7 +268,7 @@ async function fetchPublishVideoData(
   context: PipelineContext,
   videoId: string,
 ): Promise<PublishVideoData> {
-  const video = await context.entityService.getEntity({
+  const video = await context.entityService.getEntityRaw({
     entityType: "video",
     id: videoId,
   });

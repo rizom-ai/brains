@@ -1353,6 +1353,7 @@
         "@brains/utils": "workspace:*",
       },
       "devDependencies": {
+        "@brains/entity-service": "workspace:*",
         "@brains/job-queue": "workspace:*",
         "@brains/plugins": "workspace:*",
         "@brains/scheduler": "workspace:*",
@@ -1559,6 +1560,7 @@
         "@brains/atproto-contracts": "workspace:*",
         "@brains/contracts": "workspace:*",
         "@brains/forms": "workspace:*",
+        "@brains/image": "workspace:*",
         "@brains/sdk": "workspace:*",
         "@brains/site-composition": "workspace:*",
         "@brains/utils": "workspace:*",

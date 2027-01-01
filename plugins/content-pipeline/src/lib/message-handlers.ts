@@ -305,7 +305,7 @@ async function handleEntityChange(
 
     const entity =
       payload.entity ??
-      (await context.entityService.getEntity({
+      (await context.entityService.getEntityRaw({
         entityType: payload.entityType,
         id: payload.entityId,
       }));

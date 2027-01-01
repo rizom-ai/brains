@@ -49,7 +49,7 @@ If the prompt includes source content (blog posts):
 - Bring out the key insights from each piece
 - Connect the pieces into one coherent newsletter
 - Summarize without reproducing them, so readers have a reason to open each one
-- Include the relevant URLs
+- Link to each piece, with the link the prompt gives for it
 
 If the prompt is a topic or theme (e.g., "ecosystem architecture", "remote work tips"):
 - Write original content about that specific topic
