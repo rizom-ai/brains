@@ -1,5 +1,22 @@
 # @brains/studio
 
+## 0.2.0-alpha.1318
+
+### Patch Changes
+
+- [#2170](https://github.com/rizom-ai/brains/pull/2170) [`e9bb7bc`](https://github.com/rizom-ai/brains/commit/e9bb7bc3214cb0cd5c1e7a18a3c9ed44ad9eb69b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An image you add to a private or shared text is now saved for the same people as the text, not for everyone. In an entry for a group, Studio asks you to choose an existing image instead. Words you select for a link become its label and are no longer searched. Before Studio replaces your draft with the latest version, it checks whether that version changed while you were comparing. On a phone, tap a link to open it, and select new words for a comment whose words are gone. Bold and italic leave spaces outside the marks, and Projects refreshes when your access changes.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1318
+  - @brains/operator-view-react@0.2.0-alpha.1318
+  - @brains/app-ui-react@0.2.0-alpha.1318
+  - @brains/brand-rizom@0.2.0-alpha.1318
+  - @brains/console-theme@0.2.0-alpha.1318
+  - @brains/contracts@0.2.0-alpha.1318
+  - @brains/document@0.2.0-alpha.1318
+  - @brains/installable@0.2.0-alpha.1318
+  - @brains/project-evidence@0.2.0-alpha.1318
+  - @brains/utils@0.2.0-alpha.1318
+
 ## 0.2.0-alpha.1317
 
 ### Patch Changes
