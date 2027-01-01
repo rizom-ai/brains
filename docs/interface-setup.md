@@ -176,7 +176,9 @@ The `web-chat` interface serves guest chat at `/ask`: site visitors ask question
 2. **Admin:** inspect **Chat → Visitor questions → ••• → Spending**. Only with authorization, use **Set budget** to review and confirm a monthly amount and an optional daily ceiling in USD. A daily ceiling of zero means **no daily cap**, not zero spending. The site and preview draw on the same budget.
 3. **Verify:** check **Chat → Visitor questions** for readiness and activity. While the index loads, the Brain may not be ready to answer. Open `/ask` signed out without sending a question. With no budget the normal guest route redirects to Studio Chat or returns `404` without Studio. With an exhausted budget the page can still load. A page load does not prove a paid answer works.
 
-Each answer holds a fixed cap on the brain's budget while it runs, and is charged what it measurably cost, or the cap when the cost cannot be measured. Once the brain's budget for the month (or its daily ceiling) is used, guest questions are refused until it starts over or the budget is raised. Per-visitor and site-wide rate limits apply as well.
+Each answer holds a fixed cap on the brain's budget while it runs, and is charged what it measurably cost. A question that fails is charged for the AI calls it finished, and one whose visitor leaves is finished and charged as usual. The cap is charged only when the cost cannot be measured, such as an answer cut off at its three-minute limit. Once the brain's budget for the month (or its daily ceiling) is used, guest questions are refused until it starts over or the budget is raised. Per-visitor and site-wide rate limits apply as well.
+
+One network cannot use it all up. Everyone behind one internet connection counts together, whatever browsers they use: up to 20 questions an hour and 60 a day, two at a time, and at most 2% of the monthly budget in an hour and 3% in a day. Past that, visitors on that network are told when they can ask again, and everyone else is still answered. Behind a proxy other than Cloudflare, set [`http.proxy`](../packages/brain-cli/docs/brain-yaml-reference.md) to match it. Until then the brain cannot tell visitors apart: only the limits for the whole site hold, and [it warns](../packages/brain-cli/docs/deployment-guide.md#proxy-in-front).
 
 At the conversation limit, visitors can select **New question** to start a separate conversation. If chat is busy or rate-limited and the brain gives a wait time, the Ask box reopens after that wait. It never resends a question automatically. If the budget runs out, the box says chat is closed.
 
@@ -551,9 +553,9 @@ plugins:
 
 Add the variables you reference to `.env.schema`, and to `env.secret` in `config/deploy.yml` for a deployed brain. Without `host` or `from`, the brain sends no mail, as above.
 
-The sender retries a temporary refusal (4xx) or a known pre-delivery failure such as a DNS error up to twice. A permanent refusal fails at once. If the connection drops or times out, the relay may already have accepted the message. The sender reports `smtp_delivery_unconfirmed` without resending. Check the relay's delivery log before trying again.
+The sender retries a temporary refusal (4xx) or a known pre-delivery failure, such as a DNS error or a relay that refuses the connection, up to twice. A permanent refusal fails at once. If the connection drops or times out, the relay may already have accepted the message. The sender reports `smtp_delivery_unconfirmed` without resending. Check the relay's delivery log before trying again.
 
-SMTP has no native idempotency keys. The brain reserves each outgoing key in its shared runtime state for 24 hours, storing hashes rather than the address or message. During that window a caller retry cannot resend confirmed or uncertain mail, even after a restart. Reusing a key for different mail returns `smtp_idempotency_conflict`. A definite refusal releases the reservation.
+SMTP has no native idempotency keys. The brain reserves each outgoing key in its shared runtime state for 24 hours, storing hashes rather than the address or message. During that window a caller retry cannot resend confirmed or uncertain mail, even after a restart. Reusing a key for different mail returns `smtp_idempotency_conflict`. A definite refusal, or a relay that was never reached, releases the reservation.
 
 Many cloud hosts block outbound ports 25 and 465, so a relay on 587 is the usual choice.
 

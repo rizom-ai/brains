@@ -1,5 +1,74 @@
 # @brains/contracts
 
+## 0.2.0-alpha.1330
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1330
+  - @brains/utils@0.2.0-alpha.1330
+
+## 0.2.0-alpha.1329
+
+### Patch Changes
+
+- [#2192](https://github.com/rizom-ai/brains/pull/2192) [`4d1b89d`](https://github.com/rizom-ai/brains/commit/4d1b89dcc0a89a1088b561afbb20a8554ddb71ba) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A newsletter or social post that may already have gone out is no longer shown as failed with a plain **Retry**. When the provider never answers, or the brain stops before it does, the entry says **May have gone out**. Queueing, retrying and publishing it are refused, also after a restart or an edit of its status. **Send again…** in Studio, or `send-again` in Chat and the CLI, sends it after a confirmation that says it may go out twice. Before that the brain asks Buttondown or Bluesky whether it went out, and sends nothing if it did. Resend and LinkedIn cannot be asked, so check there first.
+
+  Buttondown's answers are read as its API documents them. A newsletter it accepted with a status such as `in_flight`, or without a publish date, was marked failed before, and a retry mailed every subscriber again.
+
+  Mail to an SMTP relay that refuses the connection was treated as possibly delivered and held back for 24 hours. It counts as not sent now, and the next try sends it.
+
+  Package authors: a provider throws `PublishNotSentError` when a publish certainly did not go out; any other error means nobody knows. Add `unconfirmed` to the `status` values of a type that publishes elsewhere, and `findPublished` to a provider that can look up what it sent.
+
+- Updated dependencies [[`4d1b89d`](https://github.com/rizom-ai/brains/commit/4d1b89dcc0a89a1088b561afbb20a8554ddb71ba)]:
+  - @brains/utils@0.2.0-alpha.1329
+  - @brains/assets@0.2.0-alpha.1329
+
+## 0.2.0-alpha.1328
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1328
+  - @brains/utils@0.2.0-alpha.1328
+
+## 0.2.0-alpha.1327
+
+### Patch Changes
+
+- [#2181](https://github.com/rizom-ai/brains/pull/2181) [`90e364f`](https://github.com/rizom-ai/brains/commit/90e364f323e6aecf3e1e1720e57646ad4d92dcb5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A long title no longer stops a brain's files and Git. A name made from a title is cut to what a file name holds in any script; names of up to 200 bytes stay as they are.
+
+  An entry whose file cannot be written no longer holds back the others, and the Sync page names it. A brain that was stuck on a long name catches up when it starts with this version. An existing entry with a name too long for a file stays in the brain and is listed on the Sync page: copy its text into a new entry, then delete it.
+
+- Updated dependencies [[`90e364f`](https://github.com/rizom-ai/brains/commit/90e364f323e6aecf3e1e1720e57646ad4d92dcb5)]:
+  - @brains/utils@0.2.0-alpha.1327
+  - @brains/assets@0.2.0-alpha.1327
+
+## 0.2.0-alpha.1326
+
+### Patch Changes
+
+- [#2183](https://github.com/rizom-ai/brains/pull/2183) [`49c0851`](https://github.com/rizom-ai/brains/commit/49c0851032ecbc048f08aa3975628b7d7dedf709) Thanks [@yeehaa123](https://github.com/yeehaa123)! - One visitor can no longer use up the public budget or close a form for everyone. A computer that dropped its cookie before every question was a new visitor each time, and a question it walked away from was charged the full $0.05 cap, so a $10 month was gone in about six minutes and Ask closed for everyone. Everyone behind one internet connection now counts together: at most 20 questions an hour and 60 a day, two at a time, 20 open browser sessions, and 2% of the monthly budget in an hour or 3% in a day. A visitor past that is told that too much came from their network and when to come back, and everyone else is still answered. A question is charged what it cost: one whose visitor leaves is finished and charged as usual, and one that fails is charged for the AI calls it finished. The cap is left for a cost nobody can know. The contact form, quizzes and every other form on the site take at most a quarter of their hourly limit from one network, 25 submissions and 250 page views, where one visitor could use all of it; `intake.admission` in `brain.yaml` still overrides that. A brain behind a proxy that `http.proxy` does not name sees every visitor at the proxy's address. It keeps only the limits for the whole site then, newsletter sign-up included, and says so once in its log and as the warning `shell:visitor-address` in `/health/operate`. The generated deployment, with Cloudflare in front, needs no setting.
+- Updated dependencies [[`49c0851`](https://github.com/rizom-ai/brains/commit/49c0851032ecbc048f08aa3975628b7d7dedf709)]:
+  - @brains/utils@0.2.0-alpha.1326
+  - @brains/assets@0.2.0-alpha.1326
+
+## 0.2.0-alpha.1325
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1325
+  - @brains/utils@0.2.0-alpha.1325
+
+## 0.2.0-alpha.1324
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1324
+  - @brains/utils@0.2.0-alpha.1324
+
 ## 0.2.0-alpha.1323
 
 ### Patch Changes

@@ -1,5 +1,5 @@
 import type { ClassRuntimeStateStore } from "@brains/sdk/internal/service-runtime";
-import type { PublishResult } from "@brains/contracts";
+import type { PublishAttemptInfo, PublishResult } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 import { writeStored } from "@brains/utils/write-stored";
 import type { PipelineContext } from "./lib/pipeline-context";
@@ -31,6 +31,8 @@ const publishAttemptSchema: z.ZodObject<{
   owner: z.ZodString;
   heldUntil: z.ZodString;
   preparing: z.ZodOptional<z.ZodLiteral<true>>;
+  key: z.ZodOptional<z.ZodString>;
+  unconfirmedSince: z.ZodOptional<z.ZodString>;
   result: z.ZodOptional<typeof publishResultSchema>;
   publishResultIdField: z.ZodOptional<z.ZodString>;
   publishTimestampField: z.ZodOptional<z.ZodString>;
@@ -48,6 +50,14 @@ const publishAttemptSchema: z.ZodObject<{
    * provider may have been called.
    */
   preparing: z.literal(true).optional(),
+  /** Its name with the provider; none on one the provider never heard of. */
+  key: z.string().optional(),
+  /**
+   * When it was first tried, once nobody knows whether it went out. It stays
+   * while it is sent again, so that the doubt outlives a second send that
+   * fails or is cut short too.
+   */
+  unconfirmedSince: z.string().datetime().optional(),
   /** What the provider answered; none while it has not. */
   result: publishResultSchema.optional(),
   /** The fields the entity's type records a publish in. */
@@ -60,7 +70,21 @@ export type PublishAttempt = z.output<typeof publishAttemptSchema>;
 /** How far an attempt got, as its record tells it. */
 export function attemptStateOf(attempt: PublishAttempt): PublishAttemptState {
   if (attempt.result) return "sent";
+  if (attempt.unconfirmedSince) return "unconfirmed";
   return attempt.preparing ? "preparing" : "sending";
+}
+
+/** The attempt as its provider can tell it from others; none has no name there. */
+export function attemptInfo(
+  attempt: PublishAttempt,
+): PublishAttemptInfo | undefined {
+  return attempt.key === undefined
+    ? undefined
+    : {
+        key: attempt.key,
+        firstTriedAt: attempt.unconfirmedSince ?? attempt.startedAt,
+        lastTriedAt: attempt.startedAt,
+      };
 }
 
 /** What the provider answered an attempt with; none while it has not. */
@@ -99,13 +123,30 @@ const DEFAULT_LEASE: PublishAttemptLease = {
   },
 };
 
+/** The lease of an attempt that nobody is on any more. */
+const HELD_BY_NOBODY = new Date(0).toISOString();
+
+/** The entry an attempt publishes, and where its type records a publish. */
+type PublishedEntry = Pick<
+  PublishAttempt,
+  "entityType" | "entityId" | "publishResultIdField" | "publishTimestampField"
+>;
+
+/** An attempt this process is on, kept alive until it is released. */
+export interface HeldAttempt {
+  attempt: PublishAttempt;
+  release: () => void;
+}
+
 /**
  * The publishes under way, kept in runtime state so that one the brain could
  * not finish recording is never sent a second time. A provider call cannot be
  * taken back, so the attempt is written before the publish is prepared, and
  * so before two overlapping publishes could both call it, and removed once
  * the entity says published: an attempt whose owner is gone did not go out if
- * it was preparing, may have if it has no result, and did if it has one.
+ * it was preparing, may have if it has no result, and did if it has one. One
+ * that may have stays on record until that is known, whatever its entity's
+ * status says meanwhile.
  */
 export class PublishAttempts {
   private readonly store: ClassRuntimeStateStore<PublishAttempt>;
@@ -158,24 +199,56 @@ export class PublishAttempts {
    * is called; it says preparing until `sending`.
    */
   async begin(
-    attempt: Omit<
-      PublishAttempt,
-      "startedAt" | "result" | "owner" | "heldUntil" | "preparing"
-    >,
+    attempt: PublishedEntry,
     stale?: PublishAttempt,
-  ): Promise<{ attempt: PublishAttempt; release: () => void } | undefined> {
-    const key = attemptKey(attempt.entityType, attempt.entityId);
-    const started: PublishAttempt = {
-      ...attempt,
-      owner: this.owner,
-      startedAt: new Date(this.lease.now()).toISOString(),
-      heldUntil: this.heldUntil(),
-      preparing: true,
-    };
+  ): Promise<HeldAttempt | undefined> {
     if (stale && !publishAttemptMachine.can(attemptStateOf(stale), "takeOver"))
       return undefined;
-    const taken = stale
-      ? await this.store.compareAndSet(key, stale, started)
+    return this.hold(
+      {
+        ...attempt,
+        owner: this.owner,
+        startedAt: this.nowIso(),
+        heldUntil: this.heldUntil(),
+        key: crypto.randomUUID(),
+        preparing: true,
+      },
+      stale,
+    );
+  }
+
+  /**
+   * Send again what may already have gone out, as a person decided. `lost`
+   * is the attempt that left the doubt; none when only the entity tells of
+   * it. None is returned when `lost` is no longer what is on record.
+   */
+  async beginAgain(
+    attempt: PublishedEntry,
+    lost: PublishAttempt | undefined,
+  ): Promise<HeldAttempt | undefined> {
+    if (lost && !publishAttemptMachine.can(attemptStateOf(lost), "sendAgain"))
+      return undefined;
+    const startedAt = this.nowIso();
+    return this.hold(
+      {
+        ...attempt,
+        owner: this.owner,
+        startedAt,
+        heldUntil: this.heldUntil(),
+        key: lost?.key ?? crypto.randomUUID(),
+        unconfirmedSince: lost?.unconfirmedSince ?? startedAt,
+      },
+      lost,
+    );
+  }
+
+  private async hold(
+    started: PublishAttempt,
+    over: PublishAttempt | undefined,
+  ): Promise<HeldAttempt | undefined> {
+    const key = attemptKey(started.entityType, started.entityId);
+    const taken = over
+      ? await this.store.compareAndSet(key, over, started)
       : await this.store.setIfNotExists(key, started);
     if (!taken) return undefined;
     this.underWay.add(key);
@@ -203,25 +276,92 @@ export class PublishAttempts {
    * lease lapsed and another process took it over: then it is not sent.
    */
   async sending(attempt: PublishAttempt): Promise<PublishAttempt | undefined> {
+    return this.change(attempt, (current) => {
+      const state = attemptStateOf(current);
+      if (
+        !publishAttemptMachine.can(state, "send") &&
+        !publishAttemptMachine.can(state, "sendAgain")
+      )
+        return undefined;
+      const { preparing: _preparing, ...rest } = current;
+      return { ...rest, heldUntil: this.heldUntil() };
+    });
+  }
+
+  /**
+   * The provider never had it: the attempt is as a new one, with a name of
+   * its own. None when it is no longer this one's.
+   */
+  async clearDoubt(
+    attempt: PublishAttempt,
+  ): Promise<PublishAttempt | undefined> {
+    return this.change(attempt, (current) => {
+      if (!publishAttemptMachine.can(attemptStateOf(current), "clearDoubt"))
+        return undefined;
+      const { unconfirmedSince: _since, ...rest } = current;
+      return {
+        ...rest,
+        heldUntil: this.heldUntil(),
+        key: crypto.randomUUID(),
+        preparing: true,
+      };
+    });
+  }
+
+  /**
+   * It will not be sent after all, or the provider refused it. One that was
+   * in doubt already still is: that leaves the first time as unknown as it
+   * was. Whether the entry is free to be published again.
+   */
+  async refuse(attempt: PublishAttempt): Promise<boolean> {
+    if (publishAttemptMachine.can(attemptStateOf(attempt), "refuse")) {
+      await this.finish(attempt, "refuse");
+      return true;
+    }
+    await this.lose(attempt);
+    return false;
+  }
+
+  /**
+   * Nobody knows whether it went out. It stays on record as such, held by
+   * nobody; the attempt as it is there now, or none when it no longer is.
+   */
+  async lose(attempt: PublishAttempt): Promise<PublishAttempt | undefined> {
     const written = await writeStored(
       this.store,
       attemptKey(attempt.entityType, attempt.entityId),
       (current) => {
+        const state = attemptStateOf(current);
         if (
-          !this.isSame(current, attempt) ||
-          !publishAttemptMachine.can(attemptStateOf(current), "send")
+          current.owner !== attempt.owner ||
+          current.startedAt !== attempt.startedAt ||
+          // Another process's, which showed a sign of life after all.
+          (current.owner !== this.owner && this.isUnderWay(current)) ||
+          (!publishAttemptMachine.can(state, "lose") &&
+            !publishAttemptMachine.can(state, "sendAgain"))
         )
           return undefined;
-        const { preparing: _preparing, ...rest } = current;
-        return { ...rest, heldUntil: this.heldUntil() };
+        return {
+          ...current,
+          heldUntil: HELD_BY_NOBODY,
+          unconfirmedSince: current.unconfirmedSince ?? current.startedAt,
+        };
       },
     );
     return written.outcome === "written" ? written.value : undefined;
   }
 
-  /** A publish that will not be sent after all lets go of its entry. */
-  async abandon(attempt: PublishAttempt): Promise<void> {
-    await this.finish(attempt, "abandon");
+  /** An entry that may have gone out with no attempt on record to tell so. */
+  async doubt(entityType: string, entityId: string): Promise<void> {
+    const now = this.nowIso();
+    await this.store.setIfNotExists(attemptKey(entityType, entityId), {
+      entityType,
+      entityId,
+      owner: this.owner,
+      startedAt: now,
+      heldUntil: HELD_BY_NOBODY,
+      unconfirmedSince: now,
+    });
   }
 
   /** Whether the provider's answer was saved for this attempt, not a later one. */
@@ -243,15 +383,15 @@ export class PublishAttempts {
     return written.outcome === "written";
   }
 
-  /** Once the entity says published, or the provider refused. */
+  /** Once the entity says published. */
   async clear(attempt: PublishAttempt): Promise<void> {
-    await this.finish(attempt, "end");
+    await this.finish(attempt, "settle");
   }
 
   /** End this process's own attempt, as it now stands. */
   private async finish(
     attempt: PublishAttempt,
-    step: "abandon" | "end",
+    step: "refuse" | "settle",
   ): Promise<void> {
     const current = await this.get(attempt.entityType, attempt.entityId);
     if (
@@ -285,11 +425,28 @@ export class PublishAttempts {
     }
   }
 
+  /** Change this process's own attempt, as it now stands. */
+  private async change(
+    attempt: PublishAttempt,
+    next: (current: PublishAttempt) => PublishAttempt | undefined,
+  ): Promise<PublishAttempt | undefined> {
+    const written = await writeStored(
+      this.store,
+      attemptKey(attempt.entityType, attempt.entityId),
+      (current) => (this.isSame(current, attempt) ? next(current) : undefined),
+    );
+    return written.outcome === "written" ? written.value : undefined;
+  }
+
   /** Whether `current` is the very attempt this process began. */
   private isSame(current: PublishAttempt, attempt: PublishAttempt): boolean {
     return (
       current.owner === this.owner && current.startedAt === attempt.startedAt
     );
+  }
+
+  private nowIso(): string {
+    return new Date(this.lease.now()).toISOString();
   }
 
   private heldUntil(): string {

@@ -46,7 +46,7 @@ describe("Studio Chat drafts and uploads", () => {
     ).toContain(
       "No messages yet. Your draft stays in the composer until you send it.",
     );
-    expect(document.body.textContent).not.toContain("Opening conversation…");
+    expect(document.body.textContent).not.toContain("Loading conversation…");
     expect(document.body.textContent).not.toContain("Working set");
   });
 

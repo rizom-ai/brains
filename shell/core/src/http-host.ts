@@ -4,6 +4,7 @@ import { join, resolve, sep } from "node:path";
 import {
   createRouteToolExecutor,
   placeholderHtml,
+  ProxyCheck,
   ServerManager,
 } from "@brains/http-host";
 import type {
@@ -14,6 +15,7 @@ import type {
   IMessageBus,
   InteractionInfoInput,
   Plugin,
+  OperationalHealthRegistry,
   OperatorHealthInfo,
   RuntimeReadiness,
 } from "@brains/plugins";
@@ -145,6 +147,7 @@ export interface HttpHostDaemonOptions {
   domain: string | undefined;
   logger: Logger;
   messageBus: Pick<IMessageBus, "send">;
+  operationalHealth: Pick<OperationalHealthRegistry, "register">;
   auth: () => AuthBackend | undefined;
   /** The finalized route table; read once when the host starts. */
   getRoutes: () => readonly RegisteredHttpRoute[];
@@ -187,7 +190,9 @@ async function isAdminRequest(
 export function createHttpHostDaemon(options: HttpHostDaemonOptions): Daemon {
   const { config, logger } = options;
   const { siteUrl, previewUrl } = siteUrls(options.domain);
+  const proxyCheck = new ProxyCheck(logger, config.proxy);
   let manager: ServerManager | undefined;
+  let withdrawHealth: (() => void) | undefined;
 
   return {
     start: async (): Promise<void> => {
@@ -202,6 +207,7 @@ export function createHttpHostDaemon(options: HttpHostDaemonOptions): Daemon {
         sharedImagesDir: directories.sharedImagesDir,
         productionPort: config.port,
         proxy: config.proxy,
+        proxyCheck,
         ...(config.hostname ? { hostname: config.hostname } : {}),
         ...(config.edgeCacheSeconds
           ? { edgeCacheSeconds: config.edgeCacheSeconds }
@@ -220,8 +226,16 @@ export function createHttpHostDaemon(options: HttpHostDaemonOptions): Daemon {
         executeTool: createRouteToolExecutor(options.messageBus, HTTP_HOST_ID),
       });
       await manager.start();
+      withdrawHealth ??= options.operationalHealth.register(
+        "shell",
+        "visitor-address",
+        () => proxyCheck.health(),
+        { onlyOnFailure: true },
+      );
     },
     stop: async (): Promise<void> => {
+      withdrawHealth?.();
+      withdrawHealth = undefined;
       await manager?.stop();
     },
     healthCheck: async (): Promise<DaemonHealth> => {

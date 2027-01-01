@@ -1,3 +1,4 @@
+import { StudioActionStatus, StudioStatus } from "./studio-status";
 import { useState, type ReactElement } from "react";
 import { Button, useAction } from "@brains/app-ui-react";
 import type { ChatCanvas } from "@brains/contracts/chat";
@@ -63,7 +64,11 @@ export function ProjectFollowup({
                 id: monitor.id,
                 revision: plan.revision,
               }).then((ok) =>
-                tell(ok ? "" : "Check whether following stopped."),
+                tell(
+                  ok
+                    ? ""
+                    : "Could not confirm. Check whether following stopped.",
+                ),
               )
             }
           >
@@ -84,7 +89,11 @@ export function ProjectFollowup({
           })}
         </a>
       ))}
-      {notice && <span role="status">{notice}</span>}
+      {notice && (
+        <StudioStatus inline tone="error">
+          {notice}
+        </StudioStatus>
+      )}
     </div>
   );
 }
@@ -134,7 +143,7 @@ export function ApplicationCheck({
       >
         Check {sources.length} sources
       </Button>
-      <span role="status">{checking.said}</span>
+      <StudioActionStatus inline state={checking.state} />
     </>
   );
 }

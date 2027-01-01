@@ -32,6 +32,7 @@ import { linkCitedTitles, sourceHref } from "./chat-mentions";
 import { parseEntryAddress } from "@brains/utils/entry-address";
 import { openOtherBrainEntry, studioCopyHref } from "./entry-link-open";
 import { useStudioApi } from "./studio-api-context";
+import { StudioStatus } from "./studio-status";
 import type { ChatSuggestedAction } from "./studio-chat-contracts";
 
 export function ChatEmptyState(props: {
@@ -370,7 +371,9 @@ function MessageCard(props: {
         <p>{card.completionSummary}</p>
       )}
       <SavedResult card={card} />
-      {card.error !== undefined && <p role="alert">{card.error}</p>}
+      {card.error !== undefined && (
+        <StudioStatus tone="error">{card.error}</StudioStatus>
+      )}
       {(card.preview !== undefined || card.input !== undefined) && (
         <details>
           <summary>Review exact action</summary>
@@ -691,9 +694,9 @@ export function ApprovalCard(props: {
             {message}
           </pre>
         ) : (
-          <p role="alert">
+          <StudioStatus tone="error">
             Cannot show the full message. Decline and ask again.
-          </p>
+          </StudioStatus>
         )
       ) : (
         props.approval.input !== undefined && (

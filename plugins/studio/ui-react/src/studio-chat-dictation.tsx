@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { StudioStatus } from "./studio-status";
 import { useEffect, useRef, useState, type ReactElement } from "react";
 import {
   Button,
@@ -142,10 +143,14 @@ export function Dictation({
               >
                 {listening ? "Cancel listening" : "Start listening"}
               </Button>
-              <span role="status">
-                {listening && "Listening… Finish speaking to stop."}
-                {state.kind === "failed" && state.notice}
-              </span>
+              {listening && (
+                <StudioStatus tone="busy">
+                  Listening… Finish speaking to stop.
+                </StudioStatus>
+              )}
+              {state.kind === "failed" && (
+                <StudioStatus tone="error">{state.notice}</StudioStatus>
+              )}
               <textarea
                 aria-label="Transcript"
                 rows={4}

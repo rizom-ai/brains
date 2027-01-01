@@ -95,6 +95,40 @@ describe("string-utils", () => {
       expect(slugify("Größe")).toBe("groesse");
     });
 
+    describe("a slug becomes a file name, whose length a disk counts in bytes", () => {
+      const bytes = (text: string): number => Buffer.byteLength(text);
+      const thai =
+        "วันนี้เราได้พูดคุยกับเพื่อนบ้านเรื่องท่าเรือและสิ่งที่พวกเขาอยากเห็นในปีหน้า";
+
+      it.each([
+        ["Latin", "a long title ".repeat(30)],
+        ["Chinese", "知識管理".repeat(21)],
+        ["Thai", thai],
+        ["Cyrillic", "управление знаниями ".repeat(10)],
+        ["rare Chinese, four bytes each", "𠀀𠀁𠀂".repeat(30)],
+      ])("keeps a %s title within 200 bytes", (_script, title) => {
+        const slug = slugify(title);
+        expect(bytes(slug)).toBeLessThanOrEqual(200);
+        expect(bytes(slug)).toBeGreaterThan(180);
+        // Cut between characters, never inside one.
+        expect(slug).not.toContain("\uFFFD");
+        expect(slug).not.toMatch(/\p{Surrogate}/u);
+        expect(slugify(title)).toBe(slug);
+        expect(slugify(slug)).toBe(slug);
+      });
+
+      it("keeps apart two long titles that begin alike", () => {
+        const start = "知識管理".repeat(21);
+        expect(slugify(`${start}一`)).not.toBe(slugify(`${start}二`));
+      });
+
+      it("leaves a title that fits exactly as it was", () => {
+        expect(slugify("a".repeat(200))).toBe("a".repeat(200));
+        expect(slugify("知".repeat(66))).toBe("知".repeat(66));
+        expect(slugify("a".repeat(201))).not.toBe("a".repeat(201));
+      });
+    });
+
     it("should preserve word boundaries", () => {
       expect(slugify("camelCase")).toBe("camelcase");
       expect(slugify("snake_case")).toBe("snake-case");

@@ -1,4 +1,8 @@
-import type { PublishResult } from "@brains/contracts";
+import {
+  beforePublishing,
+  publishCallError,
+  type PublishResult,
+} from "@brains/contracts";
 import type { Logger } from "@brains/utils/logger";
 import type {
   NewsletterDeliveryProvider,
@@ -10,6 +14,7 @@ import type {
 } from "../contracts";
 import { renderNewsletterEmail } from "../email-renderer";
 import {
+  ResendApiError,
   ResendNewsletterClient,
   type ResendClientConfig,
   type ResendClientDeps,
@@ -36,21 +41,31 @@ export class ResendNewsletterProvider implements NewsletterDeliveryProvider {
     content: string,
     metadata: Record<string, unknown>,
   ): Promise<PublishResult> {
-    const subject = readSubject(metadata);
-    const previewText = readOptionalString(metadata, "previewText");
-    const rendered = renderNewsletterEmail({
-      subject,
-      content,
-      // Resend fills it with each reader's own link, and handles the opt-out.
-      unsubscribeUrl: RESEND_UNSUBSCRIBE_URL,
-      ...(previewText ? { previewText } : {}),
+    const issue = await beforePublishing(() => {
+      const subject = readSubject(metadata);
+      const previewText = readOptionalString(metadata, "previewText");
+      const rendered = renderNewsletterEmail({
+        subject,
+        content,
+        // Resend fills it with each reader's own link, and handles the opt-out.
+        unsubscribeUrl: RESEND_UNSUBSCRIBE_URL,
+        ...(previewText ? { previewText } : {}),
+      });
+      return {
+        subject,
+        html: rendered.html,
+        text: rendered.text,
+        ...(previewText ? { previewText } : {}),
+      };
     });
-    const broadcast = await this.client.createBroadcast({
-      subject,
-      html: rendered.html,
-      text: rendered.text,
-      ...(previewText ? { previewText } : {}),
-    });
+    const broadcast = await this.client
+      .createBroadcast(issue)
+      .catch((error: unknown) => {
+        throw publishCallError(
+          error,
+          error instanceof ResendApiError ? error.status : undefined,
+        );
+      });
     return { id: broadcast.id };
   }
 

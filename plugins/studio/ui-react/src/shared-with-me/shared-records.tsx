@@ -9,6 +9,7 @@ import type { SharedRecord, SharedDetail } from "../../../src/record-sharing";
 import type { SharedHit, SharedSearch } from "../../../src/shared-search";
 import { ApiError } from "../api";
 import { useStudioApi } from "../studio-api-context";
+import { StudioStatus } from "../studio-status";
 import { PrivateChat } from "./private-chat";
 import { RecordReader } from "./record-reader";
 import { ShelfPage } from "./shelf-page";
@@ -235,9 +236,13 @@ function ReadingPane({
         </AccountButton>
       )}
       {!reading ? (
-        <p role="status">Loading…</p>
+        <StudioStatus tone="busy" placement="section">
+          {selected ? "Loading shared item…" : "Loading shared items…"}
+        </StudioStatus>
       ) : "error" in reading ? (
-        <p role="alert">{reading.error}</p>
+        <StudioStatus tone="error" placement="section">
+          {reading.error}
+        </StudioStatus>
       ) : "record" in reading ? (
         <RecordReader
           record={reading.record}
@@ -253,11 +258,11 @@ function ReadingPane({
           }
         />
       ) : reading.records.length === 0 ? (
-        <p className={cx("", s.empty)}>
+        <StudioStatus placement="section">
           {search
             ? "No matching shared items."
             : "Nothing has been shared with you yet. An invitation sets up your account; an Admin shares items separately."}
-        </p>
+        </StudioStatus>
       ) : (
         <AccountRows>
           {reading.records.map((record) => (

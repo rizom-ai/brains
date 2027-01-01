@@ -1,3 +1,4 @@
+import { StudioStatus } from "./studio-status";
 import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactElement } from "react";
 import { Button, NativeSelect, useAction } from "@brains/app-ui-react";
@@ -367,13 +368,13 @@ export function Collaboration({
                 )}
               </>
             ) : (
-              <span role="status">
+              <StudioStatus inline tone={listing ? "busy" : "info"}>
                 {listing
-                  ? "Looking for your conversations…"
+                  ? "Loading conversations…"
                   : teamChat
                     ? "You have no direct conversation to send this in. Start one in Chat first."
                     : "This brain has no team chat to send it with. You can copy the question from the answer."}
-              </span>
+              </StudioStatus>
             )}
             {button("Cancel", () => compose(false))}
           </>
@@ -433,7 +434,9 @@ export function Collaboration({
           </>
         )}
       </div>
-      {doing.failure && <p role="status">{doing.failure}</p>}
+      {doing.failure && (
+        <StudioStatus tone="error">{doing.failure}</StudioStatus>
+      )}
     </section>
   );
 }

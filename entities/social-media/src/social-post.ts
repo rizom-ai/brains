@@ -69,7 +69,9 @@ export const socialPost: EntityDefinition<
   markdown: socialPostMarkdown,
   config: {
     projectionSourceRole: "secondary",
-    publish: { publishStatuses: ["queued", "published", "failed"] },
+    publish: {
+      publishStatuses: ["queued", "published", "failed", "unconfirmed"],
+    },
   },
   coverImage: true,
   stub: socialPostStub,

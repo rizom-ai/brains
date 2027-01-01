@@ -67,7 +67,15 @@ async function ask(
   now: number,
 ): ReturnType<GuestAdmission["reserve"]> {
   const r = request(policy, now);
-  return admission.reserve(r.owner, r.chat, r.submission, "question");
+  return admission.reserve(
+    r.owner,
+    r.chat,
+    r.submission,
+    "question",
+    // Each visitor from a network of their own: one network's share of the
+    // budget is not what these tests are about.
+    randomUUID(),
+  );
 }
 
 function ledger(

@@ -8,6 +8,7 @@ import { readString } from "@brains/utils/record-fields";
 import { posix } from "path";
 import {
   DOCUMENT_EXTENSIONS,
+  DOCUMENT_SIDECAR_SUFFIX,
   getExtensionForDocumentMediaType,
   IMAGE_EXTENSIONS,
   getExtensionForFormat,
@@ -210,6 +211,20 @@ function buildEntryPath(
   return posix.join(folder, ...directories, `${filename}${extension}`);
 }
 
+/** The longest name a disk takes for a file or a folder, in bytes of UTF-8. */
+export const MAX_FILE_NAME_BYTES = 255;
+
+/** Whether an entity's files, or a folder they are in, need a longer name. */
+function needsLongerName(entityType: string, relativePath: string): boolean {
+  const longest =
+    entityType === "document"
+      ? `${relativePath}${DOCUMENT_SIDECAR_SUFFIX}`
+      : relativePath;
+  return longest
+    .split("/")
+    .some((name) => Buffer.byteLength(name, "utf8") > MAX_FILE_NAME_BYTES);
+}
+
 /** Pure placement admission. Historical paths remain available for diagnostics. */
 export function resolveEntityPlacement(
   entityType: string,
@@ -220,6 +235,8 @@ export function resolveEntityPlacement(
   relativePath: string;
   owner: { entityType: string; id: string };
   writable: boolean;
+  /** Not writable because no disk takes a name this long. */
+  nameTooLong: boolean;
 } {
   const relativePath = buildEntityPath(
     entityId,
@@ -229,10 +246,13 @@ export function resolveEntityPlacement(
   );
   const owner = parseEntityPath(relativePath, containment);
   const segments = decodeEntityIdPath(entityId);
+  const nameTooLong = needsLongerName(entityType, relativePath);
   return {
     relativePath,
     owner,
+    nameTooLong,
     writable:
+      !nameTooLong &&
       entityIdPathSchema.safeParse(segments).success &&
       (entityType !== "note" || segments.length === 1) &&
       owner.entityType === entityType &&

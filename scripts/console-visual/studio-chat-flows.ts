@@ -354,16 +354,37 @@ async function verifyShortThread(page: Bun.WebView): Promise<void> {
         );
     });
   }
-  await verifyLandscapeKeyboard(page);
+  await verifyChatKeyboard(page);
 }
 
-/** The keyboard shrinks the visual viewport after rotation, not the layout viewport. */
-async function verifyLandscapeKeyboard(page: Bun.WebView): Promise<void> {
+async function verifyChatKeyboard(page: Bun.WebView): Promise<void> {
   await evaluatePage(page, () => {
-    document
-      .querySelector<HTMLTextAreaElement>(".studio-chat-message")
-      ?.focus();
+    const field = document.querySelector<HTMLTextAreaElement>(
+      ".studio-chat-message",
+    );
+    if (!field) throw Error("Missing message field");
+    field.focus();
+    field.setSelectionRange(field.value.length, field.value.length);
   });
+  // A keyboard can shorten the composer without changing its width.
+  await page.cdp("Emulation.setDeviceMetricsOverride", {
+    mobile: true,
+    width: 320,
+    height: 300,
+    deviceScaleFactor: 1,
+  });
+  await settledThreadHeight(page);
+  await evaluatePage(page, () => {
+    const field = document.activeElement;
+    if (
+      !(field instanceof HTMLTextAreaElement) ||
+      field.selectionStart !== field.value.length ||
+      field.scrollHeight <= field.clientHeight ||
+      field.scrollHeight - field.clientHeight - field.scrollTop > 1
+    )
+      throw Error("The keyboard hid the end of the draft");
+  });
+  // In landscape the keyboard can shrink only the visual viewport.
   for (const [width, height, available] of [
     [568, 320, 116],
     [844, 390, 156],

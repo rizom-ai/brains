@@ -470,6 +470,26 @@ describe("public headless Chat contract", () => {
     });
   });
 
+  it("carries why a guest session was not opened, and when that ends", async () => {
+    const client = createChatClient({
+      fetch: async (): Promise<Response> =>
+        Response.json(
+          { error: "network-rate-limit", retryAfterSeconds: 1_200 },
+          { status: 429 },
+        ),
+    });
+    const error = await client
+      .openGuestSession()
+      .catch((failure: unknown): unknown => failure);
+    if (!(error instanceof ChatApiError))
+      throw new Error("Expected HTTP error");
+    expect(error.status).toBe(429);
+    expect(error.guestRefusal).toEqual({
+      error: "network-rate-limit",
+      retryAfterSeconds: 1_200,
+    });
+  });
+
   it("carries a refusal of a question the brain could not take at all", async () => {
     const client = createChatClient({
       fetch: async (): Promise<Response> =>

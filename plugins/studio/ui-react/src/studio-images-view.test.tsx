@@ -64,6 +64,50 @@ async function settle(check: () => boolean): Promise<void> {
   throw new Error(`Images did not settle: ${document.body.textContent}`);
 }
 
+it("distinguishes a slow or failed read from an empty library and retries the read", async () => {
+  const first = Promise.withResolvers<Response>();
+  let reads = 0;
+  const api = new StudioApi({
+    basePath: "/studio",
+    fetch: async (): Promise<Response> =>
+      ++reads === 1 ? first.promise : Response.json({ total: 0, images: [] }),
+  });
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={createStudioQueryClient()}>
+        <StudioApiProvider api={api}>
+          <StudioImagesView
+            imageId={null}
+            onPick={() => {}}
+            onDeleted={() => {}}
+          />
+        </StudioApiProvider>
+      </QueryClientProvider>,
+    ),
+  );
+  expect(document.querySelector('[role="status"]')?.textContent).toBe(
+    "Loading images…",
+  );
+  expect(document.body.textContent).not.toContain("0 images");
+  first.resolve(
+    Response.json({ error: "Images unavailable" }, { status: 503 }),
+  );
+  await settle(() => !!document.querySelector('[role="alert"] button'));
+  expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+    "Could not load images. Images unavailable",
+  );
+  expect(document.body.textContent).not.toContain("No images yet");
+  expect(document.body.textContent).not.toContain("Loading images");
+  const retry = document.querySelector<HTMLButtonElement>(
+    '[role="alert"] button',
+  );
+  expect(retry?.textContent).toBe("Retry");
+  await act(async () => retry?.click());
+  await settle(() => document.body.textContent.includes("No images yet"));
+  expect(reads).toBe(2);
+  expect(document.querySelector('[role="alert"]')).toBeNull();
+});
+
 it("shows the brain's images and opens one to describe it", async () => {
   const requests: string[] = [];
   const api = new StudioApi({

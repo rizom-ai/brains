@@ -19,12 +19,13 @@ import {
   type PageResults,
 } from "./page-presentation";
 import { useStudioApi } from "./studio-api-context";
+import { StudioStatus } from "./studio-status";
 import type { StudioChatHandoff } from "../../src/chat-handoff-contract";
 import { declarativeStudioPageHead } from "./studio-page-head";
 import { StudioWorkspacePane } from "./studio-workspace-pane";
 import { ApiError } from "./api";
 import { isWithdrawn, readErrorMessage } from "./read-error";
-import { studioPrincipalId } from "./ui-utils";
+import { isEditingPage, studioPrincipalId } from "./ui-utils";
 import { useTabletLayout } from "./use-phone-layout";
 import type { WorkspaceActions } from "./use-workspace-actions";
 
@@ -186,14 +187,7 @@ export function useChatPage(
     }
     props.navigate(`${base}&panel=${key}`, { preserveWork: true });
   }
-  const editing = (): boolean =>
-    !!frame.current?.querySelector(
-      "textarea, [contenteditable=true], [role=dialog], form input:not([type=search])",
-    ) ||
-    Array.from(
-      frame.current?.querySelectorAll<HTMLInputElement>("input[type=search]") ??
-        [],
-    ).some((field) => field.value !== field.defaultValue);
+  const editing = (): boolean => isEditingPage(frame.current);
   function goBack(): boolean {
     if (
       !current ||
@@ -340,11 +334,14 @@ export function useChatPage(
               types={props.types}
             />
           ) : (
-            <p role="status">
+            <StudioStatus
+              tone={read.isError ? "error" : "busy"}
+              placement="section"
+            >
               {read.isError
                 ? "Page unavailable. Close it to continue."
-                : "Opening page…"}
-            </p>
+                : "Loading page…"}
+            </StudioStatus>
           )}
         </div>
       </div>

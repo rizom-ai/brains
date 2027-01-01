@@ -1,3 +1,4 @@
+import { StudioActionStatus } from "./studio-status";
 import { useState, useSyncExternalStore, type ReactElement } from "react";
 import { Button, useAction } from "@brains/app-ui-react";
 import { chatCanvasLimit, type ChatCanvas } from "@brains/contracts/chat";
@@ -125,7 +126,7 @@ export function ApplicationChanges({
           apply={(text) => void apply(text)}
         />
       )}
-      {checking.said && <span role="status">{checking.said}</span>}
+      <StudioActionStatus inline state={checking.state} />
     </>
   );
 }

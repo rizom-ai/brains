@@ -1,12 +1,15 @@
 import * as stylex from "@stylexjs/stylex";
 const flow = stylex.keyframes({ to: { transform: "translateX(100%)" } });
+const spin = stylex.keyframes({ to: { transform: "rotate(1turn)" } });
 type SaveStyle =
   | "status"
   | "error"
   | "good"
   | "saveStatus"
-  | "saveError"
-  | "saveGood"
+  | "busy"
+  | "section"
+  | "inline"
+  | "recovery"
   | "validationSummary"
   | "validationActions"
   | "validationDetails"
@@ -32,42 +35,50 @@ type SaveStyle =
 export const saveStyles: Record<SaveStyle, stylex.StyleXStyles> = stylex.create(
   {
     status: {
-      color: "var(--console-text-dim)",
-      fontSize: 13,
+      minWidth: 0,
+      maxWidth: "100%",
+      margin: 0,
+      color: "var(--console-text-muted)",
+      fontFamily: "var(--console-ui)",
+      fontSize: 14,
+      fontWeight: 400,
+      lineHeight: 1.5,
+      letterSpacing: "normal",
+      textTransform: "none",
+      whiteSpace: "normal",
       overflowWrap: "anywhere",
     },
-    error: {
+    section: { paddingBlock: 16 },
+    inline: { fontSize: 13 },
+    busy: {
+      display: "inline-block",
+      verticalAlign: "-1px",
+      width: 12,
+      height: 12,
+      marginInlineEnd: 8,
+      borderWidth: 2,
+      borderStyle: "solid",
+      borderColor: "var(--console-rule-strong)",
+      borderTopColor: "var(--console-accent-text)",
+      borderRadius: "50%",
+      animationName: {
+        default: spin,
+        "@media (prefers-reduced-motion: reduce)": "none",
+      },
+      animationDuration: "900ms",
+      animationTimingFunction: "linear",
+      animationIterationCount: "infinite",
+    },
+    // Wrap the action as a unit instead of squeezing a long error beside it.
+    recovery: {
       display: "flex",
-      alignItems: "baseline",
-      gap: 7,
-      color: "var(--console-err)",
-      "::before": {
-        content: '"×"',
-        fontFamily: "var(--console-mono)",
-        fontWeight: 500,
-      },
+      alignItems: "center",
+      flexWrap: "wrap",
+      gap: "8px 12px",
     },
+    error: { color: "var(--console-err)" },
     good: { color: "var(--console-ok)" },
-    saveStatus: {
-      fontFamily: "var(--console-mono)",
-      fontSize: 11.5,
-      marginLeft: 14,
-      "@media (max-width: 640px)": {
-        display: "-webkit-box",
-        overflow: "hidden",
-        marginLeft: 0,
-        WebkitBoxOrient: "vertical",
-        WebkitLineClamp: 2,
-        fontSize: {
-          default: 9,
-          ":is([data-save-unconfirmed] > *)": 12,
-        },
-        lineHeight: 1.35,
-      },
-    },
-    saveError: {
-      color: "color-mix(in srgb, var(--console-err) 70%, var(--console-frame))",
-    },
+    saveStatus: { fontSize: 13 },
     validationSummary: {
       minWidth: 0,
       maxWidth: "100%",
@@ -83,9 +94,6 @@ export const saveStyles: Record<SaveStyle, stylex.StyleXStyles> = stylex.create(
       maxHeight: "min(35dvh, 16rem)",
       overflowY: "auto",
       overscrollBehavior: "contain",
-    },
-    saveGood: {
-      color: "color-mix(in srgb, var(--console-ok) 75%, var(--console-frame))",
     },
     conflict: {
       position: "absolute",

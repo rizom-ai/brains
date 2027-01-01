@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { StudioStatus } from "./studio-status";
 import type {
   Room,
   RoomMessageView,
@@ -199,9 +200,9 @@ export function RoomTalk({
       >
         <div className={chatClass("", chatLayout.manuscript)}>
           {open.incomplete && (
-            <p role="alert">
+            <StudioStatus tone="error" placement="section">
               Earlier messages couldn’t be loaded. Results are incomplete.
-            </p>
+            </StudioStatus>
           )}
           {!open.hasOlder && brainNotice(room)}
           {open.hasOlder && !(lens.kind === "search" && lens.query.trim()) && (
@@ -218,14 +219,14 @@ export function RoomTalk({
             </div>
           )}
           {!messages && !open.away && (
-            <p role="status" className={chatClass("", chatLayout.empty)}>
-              Opening the room…
-            </p>
+            <StudioStatus tone="busy" placement="section">
+              Loading room…
+            </StudioStatus>
           )}
           {messages?.length === 0 && outgoing.length === 0 && (
-            <p className={chatClass("", chatLayout.empty)}>
+            <StudioStatus placement="section">
               Nothing has been said here yet.
-            </p>
+            </StudioStatus>
           )}
           {shown?.map((message) => (
             <RoomMessage
@@ -317,14 +318,14 @@ export function RoomTalk({
         </Button>
       )}
       {open.away && (
-        <p role="alert" className={chatClass("", chatLayout.error)}>
+        <StudioStatus tone="error">
           The room cannot be reached. Trying again…
-        </p>
+        </StudioStatus>
       )}
       {messageId && messages && !isSoughtHere && !hasOlder && (
-        <p role="status" className={chatClass("", chatLayout.sessionNote)}>
+        <StudioStatus tone="info">
           The message this link leads to is not here for you.
-        </p>
+        </StudioStatus>
       )}
       {picked && onMakeNote && (
         <div

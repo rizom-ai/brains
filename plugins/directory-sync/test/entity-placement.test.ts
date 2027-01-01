@@ -212,6 +212,7 @@ describe("injective entity placement", () => {
       relativePath: "book/intro.md",
       owner: { entityType: "book", id: "intro" },
       writable: false,
+      nameTooLong: false,
     });
   });
 });

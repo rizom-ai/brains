@@ -75,16 +75,14 @@ describe("contact intake configuration", () => {
   });
 });
 
-describe("the admission defaults behind a proxy", () => {
-  // A deployment serves through a TLS-terminating proxy or a CDN, so the
-  // "network" the plugin sees is the proxy's: every visitor shares it. The
-  // network limits therefore equal the global ones, and requests and forms
-  // take the bound's maximum, so honest traffic is never refused.
-  it("never refuse honest visitors who share the proxy's network", () => {
+describe("the admission defaults", () => {
+  // The host names each visitor behind the deployment's proxy, so a network
+  // is the visitor's own and never the proxy everyone comes through.
+  it("leave most of the form to others, whatever one network takes", () => {
     const { admission } = CONTACT_INTAKE_DEFAULTS;
-    expect(admission.networkRequests).toBe(admission.globalRequests);
-    expect(admission.networkForms).toBe(admission.globalForms);
-    expect(admission.networkSubmissions).toBe(admission.globalSubmissions);
+    expect(admission.networkRequests).toBe(admission.globalRequests / 4);
+    expect(admission.networkForms).toBe(admission.globalForms / 4);
+    expect(admission.networkSubmissions).toBe(admission.globalSubmissions / 4);
     expect(admission.globalRequests).toBe(1000);
     expect(admission.globalForms).toBe(1000);
     expect(admission.maxEntries).toBe(1000);

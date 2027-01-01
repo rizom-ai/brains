@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { StudioActionStatus, StudioStatus } from "./studio-status";
 import { Button, Input, Textarea, useAction } from "@brains/app-ui-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactElement } from "react";
@@ -121,11 +122,11 @@ function Edit({
         {brief ? ` · ${entityTitle(brief)}` : ""}
       </strong>
       {!allowed && (
-        <small role="status">
+        <StudioStatus inline tone={nav.isLoading ? "busy" : "info"}>
           {nav.isLoading
             ? "Checking permissions…"
             : "You cannot create this record here."}
-        </small>
+        </StudioStatus>
       )}
       <label>
         Title
@@ -188,7 +189,7 @@ function Edit({
           Cancel
         </Button>
       </div>
-      <small role="status">{saving.said}</small>
+      <StudioActionStatus inline state={saving.state} />
     </form>
   );
 }

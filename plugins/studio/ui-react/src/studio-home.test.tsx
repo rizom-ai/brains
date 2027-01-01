@@ -78,6 +78,16 @@ it("waits for conversation history before offering practice", () => {
   expect(home).not.toContain("Try a note");
 });
 
+it("explains draft sync before a question leaves Home for Chat", () => {
+  const drafts = new StudioNoteDrafts();
+  drafts.updateHome({ text: "When is the next meeting?" });
+  const notice =
+    "Ask in Chat can sync a copy to your account before you send it.";
+  expect(shown(0, 0, { drafts, chatApiPath: "/api/chat" })).toContain(notice);
+  expect(shown(0, 0, { drafts })).not.toContain(notice);
+  expect(shown(0, 0, { chatApiPath: "/api/chat" })).not.toContain(notice);
+});
+
 it("explains public reach before Save and suggests Restricted only to admins", () => {
   const drafts = new StudioNoteDrafts();
   drafts.updateHome({ text: "A thought" });
