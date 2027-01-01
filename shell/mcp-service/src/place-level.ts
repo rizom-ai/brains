@@ -1,5 +1,11 @@
 import { PermissionService, type UserPermissionLevel } from "@brains/templates";
-import type { Tool, ToolContext, ToolResponse } from "./types";
+import { z } from "@brains/utils/zod";
+import type {
+  Tool,
+  ToolContext,
+  ToolResponse,
+  ToolSuccessResponse,
+} from "./types";
 
 /**
  * In a shared place, such as a channel, a call carries two levels:
@@ -18,6 +24,16 @@ const PRIVATE_FAILURE_ERROR =
 
 const PRIVATE_DONE_MESSAGE =
   "It ran. What it returned is not shown here, because not everyone in this conversation may see it.";
+
+/** An action answers also when its item was skipped or failed: none was done. */
+const nothingDoneSchema = z.object({ done: z.literal(0) });
+
+/** What the place learns of something that answered: whether it worked. */
+function toldToPlace({ data }: ToolSuccessResponse): ToolResponse {
+  return nothingDoneSchema.safeParse(data).success
+    ? { success: false, error: PRIVATE_FAILURE_ERROR }
+    : { success: true, message: PRIVATE_DONE_MESSAGE, data: {} };
+}
 
 /** The level an action is authorized at: the asker's own. */
 export function actingPermissionLevel(
@@ -66,7 +82,7 @@ export async function runAtPlaceLevel(
     if ("needsConfirmation" in result)
       return { success: false, error: PRIVATE_ELSEWHERE_ERROR };
     return result.success
-      ? { success: true, message: PRIVATE_DONE_MESSAGE }
+      ? toldToPlace(result)
       : { success: false, error: PRIVATE_FAILURE_ERROR };
   } catch (error) {
     // A stopped turn stops here too, and says nothing of what it was doing.

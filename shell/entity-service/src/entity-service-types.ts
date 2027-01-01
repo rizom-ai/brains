@@ -446,6 +446,12 @@ export interface EntityServiceClient extends ICoreEntityService, EntityUpdater {
   deserializeEntity(markdown: string, entityType: string): Partial<BaseEntity>;
   /** The header keys a document holds that its type does not name, as `key` or `parent.key`. */
   unknownFrontmatterKeys(markdown: string, entityType: string): string[];
+  /** The header keys of a file that its stored form does not hold as the file states them. */
+  unkeptFrontmatterKeys(
+    markdown: string,
+    stored: string,
+    entityType: string,
+  ): string[];
 
   // Counts
   countEmbeddings(): Promise<number>;

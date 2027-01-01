@@ -1,5 +1,54 @@
 # @brains/sdk
 
+## 0.2.0-alpha.1333
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/plugins@0.2.0-alpha.1333
+  - @brains/contracts@0.2.0-alpha.1333
+  - @brains/utils@0.2.0-alpha.1333
+  - @brains/entity-service@0.2.0-alpha.1333
+  - @brains/scheduler@0.2.0-alpha.1333
+  - @brains/templates@0.2.0-alpha.1333
+
+## 0.2.0-alpha.1332
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1332
+  - @brains/utils@0.2.0-alpha.1332
+  - @brains/entity-service@0.2.0-alpha.1332
+  - @brains/plugins@0.2.0-alpha.1332
+  - @brains/scheduler@0.2.0-alpha.1332
+  - @brains/templates@0.2.0-alpha.1332
+
+## 0.2.0-alpha.1331
+
+### Patch Changes
+
+- [#2187](https://github.com/rizom-ai/brains/pull/2187) [`3d0feee`](https://github.com/rizom-ai/brains/commit/3d0feee3ccbf26c2e31f19a5a67a9159676bf253) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Importing a file no longer takes out what its author wrote. A note with a header field the brain does not accept, such as `status: done` from Obsidian, keeps its title and that field; where a type would put its own value there instead, the file is left untouched and an issue names the file and the field. An edit no longer changes what the other header values say (`01234` stays `01234`, not `668`) and keeps the comments above them, a header under a blank first line is read, so its `visibility: restricted` counts, and a private or group note keeps the indentation of its first line.
+- Updated dependencies [[`3d0feee`](https://github.com/rizom-ai/brains/commit/3d0feee3ccbf26c2e31f19a5a67a9159676bf253)]:
+  - @brains/utils@0.2.0-alpha.1331
+  - @brains/entity-service@0.2.0-alpha.1331
+  - @brains/plugins@0.2.0-alpha.1331
+  - @brains/contracts@0.2.0-alpha.1331
+  - @brains/scheduler@0.2.0-alpha.1331
+  - @brains/templates@0.2.0-alpha.1331
+
+## 0.2.0-alpha.1330
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1330
+  - @brains/utils@0.2.0-alpha.1330
+  - @brains/entity-service@0.2.0-alpha.1330
+  - @brains/plugins@0.2.0-alpha.1330
+  - @brains/scheduler@0.2.0-alpha.1330
+  - @brains/templates@0.2.0-alpha.1330
+
 ## 0.2.0-alpha.1329
 
 ### Patch Changes
