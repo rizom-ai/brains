@@ -133,7 +133,12 @@ export interface BrainSignInOptions {
     account: LinkedBrainAccount,
     request: Request,
   ): Promise<{ cookie: string } | undefined>;
-  recordFailure(reason: string, issuer: string | undefined): Promise<void>;
+  /** By the visitor at the address the host resolved. */
+  recordFailure(
+    reason: string,
+    issuer: string | undefined,
+    visitorAddress: string | undefined,
+  ): Promise<void>;
   /** Invitations, which someone holds by their setup token. */
   invitations: {
     /** Whom it is for, or why it cannot be used in this browser. */
@@ -338,7 +343,13 @@ export class BrainSignIn {
         who.mode === "sign-in" ? this.starts.strangers : this.starts.known,
         visitorAddress,
       );
-      return await this.sendTo(request, issuer, input.domain, who);
+      return await this.sendTo(
+        request,
+        issuer,
+        input.domain,
+        who,
+        visitorAddress,
+      );
     } catch (error) {
       if (!(error instanceof BrainSignInError)) throw error;
       throw new BrainSignInError(
@@ -404,6 +415,7 @@ export class BrainSignIn {
     issuer: string,
     domain: string,
     who: SignInStarter,
+    visitorAddress: string | undefined,
   ): Promise<{ location: string; cookie: string }> {
     const otherIssuer = issuerFromDomain(domain);
     if (!otherIssuer) {
@@ -422,7 +434,11 @@ export class BrainSignIn {
       who.mode === "sign-in" &&
       !(await this.options.hasLinkedIssuer(otherIssuer))
     ) {
-      await this.options.recordFailure("unlinked_issuer", otherIssuer);
+      await this.options.recordFailure(
+        "unlinked_issuer",
+        otherIssuer,
+        visitorAddress,
+      );
       throw new BrainSignInError(
         `No account on this brain is linked to ${new URL(otherIssuer).host}`,
         400,
@@ -467,14 +483,21 @@ export class BrainSignIn {
   }
 
   /** The other brain's answer: link the account, or sign the person in. */
-  async callback(request: Request): Promise<BrainSignInOutcome> {
+  async callback(
+    request: Request,
+    visitorAddress?: string,
+  ): Promise<BrainSignInOutcome> {
     const url = new URL(request.url);
     const state = url.searchParams.get("state") ?? "";
     this.prune();
     const pending = this.pending.get(state);
     const clear = [bindingCookie("", isSecureRequest(request), 0)];
     if (!pending) {
-      await this.options.recordFailure("invalid_state", undefined);
+      await this.options.recordFailure(
+        "invalid_state",
+        undefined,
+        visitorAddress,
+      );
       return failure(
         "This sign-in link expired or was not started here. Try again, sign in with your passkey, or open your invitation link again.",
         undefined,
@@ -486,7 +509,7 @@ export class BrainSignIn {
       reason: string,
       message: string,
     ): Promise<BrainSignInOutcome> => {
-      await this.options.recordFailure(reason, pending.issuer);
+      await this.options.recordFailure(reason, pending.issuer, visitorAddress);
       return failure(message, pending.mode, pending.returnTo, clear);
     };
     const otherHost = new URL(pending.issuer).host;
@@ -498,7 +521,11 @@ export class BrainSignIn {
     if (!binding || sha256(binding) !== pending.bindingHash) {
       // The other brain knows the state too. Whoever comes without the cookie
       // is told nothing of what was started, and spoils nothing of it.
-      await this.options.recordFailure("invalid_binding", pending.issuer);
+      await this.options.recordFailure(
+        "invalid_binding",
+        pending.issuer,
+        visitorAddress,
+      );
       return failure(
         "This sign-in was started in another browser. Try again here, or sign in with your passkey.",
         undefined,
@@ -530,7 +557,7 @@ export class BrainSignIn {
 
     let account: LinkedBrainAccount;
     try {
-      account = await this.exchange(pending, code);
+      account = await this.exchange(pending, code, visitorAddress);
     } catch (exchangeError) {
       return fail(
         exchangeError instanceof BrainSignInError
@@ -541,7 +568,7 @@ export class BrainSignIn {
     }
 
     if (pending.mode === "join")
-      return this.join(request, pending, account, clear);
+      return this.join(request, pending, account, clear, visitorAddress);
 
     if (pending.mode === "link") {
       const userId = await this.options.resolveSessionUserId(request);
@@ -617,6 +644,7 @@ export class BrainSignIn {
     { setupToken, returnTo, userId }: JoinStarter,
     account: LinkedBrainAccount,
     clear: string[],
+    visitorAddress: string | undefined,
   ): Promise<BrainSignInOutcome> {
     const { invitations, resolveLinked, recordFailure } = this.options;
     const host = new URL(account.issuer).host;
@@ -624,12 +652,12 @@ export class BrainSignIn {
       reason: string,
       message: string,
     ): Promise<BrainSignInOutcome> => {
-      await recordFailure(reason, account.issuer);
+      await recordFailure(reason, account.issuer, visitorAddress);
       return failure(message, "join", returnTo, clear);
     };
     const invitation = await invitations.open(request, setupToken);
     if ("refused" in invitation) {
-      await recordFailure("invalid_invitation", account.issuer);
+      await recordFailure("invalid_invitation", account.issuer, visitorAddress);
       // It leads nowhere any more, so neither does the page.
       return failure(`${invitation.refused}.`, undefined, "/", clear);
     }
@@ -743,6 +771,7 @@ export class BrainSignIn {
   private async exchange(
     pending: RoundTrip,
     code: string,
+    visitorAddress: string | undefined,
   ): Promise<LinkedBrainAccount> {
     const tokenResponse = await this.request(pending.endpoints.token, {
       method: "POST",
@@ -765,7 +794,7 @@ export class BrainSignIn {
       throw new BrainSignInError("No ID token", 400, "token_failed");
     }
     // This brain keeps nothing from the other brain but the claim.
-    await this.revoke(pending, tokens.data.refresh_token);
+    await this.revoke(pending, tokens.data.refresh_token, visitorAddress);
 
     const jwksResponse = await this.request(pending.endpoints.jwks, {
       method: "GET",
@@ -813,6 +842,7 @@ export class BrainSignIn {
   private async revoke(
     pending: RoundTrip,
     refreshToken: string | undefined,
+    visitorAddress: string | undefined,
   ): Promise<void> {
     if (!refreshToken || !pending.endpoints.revocation) return;
     try {
@@ -827,7 +857,11 @@ export class BrainSignIn {
       });
     } catch {
       // The other brain's refresh token lapses on its own; the sign-in stands.
-      await this.options.recordFailure("revoke_failed", pending.issuer);
+      await this.options.recordFailure(
+        "revoke_failed",
+        pending.issuer,
+        visitorAddress,
+      );
     }
   }
 

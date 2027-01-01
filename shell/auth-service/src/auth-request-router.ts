@@ -162,8 +162,8 @@ export class AuthRequestRouter {
       {
         method: "GET",
         path: BRAIN_SIGN_IN_CALLBACK_PATH,
-        handler: (request): Promise<Response> =>
-          handleBrainSignInCallback(request, options.brainSignIn),
+        handler: (request, context): Promise<Response> =>
+          handleBrainSignInCallback(request, context, options.brainSignIn),
       },
       {
         method: "GET",
@@ -209,8 +209,11 @@ export class AuthRequestRouter {
       {
         method: "POST",
         path: "/webauthn/auth/verify",
-        handler: (request): Promise<Response> =>
-          options.webauthnEndpoints.handleAuthenticationVerify(request),
+        handler: (request, context): Promise<Response> =>
+          options.webauthnEndpoints.handleAuthenticationVerify(
+            request,
+            context.visitorAddress,
+          ),
       },
       {
         method: "GET",
@@ -353,9 +356,10 @@ async function handleBrainSignInStart(
 
 async function handleBrainSignInCallback(
   request: Request,
+  { visitorAddress }: AuthRouteContext,
   brainSignIn: BrainSignIn,
 ): Promise<Response> {
-  const outcome = await brainSignIn.callback(request);
+  const outcome = await brainSignIn.callback(request, visitorAddress);
   if (outcome.ok) {
     const headers = new Headers({
       Location: outcome.location,
