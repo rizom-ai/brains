@@ -9,9 +9,12 @@ export type PublicationStep =
   | "remove"
   | "retry"
   | "publish"
+  | "sendAgain"
   | "enqueue"
   | "hold"
   | "fail"
+  | "doubt"
+  | "clearDoubt"
   | "recordSent";
 
 /**
@@ -23,14 +26,16 @@ export const publicationMachine: StateMachine<PublishStatus, PublicationStep> =
   defineStateMachine({
     name: "publication",
     // An entry can arrive from a file in any of them.
-    initial: ["draft", "queued", "published", "failed"],
-    states: ["draft", "queued", "published", "failed"],
+    initial: ["draft", "queued", "published", "failed", "unconfirmed"],
+    states: ["draft", "queued", "published", "failed", "unconfirmed"],
     steps: {
       // What an operator asks for.
       queue: { from: ["draft"], to: "queued" },
       remove: { from: ["queued"], to: "draft" },
       retry: { from: ["failed"], to: "queued" },
       publish: { from: ["draft", "queued", "failed"], to: "published" },
+      /** What may already have gone out is sent by no other step. */
+      sendAgain: { from: ["unconfirmed"], to: "published" },
       // What the pipeline does.
       /** A queue or retry request, or one made twice. */
       enqueue: { from: ["draft", "queued", "failed"], to: "queued" },
@@ -38,9 +43,16 @@ export const publicationMachine: StateMachine<PublishStatus, PublicationStep> =
       hold: { from: ["queued"], to: "failed" },
       /** What is out is out: a late failure does not take that back. */
       fail: { from: ["draft", "queued", "failed"], to: "failed" },
+      /** The provider may have taken it, and nobody knows. */
+      doubt: {
+        from: ["draft", "queued", "failed", "unconfirmed"],
+        to: "unconfirmed",
+      },
+      /** The provider never had it, and refused it when it was sent again. */
+      clearDoubt: { from: ["unconfirmed"], to: "failed" },
       /** The provider answered, whatever the entry says by now. */
       recordSent: {
-        from: ["draft", "queued", "published", "failed"],
+        from: ["draft", "queued", "published", "failed", "unconfirmed"],
         to: "published",
       },
     },

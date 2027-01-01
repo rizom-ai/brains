@@ -59,6 +59,8 @@ export function renderCapabilityView(
     offset?: number;
     limit?: number;
     total?: number;
+    loading?: boolean;
+    opening?: boolean;
     readError?: string;
     query?: Partial<StudioCollectionQuery>;
     dirty?: boolean;
@@ -178,8 +180,8 @@ export function renderCapabilityView(
       ...page.query,
     }),
     onCollectionQueryChange: () => {},
-    entityListLoading: false,
-    schema,
+    entityListLoading: page.loading ?? false,
+    schema: page.opening ? null : schema,
     editor: {
       mode:
         mode === "edit"

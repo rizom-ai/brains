@@ -9,7 +9,6 @@ import {
   isGuestToolAllowed,
   requireGuestExecutionPolicy,
 } from "./guest-execution";
-import { aiProviderDeclinedMessage } from "./errors";
 import type { AgentConversationStore } from "./turn-message-recorder";
 import { parseConfirmationResponse } from "@brains/utils/confirmation-response";
 import type { IMCPService, Tool } from "@brains/mcp-service";
@@ -584,23 +583,14 @@ export class AgentService implements IAgentService {
           (s) => s.matches("idle") || s.matches("awaitingConfirmation"),
         );
         operationSignal.throwIfAborted();
-        if (guestExecution && snapshot.context.error) {
-          // The visitor is told only that the answer failed, or that the
-          // provider declined it and they can rephrase; the owner's log keeps
-          // the reason.
-          if (!snapshot.context.providerDeclined)
-            throw new Error("Guest execution unavailable");
-          return {
-            text: aiProviderDeclinedMessage,
-            error: aiProviderDeclinedMessage,
-            usage: emptyUsage,
-          };
-        }
-        if (guestExecution && !snapshot.context.response?.text.trim())
+        if (guestExecution && snapshot.context.error)
+          throw new Error("Guest execution unavailable");
+        const { response: reply } = snapshot.context;
+        if (guestExecution && !reply?.error && !reply?.text.trim())
           this.logger.warn("Guest turn produced no answer", { conversationId });
 
         return (
-          snapshot.context.response ?? {
+          reply ?? {
             text: "No response generated.",
             usage: emptyUsage,
           }

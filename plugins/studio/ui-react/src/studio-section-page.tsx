@@ -133,9 +133,9 @@ function LiveSection(
         <TypeFilter section={section} navigation={navigation} />
       )}
       {!first && (
-        <StudioStatus {...(error ? { tone: "error" as const } : {})}>
+        <StudioStatus tone={error ? "error" : "busy"}>
           {error
-            ? "This could not be read. It tries again shortly."
+            ? "Could not load this page. Studio will try again shortly."
             : "Loading…"}
         </StudioStatus>
       )}

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactElement } from "react";
 import { Button, Input, useAction } from "@brains/app-ui-react";
 import { getErrorMessage } from "@brains/utils/error";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
+import { StudioStatus } from "./studio-status";
 
 export function StudioChatSessionRename(props: {
   title: string;
@@ -87,7 +88,9 @@ export function StudioChatSessionRename(props: {
               Cancel
             </Button>
           </div>
-          {renaming.failure && <p role="alert">{renaming.failure}</p>}
+          {renaming.failure && (
+            <StudioStatus tone="error">{renaming.failure}</StudioStatus>
+          )}
         </form>
       )}
     </>

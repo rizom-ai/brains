@@ -124,7 +124,9 @@ describe("the newsletter package's registered surface", () => {
       shell.getEntityRegistry().getEntityTypeConfig("newsletter"),
     ).toMatchObject({
       projectionSourceRole: "secondary",
-      publish: { publishStatuses: ["queued", "published", "failed"] },
+      publish: {
+        publishStatuses: ["queued", "published", "failed", "unconfirmed"],
+      },
       retiredFields: ["buttondownId", "resendBroadcastId"],
     });
     expect(
@@ -180,6 +182,17 @@ describe("the newsletter package's registered surface", () => {
       expect(await route.admit(`192.0.2.${host + 1}`)).toBeNull();
     expect((await route.admit("192.0.2.200"))?.status).toBe(429);
     expect(await route.admit("203.0.113.7")).toBeNull();
+  });
+
+  it("holds everyone to the limit of the site alone behind a proxy that names no visitor", async () => {
+    const { plugins } = await installed(buttondown);
+    const route = plugins
+      .find((plugin) => plugin.id === "buttondown")
+      ?.getApiRoutes?.()[0];
+    if (!route?.admit) throw new Error("No signup admission");
+    for (const _ of Array(100).keys())
+      expect(await route.admit("172.18.0.2")).toBeNull();
+    expect((await route.admit("172.18.0.2"))?.status).toBe(429);
   });
 
   it("counts every signup POST against the shared forms submission limit, even across visitors", async () => {

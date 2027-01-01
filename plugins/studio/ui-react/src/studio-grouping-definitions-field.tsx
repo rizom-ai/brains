@@ -1,7 +1,6 @@
 /** @jsxImportSource react */
 import { useEffect, useMemo, type Dispatch, type ReactElement } from "react";
 import { useQueries } from "@tanstack/react-query";
-import { Button } from "@brains/app-ui-react";
 import { groupingKeySchema } from "@brains/contracts/entity-grouping";
 import { isRecord } from "@brains/utils/is-record";
 import { MAX_GROUPING_DEFINITIONS } from "../../src/grouping-definitions-contract";
@@ -100,27 +99,21 @@ export function StudioGroupingDefinitionsField(props: {
   return (
     <>
       {loading && (
-        <StudioStatus>
-          <span role="status">
-            {initializing
-              ? "Groupings are initializing. Usage will load when ready."
-              : "Loading grouping usage…"}
-          </span>
+        <StudioStatus tone="busy">
+          {initializing
+            ? "Groupings are initializing. Usage will load when ready."
+            : "Loading grouping usage…"}
         </StudioStatus>
       )}
       {failed.length > 0 && (
-        <StudioStatus tone="error">
-          Some grouping usage is unavailable. Counts are not assumed to be zero.{" "}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              for (const result of failed) void result.refetch();
-            }}
-          >
-            Retry usage
-          </Button>
+        <StudioStatus
+          tone="error"
+          retryLabel="Retry usage"
+          onRetry={() => {
+            for (const result of failed) void result.refetch();
+          }}
+        >
+          Some grouping usage is unavailable. Counts are not assumed to be zero.
         </StudioStatus>
       )}
       <StudioGroupingDefinitionsEditor

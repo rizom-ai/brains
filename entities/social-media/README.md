@@ -46,7 +46,7 @@ A post's body is its text. Its frontmatter is its metadata:
 ---
 title: Plugin System Launch # for file naming, not posted
 platform: linkedin
-status: draft # generating | draft | queued | published | failed
+status: draft # generating | draft | queued | published | failed | unconfirmed
 coverImageId: optional-image-id
 documents:
   - id: optional-pdf-document-id

@@ -15,6 +15,7 @@ import {
   DialogTitle,
 } from "@brains/app-ui-react";
 import { useChatJob } from "./use-chat-job";
+import { StudioStatus } from "./studio-status";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
 
 export function StudioChatAttachment(props: {
@@ -117,9 +118,9 @@ export function StudioChatAttachment(props: {
         card.attachment.mediaType === "video/mp4" &&
         card.attachment.url.startsWith(`${client.paths.videoAttachments}?`) &&
         (failedPreview === card.attachment.url ? (
-          <p role="status">
+          <StudioStatus tone="info">
             Video preview unavailable. Open or download the file instead.
-          </p>
+          </StudioStatus>
         ) : (
           <video
             controls
@@ -133,9 +134,9 @@ export function StudioChatAttachment(props: {
         ))}
       {available && card.attachment.mediaType.startsWith("image/") ? (
         failedPreview === previewUrl ? (
-          <p role="status">
+          <StudioStatus tone="info">
             Image preview unavailable. You can still open or download the file.
-          </p>
+          </StudioStatus>
         ) : (
           <button
             ref={previewTrigger}
@@ -189,10 +190,10 @@ export function StudioChatAttachment(props: {
         >
           <DialogTitle>{card.title}</DialogTitle>
           {failedFullImage === card.attachment.url ? (
-            <p role="status">
+            <StudioStatus tone="info">
               Image unavailable. You can still try opening or downloading the
               file.
-            </p>
+            </StudioStatus>
           ) : (
             <img
               className={chatClass(

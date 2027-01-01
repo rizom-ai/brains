@@ -281,15 +281,20 @@ async function renderStarterFile(relativePath: string): Promise<string> {
 }
 
 function renderTemplate(templateContent: string): string {
-  return templateContent
-    .replaceAll("__BRAINS_OPS_VERSION__", packageJson.version)
-    .replaceAll("__BUN_VERSION__", Bun.version)
-    .replaceAll("__INSTALL_KAMAL__", installKamal)
-    .replaceAll("__PREDEPLOY_BACKUP_SKIP_INPUT__", predeployBackupSkipInput)
-    .replaceAll(
-      "__PREDEPLOY_BACKUP_SKIP_CONDITION__",
-      predeployBackupSkipCondition,
-    );
+  return (
+    templateContent
+      .replaceAll("__BRAINS_OPS_VERSION__", packageJson.version)
+      // @rizom/brain is released with this package, always at the same version
+      // (the `fixed` group in .changeset/config.json).
+      .replaceAll("__BRAIN_VERSION__", packageJson.version)
+      .replaceAll("__BUN_VERSION__", Bun.version)
+      .replaceAll("__INSTALL_KAMAL__", installKamal)
+      .replaceAll("__PREDEPLOY_BACKUP_SKIP_INPUT__", predeployBackupSkipInput)
+      .replaceAll(
+        "__PREDEPLOY_BACKUP_SKIP_CONDITION__",
+        predeployBackupSkipCondition,
+      )
+  );
 }
 
 /**

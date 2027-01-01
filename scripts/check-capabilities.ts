@@ -31,7 +31,7 @@
 import { runProcess } from "@brains/utils/run-process";
 import { getPackages } from "@manypkg/get-packages";
 import parseChangesetFile from "@changesets/parse";
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { API } from "typescript/async";
 import type {
@@ -62,6 +62,7 @@ import {
   type CatalogEntry,
   type CatalogFile,
   parseCatalog,
+  readCatalogFiles,
 } from "./capability-catalog";
 import { parseDocsManifest } from "./docs-manifest";
 
@@ -660,16 +661,6 @@ function baseRefFromArgs(argv: string[]): string {
     throw new Error(`Unknown argument: ${arg}`);
   }
   return baseRef;
-}
-
-function readCatalogFiles(root: string): CatalogFile[] {
-  const directory = path.join(root, CATALOG_DIR);
-  return readdirSync(directory)
-    .filter((name) => statSync(path.join(directory, name)).isFile())
-    .map((name) => ({
-      name,
-      content: readFileSync(path.join(directory, name), "utf8"),
-    }));
 }
 
 async function main(): Promise<void> {

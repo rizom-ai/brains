@@ -1,5 +1,38 @@
 # @brains/onboarding
 
+## 0.2.0-alpha.1327
+
+### Patch Changes
+
+- Updated dependencies [[`90e364f`](https://github.com/rizom-ai/brains/commit/90e364f323e6aecf3e1e1720e57646ad4d92dcb5)]:
+  - @brains/contracts@0.2.0-alpha.1327
+  - @brains/sdk@0.2.0-alpha.1327
+
+## 0.2.0-alpha.1326
+
+### Patch Changes
+
+- [#2173](https://github.com/rizom-ai/brains/pull/2173) [`d046a6b`](https://github.com/rizom-ai/brains/commit/d046a6bebf406e6dcc4331ac158c7e0525f6e527) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Onboarding now helps someone who has nothing in mind: it suggests one idea they can accept with a yes. What they ask for, such as a short post, is written in chat instead of being offered for saving as a copy of their note. It ends with a question they can ask later to get their idea back. An onboarding guide you edited stays as it is.
+- Updated dependencies [[`49c0851`](https://github.com/rizom-ai/brains/commit/49c0851032ecbc048f08aa3975628b7d7dedf709)]:
+  - @brains/contracts@0.2.0-alpha.1326
+  - @brains/sdk@0.2.0-alpha.1326
+
+## 0.2.0-alpha.1325
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1325
+  - @brains/contracts@0.2.0-alpha.1325
+
+## 0.2.0-alpha.1324
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1324
+  - @brains/contracts@0.2.0-alpha.1324
+
 ## 0.2.0-alpha.1323
 
 ### Patch Changes

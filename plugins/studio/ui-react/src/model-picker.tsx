@@ -23,6 +23,7 @@ import {
 } from "./studio-account.styles";
 import { models } from "./studio-models.styles";
 import { useStudioApi } from "./studio-api-context";
+import { StudioStatus } from "./studio-status";
 const detail = css("", styles.rowDetail);
 const empty: ModelCatalog = { ids: [], failed: [] };
 function useCatalog(
@@ -171,20 +172,15 @@ export function ModelPicker({
         />
       )}
       {loading && (
-        <span role="status" className={detail}>
-          Checking available models…
-        </span>
+        <StudioStatus tone="busy">Checking available models…</StudioStatus>
       )}
-      {(failure !== undefined || catalog.failed.length > 0) && (
-        <div role="status" className={detail}>
+      {!loading && (failure !== undefined || catalog.failed.length > 0) && (
+        <StudioStatus tone="error" onRetry={refresh}>
           Could not load{" "}
           {failure ??
             catalog.failed.map((id) => providerLabel(view, id)).join(", ")}
-          .{" "}
-          <Button variant="link" onClick={refresh}>
-            Try again
-          </Button>
-        </div>
+          .
+        </StudioStatus>
       )}
       {groups.map((provider) => {
         const rows = results.filter(
@@ -265,11 +261,14 @@ export function ModelPicker({
           </div>
         );
       })}
-      {!loading && !results.length && (
-        <span role="status" className={detail}>
-          {query ? "No matching models." : "No models available yet."}
-        </span>
-      )}
+      {!loading &&
+        failure === undefined &&
+        !catalog.failed.length &&
+        !results.length && (
+          <StudioStatus tone="info">
+            {query ? "No matching models." : "No models available yet."}
+          </StudioStatus>
+        )}
       {current && (!fallback || fallback === current) && (
         <Button variant="outline" onClick={() => select("")}>
           Use operator setting: {display(view, role, fallback)}

@@ -61,6 +61,27 @@ export function isPrivatePeer(peer: string | undefined): boolean {
   return (first & 0xfe00) === 0xfc00;
 }
 
+/**
+ * An address no visitor has on the internet: this machine's, a private
+ * network's, a link's own, or one that a carrier or a VPN hands out
+ * (100.64.0.0/10). It stands for a proxy the brain was not told about, and so
+ * for every visitor at once, or for somebody beside the brain. A limit on one
+ * network must leave it out, or it would be everyone's.
+ */
+export function isLocalAddress(address: string | undefined): boolean {
+  // A link-local address may name its interface: fe80::1%eth0.
+  const plain = address?.split("%")[0];
+  if (isPrivatePeer(plain)) return true;
+  const network = peerNetwork(plain);
+  if (!network) return false;
+  if (network.startsWith("v4:")) {
+    const [a, b = 0] = network.slice(3).split(".").map(Number);
+    return (a === 169 && b === 254) || (a === 100 && b >= 64 && b <= 127);
+  }
+  const first = Number.parseInt(network.slice(3).split(":")[0] ?? "", 16);
+  return (first & 0xffc0) === 0xfe80;
+}
+
 const isAddress = (value: string | undefined): value is string =>
   value !== undefined &&
   (ipv4.safeParse(value).success ||
@@ -125,6 +146,22 @@ export function isOwnMachineRequest(
   if (FORWARDING_HEADERS.some((name) => headers.has(name))) return false;
   const host = headers.get("host")?.replace(/:\d+$/, "").toLowerCase();
   return host === "localhost" || host === "127.0.0.1" || host === "[::1]";
+}
+
+/**
+ * Whether a request that came from a local address was passed on for somebody
+ * else: it names a proxy in a header, or asks for a public name. Somebody on
+ * this machine and a container beside the brain do neither.
+ */
+export function cameThroughProxy(headers: Headers): boolean {
+  if (FORWARDING_HEADERS.some((name) => headers.has(name))) return true;
+  const host = headers.get("host")?.replace(/:\d+$/, "").toLowerCase() ?? "";
+  return (
+    host.includes(".") &&
+    !host.endsWith(".localhost") &&
+    !host.startsWith("[") &&
+    !ipv4.safeParse(host).success
+  );
 }
 
 /** The visitor's own address. Only a private peer, where the configured proxy

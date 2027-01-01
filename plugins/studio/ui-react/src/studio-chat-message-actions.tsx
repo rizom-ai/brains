@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { StudioActionStatus, StudioStatus } from "./studio-status";
 import {
   Button,
   Dialog,
@@ -228,7 +229,12 @@ export function MessageActions(props: {
               Start a separate conversation with the visible text through this
               message. Files, tools and pending approvals stay in the original.
             </p>
-            <span role="status">{copying.said ?? branch.failure}</span>
+            <StudioActionStatus inline state={copying.state} />
+            {branch.failure && (
+              <StudioStatus inline tone="error">
+                {branch.failure}
+              </StudioStatus>
+            )}
           </div>
         </DialogContent>
       </Dialog>

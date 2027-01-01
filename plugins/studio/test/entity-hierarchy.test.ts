@@ -157,6 +157,38 @@ describe("Studio hierarchy editor API", () => {
     },
   );
 
+  test("asks for a shorter name when a typed one is longer than a disk takes", async () => {
+    const { shell, routes } = await fixture();
+    const create = spyOn(shell.getEntityService(), "createEntity");
+    const typed = "x".repeat(260);
+    shell
+      .getMessageBus()
+      .subscribe(directorySyncPathContract.name, async () => ({
+        success: true,
+        data: {
+          relativePath: `section/${typed}.md`,
+          leaf: null,
+          writable: false,
+          owner: { entityType: "section", id: typed },
+          nameTooLong: true,
+        },
+      }));
+
+    const response = await request(routes, "entities", {
+      entityType: "section",
+      idPath: [typed],
+      frontmatter: {},
+      body: "Body",
+    });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      error: "This name is too long for a file.",
+      issues: [{ path: ["segment"], message: "Choose a shorter name." }],
+    });
+    expect(create).not.toHaveBeenCalled();
+  });
+
   test("an explicit false still refuses when an optional owner is absent", async () => {
     const { shell, routes } = await fixture();
     shell

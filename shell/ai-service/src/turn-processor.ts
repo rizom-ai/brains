@@ -12,8 +12,14 @@
  * orchestration façade.
  */
 
+import { describeModelFailure } from "./failure-log";
+import {
+  GuestTurnFailedError,
+  failedGuestResponse,
+} from "./guest-turn-failure";
 import {
   guestTurnSettlement,
+  nothingCalled,
   sumGuestSettlements,
   withEmbeddingUsage,
 } from "./openai-guest-pricing";
@@ -157,69 +163,22 @@ export class TurnProcessor {
       preflight = found.settlement;
       signal?.throwIfAborted();
       if (found.value)
-        return this.guestReplies.recordAskedBefore(
-          turn,
-          input.message,
-          found.value,
-          preflight,
-          signal,
-        );
+        return this.guestReplies
+          .recordAskedBefore(
+            turn,
+            input.message,
+            found.value,
+            preflight,
+            signal,
+          )
+          .catch((error: unknown) =>
+            this.failVisitor(turn, error, found.settlement, signal),
+          );
     }
 
-    const prepared = await this.prepareModelTurn(turn, signal);
-    this.logAvailableTools(turn);
-    await this.admission.recordQuestion(
-      turn,
-      prepared.effectiveMessage,
-      prepared.effectiveAttachments,
-    );
-
-    const generate = async (
-      messages: PreparedTurn["messages"],
-      extra: { disableTools?: true } = {},
-    ): Promise<GenerateResult> => {
-      const result = await this.deps.getAgent(input.interfaceType).generate({
-        messages,
-        options: { ...this.callOptions(turn, prepared), ...extra },
-        ...(signal ? { abortSignal: signal } : {}),
-      });
-      signal?.throwIfAborted();
-      return result;
-    };
-    const answer = async (): Promise<AgentResponse> => {
-      const result = await generate(prepared.messages);
-      if (turn.guest) return this.recordResponse(turn, prepared, result);
-      const again = (
-        draft: GenerateResult,
-        reminder: string,
-        extra?: { disableTools: true },
-      ): Promise<GenerateResult> =>
-        generate(
-          [
-            ...prepared.messages,
-            { role: "assistant", content: draft.text },
-            { role: "user", content: reminder },
-          ],
-          extra,
-        );
-      const backed = await this.reviser.withBackedConfirmation(
-        turn,
-        result,
-        () => again(result, MISSING_APPROVAL_REMINDER),
-      );
-      return this.recordResponse(
-        turn,
-        prepared,
-        await this.reviser.withDeliveredRequest(
-          turn,
-          prepared,
-          backed,
-          (reminder) => again(backed, reminder, { disableTools: true }),
-          signal,
-        ),
-      );
-    };
-    const response = await answer();
+    const response = turn.guest
+      ? await this.answerVisitor(turn, signal)
+      : await this.answerMember(turn, signal);
     return preflight
       ? {
           ...response,
@@ -229,6 +188,114 @@ export class TurnProcessor {
           ),
         }
       : response;
+  }
+
+  /** A turn made ready for the model, its question stored. */
+  private async prepareQuestion(
+    turn: AdmittedTurn,
+    signal: AbortSignal | undefined,
+  ): Promise<PreparedTurn> {
+    const prepared = await this.prepareModelTurn(turn, signal);
+    this.logAvailableTools(turn);
+    await this.admission.recordQuestion(
+      turn,
+      prepared.effectiveMessage,
+      prepared.effectiveAttachments,
+    );
+    return prepared;
+  }
+
+  private async generate(
+    turn: AdmittedTurn,
+    prepared: PreparedTurn,
+    signal: AbortSignal | undefined,
+    messages: PreparedTurn["messages"] = prepared.messages,
+    extra: { disableTools?: true } = {},
+  ): Promise<GenerateResult> {
+    const result = await this.deps.getAgent(turn.input.interfaceType).generate({
+      messages,
+      options: { ...this.callOptions(turn, prepared), ...extra },
+      ...(signal ? { abortSignal: signal } : {}),
+    });
+    signal?.throwIfAborted();
+    return result;
+  }
+
+  private async answerMember(
+    turn: AdmittedTurn,
+    signal: AbortSignal | undefined,
+  ): Promise<AgentResponse> {
+    const prepared = await this.prepareQuestion(turn, signal);
+    const result = await this.generate(turn, prepared, signal);
+    const again = (
+      draft: GenerateResult,
+      reminder: string,
+      extra?: { disableTools: true },
+    ): Promise<GenerateResult> =>
+      this.generate(
+        turn,
+        prepared,
+        signal,
+        [
+          ...prepared.messages,
+          { role: "assistant", content: draft.text },
+          { role: "user", content: reminder },
+        ],
+        extra,
+      );
+    const backed = await this.reviser.withBackedConfirmation(turn, result, () =>
+      again(result, MISSING_APPROVAL_REMINDER),
+    );
+    return this.recordResponse(
+      turn,
+      prepared,
+      await this.reviser.withDeliveredRequest(
+        turn,
+        prepared,
+        backed,
+        (reminder) => again(backed, reminder, { disableTools: true }),
+        signal,
+      ),
+    );
+  }
+
+  /**
+   * A visitor's answer. A turn that fails still reports what it had cost by
+   * then, so the budget is charged that and not the most it could have been.
+   */
+  private async answerVisitor(
+    turn: AdmittedTurn,
+    signal: AbortSignal | undefined,
+  ): Promise<AgentResponse> {
+    const unmeasured = guestTurnSettlement([], undefined);
+    let settlement = nothingCalled;
+    try {
+      const prepared = await this.prepareQuestion(turn, signal);
+      settlement = unmeasured;
+      const result = await this.generate(turn, prepared, signal);
+      settlement = result.guestSettlement ?? unmeasured;
+      return await this.recordResponse(turn, prepared, result);
+    } catch (error) {
+      return this.failVisitor(turn, error, settlement, signal);
+    }
+  }
+
+  /** A visitor's failed turn, logged for the owner and handed on with its cost. */
+  private failVisitor(
+    turn: AdmittedTurn,
+    error: unknown,
+    settlement: GuestTurnSettlement,
+    signal: AbortSignal | undefined,
+  ): AgentResponse {
+    // Stopped work has not failed: whoever stopped it is told so.
+    signal?.throwIfAborted();
+    this.deps.logger.error("Agent turn failed", {
+      conversationId: turn.input.conversationId,
+      error: describeModelFailure(
+        error instanceof GuestTurnFailedError ? error.cause : error,
+      ),
+    });
+    return failedGuestResponse(error, settlement);
   }
 
   private async answerAttachmentsOnly(

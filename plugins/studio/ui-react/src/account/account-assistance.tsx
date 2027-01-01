@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { StudioActionStatus } from "../studio-status";
 import { Textarea, useAction } from "@brains/app-ui-react";
 import { useState, type ReactElement } from "react";
 import { useRoomPlan } from "../use-room-plan";
@@ -67,7 +68,7 @@ export function AccountAssistance(): ReactElement | null {
         you tick “Use what my account says about me” while asking privately in a
         room, and nowhere else.
       </AccountNote>
-      <p role="status">{keeping.said}</p>
+      <StudioActionStatus state={keeping.state} busy="Saving…" />
     </AccountDetailSection>
   );
 }

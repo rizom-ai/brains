@@ -31,6 +31,7 @@ import {
 import { initialPaletteState, paletteReducer } from "./palette-state";
 import { useStudioApi } from "./studio-api-context";
 import { errorMessage, studioPrincipalId } from "./ui-utils";
+import { StudioStatus } from "./studio-status";
 import { OPEN_STUDIO_PALETTE_EVENT } from "./palette-events";
 import { paletteStyles as s } from "./studio-palette.styles";
 import { usePhoneLayout, useShortLandscape } from "./use-phone-layout";
@@ -305,7 +306,8 @@ export function StudioPalette(props: {
       ))}
     </div>
   );
-  const message = stylex.props(s.empty, sideways && s.shortMessage);
+  const message = stylex.props(s.message, sideways && s.shortMessage);
+  const hint = stylex.props(s.message, s.empty, sideways && s.shortMessage);
 
   return (
     <Dialog
@@ -400,38 +402,38 @@ export function StudioPalette(props: {
           )}
         </div>
         {related && (
-          <p {...message}>
+          <p {...hint}>
             These matches weren’t cited in the answer.
             {!sideways && " Try a shorter search to see different results."}
           </p>
         )}
         {scopes}
         {state.run.kind !== "resting" && (
-          <p {...message} role="status">
+          <StudioStatus
+            className={message.className}
+            tone={state.run.kind === "running" ? "busy" : "error"}
+          >
             {state.run.kind === "running" ? "Running…" : state.run.message}
-          </p>
+          </StudioStatus>
         )}
         {searching && (
-          <p role="status" {...message}>
+          <StudioStatus className={message.className} tone="busy">
             Searching…
-          </p>
+          </StudioStatus>
         )}
         {search.kind === "failed" && (
-          <p role="status" {...message}>
+          <StudioStatus
+            className={message.className}
+            tone="error"
+            onRetry={() => {
+              dispatch({ type: "retried" });
+              field.current?.focus();
+            }}
+          >
             {related
-              ? "Couldn’t search saved entries."
-              : "Couldn’t search pages and entries."}{" "}
-            <button
-              type="button"
-              {...stylex.props(s.control, s.cancel)}
-              onClick={() => {
-                dispatch({ type: "retried" });
-                field.current?.focus();
-              }}
-            >
-              Retry
-            </button>
-          </p>
+              ? "Could not search saved entries."
+              : "Could not search pages and entries."}
+          </StudioStatus>
         )}
         <div
           {...stylex.props(s.list, sideways && s.shortList)}
@@ -440,7 +442,7 @@ export function StudioPalette(props: {
           aria-busy={searching}
         >
           {items.length === 0 && remote !== null ? (
-            <p role="option" aria-disabled="true" {...message}>
+            <p role="option" aria-disabled="true" {...hint}>
               {related
                 ? query.trim().length < 2
                   ? "Type at least two characters to search."

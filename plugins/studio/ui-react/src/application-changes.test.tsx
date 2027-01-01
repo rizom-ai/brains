@@ -49,7 +49,7 @@ async function press(label: string): Promise<void> {
 }
 const body = (): string | undefined => canvas.snapshot().document?.draft.body;
 const status = (): string | undefined =>
-  document.querySelector('[role="status"]')?.textContent;
+  document.querySelector('[role="status"], [role="alert"]')?.textContent;
 async function accept(): Promise<void> {
   await press("Review revision 1");
   await press("Accept");

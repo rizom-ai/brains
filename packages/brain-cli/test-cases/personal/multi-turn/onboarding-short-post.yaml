@@ -1,0 +1,35 @@
+id: multi-turn-onboarding-short-post
+name: Show the post a newcomer asks for before saving anything
+description: Asked to turn a first idea into a short post, the brain writes it in chat. It used to propose an entry that held a copy of the note.
+type: multi_turn
+setup:
+  permissionLevel: admin
+  interfaceType: web-chat
+  channelId: web-chat-eval-onboarding-post
+  channelName: Web Chat Eval
+tags: [onboarding, playbooks, multi-turn, recipe-professional]
+turns:
+  - userMessage: Start playbook onboarding.
+    successCriteria:
+      responseContains: [idea]
+  - userMessage: every meeting should end with one person owning the next step
+    successCriteria:
+      expectedTools:
+        - toolName: system_create
+          argsContain: { entityType: note }
+          resultContains: { needsConfirmation: true }
+  - userMessage: "yes"
+    confirmPendingAction: true
+    successCriteria:
+      responseContains: ["Saved note"]
+  - userMessage: turn it into a short post
+    successCriteria:
+      expectedTools:
+        - toolName: system_create
+          shouldBeCalled: false
+        - toolName: system_generate
+          shouldBeCalled: false
+      responseCriteria:
+        - Writes out a short post about ending meetings with one owner of the next step, longer than the saved sentence.
+successCriteria:
+  responseNotContains: ["playbook_manage"]

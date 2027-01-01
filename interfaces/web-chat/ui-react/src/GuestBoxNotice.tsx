@@ -41,7 +41,7 @@ const GUEST_BOX_NOTICES: Partial<Record<GuestBoxState, GuestBoxNoticeCopy>> = {
   },
   paused: {
     title: "You can ask again soon.",
-    body: "A chat limit was reached, or another question is still running. This box reopens by itself; your question wasn’t sent and won’t be sent for you.",
+    body: "A chat limit was reached, or another question is still running. Everyone on your network counts toward some of these limits together. This box reopens by itself; your question wasn’t sent and won’t be sent for you.",
   },
   reopened: {
     title: "You can ask again.",

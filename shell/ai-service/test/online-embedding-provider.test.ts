@@ -369,7 +369,7 @@ describe("OnlineEmbeddingProvider", () => {
       expect(Array.from(embeddings[2] ?? [])).toEqual(vectorOf("third"));
     });
 
-    test("retains completed request usage when a later embedding request fails", async () => {
+    test("charges only the completed requests when the provider refuses a later one", async () => {
       const usage = EmbeddingUsageMeter.createFresh();
       const api = fakeOpenAi();
       let calls = 0;
@@ -409,17 +409,35 @@ describe("OnlineEmbeddingProvider", () => {
       expect(completed).toBeGreaterThan(0);
       expect(measured.usage).toEqual([
         { model: "openai:text-embedding-3-small", tokens: completed },
-        { model: "openai:text-embedding-3-small", tokens: 0, incomplete: true },
+        { model: "openai:text-embedding-3-small", tokens: 0 },
       ]);
       const settled = withEmbeddingUsage(
         guestTurnSettlement([], openAiGuestPricing("gpt-5.6-luna")),
         measured.usage,
       );
       expect(settled.usage.embeddingTokens).toBe(completed);
-      expect(settled.cost).toEqual({
-        state: "unknown",
-        reason: "missing-usage",
+      expect(settled.cost).toMatchObject({ state: "known" });
+    });
+
+    test("does not know what a request that broke off cost", async () => {
+      const usage = EmbeddingUsageMeter.createFresh();
+      const provider = OnlineEmbeddingProvider.createFresh({
+        providerKeys: { openai: "test-key" },
+        logger: createSilentLogger(),
+        usage,
+        fetch: Object.assign(
+          async (): Promise<Response> => {
+            throw new TypeError("fetch failed");
+          },
+          { preconnect: globalThis.fetch.preconnect },
+        ),
       });
+      const measured = await usage.measure(async () => {
+        await provider.embedQuery("a query").catch(caughtError);
+      });
+      expect(measured.usage).toEqual([
+        { model: "openai:text-embedding-3-small", tokens: 0, incomplete: true },
+      ]);
     });
 
     test("reports a chunked call's tokens once, as the sum of its requests", async () => {

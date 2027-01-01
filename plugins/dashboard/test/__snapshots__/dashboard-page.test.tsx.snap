@@ -628,11 +628,11 @@ html {
 .xmfpazt:not(#\\#){padding:2px 8px}
 .xbjd7y:not(#\\#){padding:2px 9px}
 .x1i3ajwb:not(#\\#){padding:2px}
+.x1i7k47o:not(#\\#){padding:36px}
 .x18juh3m:not(#\\#){padding:3px 6px}
 .x1asu97y:not(#\\#){padding:3px 8px}
 .x1x7i2cb:not(#\\#){padding:3px 9px}
 .x9ms5i6:not(#\\#){padding:3px}
-.x1o8uwn5:not(#\\#){padding:48px}
 .x11onut9:not(#\\#){padding:4px 0 17px}
 .x1toko95:not(#\\#){padding:4px 0 2px}
 .x1whlmpv:not(#\\#){padding:4px 6px}
@@ -673,6 +673,7 @@ html {
 @media (max-width: 640px){.xwn745a.xwn745a:not(#\\#){padding:18px}}
 @media (max-width: 900px){.x1cb063g.x1cb063g:not(#\\#){padding:20px 18px 28px}}
 @media (max-width: 640px){.x1ab9136.x1ab9136:not(#\\#){padding:8px 2px 10px}}
+@media (max-width: 640px){.x2mu736.x2mu736:not(#\\#){padding:calc(24px + env(safe-area-inset-top)) 16px}}
 @media (max-width: 640px){.x1kclkpy.x1kclkpy:not(#\\#){padding:max(4px,env(safe-area-inset-top)) 16px 4px}}
 @media (min-width: 641px){.x17vqpdp.x17vqpdp:is([data-operator-action-popover] *):not(#\\#){padding:16px}}
 @container month (max-width: 640px){.xmwgowu.xmwgowu:not(#\\#){padding:2px 3px}}

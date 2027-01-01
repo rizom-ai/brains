@@ -88,10 +88,45 @@ describe("durable entity export draining", () => {
         processed: 1,
         acknowledged: 1,
         pushed: false,
+        failures: [],
       });
       expect(order).toEqual(["ack"]);
     },
   );
+
+  it.each(["upsert", "delete"] as const)(
+    "pushes and acknowledges the rest when one %s fails, and hands the failure back",
+    async (operation) => {
+      const { deps, order } = createDeps();
+      const stuck = { ...intent, entityId: "stuck", operation };
+      const later = { ...intent, entityId: "later", revision: "revision-2" };
+      const error = new Error("disk refused");
+      deps.listPendingEntityExports = async (): Promise<
+        DurableEntityExportIntent[]
+      > => [stuck, later];
+      deps.getEntity = async ({ id }): Promise<BaseEntity> =>
+        createTestEntity("note", { id });
+      deps.writeEntity = async ({ id }): Promise<void> => {
+        if (id === "stuck") throw error;
+        order.push(`write ${id}`);
+      };
+      deps.deleteEntityFile = async (): Promise<never> => {
+        throw error;
+      };
+
+      expect(await drainDurableEntityExports(deps)).toEqual({
+        processed: 1,
+        acknowledged: 1,
+        pushed: true,
+        failures: [{ intent: stuck, error }],
+      });
+      expect(order).toEqual(["write later", "push", "checkpoint", "ack"]);
+      expect(deps.acknowledgeEntityExports).toHaveBeenCalledWith({
+        intents: [later],
+      });
+    },
+  );
+
   // A declared type reads back its body alone; the file is the stored
   // document, frontmatter it does not write included.
   it("reads the entity it exports as stored", async () => {
@@ -111,7 +146,12 @@ describe("durable entity export draining", () => {
 
     const result = await drainDurableEntityExports(deps);
 
-    expect(result).toEqual({ processed: 1, acknowledged: 1, pushed: true });
+    expect(result).toEqual({
+      processed: 1,
+      acknowledged: 1,
+      pushed: true,
+      failures: [],
+    });
     expect(order).toEqual(["write", "push", "checkpoint", "ack"]);
   });
 
@@ -119,13 +159,16 @@ describe("durable entity export draining", () => {
     const { deps, order } = createDeps();
     deps.getEntity = async (): Promise<null> => null;
 
-    const failure = await captureFailure(() => drainDurableEntityExports(deps));
+    const { failures } = await drainDurableEntityExports(deps);
 
-    expect(failure).toEqual(
-      expect.objectContaining({
-        message: expect.stringContaining("note:durable-note"),
-      }),
-    );
+    expect(failures).toEqual([
+      {
+        intent,
+        error: expect.objectContaining({
+          message: expect.stringContaining("note:durable-note"),
+        }),
+      },
+    ]);
     expect(order).not.toContain("ack");
   });
 
@@ -149,7 +192,12 @@ describe("durable entity export draining", () => {
 
     const result = await drainDurableEntityExports(deps);
 
-    expect(result).toEqual({ processed: 1, acknowledged: 1, pushed: true });
+    expect(result).toEqual({
+      processed: 1,
+      acknowledged: 1,
+      pushed: true,
+      failures: [],
+    });
     expect(deps.acknowledgeEntityExports).toHaveBeenCalledWith({
       intents: [other],
     });
@@ -165,13 +213,16 @@ describe("durable entity export draining", () => {
     deps.getEntity = async ({ id }): Promise<BaseEntity | null> =>
       id === intent.entityId ? null : createTestEntity("note", { id });
 
-    const failure = await captureFailure(() => drainDurableEntityExports(deps));
+    const { failures } = await drainDurableEntityExports(deps);
 
-    expect(failure).toEqual(
-      expect.objectContaining({
-        message: expect.stringContaining("note:durable-note"),
-      }),
-    );
+    expect(failures).toEqual([
+      {
+        intent,
+        error: expect.objectContaining({
+          message: expect.stringContaining("note:durable-note"),
+        }),
+      },
+    ]);
     expect(deps.acknowledgeEntityExports).toHaveBeenCalledWith({
       intents: [other],
     });

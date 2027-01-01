@@ -83,6 +83,7 @@ export interface AccountActionsInput {
 
 export interface AccountActions {
   account: AuthAccountSnapshot | undefined;
+  retryLoad: () => void;
   displayName: string;
   setDisplayName: (value: string) => void;
   status: string;
@@ -130,6 +131,7 @@ export function useAccountActions(input: AccountActionsInput): AccountActions {
   const navigate =
     input.navigate ?? ((url: string): void => globalThis.location.assign(url));
   const [account, setAccount] = useState(initialAccount);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [displayName, setDisplayName] = useState(
     initialAccount?.displayName ?? input.initialDisplayName,
   );
@@ -174,7 +176,7 @@ export function useAccountActions(input: AccountActionsInput): AccountActions {
     return (): void => {
       cancelled = true;
     };
-  }, [client, initialAccount]);
+  }, [client, initialAccount, loadAttempt]);
 
   const run = useCallback(
     async (
@@ -246,6 +248,13 @@ export function useAccountActions(input: AccountActionsInput): AccountActions {
 
   return {
     account,
+    retryLoad: (): void => {
+      move("report", () => ({
+        kind: "resting",
+        status: { message: "", failed: false },
+      }));
+      setLoadAttempt((n) => n + 1);
+    },
     displayName,
     setDisplayName,
     status: activity.status.message,

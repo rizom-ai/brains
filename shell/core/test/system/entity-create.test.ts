@@ -1647,6 +1647,21 @@ status: draft
     expect(data.entityId).toBe("my-cool-note-title");
   });
 
+  it("names an entry no longer than a disk takes, whatever its script", async () => {
+    const result = await exec({
+      entityType: "note",
+      title:
+        "人工智能時代的知識管理：為什麼每個組織都需要一個屬於自己的大腦，以及我們如何在不依賴大型科技公司的情況下，一步一步地把團隊的經驗、決定和記憶保存下來，讓後來的人也能理解",
+      content: "Body.",
+    });
+
+    const { entityId } = createOutputSchema.parse(
+      expectToolSuccess(result).data,
+    );
+    expect(entityId).toStartWith("人工智能時代的知識管理為什麼每個組織");
+    expect(Buffer.byteLength(entityId ?? "")).toBeLessThanOrEqual(200);
+  });
+
   it("should store entity in entity service", async () => {
     await exec({
       entityType: "note",

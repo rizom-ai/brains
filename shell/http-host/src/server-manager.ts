@@ -43,6 +43,7 @@ import { serveStatic } from "hono/bun";
 import { compress } from "@hono/bun-compress";
 import { etag } from "hono/etag";
 import { createApiRouteHandler } from "./api-server";
+import type { ProxyCheck } from "./proxy-check";
 
 /**
  * The listener's port is taken. An operator's mistake rather than a defect, so
@@ -84,6 +85,8 @@ export interface ServerManagerOptions {
    * Defaults to {@link DEFAULT_TRUSTED_PROXY}.
    */
   proxy?: TrustedProxy;
+  /** Told of every request, to report a proxy that names no visitor. */
+  proxyCheck?: Pick<ProxyCheck, "see">;
   /** Returns app metadata for operational diagnostics. */
   getOperationalInfo?: () => Promise<OperatorHealthInfo>;
   /** Whether a request carries an admin's session or access token. */
@@ -333,6 +336,11 @@ export class ServerManager {
             remoteAddress,
             received.headers,
             proxy,
+          );
+          this.options.proxyCheck?.see(
+            remoteAddress,
+            visitor,
+            received.headers,
           );
           // Routes read the header as the brain's own host; any other peer's
           // copy is the client's to forge.

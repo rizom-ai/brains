@@ -23,21 +23,6 @@ export function isRefusedExport(
   );
 }
 
-/**
- * A refusal settles the intent: retrying cannot make an ID exportable, and a
- * link someone pushed must not hold up every other export and cleanup. Other
- * failures stay pending.
- */
-async function materialize(effect: () => Promise<void>): Promise<boolean> {
-  try {
-    await effect();
-    return true;
-  } catch (error) {
-    if (!isRefusedExport(error)) throw error;
-    return false;
-  }
-}
-
 export interface DurableEntityExportIntent {
   entityType: string;
   entityId: string;
@@ -73,15 +58,23 @@ export interface DurableEntityExportDeps<TCheckpoint = unknown> {
   }): Promise<number>;
 }
 
+/** A change that could not be exported now: it stays pending. */
+export interface DurableEntityExportFailure {
+  intent: DurableEntityExportIntent;
+  error: unknown;
+}
+
 export interface DurableEntityExportResult {
   processed: number;
   acknowledged: number;
   pushed: boolean;
+  failures: DurableEntityExportFailure[];
 }
 
 /**
  * Materialize the latest durable entity mutations and acknowledge them only
- * after the directory's Git checkpoint has crossed those file writes.
+ * after the directory's Git checkpoint has crossed those file writes. An
+ * entity whose file cannot be changed is set aside, so the others still go.
  */
 export async function drainDurableEntityExports<TCheckpoint = unknown>(
   deps: DurableEntityExportDeps<TCheckpoint>,
@@ -89,7 +82,27 @@ export async function drainDurableEntityExports<TCheckpoint = unknown>(
   const pending = await deps.listPendingEntityExports();
   const processed: DurableEntityExportIntent[] = [];
   const unresolved: DurableEntityExportIntent[] = [];
+  const failures: DurableEntityExportFailure[] = [];
   let changedFiles = false;
+
+  /** Whether it changed the entity's file; one that fails is set aside. */
+  const materialize = async (
+    intent: DurableEntityExportIntent,
+    effect: () => Promise<void>,
+  ): Promise<boolean> => {
+    try {
+      await effect();
+      processed.push(intent);
+      return true;
+    } catch (error) {
+      // A refusal settles the intent: retrying cannot make an ID exportable,
+      // and a link someone pushed must not hold up cleanup. Other failures
+      // stay pending.
+      if (isRefusedExport(error)) processed.push(intent);
+      else failures.push({ intent, error });
+      return false;
+    }
+  };
 
   for (const intent of pending) {
     const remoteDelete = await deps.pendingRemoteDelete(
@@ -105,10 +118,9 @@ export async function drainDurableEntityExports<TCheckpoint = unknown>(
         processed.push(intent);
         continue;
       }
-      const changed = await materialize(() =>
+      const changed = await materialize(intent, () =>
         deps.deleteEntityFile(intent.entityType, intent.entityId),
       );
-      processed.push(intent);
       changedFiles ||= changed;
       continue;
     }
@@ -138,8 +150,7 @@ export async function drainDurableEntityExports<TCheckpoint = unknown>(
       unresolved.push(intent);
       continue;
     }
-    const changed = await materialize(() => deps.writeEntity(entity));
-    processed.push(intent);
+    const changed = await materialize(intent, () => deps.writeEntity(entity));
     changedFiles ||= changed;
   }
 
@@ -164,8 +175,8 @@ export async function drainDurableEntityExports<TCheckpoint = unknown>(
     processed.length > 0
       ? await deps.acknowledgeEntityExports({ intents: processed })
       : 0;
-  await requireSuperseded(deps, unresolved);
-  return { processed: processed.length, acknowledged, pushed };
+  failures.push(...(await notSuperseded(deps, unresolved)));
+  return { processed: processed.length, acknowledged, pushed, failures };
 }
 
 /** Whether the entity was created after its remote deletion was recorded. */
@@ -177,23 +188,25 @@ function createdSince(
 }
 
 /** An upsert still pending at the same revision has no entity to write. */
-async function requireSuperseded(
+async function notSuperseded(
   deps: Pick<DurableEntityExportDeps, "listPendingEntityExports">,
   unresolved: readonly DurableEntityExportIntent[],
-): Promise<void> {
-  if (unresolved.length === 0) return;
+): Promise<DurableEntityExportFailure[]> {
+  if (unresolved.length === 0) return [];
   const pending = await deps.listPendingEntityExports();
-  const orphan = unresolved.find((intent) =>
-    pending.some(
-      (current) =>
-        current.entityType === intent.entityType &&
-        current.entityId === intent.entityId &&
-        current.revision === intent.revision,
-    ),
-  );
-  if (orphan) {
-    throw new Error(
-      `Durable entity export cannot resolve upsert target ${orphan.entityType}:${orphan.entityId} at revision ${orphan.revision}`,
-    );
-  }
+  return unresolved
+    .filter((intent) =>
+      pending.some(
+        (current) =>
+          current.entityType === intent.entityType &&
+          current.entityId === intent.entityId &&
+          current.revision === intent.revision,
+      ),
+    )
+    .map((intent) => ({
+      intent,
+      error: new Error(
+        `Durable entity export cannot resolve upsert target ${intent.entityType}:${intent.entityId} at revision ${intent.revision}`,
+      ),
+    }));
 }

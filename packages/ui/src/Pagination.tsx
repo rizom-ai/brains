@@ -1,4 +1,5 @@
 import type { JSX } from "react";
+import { getPageUrl } from "./utils/getPageUrl";
 
 export interface PaginationProps {
   currentPage: number;
@@ -6,18 +7,6 @@ export interface PaginationProps {
   baseUrl: string;
   /** Number of page links to show around current page */
   siblingCount?: number;
-}
-
-/**
- * Generate page URL based on page number
- */
-function getPageUrl(baseUrl: string, page: number): string {
-  if (page === 1) {
-    return baseUrl;
-  }
-  // Remove trailing slash if present
-  const cleanBase = baseUrl.endsWith("/") ? baseUrl.slice(0, -1) : baseUrl;
-  return `${cleanBase}/page/${page}`;
 }
 
 /**

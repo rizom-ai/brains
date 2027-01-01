@@ -50,6 +50,67 @@ async function issue(
   return result.token;
 }
 
+describe("a visitor the host could not tell from others", () => {
+  const proxies = ["10.0.0.2", "127.0.0.1", "169.254.1.1", "fd00::1"];
+
+  it("has the limits of the whole form, never those of one network", async () => {
+    const peers = [...proxies, ...proxies];
+    for (const peer of proxies) {
+      const admission = new ContactAdmission(
+        createMemoryRuntimeStateNamespace(),
+        { ...policy, globalRequests: 8, networkRequests: 1, networkForms: 1 },
+        () => start,
+      );
+      const asked = await peers.reduce<Promise<string[]>>(
+        async (before) => [
+          ...(await before),
+          (await admission.checkRequest(peer)).kind,
+        ],
+        Promise.resolve([]),
+      );
+      expect(asked).toEqual(Array(8).fill("allowed"));
+      expect(await admission.checkRequest(peer)).toEqual({
+        kind: "denied",
+        reason: "rate-limited",
+      });
+
+      const sent = await Array.from({ length: 5 }).reduce<Promise<string[]>>(
+        async (before, _, index) => {
+          const kinds = await before;
+          const token = await issue(admission, peer);
+          return [
+            ...kinds,
+            (await admission.reserve(token, { index }, peer)).kind,
+          ];
+        },
+        Promise.resolve([]),
+      );
+      // Four submissions are all the form takes; two are one network's.
+      expect(sent).toEqual([
+        "reserved",
+        "reserved",
+        "reserved",
+        "reserved",
+        "denied",
+      ]);
+    }
+  });
+
+  it("leaves the limit of a network whose visitors it can tell apart", async () => {
+    const admission = new ContactAdmission(
+      createMemoryRuntimeStateNamespace(),
+      { ...policy, networkRequests: 1 },
+      () => start,
+    );
+    await admission.checkRequest("10.0.0.2");
+    expect(await admission.checkRequest(network)).toEqual({ kind: "allowed" });
+    expect((await admission.checkRequest(network)).kind).toBe("denied");
+    expect(await admission.checkRequest("10.0.0.2")).toEqual({
+      kind: "allowed",
+    });
+  });
+});
+
 describe("contact admission", () => {
   it("requires explicit bounded policy and trusted socket identity", async () => {
     const state = createMemoryRuntimeStateNamespace();

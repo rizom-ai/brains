@@ -14,7 +14,7 @@ import {
   type LanePackage,
   type PublishedLookup,
 } from "./lane-published";
-import type { Git } from "./version-commit";
+import { runGitOrThrow, type Git } from "./version-commit";
 
 export const PRE_STATE = ".changeset/pre.json";
 export const BRAIN_MANIFEST = "packages/brain-cli/package.json";
@@ -131,7 +131,7 @@ export async function releaseMode(
   const graduation = await graduationOfRelease(git, release);
   const mode = resolveReleaseWorkflowMode(graduation?.stage);
   if (graduation === undefined || !("exitState" in graduation)) return { mode };
-  const manifest = await succeed(git, [
+  const manifest = await runGitOrThrow(git, [
     "show",
     `${graduation.exitState}:${BRAIN_MANIFEST}`,
   ]);
@@ -175,7 +175,7 @@ async function lastExit(
   git: Git,
   commit: string,
 ): Promise<{ exitState: string; versionCommit: string } | undefined> {
-  const removal = await succeed(git, [
+  const removal = await runGitOrThrow(git, [
     "log",
     "-1",
     "--format=%H",
@@ -235,14 +235,19 @@ async function showAt(
   commit: string,
   path: string,
 ): Promise<string | undefined> {
-  const listed = await succeed(git, ["ls-tree", "--name-only", commit, path]);
+  const listed = await runGitOrThrow(git, [
+    "ls-tree",
+    "--name-only",
+    commit,
+    path,
+  ]);
   return listed === ""
     ? undefined
-    : succeed(git, ["show", `${commit}:${path}`]);
+    : runGitOrThrow(git, ["show", `${commit}:${path}`]);
 }
 
 const commitId = (git: Git, revision: string): Promise<string> =>
-  succeed(git, ["rev-parse", "--verify", `${revision}^{commit}`]);
+  runGitOrThrow(git, ["rev-parse", "--verify", `${revision}^{commit}`]);
 
 function parseJson(text: string): unknown {
   try {
@@ -250,13 +255,4 @@ function parseJson(text: string): unknown {
   } catch (error) {
     throw new Error(`Invalid JSON: ${String(error)}`, { cause: error });
   }
-}
-
-async function succeed(git: Git, args: readonly string[]): Promise<string> {
-  const result = await git(args);
-  if (result.exitCode !== 0)
-    throw new Error(
-      `git ${args[0]} failed (${result.exitCode}): ${result.stderr}`,
-    );
-  return result.stdout;
 }

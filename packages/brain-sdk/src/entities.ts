@@ -97,12 +97,16 @@ export type {
 } from "@brains/plugins";
 
 export type {
+  PublishAttemptInfo,
   PublishImageData,
+  PublishLookup,
   PublishMediaData,
   PublishProvider,
   PublishResult,
   PublishVideoData,
 } from "@brains/contracts";
+// What a provider throws when a publish certainly did not go out.
+export { PublishNotSentError } from "@brains/contracts";
 // An event every package that listens hears, declared once with the schema
 // its payload passes; a job's `messaging.publish(channel, payload)` sends it.
 export { defineChannel } from "@brains/plugins";

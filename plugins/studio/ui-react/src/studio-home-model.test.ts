@@ -92,6 +92,16 @@ describe("a note captured on Home", () => {
     expect(noteFromText(text)?.slug).toBe("a".repeat(80));
   });
 
+  it("names a note in any script within what a file name holds", () => {
+    const sentence =
+      "วันนี้เราได้พูดคุยกับเพื่อนบ้านเรื่องท่าเรือและสิ่งที่พวกเขาอยากเห็นในปีหน้า";
+    const note = noteFromText(`${sentence}\nรายละเอียดเพิ่มเติม`);
+    expect(note?.title).toBe(sentence);
+    expect(
+      new TextEncoder().encode(note?.slug ?? "").length,
+    ).toBeLessThanOrEqual(200);
+  });
+
   it("refuses text with nothing to name it by", () => {
     expect(noteFromText("   ")).toBeNull();
     expect(noteFromText("!!!")).toBeNull();
