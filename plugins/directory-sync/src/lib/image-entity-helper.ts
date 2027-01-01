@@ -70,6 +70,11 @@ export async function getOrCreateImageEntity(
       sourceUrl,
       imageId: existing,
     });
+    // It came from this entry too; one in the library by itself stays so.
+    await entityService.addFileOrigin({
+      file: { entityType: "image", id: existing },
+      entry: { entityType, id: entityId },
+    });
     return existing;
   }
 

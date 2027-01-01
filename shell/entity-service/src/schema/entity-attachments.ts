@@ -28,19 +28,22 @@ type EntityAttachmentsTable = SQLiteTableWithColumns<{
     attachedId: AttachmentText<"attached_id">;
     entryType: AttachmentText<"entry_type">;
     entryId: AttachmentText<"entry_id">;
-    how: AttachmentText<"how", ["made", "named", "version"]>;
+    withoutEntry: AttachmentText<"without_entry", ["closed", "as-stored"]>;
   };
   dialect: "sqlite";
 }>;
 
 /**
- * What belongs to which entry, one row for each pair: a file `made` from the
- * entry, as the file records; a file the entry has `named`, in its text or
- * its header; and a language `version` of it, by its id. Who may read one
- * of these depends on who may read its entries.
+ * Which entry a file or a language version came from, one row for each pair:
+ * a file made from the entry, fetched for it, chosen for it or uploaded into
+ * it, and a version by its id. An entry that only shows a file is not here.
+ * Who may read one of these depends on who may read the entries it came from.
  *
- * Derived data, written with the row it is taken from and taken anew from
- * every row when a brain starts.
+ * `withoutEntry` is what it is when that entry is not stored: closed to all
+ * but an Admin, or as it is stored itself.
+ *
+ * An upload for an entry that has no id yet has an empty one here, until the
+ * entry is saved with it.
  */
 export const entityAttachments: EntityAttachmentsTable = sqliteTable(
   "entity_attachments",
@@ -49,7 +52,9 @@ export const entityAttachments: EntityAttachmentsTable = sqliteTable(
     attachedId: text("attached_id").notNull(),
     entryType: text("entry_type").notNull(),
     entryId: text("entry_id").notNull(),
-    how: text("how", { enum: ["made", "named", "version"] }).notNull(),
+    withoutEntry: text("without_entry", {
+      enum: ["closed", "as-stored"],
+    }).notNull(),
   },
   (table) => [
     // Every read of a row asks for its entries.
@@ -59,7 +64,6 @@ export const entityAttachments: EntityAttachmentsTable = sqliteTable(
         table.attachedId,
         table.entryType,
         table.entryId,
-        table.how,
       ],
     }),
     index("entity_attachments_entry_idx").on(table.entryType, table.entryId),

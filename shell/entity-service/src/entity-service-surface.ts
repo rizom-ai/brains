@@ -20,6 +20,7 @@ import type {
   ArtifactReview,
 } from "./entity-service-types";
 import type {
+  AddFileOriginRequest,
   BaseEntity,
   ContentVisibility,
   SearchResult,
@@ -227,6 +228,10 @@ export abstract class EntityServiceSurface implements IEntityService {
 
   public foldEntity(request: FoldEntityRequest): Promise<EntityMutationResult> {
     return this.writes.foldEntity(request);
+  }
+
+  public addFileOrigin(request: AddFileOriginRequest): Promise<void> {
+    return this.writes.addFileOrigin(request);
   }
 
   public renameEntity(

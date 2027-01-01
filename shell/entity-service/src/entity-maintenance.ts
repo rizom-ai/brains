@@ -146,7 +146,7 @@ export class EntityMaintenance {
     );
   }
 
-  /** Files are found beside the entries that name them or that they are made from. */
+  /** Files stored before their entries were kept are found beside them. */
   indexAttachments(): Promise<void> {
     return this.deps.entityMutations.followers.indexAttachments();
   }

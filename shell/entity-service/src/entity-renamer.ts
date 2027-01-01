@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import { attachedTo } from "./entity-attachments";
+import { filesFrom, moveAttachments } from "./entity-attachments";
 import { TRANSLATION_TYPE, versionsOf } from "./entity-dependents";
 import type { EntityEventPublisher } from "./entity-event-publisher";
 import type { EntityFollowers, FollowedWrite } from "./entity-followers";
@@ -89,7 +89,7 @@ export class EntityRenamer {
    * Give an entity another id. The row, its search index and both journals
    * move in one transaction, and its language versions with it; each embedding
    * follows, unchanged. Nothing is deleted or created, and one event for each
-   * says so. The files made from it say its new id.
+   * says so. The files that came from it say its new id.
    */
   public async renameEntity(
     request: RenameEntityRequest,
@@ -209,6 +209,7 @@ export class EntityRenamer {
     await transaction
       .delete(entities)
       .where(and(eq(entities.entityType, entityType), eq(entities.id, id)));
+    await moveAttachments(transaction, { entityType, id, newId });
     await this.recorder.recordEntityRemoval(
       transaction,
       { entityType, entityId: id },
@@ -286,20 +287,21 @@ export class EntityRenamer {
     );
   }
 
-  /**
-   * The files made from an entry go on naming it, and being read by whoever
-   * may read it.
-   */
+  /** The files that say they came from an entry say its new id. */
   private async moveFiles(
     transaction: EntityTransaction,
     { entityType, id, newId }: MovedEntity,
     markDirty: (input: MarkProjectionDirtyInput) => void,
   ): Promise<void> {
-    const files = await attachedTo(transaction, { entityType, id }, "made");
+    const files = await filesFrom(transaction, { entityType, id: newId });
     await files.reduce<Promise<void>>(async (previous, file) => {
       await previous;
       const row = await storedRow(transaction, file.entityType, file.id);
-      if (!row) return;
+      if (
+        row?.metadata["sourceEntityType"] !== entityType ||
+        row.metadata["sourceEntityId"] !== id
+      )
+        return;
       await this.mutationAdmission?.assertMutationAdmission({
         operation: "update",
         entityType: file.entityType,

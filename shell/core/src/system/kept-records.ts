@@ -31,7 +31,7 @@ const none: KeptReach = { read: {}, keptFor: () => [] };
  * goes by its own group. Asked anew at every call: membership is as it is now.
  *
  * It is every record of theirs, whatever type the call reads: a picture is
- * read through the note it is in.
+ * read through the note it came from.
  */
 export async function keptReach(
   { keptRecords }: Pick<SystemServices, "keptRecords">,

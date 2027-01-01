@@ -2,6 +2,7 @@ import { writeOnCurrent } from "@brains/utils/write-on-current";
 import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
 import type {
   ContentVisibility,
+  ServiceEntityReads,
   ServiceEntityWrites,
 } from "@brains/sdk/internal/service-runtime";
 
@@ -9,7 +10,8 @@ import type {
  * Set an image entity as the cover image on a target entity.
  *
  * Returns true when the cover was set, false when the target entity
- * does not exist.
+ * does not exist. An image chosen for another entry before came from this
+ * one too; one that was saved on its own stays on its own.
  */
 /**
  * The entity reads and writes stock-photo performs.
@@ -19,8 +21,15 @@ import type {
  */
 export interface StockPhotoEntityWriter extends Pick<
   ServiceEntityWrites,
-  "createEntity" | "updateEntity" | "stageAsset" | "discardStagedAsset"
+  | "createEntity"
+  | "updateEntity"
+  | "addFileOrigin"
+  | "stageAsset"
+  | "discardStagedAsset"
 > {
+  listEntities(
+    request: Parameters<ServiceEntityReads["listEntities"]>[0],
+  ): Promise<BaseEntity[]>;
   getEntity(request: {
     entityType: string;
     id: string;
@@ -48,5 +57,10 @@ export async function setCoverImage(
         options: { expectedContentHash, carriesNoReadContent: true },
       }),
   });
-  return outcome === "written";
+  if (outcome !== "written") return false;
+  await entityService.addFileOrigin({
+    file: { entityType: "image", id: imageEntityId },
+    entry: { entityType, id: entityId },
+  });
+  return true;
 }

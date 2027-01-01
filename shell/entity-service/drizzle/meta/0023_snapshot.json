@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "3093c0cb-1fff-4d99-a9ca-df256e0a33cc",
+  "id": "b7f70826-b618-4b3f-ad2c-e94ab84055f6",
   "prevId": "cbb01444-2122-4682-9aee-7b61bde3aa38",
   "tables": {
     "asset_chunks": {
@@ -392,8 +392,8 @@
           "notNull": true,
           "autoincrement": false
         },
-        "how": {
-          "name": "how",
+        "without_entry": {
+          "name": "without_entry",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
@@ -409,15 +409,9 @@
       },
       "foreignKeys": {},
       "compositePrimaryKeys": {
-        "entity_attachments_attached_type_attached_id_entry_type_entry_id_how_pk": {
-          "columns": [
-            "attached_type",
-            "attached_id",
-            "entry_type",
-            "entry_id",
-            "how"
-          ],
-          "name": "entity_attachments_attached_type_attached_id_entry_type_entry_id_how_pk"
+        "entity_attachments_attached_type_attached_id_entry_type_entry_id_pk": {
+          "columns": ["attached_type", "attached_id", "entry_type", "entry_id"],
+          "name": "entity_attachments_attached_type_attached_id_entry_type_entry_id_pk"
         }
       },
       "uniqueConstraints": {},

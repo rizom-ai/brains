@@ -162,13 +162,14 @@ describe("what is kept for someone's groups", () => {
     id: string,
     visibility: "shared" | "restricted",
     content: string,
+    source: Record<string, string> = {},
   ): Promise<void> {
     await service.createEntity({
       entity: createTestEntity(entityType, {
         id,
         content,
         visibility,
-        metadata: { title: `Title of ${id}` },
+        metadata: { title: `Title of ${id}`, ...source },
       }),
     });
   }
@@ -176,9 +177,8 @@ describe("what is kept for someone's groups", () => {
     id: string,
     groupId = "grp_board",
     entityType = "note",
-    text = `The ${SECRET} is in ${id}.`,
   ): Promise<void> {
-    await save(entityType, id, "restricted", text);
+    await save(entityType, id, "restricted", `The ${SECRET} is in ${id}.`);
     const record = await service.getEntity({
       entityType,
       id,
@@ -295,14 +295,12 @@ describe("what is kept for someone's groups", () => {
     }
   });
 
-  it("is found with the picture that is in it, by nobody else", async () => {
-    await save("image", "scan", "shared", "data:image/png;base64,AA==");
-    await keep(
-      "minutes",
-      "grp_board",
-      "note",
-      "![A scan](entity://image/scan)",
-    );
+  it("is found with the picture that came from it, by nobody else", async () => {
+    await keep("minutes");
+    await save("image", "scan", "shared", "data:image/png;base64,AA==", {
+      sourceEntityType: "note",
+      sourceEntityId: "minutes",
+    });
     const scan = { entityType: "image", id: "scan" };
     expect(await run("system_get", scan, at(user("alice")))).toMatchObject({
       success: true,

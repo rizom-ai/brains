@@ -320,6 +320,7 @@ export type ServiceEntityWrites = Pick<
   | "upsertEntity"
   | "deleteEntity"
   | "renameEntity"
+  | "addFileOrigin"
   | "stageAsset"
   | "discardStagedAsset"
 >;

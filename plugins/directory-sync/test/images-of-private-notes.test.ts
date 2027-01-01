@@ -151,6 +151,18 @@ Private.
   const ids = async (scope: ContentVisibility): Promise<string[]> =>
     (await imagesFor(scope)).map(({ id }) => id).sort();
 
+  /** Saves a note's file at another level; the images anyone may read then. */
+  const turn = async (id: string, level: string): Promise<string[]> => {
+    const text = readFileSync(fileOf(id), "utf8");
+    expect(text).toMatch(/^visibility: \w+$/m);
+    writeFileSync(
+      fileOf(id),
+      text.replace(/^visibility: \w+$/m, `visibility: ${level}`),
+    );
+    await sync.importEntities();
+    return ids("public");
+  };
+
   it.each(["restricted", "shared"] as const)(
     "are read by nobody who may not read a %s note, before and after it names them",
     async (level) => {
@@ -207,6 +219,32 @@ Private.
     await runQueued();
     expect(await ids("public")).toEqual(["anna-cover", "anna-inline-0"]);
     expect(fetched).toEqual([COVER, LETTER]);
+
+    // They came from both notes, and are for whoever may read one of them.
+    expect(await turn("anna", "restricted")).toEqual([
+      "anna-cover",
+      "anna-inline-0",
+    ]);
+    expect(await turn("bob", "restricted")).toEqual([]);
+  });
+
+  it("leave an image that was in the library by itself on its own", async () => {
+    await service.createEntity({
+      entity: {
+        id: "logo",
+        entityType: "image",
+        content: TINY_PNG_DATA_URL,
+        metadata: { sourceUrl: COVER },
+      },
+    });
+    write("anna", "public");
+    await sync.importEntities();
+    await runQueued();
+    await sync.importEntities();
+    expect(readFileSync(fileOf("anna"), "utf8")).toContain(
+      "coverImageId: logo",
+    );
+    expect(await turn("anna", "restricted")).toEqual(["logo"]);
   });
 
   it("are not found again through the address another private note took them from", async () => {
@@ -240,18 +278,11 @@ Private.
     await runQueued();
     await sync.importEntities();
 
-    const converted = readFileSync(fileOf("anna"), "utf8");
-    const turn = async (level: string): Promise<string[]> => {
-      writeFileSync(
-        fileOf("anna"),
-        converted.replace("visibility: public", `visibility: ${level}`),
-      );
-      await sync.importEntities();
-      return ids("public");
-    };
-    expect(converted).toContain("visibility: public");
-    expect(await turn("restricted")).toEqual([]);
-    expect(await turn("public")).toEqual(["anna-cover", "anna-inline-0"]);
+    expect(await turn("anna", "restricted")).toEqual([]);
+    expect(await turn("anna", "public")).toEqual([
+      "anna-cover",
+      "anna-inline-0",
+    ]);
   });
 
   it("are not fetched for a note that is gone", async () => {

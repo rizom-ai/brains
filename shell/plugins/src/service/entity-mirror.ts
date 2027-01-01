@@ -25,6 +25,7 @@ export type ServiceEntityMirrorClient = Pick<
   | "upsertEntity"
   | "deleteEntity"
   | "renameEntity"
+  | "addFileOrigin"
   | "runBulkMutation"
   | "serializeEntity"
   | "deserializeEntity"
@@ -93,6 +94,9 @@ export function entityMirrorOf(
     },
     get renameEntity(): ServiceEntityMirrorClient["renameEntity"] {
       return entityService.renameEntity.bind(entityService);
+    },
+    get addFileOrigin(): ServiceEntityMirrorClient["addFileOrigin"] {
+      return entityService.addFileOrigin.bind(entityService);
     },
     get runBulkMutation(): ServiceEntityMirrorClient["runBulkMutation"] {
       return entityService.runBulkMutation.bind(entityService);

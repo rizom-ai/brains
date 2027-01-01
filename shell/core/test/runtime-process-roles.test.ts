@@ -358,7 +358,7 @@ describe("supervised runtime process roles", () => {
       });
     await shell.initialize();
 
-    // Reads go by which files belong to which entries, so that comes first.
+    // Reads go by which entries a file came from, so that comes first.
     // Stored entities lose retired frontmatter once groupings are current,
     // then declared types' metadata is re-derived from what is stored, all
     // before pluginsRegistered: the initial sync it queues plans its import

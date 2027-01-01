@@ -10,7 +10,7 @@ import { getErrorMessage } from "@brains/utils/error";
 import type { Logger } from "@brains/utils/logger";
 import { and, asc, eq } from "drizzle-orm";
 import type { EntityDB } from "./db";
-import { attachedTo, indexAllAttachments } from "./entity-attachments";
+import { addOrigin, filesFrom } from "./entity-attachments";
 import { normalizeEntityRow, type EntityData } from "./entity-data";
 import {
   brainsBeside,
@@ -31,6 +31,7 @@ import { sharingKeyForUpdate } from "./entity-sharing";
 import type { EntityWriteGuard } from "./entity-write-planner";
 import type { EntityWriteRecorder } from "./entity-write-recorder";
 import type { EntityMutationAdmission } from "./mutation-admission";
+import { indexOlderAttachments } from "./older-attachments";
 import { brainsBehind } from "./peer-content-reads";
 import type {
   MarkProjectionDirtyInput,
@@ -39,7 +40,12 @@ import type {
 import type { EntityTransaction } from "./projection-transaction-runner";
 import { entities } from "./schema/entities";
 import type { ProjectionChangedTarget } from "./schema/projection-state";
-import type { BaseEntity, EntityRegistry, StoredRecordRepair } from "./types";
+import type {
+  AddFileOriginRequest,
+  BaseEntity,
+  EntityRegistry,
+  StoredRecordRepair,
+} from "./types";
 
 /** What an entity follows changed between the plan of a write and its commit. */
 export class FollowedEntryChangedError extends Error {}
@@ -96,9 +102,9 @@ type WrittenEntry = Pick<BaseEntity, "entityType" | "id" | "visibility"> & {
  * entry, so both are written in the transaction that writes the entry. Each
  * is read there too, under the write lock, so no save of it is lost.
  *
- * The files an entry names are written only to open them with it. That they
- * close with it, and with any other entry that names them, is settled where
- * they are read: see `readerConditions`.
+ * The files that came from an entry are written only to open them with it.
+ * That they close with it is settled where they are read: see
+ * `readerConditions`.
  *
  * Only who may read it is written. Its text stays, so neither the checks of
  * its type nor a freeze are asked.
@@ -133,8 +139,8 @@ export class EntityFollowers {
    * version takes the visibility of an entry that changed, wider or narrower,
    * and a change in its brains: what it names beside those, it was itself
    * written from, and keeps. For an entry that is new, and for what quotes
-   * one, who may read it is only ever narrowed; a file it names is only ever
-   * opened further.
+   * one, who may read it is only ever narrowed; a file that came from it is
+   * only ever opened further.
    */
   async follow(
     transaction: EntityTransaction,
@@ -161,9 +167,7 @@ export class EntityFollowers {
             transaction,
           )
         : [];
-    const files = previously
-      ? await attachedTo(transaction, entry, "named")
-      : [];
+    const files = previously ? await filesFrom(transaction, entry) : [];
     const followers = [
       ...files.map((file) => ({
         ...file,
@@ -262,10 +266,17 @@ export class EntityFollowers {
     }, Promise.resolve());
   }
 
-  /** Take which files belong to which entries anew from every stored row. */
+  /** Say that a file came from an entry too; one that came from none stays. */
+  addFileOrigin({ file, entry }: AddFileOriginRequest): Promise<void> {
+    return this.deps.projectionStore.runTransaction((transaction) =>
+      addOrigin(transaction, file, entry),
+    );
+  }
+
+  /** Find which entries the files stored before this was kept came from. */
   indexAttachments(): Promise<void> {
     return this.deps.projectionStore.runTransaction((transaction) =>
-      indexAllAttachments(transaction, this.deps.entityRegistry),
+      indexOlderAttachments(transaction, this.deps.entityRegistry),
     );
   }
 
@@ -529,10 +540,10 @@ function ownBrains({ fromBrains, quotedBrains }: StoredPolicy): string[] {
 }
 
 /**
- * Who may read a file once an entry that names it has changed. One that
+ * Who may read a file once an entry it came from has changed. One that
  * everyone who could read the entry could read too opens with it, and for the
  * groups the entry is kept for. One that was kept from some of them stays as
- * it is: whoever wrote the entry may have named what they could not read.
+ * it is: an Admin chose that for the file itself.
  */
 function openedWith(
   stored: StoredFollower,

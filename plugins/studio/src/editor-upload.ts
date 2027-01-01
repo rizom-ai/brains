@@ -44,12 +44,22 @@ const writingSource = z.object({
   visibility: contentVisibilitySchema,
 });
 
-/** The form may narrow an upload, but cannot widen the stored audience. */
+/** The entry an image is uploaded into; no id while that entry is new. */
+interface UploadedInto {
+  targetEntityType?: string;
+  targetEntityId?: string;
+}
+
+/**
+ * The form may narrow an upload, but cannot widen the stored audience. What
+ * is uploaded into an entry came from it, except for the brain's own pages,
+ * such as its profile: a picture there is the brain's, and stands by itself.
+ */
 async function checkWriting(
   context: StudioContext,
   access: StudioRequestAccess,
   form: FormData,
-): Promise<Response | null> {
+): Promise<Response | UploadedInto> {
   const input = writingSource.safeParse({
     principal: form.get("principal"),
     entityType: form.get("writingType"),
@@ -75,7 +85,10 @@ async function checkWriting(
     access,
   );
   if (denied) return denied;
-  if (!id) return null;
+  const into = context.shapes.isSingleton(entityType)
+    ? {}
+    : { targetEntityType: entityType, ...(id && { targetEntityId: id }) };
+  if (!id) return into;
   const source = await readWorkEntity(context, access, { entityType, id });
   if (!source) return jsonResponse({ error: "Entry unavailable" }, 404);
   if (source.viaGroup || source.keptFor.length)
@@ -95,7 +108,7 @@ async function checkWriting(
       { error: "The audience changed. Reopen the entry before uploading." },
       409,
     );
-  return null;
+  return into;
 }
 
 export async function handleUpload(
@@ -164,11 +177,13 @@ export async function handleUpload(
       !["document", "image"].includes(registration.entityType))
   )
     return jsonResponse({ error: "Invalid upload visibility" }, 400);
+  let into: UploadedInto = {};
   if (["writingType", "writingId", "principal"].some((key) => form.has(key))) {
     if (registration.entityType !== "image")
       return jsonResponse({ error: "Expected an image" }, 400);
-    const refusal = await checkWriting(context, access, form);
-    if (refusal) return refusal;
+    const checked = await checkWriting(context, access, form);
+    if (checked instanceof Response) return checked;
+    into = checked;
   }
   if (
     visibility.data &&
@@ -203,6 +218,7 @@ export async function handleUpload(
         ...((visibility.data !== undefined || level !== "public") && {
           visibility: level,
         }),
+        ...into,
       },
       {
         interfaceType: "studio",

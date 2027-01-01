@@ -548,6 +548,7 @@ export function createMockEntityService(
       return true;
     },
     // As the real store renames: the same entity under another id.
+    addFileOrigin: async (): Promise<void> => {},
     renameEntity: async (request): Promise<RenameEntityResult> => {
       const { entityType, id, newId, options } = request;
       const current = store.entities.get(store.entityKey(entityType, id));

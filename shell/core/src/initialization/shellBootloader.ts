@@ -147,7 +147,7 @@ export class ShellBootloader {
     this.services.inboxFollowUpRegistry.finalize();
     await this.services.pluginManager.finalizePluginRegistrations();
     this.hooks.finalizeHttpRoutes();
-    // Every read asks which entries a file belongs to, so it is settled before
+    // Every read asks which entries a file came from, so it is settled before
     // one is served or a job runs; the worker starts after this process.
     if (this.role.serves && options?.mode !== "register-only")
       await this.services.entityService.indexAttachments();
