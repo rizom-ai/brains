@@ -1,5 +1,18 @@
 # @brains/playbooks
 
+## 0.2.0-alpha.1316
+
+### Patch Changes
+
+- [#2168](https://github.com/rizom-ai/brains/pull/2168) [`0558628`](https://github.com/rizom-ai/brains/commit/05586289e591f98293d4fa60f61524d4149d2d00) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Running a task review or Inbox review again now tells you what changed since the last one, such as a task that went from blocked to done. For those two, the list of changes was always empty. A repeat opportunity review no longer misses one that was opened from the agenda.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1316
+  - @brains/action-items@0.2.0-alpha.1316
+  - @brains/content-formatters@0.2.0-alpha.1316
+  - @brains/contracts@0.2.0-alpha.1316
+  - @brains/opportunity-pipeline@0.2.0-alpha.1316
+  - @brains/utils@0.2.0-alpha.1316
+
 ## 0.2.0-alpha.1315
 
 ### Patch Changes
