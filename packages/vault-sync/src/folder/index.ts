@@ -25,6 +25,7 @@ import {
 import type { SyncVault } from "../vault";
 import { jsonOf } from "../drive-client";
 import type { HttpFetch } from "../drive-http";
+import { OutsideFolderError, pathInFolder } from "./path-in";
 
 /**
  * The folder's own, at its top: the sync state and the trash. Hidden, so it
@@ -42,12 +43,13 @@ export const BUSY_MS = 2_000;
  */
 const OWN_REMOVAL_MS = BUSY_MS + 3_000;
 
-/** Whether an error is the file system saying there is nothing at a path. */
+/** Whether an error says there is nothing at a path, or can be nothing. */
 function missing(error: unknown): boolean {
   return (
-    error instanceof Error &&
-    "code" in error &&
-    (error.code === "ENOENT" || error.code === "ENOTDIR")
+    error instanceof OutsideFolderError ||
+    (error instanceof Error &&
+      "code" in error &&
+      (error.code === "ENOENT" || error.code === "ENOTDIR"))
   );
 }
 
@@ -134,27 +136,9 @@ export class FolderVault implements SyncVault {
     this.now = options.now ?? Date.now;
   }
 
-  /**
-   * A vault path on disk. A path that could leave the folder is refused:
-   * an empty name, `.` or `..`, or a backslash, which Windows reads as a
-   * folder.
-   */
+  /** A vault path on disk; one that could leave the folder is refused. */
   private at(path: string): string {
-    const names = path.split("/");
-    const at = resolve(this.root, ...names);
-    const inside = relative(resolve(this.root), at);
-    if (
-      names.some(
-        (name) =>
-          name === "" || name === "." || name === ".." || /[\\\0]/.test(name),
-      ) ||
-      inside === "" ||
-      inside.startsWith(`..${sep}`) ||
-      inside === ".."
-    ) {
-      throw new Error(`${path} is not in the folder`);
-    }
-    return at;
+    return pathInFolder(this.root, path);
   }
 
   /**

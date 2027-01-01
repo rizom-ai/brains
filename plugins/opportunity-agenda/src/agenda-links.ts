@@ -1,6 +1,5 @@
 import { agendaEntries, type Link, type ListItem } from "./agenda-actions";
 import {
-  LINKABLE_ID_LENGTH,
   OPPORTUNITY,
   type AgendaRow,
   type EntryLink,
@@ -13,22 +12,18 @@ export interface CatalogLink {
   target: { catalog: typeof agendaEntries; entityType: string; id: string };
 }
 
-export function catalogLink(link: EntryLink): CatalogLink[] {
-  return link.id.length <= LINKABLE_ID_LENGTH
-    ? [
-        {
-          label: short(link.label, LABEL_LENGTH),
-          target: {
-            catalog: agendaEntries,
-            entityType: link.entityType,
-            id: link.id,
-          },
-        },
-      ]
-    : [];
+export function catalogLink(link: EntryLink): CatalogLink {
+  return {
+    label: short(link.label, LABEL_LENGTH),
+    target: {
+      catalog: agendaEntries,
+      entityType: link.entityType,
+      id: link.id,
+    },
+  };
 }
 
-export function editorLink(id: string): CatalogLink[] {
+export function editorLink(id: string): CatalogLink {
   return catalogLink({
     label: "Open in editor",
     entityType: OPPORTUNITY,
@@ -57,7 +52,7 @@ export function projectLinks(
       label: `${title.slice(0, 120)}${count === undefined ? "" : ` · ${count} to take`}`,
       target: { launch: { target: "project" as const, value } },
     })),
-    ...(record.canStart && record.id.length <= LINKABLE_ID_LENGTH
+    ...(record.canStart
       ? [
           {
             label: "Go for it with a project…",

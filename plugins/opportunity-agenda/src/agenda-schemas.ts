@@ -30,8 +30,6 @@ export const PAGE_LIMIT = 50;
 export const STATUS_LIMIT = 500;
 /** Pass… offers this many themes, most used first. */
 export const PICKABLE_THEMES = 12;
-/** Catalog links accept entity ids up to this length. */
-export const LINKABLE_ID_LENGTH = 120;
 
 export const openStatusSchema: z.ZodEnum<{
   watch: "watch";

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readdir, stat } from "node:fs/promises";
+import { stat } from "node:fs/promises";
 import { extname, join } from "node:path";
 import { IMAGE_EXTENSIONS } from "@brains/directory-sync";
 import {
@@ -33,13 +33,13 @@ export interface ImageFile {
 }
 
 /**
- * Every image id with files in the directory, each with its files in
- * preference order: binary formats first, then text-form.
+ * Every image id with files among these of a directory, each with its files
+ * in preference order: binary formats first, then text-form.
  */
-export async function listImageFiles(
+export function imageFilesOf(
   directory: string,
-): Promise<Map<string, string[]>> {
-  const names = await readdir(directory).catch(() => []);
+  names: readonly string[],
+): Map<string, string[]> {
   return IMAGE_FILE_EXTENSIONS.flatMap((extension) =>
     names
       .filter((name) => extname(name) === extension)

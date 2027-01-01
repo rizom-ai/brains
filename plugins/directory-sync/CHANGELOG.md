@@ -1,5 +1,48 @@
 # @brains/directory-sync
 
+## 0.2.0-alpha.1323
+
+### Patch Changes
+
+- [#2180](https://github.com/rizom-ai/brains/pull/2180) [`01a0985`](https://github.com/rizom-ai/brains/commit/01a0985dcca0b01918c8580e0570ee6055d5594a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Symbolic links in a brain's content folder are no longer followed. A link committed to the content repository could make the brain import a text file from elsewhere on the server, write or rename files there, and push what it read. The brain now reads, writes, renames and deletes nothing through a link, and an issue under Sync names the link. `brain assets:reconcile` and `brain assets:verify` read no link under `image/` or `document/` either: they name each one and end with a failure.
+
+  On Windows, `brain vault` no longer writes an entry named like `D:note.md` to another drive: it lists the entry as an issue. An entry whose name has no place in the folder no longer stops the sync of the others.
+
+- Updated dependencies [[`01a0985`](https://github.com/rizom-ai/brains/commit/01a0985dcca0b01918c8580e0570ee6055d5594a)]:
+  - @brains/utils@0.2.0-alpha.1323
+  - @brains/sdk@0.2.0-alpha.1323
+  - @brains/content-formatters@0.2.0-alpha.1323
+  - @brains/contracts@0.2.0-alpha.1323
+  - @brains/document@0.2.0-alpha.1323
+  - @brains/entity-placement@0.2.0-alpha.1323
+  - @brains/image@0.2.0-alpha.1323
+
+## 0.2.0-alpha.1322
+
+### Patch Changes
+
+- Updated dependencies [[`4cacfeb`](https://github.com/rizom-ai/brains/commit/4cacfeb94af485d090f28feb1dd3defc75a1796c)]:
+  - @brains/contracts@0.2.0-alpha.1322
+  - @brains/sdk@0.2.0-alpha.1322
+  - @brains/image@0.2.0-alpha.1322
+  - @brains/content-formatters@0.2.0-alpha.1322
+  - @brains/document@0.2.0-alpha.1322
+  - @brains/entity-placement@0.2.0-alpha.1322
+  - @brains/utils@0.2.0-alpha.1322
+
+## 0.2.0-alpha.1321
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1321
+  - @brains/content-formatters@0.2.0-alpha.1321
+  - @brains/contracts@0.2.0-alpha.1321
+  - @brains/document@0.2.0-alpha.1321
+  - @brains/entity-placement@0.2.0-alpha.1321
+  - @brains/image@0.2.0-alpha.1321
+  - @brains/utils@0.2.0-alpha.1321
+
 ## 0.2.0-alpha.1320
 
 ### Patch Changes

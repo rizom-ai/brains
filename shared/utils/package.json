@@ -1,7 +1,7 @@
 {
   "name": "@brains/utils",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1320",
+  "version": "0.2.0-alpha.1323",
   "dependencies": {
     "@effect/platform-bun": "4.0.1",
     "effect": "4.0.1",
@@ -50,6 +50,7 @@
     "./http-url": "./src/http-url.ts",
     "./network": "./src/network.ts",
     "./id": "./src/id.ts",
+    "./linked-path": "./src/linked-path.ts",
     "./logger": "./src/logger.ts",
     "./markdown": "./src/markdown.ts",
     "./markdown-frontmatter": "./src/markdown-frontmatter.ts",

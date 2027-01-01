@@ -3,6 +3,7 @@ import { basename, dirname, join, resolve } from "path";
 import { ATOMIC_WRITE_SUFFIX } from "@brains/utils/atomic-write";
 import type { Logger } from "@brains/utils/logger";
 import { moveFileWithoutReplacing } from "./atomic-write";
+import { refuseLinks } from "./content-links";
 import { pathExists } from "./fs-utils";
 import type { IGitSync } from "../types";
 
@@ -61,20 +62,25 @@ export async function isBrainDataEmpty(
 }
 
 /** Copy the files that are not there yet. */
-async function copyDirectory(src: string, dest: string): Promise<void> {
+async function copyDirectory(
+  src: string,
+  dest: string,
+  brainDataPath: string = dest,
+): Promise<void> {
   const entries = await readdir(src, { withFileTypes: true });
 
   for (const entry of entries) {
     const srcPath = join(src, entry.name);
     const destPath = join(dest, entry.name);
+    await refuseLinks(brainDataPath, destPath);
 
     if (entry.isDirectory()) {
       if (!(await pathExists(destPath))) {
         await mkdir(destPath, { recursive: true });
       }
-      await copyDirectory(srcPath, destPath);
+      await copyDirectory(srcPath, destPath, brainDataPath);
     } else {
-      await copyMissingFile(srcPath, destPath);
+      await copyMissingFile(srcPath, destPath, brainDataPath);
     }
   }
 }
@@ -83,11 +89,16 @@ async function copyDirectory(src: string, dest: string): Promise<void> {
  * Copy one file beside its place and move it there whole, unless the place is
  * taken. A copy that stopped is made again under the same name.
  */
-async function copyMissingFile(src: string, dest: string): Promise<void> {
+async function copyMissingFile(
+  src: string,
+  dest: string,
+  brainDataPath: string,
+): Promise<void> {
   const copy = join(
     dirname(dest),
     `.${basename(dest)}.seed${ATOMIC_WRITE_SUFFIX}`,
   );
+  await refuseLinks(brainDataPath, copy);
   if (!(await pathExists(dest))) {
     await copyFile(src, copy);
     try {
@@ -129,6 +140,7 @@ export async function copySeedContentIfNeeded(
   if (toSeed && (await pathExists(seedContentPath))) {
     logger.debug("Copying seed content to brain-data directory");
     await mkdir(brainDataPath, { recursive: true });
+    await refuseLinks(brainDataPath, mark);
     await writeFile(mark, "");
     await copyDirectory(seedContentPath, brainDataPath);
     await rm(mark, { force: true });

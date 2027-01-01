@@ -8,7 +8,7 @@ import {
   createMockServicePluginContext,
   createMockShell,
 } from "@brains/plugins/test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readdir, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { FileOperations } from "../src/lib/file-operations";
@@ -21,6 +21,7 @@ async function fixture(): Promise<{
   dispatcher: DurableEntityExportDispatcher;
   status: DirectorySyncOperationStatusService;
   files: FileOperations;
+  dir: string;
   queue: (id: string, operation?: "upsert" | "delete") => void;
   pending: () => DurableEntityExportIntent[];
   close: () => Promise<void>;
@@ -75,6 +76,7 @@ async function fixture(): Promise<{
     dispatcher,
     status,
     files,
+    dir,
     queue: (id, operation = "upsert"): void => {
       pending.push({
         entityType: "note",
@@ -112,6 +114,37 @@ describe("durable placement refusals", () => {
       expect((await f.status.getSnapshot()).issues).toEqual([]);
     } finally {
       await f.close();
+    }
+  });
+
+  test("settles an export a link stands in front of, names the link and exports the next", async () => {
+    const f = await fixture();
+    const server = await mkdtemp(join(tmpdir(), "durable-placement-server-"));
+    try {
+      await symlink(join(server, "motd"), join(f.dir, "motd.md"));
+      f.queue("motd");
+      f.queue("valid");
+
+      await f.dispatcher.settleBeforeCleanup();
+
+      expect(f.pending()).toEqual([]);
+      expect(await readdir(server)).toEqual([]);
+      expect((await readdir(f.dir)).sort()).toEqual(["motd.md", "valid.md"]);
+      expect((await f.status.getSnapshot()).issues).toEqual([
+        expect.objectContaining({
+          kind: "placement",
+          path: "note/motd",
+          message: expect.stringContaining("motd.md is a symbolic link"),
+        }),
+      ]);
+
+      await rm(join(f.dir, "motd.md"));
+      f.queue("motd");
+      await f.dispatcher.settleBeforeCleanup();
+      expect((await f.status.getSnapshot()).issues).toEqual([]);
+    } finally {
+      await f.close();
+      await rm(server, { recursive: true, force: true });
     }
   });
 

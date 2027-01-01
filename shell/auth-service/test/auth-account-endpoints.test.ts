@@ -375,6 +375,28 @@ describe("auth account API", () => {
     await service.close();
   });
 
+  it("keeps a name a page has room for, and refuses a longer one", async () => {
+    const { service } = await createService();
+    const reader = await service.createUser({
+      displayName: "Mira",
+      role: "public",
+    });
+    const session = await service.createAuthSession(reader.userId);
+    const rename = (displayName: string): Promise<Response> =>
+      service.handleRequest(
+        accountRequest("/auth/account/mutations", session.cookie, {
+          action: "updateDisplayName",
+          confirmation: "updateDisplayName",
+          displayName,
+        }),
+      );
+
+    expect((await rename("M".repeat(161))).status).toBe(400);
+    expect((await service.listUsers())[0]?.displayName).toBe("Mira");
+    expect((await rename("M".repeat(160))).status).toBe(200);
+    await service.close();
+  });
+
   it("revokes only owned non-last passkeys", async () => {
     const { service, storageDir } = await createService();
     const admin = await service.createUser({

@@ -186,6 +186,18 @@ export function formFieldIssues(
   return issues;
 }
 
+/**
+ * Input an action would refuse only for its size: what it is about, as it was
+ * stored. The action says so when it is run; the page it is on opens.
+ */
+function isOnlyTooBig(error: z.ZodError): boolean {
+  return error.issues.every(
+    (issue) =>
+      issue.code === "too_big" &&
+      (issue.origin === "string" || issue.origin === "array"),
+  );
+}
+
 function initialInputIssues(
   shape: Readonly<Record<string, unknown>>,
   initial: Readonly<Record<string, unknown>>,
@@ -201,7 +213,9 @@ function initialInputIssues(
         },
       ];
     }
-    return schema instanceof z.ZodType && !schema.safeParse(value).success
+    const parsed =
+      schema instanceof z.ZodType ? schema.safeParse(value) : undefined;
+    return parsed?.error && !isOnlyTooBig(parsed.error)
       ? [
           {
             path: [...actionPath, "input", name],
@@ -448,9 +462,13 @@ export function normalizeActionControls(
       actionInput = normalizedForm.input;
     } else {
       const parsedInput = control.action.input.safeParse(control.input);
-      if (!parsedInput.success) {
+      const refused =
+        parsedInput.error && !isOnlyTooBig(parsedInput.error)
+          ? parsedInput.error
+          : undefined;
+      if (refused) {
         issues.push(
-          ...parsedInput.error.issues.map((issue) => ({
+          ...refused.issues.map((issue) => ({
             path: [...actionPath, "input", ...issue.path],
             message: issue.message,
           })),
@@ -461,7 +479,8 @@ export function normalizeActionControls(
         const jsonInput = jsonValueSchema.safeParse(control.input);
         if (
           !jsonInput.success ||
-          !jsonValueSchema.safeParse(parsedInput.data).success
+          (parsedInput.success &&
+            !jsonValueSchema.safeParse(parsedInput.data).success)
         ) {
           issues.push({
             path: [...actionPath, "input"],

@@ -1,3 +1,4 @@
+import { lstatSync } from "node:fs";
 import type { FSWatcher } from "chokidar";
 import chokidar from "chokidar";
 import type { Logger } from "@brains/utils/logger";
@@ -16,6 +17,7 @@ import {
 import type { Clock } from "@brains/utils/effect";
 import { deferred } from "@brains/utils/deferred";
 import { isErrnoException } from "@brains/utils/predicates";
+import { linkOnPath } from "./content-links";
 import { fileDigest } from "./fs-utils";
 import { isImageFile } from "./image-file-utils";
 import {
@@ -73,6 +75,15 @@ export function shouldProcessPath(path: string, syncPath: string): boolean {
   if (relativePath.startsWith("document/"))
     return isDocumentFile(documentPath(relativePath));
   return relativePath.startsWith("image/") && isImageFile(path);
+}
+
+/** Whether a path is a symbolic link now; false where nothing is. */
+function isLinkNow(path: string): boolean {
+  try {
+    return lstatSync(path).isSymbolicLink();
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -135,6 +146,8 @@ export class FileWatcher {
     { digest: string | null; expiresAt: number }
   >();
   private pulledPaths = new Map<string, number>();
+  /** The symbolic links told of, so that one's removal is no file's. */
+  private readonly links = new Set<string>();
   private matchesHead: MatchesHead | undefined;
   private readonly delayScope: Scope.Closeable;
   private readonly delayedBatches: FiberMap.FiberMap<string, void, never>;
@@ -178,6 +191,8 @@ export class FileWatcher {
     const watcher = chokidar.watch(this.syncPath, {
       ignored: (path: string): boolean =>
         isIgnoredWatchPath(path, this.syncPath),
+      // A link is told of as itself; what it leads to is not the folder's.
+      followSymlinks: false,
       ignoreInitial: true,
       persistent: true,
       interval: this.watchInterval,
@@ -310,6 +325,7 @@ export class FileWatcher {
    * that cannot be read matches nothing, so its change is delivered.
    */
   private async digestNow(path: string): Promise<string | null | undefined> {
+    if (await linkOnPath(this.syncPath, path)) return undefined;
     try {
       return await fileDigest(resolveInSyncPath(this.syncPath, path));
     } catch (error) {
@@ -360,15 +376,27 @@ export class FileWatcher {
     }
   }
 
-  private async handleFileChange(event: string, path: string): Promise<void> {
-    if (
-      this.current.state === "stopped" ||
-      !shouldProcessPath(path, this.syncPath)
-    ) {
-      return;
-    }
+  /**
+   * Whether a change is a symbolic link's: one added, which the import
+   * refuses by name whatever it is called, or one removed.
+   */
+  private isLinkChange(event: string, relativePath: string): boolean {
+    if (event === "delete") return this.links.delete(relativePath);
+    const isLink = isLinkNow(resolveInSyncPath(this.syncPath, relativePath));
+    if (isLink) this.links.add(relativePath);
+    else this.links.delete(relativePath);
+    return isLink;
+  }
 
+  private async handleFileChange(event: string, path: string): Promise<void> {
+    if (this.current.state === "stopped") return;
     const relativePath = toSyncRelativePath(this.syncPath, path);
+    const passed = this.isLinkChange(event, relativePath)
+      ? // No file was behind a link that is gone, so no entry goes with it.
+        event === "delete" || relativePath.startsWith("_")
+      : !shouldProcessPath(path, this.syncPath);
+    if (passed) return;
+
     this.logger.debug("File change detected", { event, path });
     this.pendingChanges.set(relativePath, event);
 

@@ -8,6 +8,7 @@ import {
   parseEntityPath,
   type Containment,
 } from "./entity-paths";
+import { isPresent } from "./content-links";
 import { pathExists } from "./fs-utils";
 import { toSyncRelativePath } from "./path-utils";
 
@@ -140,7 +141,8 @@ export async function ensureDirectoryStructure(
   }
 
   for (const entityType of entityTypes) {
-    if (entityType !== "note") {
+    // A link that leads nowhere is no folder, and making one fails on it.
+    if (entityType !== "note" && !(await isPresent(syncPath, entityType))) {
       await mkdir(join(syncPath, entityType), { recursive: true });
     }
   }
@@ -211,6 +213,40 @@ async function containsSyncFile(
     }
   }
   return false;
+}
+
+/**
+ * The symbolic links where a file or a folder of the brain's could be: a
+ * markdown file or a type's folder at the top, and anything inside a type's
+ * folder. None is followed, so what one leads to is never listed.
+ */
+export async function findLinks(
+  syncPath: string,
+  entityRegistry: EntityTypeRegistry,
+): Promise<string[]> {
+  if (!(await pathExists(syncPath))) return [];
+  const walk = async (folder: string): Promise<string[]> => {
+    const entries = await readdir(join(syncPath, folder), {
+      withFileTypes: true,
+    });
+    const found = await Promise.all(
+      entries.map(async (entry): Promise<string[]> => {
+        const isType = entityRegistry.hasEntityType(entry.name);
+        const path = folder === "" ? entry.name : `${folder}/${entry.name}`;
+        if (entry.name.startsWith(".") || entry.name.endsWith(".invalid"))
+          return [];
+        if (entry.isSymbolicLink())
+          return folder !== "" || isType || entry.name.endsWith(".md")
+            ? [path]
+            : [];
+        return entry.isDirectory() && (folder !== "" || isType)
+          ? walk(path)
+          : [];
+      }),
+    );
+    return found.flat();
+  };
+  return walk("");
 }
 
 async function findFiles(

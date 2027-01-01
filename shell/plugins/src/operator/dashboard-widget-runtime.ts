@@ -35,6 +35,7 @@ import {
   parseOperatorData,
   reportedFailure,
   runtimeError,
+  shorteningReport,
   validationDetail,
   type OperatorRuntimeIdentity,
 } from "./operator-runtime-errors";
@@ -51,6 +52,7 @@ type DashboardDigestProviderResult = ReturnType<
 function parseWidgetView(
   input: unknown,
   identity: OperatorRuntimeIdentity,
+  reportShortened: ReturnType<typeof shorteningReport>,
 ): RuntimeDashboardOperatorView {
   const parsed = safeParseRuntimeDashboardOperatorView(input);
   if (!parsed.success) {
@@ -61,6 +63,7 @@ function parseWidgetView(
       { code: "invalid_response" },
     );
   }
+  reportShortened(parsed.shortened);
   return parsed.data;
 }
 
@@ -129,6 +132,7 @@ export function createDeclarativeDashboardWidgetRegistration<
     id: definition.id,
   };
   const load = getDashboardWidgetLoader(input.binding);
+  const reportShortened = shorteningReport(input.context.logger, identity);
 
   return {
     id: definition.id,
@@ -234,7 +238,7 @@ export function createDeclarativeDashboardWidgetRegistration<
       }
       throw callbackFailure(identity, "view derivation failed", error);
     }
-    const view = parseWidgetView(rawView, identity);
+    const view = parseWidgetView(rawView, identity, reportShortened);
 
     let digest: RuntimeDashboardDigest | undefined;
     if (definition.digest) {

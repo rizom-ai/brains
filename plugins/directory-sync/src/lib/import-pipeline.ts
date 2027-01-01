@@ -23,6 +23,7 @@ import { deserializeImportEntity } from "./import-deserialization";
 import { queueImportImageConversions } from "./import-image-conversions";
 import { getImportPathDecision } from "./import-path-filter";
 import { assertAdmittedDestination } from "./admitted-file";
+import { LinkedPathError } from "./content-links";
 import { importDocumentFile } from "./document-file-import";
 import { isDocumentFile } from "./document-file-utils";
 import { importImageFile } from "./image-file-import";
@@ -57,7 +58,7 @@ export async function importEntities(
 
   const result = createImportResult();
 
-  const filesToProcess = paths ?? (await deps.fileOperations.getAllSyncFiles());
+  const filesToProcess = paths ?? (await deps.fileOperations.getImportPaths());
 
   const admitted =
     plan ??
@@ -93,6 +94,7 @@ async function importFile(
   }
 
   try {
+    await deps.fileOperations.refuseLinks(filePath);
     const admission = plan.find((entry) => entry.path === filePath);
     if (!admission) throw new Error("Missing directory import precondition");
     if (admission.entityType === CONFLICT_ENTITY_TYPE) {
@@ -153,7 +155,10 @@ async function importFile(
     assertAdmittedDestination(rawEntity, admission);
     await processEntityImport(deps, rawEntity, placedPath, result, snapshot);
   } catch (error) {
-    if (error instanceof OversizedFileError) {
+    if (
+      error instanceof OversizedFileError ||
+      error instanceof LinkedPathError
+    ) {
       recordSkippedImport(result);
       recordImportIssue(result, filePath, error.message);
       return;

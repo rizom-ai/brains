@@ -1,5 +1,33 @@
 # @brains/matrix-server
 
+## 0.2.0-alpha.1323
+
+### Patch Changes
+
+- Updated dependencies [[`01a0985`](https://github.com/rizom-ai/brains/commit/01a0985dcca0b01918c8580e0570ee6055d5594a)]:
+  - @brains/utils@0.2.0-alpha.1323
+  - @brains/sdk@0.2.0-alpha.1323
+  - @brains/contracts@0.2.0-alpha.1323
+
+## 0.2.0-alpha.1322
+
+### Patch Changes
+
+- Updated dependencies [[`4cacfeb`](https://github.com/rizom-ai/brains/commit/4cacfeb94af485d090f28feb1dd3defc75a1796c)]:
+  - @brains/contracts@0.2.0-alpha.1322
+  - @brains/sdk@0.2.0-alpha.1322
+  - @brains/utils@0.2.0-alpha.1322
+
+## 0.2.0-alpha.1321
+
+### Patch Changes
+
+- [#2177](https://github.com/rizom-ai/brains/pull/2177) [`65337db`](https://github.com/rizom-ai/brains/commit/65337db106732650058ddf52917bc2b91312861f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain's Matrix bot is no longer an admin of the brain's own homeserver. As the first account it was made one, and sat in the homeserver's admin room: the brain answered every registration and every user report there at the cost of the public budget, and an answer that began with `!admin` ran as a command. A new homeserver makes nobody its admin. On an existing one, the brain takes its bot out of the admin room at its next start, before its chat answers anything, and closes that room: anyone else who was made an admin of the homeserver through it is none any more. Rooms, invitations, sign-in, backups and restores work as before.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1321
+  - @brains/contracts@0.2.0-alpha.1321
+  - @brains/utils@0.2.0-alpha.1321
+
 ## 0.2.0-alpha.1320
 
 ### Patch Changes

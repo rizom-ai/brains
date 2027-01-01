@@ -188,6 +188,25 @@ describe("inviting a person from another brain", () => {
 });
 
 describe("Administration peer relationships", () => {
+  it("passes on what the peers table has no room for", () => {
+    const note = {
+      type: "notice",
+      text: "The first 500 of 501 are shown.",
+    } as const;
+    const text = (id: string): { type: "text"; id: string; text: string } => ({
+      type: "text",
+      id,
+      text: id,
+    });
+    const sections = selectPeerTabSections([
+      note,
+      text("peers"),
+      text("link-peer"),
+      text("invite-peer"),
+    ]);
+    expect(sections.people[0]).toEqual(note);
+  });
+
   it("fails loudly when a required peer composition block disappears", () => {
     expect(() => selectPeerTabSections([])).toThrow(
       'Peer tab composition requires block "peers"',

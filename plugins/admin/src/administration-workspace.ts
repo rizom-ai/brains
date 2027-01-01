@@ -48,7 +48,7 @@ const administrationQuerySchema = z.strictObject({
     .preprocess(queryInteger, z.number().int().min(1).max(100))
     .optional(),
   peerId: z.string().trim().max(2_000).optional(),
-  displayName: z.string().trim().max(200).optional(),
+  displayName: z.string().trim().optional(),
   actorUserId: z.string().trim().min(1).max(120).optional(),
   action: z.string().trim().min(1).max(200).optional(),
 });
@@ -296,7 +296,11 @@ export async function registerAdministrationWorkspace(
           loadChild(
             people,
             actor,
-            { ...(query.selected ? { selected: query.selected } : {}) },
+            definedFields({
+              selected: query.selected,
+              offset: query.offset,
+              limit: query.limit,
+            }),
             signal,
           ),
           loadChild(

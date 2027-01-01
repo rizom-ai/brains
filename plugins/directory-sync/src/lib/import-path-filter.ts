@@ -25,6 +25,11 @@ export function getImportPathDecision(
     return { skip: true, countSkipped: true };
   }
 
+  // A type's whole folder is listed only as a link, for the import to refuse.
+  if (deps.fileOperations.isTypeFolder(filePath)) {
+    return { skip: false, countSkipped: false };
+  }
+
   // Validate entity type before reading file to avoid noisy errors
   // for paths in non-entity directories (e.g., _obsidian/)
   const { entityType } = deps.fileOperations.parseEntityFromPath(filePath);
