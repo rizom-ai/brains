@@ -5,7 +5,7 @@ import {
 } from "@brains/build-tools";
 import { z } from "@brains/utils/zod";
 import { NEVER_SERVED_ADVICE } from "./registry-propagation";
-import type { Git } from "./version-commit";
+import { runGitOrThrow, type Git } from "./version-commit";
 
 /** One package a lane publishes, at the version it publishes. */
 export interface LanePackage {
@@ -55,19 +55,24 @@ export async function lanePackagesAt(
   lane: ReleaseLane,
 ): Promise<LanePackage[]> {
   const { workspaces } = rootManifestSchema.parse(
-    JSON.parse(await succeed(git, ["show", `${commit}:package.json`])),
+    JSON.parse(await runGitOrThrow(git, ["show", `${commit}:package.json`])),
   );
   const manifests = workspaces.map(
     (pattern) => new Bun.Glob(`${pattern}/package.json`),
   );
-  const files = await succeed(git, ["ls-tree", "-r", "--name-only", commit]);
+  const files = await runGitOrThrow(git, [
+    "ls-tree",
+    "-r",
+    "--name-only",
+    commit,
+  ]);
   const packages = await Promise.all(
     files
       .split("\n")
       .filter((file) => manifests.some((manifest) => manifest.match(file)))
       .map(async (file) => ({
         packageJson: packageManifestSchema.parse(
-          JSON.parse(await succeed(git, ["show", `${commit}:${file}`])),
+          JSON.parse(await runGitOrThrow(git, ["show", `${commit}:${file}`])),
         ),
       })),
   );
@@ -108,13 +113,4 @@ export async function failedPublishReport(
   return missing.length === 0
     ? "The publish failed, but npm serves every package of the lane. Start this release again to finish it."
     : `Not on npm: ${describePackages(missing)}. ${NEVER_SERVED_ADVICE}`;
-}
-
-async function succeed(git: Git, args: readonly string[]): Promise<string> {
-  const result = await git(args);
-  if (result.exitCode !== 0)
-    throw new Error(
-      `git ${args[0]} failed (${result.exitCode}): ${result.stderr}`,
-    );
-  return result.stdout;
 }

@@ -4,6 +4,7 @@ import {
   type AssetOpener,
 } from "@brains/entity-service";
 import type { AttachmentCard } from "../contracts/agent";
+import { byteStream } from "@brains/utils/bytes";
 import { parseBase64DataUrl } from "@brains/utils/data-url";
 import { formatContentDispositionHeader } from "./content-disposition";
 
@@ -195,7 +196,7 @@ export async function createArtifactResponse(
   }
   const mediaType = assetMediaType(entityType, entity);
   if (!mediaType) return undefined;
-  return new Response(streamChunks(await reader.openAsset(ref.data)), {
+  return new Response(byteStream(await reader.openAsset(ref.data)), {
     headers: headers(mediaType, entity.metadata?.["sizeBytes"]),
   });
 }
@@ -246,23 +247,6 @@ function assetMediaType(
   return mediaType && ARTIFACT_MEDIA_TYPES[entityType].test(mediaType)
     ? mediaType
     : undefined;
-}
-
-/** Stream stored chunks without holding the whole asset in memory. */
-function streamChunks(
-  chunks: AsyncIterable<Uint8Array>,
-): ReadableStream<Uint8Array> {
-  const iterator = chunks[Symbol.asyncIterator]();
-  return new ReadableStream<Uint8Array>({
-    async pull(controller): Promise<void> {
-      const next = await iterator.next();
-      if (next.done) controller.close();
-      else controller.enqueue(next.value);
-    },
-    async cancel(): Promise<void> {
-      await iterator.return?.();
-    },
-  });
 }
 
 function parseDataUrlOf(

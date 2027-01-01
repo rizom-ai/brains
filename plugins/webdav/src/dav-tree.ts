@@ -4,6 +4,7 @@ import {
   MAX_ENTRY_SEARCH_QUERY,
   SHARED_COPY_ENTITY_TYPE,
 } from "@brains/contracts";
+import { byteStream } from "@brains/utils/bytes";
 import { parseEntryAddress } from "@brains/utils/entry-address";
 import { markdownBody } from "@brains/utils/markdown-frontmatter";
 import { yamlFileOf } from "@brains/sdk/internal/entity-runtime";
@@ -622,7 +623,7 @@ export class DavTree {
       return {
         ...base,
         size: stat.sizeBytes,
-        open: async () => streamOf(await this.reader.openAsset(ref.data)),
+        open: async () => byteStream(await this.reader.openAsset(ref.data)),
       };
     }
     const payload = /^data:[a-z0-9.+/-]+;base64,([\s\S]+)$/i.exec(
@@ -710,20 +711,4 @@ function isSafeSegment(segment: string): boolean {
     segment !== ".." &&
     !/[/\\\0]/.test(segment)
   );
-}
-
-function streamOf(
-  chunks: AsyncIterable<Uint8Array>,
-): ReadableStream<Uint8Array> {
-  const iterator = chunks[Symbol.asyncIterator]();
-  return new ReadableStream<Uint8Array>({
-    async pull(controller): Promise<void> {
-      const next = await iterator.next();
-      if (next.done) controller.close();
-      else controller.enqueue(next.value);
-    },
-    async cancel(): Promise<void> {
-      await iterator.return?.();
-    },
-  });
 }

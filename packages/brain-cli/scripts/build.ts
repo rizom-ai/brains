@@ -22,6 +22,7 @@ import {
 import { join } from "path";
 import { tmpdir } from "os";
 import { copyDeployScripts } from "@brains/deploy-support";
+import { scaffoldDeployScripts } from "../src/lib/deploy-scripts";
 import { thirdPartyNotices } from "./third-party-notices";
 import {
   assertProductionReactBundle,
@@ -38,29 +39,10 @@ mkdirSync(outdir, { recursive: true });
 
 const packageInstanceTsConfigPath = join(packageDir, "tsconfig.instance.json");
 
-copyDeployScripts(join(packageDir, "templates", "deploy", "scripts"), [
-  "create-predeploy-backup.ts",
-  "predeploy-backup-capture.ts",
-  "predeploy-backup-remote-steps.ts",
-  "predeploy-backup-report.ts",
-  "prepare-brain-volume.ts",
-  "move-brain-volume.ts",
-  "place-restored-brain.ts",
-  "cloudflare-api.ts",
-  "hetzner-api.ts",
-  "install-health-watchdog.ts",
-  "install-nightly-backup.ts",
-  "origin-firewall.ts",
-  "provision-server.ts",
-  "verify-host.ts",
-  "verify-origin.ts",
-  "pull-local-models.ts",
-  "reload-homeserver.ts",
-  "restore-homeserver.ts",
-  "update-dns.ts",
-  "write-kamal-secrets.ts",
-  "write-ssh-key.ts",
-]);
+copyDeployScripts(
+  join(packageDir, "templates", "deploy", "scripts"),
+  scaffoldDeployScripts,
+);
 
 // ─── Find monorepo root ───────────────────────────────────────────────────
 
