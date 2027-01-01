@@ -18,6 +18,7 @@ export const sectionPageStyles: Record<
   | "bandsPair"
   | "bandHead"
   | "empty"
+  | "step"
   | "list"
   | "entry"
   | "entryTitle"
@@ -108,6 +109,16 @@ export const sectionPageStyles: Record<
     paddingBlock: 14,
     color: "var(--console-text-muted)",
     fontSize: 14,
+  },
+  step: {
+    display: "flex",
+    alignItems: "center",
+    width: "fit-content",
+    minHeight: { default: 32, "@media (max-width: 900px)": 44 },
+    color: "var(--console-accent-text)",
+    fontWeight: 550,
+    textDecoration: { default: "none", ":hover": "underline" },
+    ...focusRing,
   },
   list: { listStyle: "none", margin: 0, padding: 0 },
   entry: {

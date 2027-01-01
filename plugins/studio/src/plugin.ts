@@ -97,7 +97,8 @@ import {
   STUDIO_CHAT_ROUTE_PATH,
   STUDIO_CHAT_WORKSPACE_ID,
 } from "./chat-workspace";
-import { loadStudioHome } from "./home-loader";
+import { loadStudioHome, type StudioHomeSources } from "./home-loader";
+import { loadStudioSection } from "./section-loader";
 import { STUDIO_SECTION_PAGES } from "./section-pages";
 import {
   STUDIO_HISTORY_WORKSPACE_ID,
@@ -742,8 +743,15 @@ export function createStudioPackage(): ServicePackageDefinition<
 > {
   return withWebRoutes<typeof studioPluginConfigSchema, StudioState>(
     studioService,
-    ({ config, state }) =>
-      createEditorRoutes({
+    ({ config, state }) => {
+      const homeSources = (): StudioHomeSources => ({
+        context: state.context,
+        overview: state.overviewRegistry,
+        workspaces: state.workspaceRegistry,
+        entityDisplay: state.entityDisplay(),
+        routePath: config.routePath,
+      });
+      return createEditorRoutes({
         routePath: config.routePath,
         defaultNoteVisibility: config.defaultNoteVisibility,
         getContext: () => state.context,
@@ -768,18 +776,11 @@ export function createStudioPackage(): ServicePackageDefinition<
         },
         listMembers: () => state.context.assignableMembers(),
         loadHome: (access, signal) =>
-          loadStudioHome(
-            {
-              context: state.context,
-              overview: state.overviewRegistry,
-              workspaces: state.workspaceRegistry,
-              entityDisplay: state.entityDisplay(),
-              routePath: config.routePath,
-            },
-            access,
-            signal,
-          ),
-      }),
+          loadStudioHome(homeSources(), access, signal),
+        loadSection: (access, query, signal) =>
+          loadStudioSection(homeSources(), access, query, signal),
+      });
+    },
   );
 }
 

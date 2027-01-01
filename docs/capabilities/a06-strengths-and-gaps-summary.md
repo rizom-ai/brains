@@ -10,5 +10,5 @@ bundles: [add-on]
 docs: [docs/feature-overview]
 maturity: Shipped
 note: opt-in; no customer brain uses it yet
-checkedAt: 0.2.0-alpha.1300 # Entity faults review: without a summary, the dashboard says whether one is being written, there is none, writing it failed, or it is switched off; the summary itself is unchanged.
+checkedAt: 0.2.0-alpha.1311 # Section pages review: Studio's Brain page now lists the weaknesses the assessment names, each opening it; how the assessment is made is unchanged. Entity faults review: without a summary, the dashboard says whether one is being written, there is none, writing it failed, or it is switched off; the summary itself is unchanged.
 ---

@@ -1,5 +1,14 @@
 # @brains/refined-note
 
+## 0.2.0-alpha.1312
+
+### Patch Changes
+
+- [#2161](https://github.com/rizom-ai/brains/pull/2161) [`c08b41a`](https://github.com/rizom-ai/brains/commit/c08b41acf67da2205854d4dfbd6791415ec2714c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Refine keeps the result at least as private as the notes it read. If a note is edited or recreated during refinement, it stays current, even when the job retries.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1312
+  - @brains/utils@0.2.0-alpha.1312
+
 ## 0.2.0-alpha.1311
 
 ### Patch Changes

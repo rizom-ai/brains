@@ -17,6 +17,7 @@ import {
 } from "@brains/plugins";
 import { createMockShell } from "@brains/plugins/test";
 import { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
+import { assessmentGapsContract } from "@brains/contracts";
 import { createSilentLogger } from "@brains/test-utils";
 import { z } from "@brains/utils/zod";
 import type { StudioRequestAccess } from "../src/editor-contracts";
@@ -61,6 +62,7 @@ describe("a section's own page", () => {
   let service: EntityService;
   let context: StudioContext;
   let workspaces: StudioWorkspaceRegistry;
+  let shell: ReturnType<typeof createMockShell>;
   let backend: ReturnType<typeof authServicePlugin>;
   let access: StudioRequestAccess;
 
@@ -84,6 +86,10 @@ describe("a section's own page", () => {
     register("book");
     register("chapter", { containedIn: "book" });
     register("prompt", { classification: "system" });
+    register("swot", { classification: "system" });
+    register("decision");
+    register("insight");
+    register("topic");
     register("action-item", {
       dates: [
         { field: "dueDate", label: "Due", statuses: ["open", "blocked"] },
@@ -100,7 +106,7 @@ describe("a section's own page", () => {
       embeddingsEnabled: false,
       embeddingService: createRefusingEmbeddingService(),
     });
-    const shell = createMockShell({
+    shell = createMockShell({
       domain: "brain.test",
       entityService: service,
     });
@@ -278,5 +284,172 @@ describe("a section's own page", () => {
     expect(refused).toBe(0);
     // Work tells of entries, so no page is asked for its state there.
     expect((await load("work")).states).toEqual({});
+  });
+
+  it("shows in Brain what it learned lately, without what no longer holds", async () => {
+    await add(
+      "decision",
+      "old",
+      { status: "active" },
+      "2026-10-01T00:00:00.000Z",
+    );
+    await add("decision", "gone", { status: "superseded" });
+    await add(
+      "insight",
+      "newest",
+      { status: "active" },
+      "2026-11-09T00:00:00.000Z",
+    );
+    await add("topic", "theme", {}, "2026-11-05T00:00:00.000Z");
+    await add("note", "a-note");
+    await add("prompt", "instructions");
+    const page = await load("brain");
+    expect(ids(page, "learned")).toEqual(["newest", "theme", "old"]);
+    expect(page.bands[0]?.entries[0]?.at).toBe("2026-11-09T00:00:00.000Z");
+    // Nothing assesses this brain, so it says nothing about gaps.
+    expect(page.bands.map(({ id }) => id)).toEqual(["learned"]);
+  });
+
+  it("shows in Brain the gaps its latest assessment found", async () => {
+    await add("swot", "swot");
+    let gaps = [
+      { title: "Little about funding", detail: "Two notes mention it." },
+    ];
+    const asked: unknown[] = [];
+    shell
+      .getMessageBus()
+      .subscribe(assessmentGapsContract.name, async ({ payload }) => {
+        asked.push(payload);
+        return {
+          success: true,
+          data: { assessment: { entityType: "swot", id: "swot", gaps } },
+        };
+      });
+    expect((await load("brain")).bands[1]).toEqual({
+      id: "gaps",
+      title: "Gaps it sees",
+      empty: "It sees no gaps.",
+      entries: [],
+      lines: [
+        {
+          id: "gap-0",
+          title: "Little about funding",
+          detail: "Two notes mention it.",
+          href: "/studio/entities/swot/swot",
+        },
+      ],
+    });
+    // Only what the person may read is asked for.
+    expect(asked).toEqual([{ visibilityScope: "restricted" }]);
+    gaps = [];
+    expect((await load("brain")).bands[1]?.lines).toEqual([]);
+  });
+
+  it("gathers in Settings what needs the person, and what does not work", async () => {
+    const register = (
+      id: string,
+      more: Partial<Parameters<StudioWorkspaceRegistry["register"]>[0]>,
+    ): void => {
+      workspaces.register({
+        id,
+        pluginId: id,
+        label: id.toUpperCase(),
+        priority: 1,
+        permission: "trusted",
+        section: "settings",
+        rendererName: "DeclarativeOperatorWorkspace",
+        accessHandler: () => true,
+        dataProvider: async () => ({ view: {} }),
+        ...more,
+      });
+    };
+    const needs =
+      (title: string) =>
+      (): {
+        id: string;
+        title: string;
+        detail: string;
+        severity: "info";
+        action: { label: string; query: Record<string, string> };
+      }[] => [
+        {
+          id: "waiting",
+          title,
+          detail: "Not yet accepted.",
+          severity: "info",
+          action: { label: "Review", query: { tab: "invitations" } },
+        },
+      ];
+    register("people", { attentionProvider: needs("1 invitation waiting") });
+    register("inbox", { section: "home", attentionProvider: needs("Mail") });
+    register("sync", {
+      dataProvider: async () => ({
+        view: {
+          status: {
+            label: "Needs attention",
+            tone: "warn",
+            detail: "The repository refused the key.",
+          },
+        },
+      }),
+    });
+    // Without words of its own the first notice on the page says why.
+    register("mail", {
+      dataProvider: async () => ({
+        view: {
+          status: { label: "Needs attention", tone: "error" },
+          blocks: [
+            { type: "columns", id: "body" },
+            { type: "notice", id: "calm", title: "Tip", tone: "neutral" },
+            {
+              type: "notice",
+              id: "why",
+              title: "Password refused",
+              tone: "warn",
+            },
+          ],
+        },
+      }),
+    });
+    register("fine", {
+      dataProvider: async () => ({
+        view: { status: { label: "In order", tone: "good" } },
+      }),
+    });
+    const page = await load("settings");
+    expect(page.bands).toEqual([
+      {
+        id: "attention",
+        title: "Needs attention",
+        empty: "Nothing here needs attention.",
+        entries: [],
+        lines: [
+          {
+            id: "people:waiting",
+            title: "1 invitation waiting",
+            detail: "Not yet accepted.",
+            href: "/studio/workspaces/people?tab=invitations",
+            page: "people",
+          },
+          {
+            id: "sync",
+            title: "SYNC",
+            detail: "The repository refused the key.",
+            tone: "warn",
+            href: "/studio/workspaces/sync",
+            page: "sync",
+          },
+          {
+            id: "mail",
+            title: "MAIL",
+            detail: "Password refused",
+            tone: "error",
+            href: "/studio/workspaces/mail",
+            page: "mail",
+          },
+        ],
+      },
+    ]);
+    expect(Object.keys(page.states).sort()).toEqual(["fine", "mail", "sync"]);
   });
 });

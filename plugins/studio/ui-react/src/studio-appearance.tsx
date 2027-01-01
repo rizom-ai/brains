@@ -25,7 +25,6 @@ import { StudioEntityImage } from "./studio-entity-image";
 import { accountStyles as base } from "./studio-account.styles";
 import { appearanceStyles as s } from "./studio-appearance.styles";
 import { StudioPageHead, studioAccessRequirement } from "./studio-page-head";
-import { headStyles } from "./studio-page-head.styles";
 
 const transport = {
   mode: "same-origin",
@@ -402,7 +401,7 @@ export default function StudioAppearance(): ReactElement {
     };
   }, [api, run, forget]);
   return (
-    <div {...stylex.props(base.connectionPage, headStyles.inset, s.page)}>
+    <div {...stylex.props(base.connectionPage, s.page)}>
       <StudioPageHead
         model={{
           access: studioAccessRequirement("admin"),

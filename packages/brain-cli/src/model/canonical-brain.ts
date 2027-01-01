@@ -26,6 +26,7 @@ import analyticsPackage from "@brains/analytics";
 import cloudflareCachePackage from "@brains/cloudflare-cache";
 import {
   assessmentConfigSchema,
+  assessmentGapsPackage,
   derivedSwotPackage,
   swotPackage,
 } from "@brains/assessment";
@@ -507,18 +508,32 @@ export const canonicalBrain: BrainDefinition = defineBrain({
       undefined,
     ],
     // The SWOT, under the id its class had. Derivation on or off picks the
-    // swot type with or without its rule.
+    // swot type with or without its rule. What it says is missing is told to
+    // other plugins by a service beside it.
     [
       "assessment",
-      (config): Plugin[] =>
-        instantiatePluginPackageDefinition(
-          assessmentConfigSchema.parse(config).enableSwotDerivation
-            ? derivedSwotPackage
-            : swotPackage,
-          {},
-          { name: "@brains/assessment", version: packageJson.version },
-          { pluginId: "swot" },
-        ),
+      (config): Plugin[] => {
+        const metadata = {
+          name: "@brains/assessment",
+          version: packageJson.version,
+        };
+        return [
+          ...instantiatePluginPackageDefinition(
+            assessmentConfigSchema.parse(config).enableSwotDerivation
+              ? derivedSwotPackage
+              : swotPackage,
+            {},
+            metadata,
+            { pluginId: "swot" },
+          ),
+          ...instantiatePluginPackageDefinition(
+            assessmentGapsPackage,
+            {},
+            metadata,
+            { pluginId: "assessment-gaps", dependencies: ["swot"] },
+          ),
+        ];
+      },
       undefined,
     ],
     packageCapability(
