@@ -7,6 +7,36 @@ import {
   zodFieldToStudioWidget,
 } from "../src/config";
 
+describe("what a new entry's field starts as", () => {
+  it("is nothing for a fixed value the type can do without", () => {
+    expect(
+      zodFieldToStudioWidget("featured", z.literal(true).optional()),
+    ).toEqual({
+      name: "featured",
+      label: "Featured",
+      widget: "string",
+      required: false,
+    });
+    // One it cannot do without is the only value it takes.
+    expect(zodFieldToStudioWidget("version", z.literal(1))).toMatchObject({
+      default: 1,
+    });
+  });
+
+  it("is an empty list where the type asks for a list and takes an empty one", () => {
+    expect(zodFieldToStudioWidget("tags", z.array(z.string()))).toMatchObject({
+      widget: "list",
+      default: [],
+    });
+    expect(
+      zodFieldToStudioWidget("tags", z.array(z.string()).min(1)),
+    ).not.toHaveProperty("default");
+    expect(
+      zodFieldToStudioWidget("tags", z.array(z.string()).optional()),
+    ).not.toHaveProperty("default");
+  });
+});
+
 describe("a map of values by key", () => {
   it("is each key with its value, edited as that value's own kind", () => {
     expect(
@@ -180,6 +210,7 @@ describe("a value that is one of several kinds", () => {
               name: "options",
               label: "Options",
               widget: "list",
+              default: [],
               fields: [
                 { name: "value", label: "Value", widget: "string" },
                 { name: "label", label: "Label", widget: "string" },
@@ -558,6 +589,7 @@ describe("a list of sentences", () => {
       name: "examples",
       label: "Examples",
       widget: "list",
+      default: [],
       field: { name: "examples", label: "Examples", widget: "text" },
     });
   });

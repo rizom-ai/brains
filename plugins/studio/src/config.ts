@@ -264,7 +264,8 @@ export function zodFieldToStudioWidget(
     kind === "string" &&
     inner instanceof z.ZodType &&
     inner.safeParse("").success;
-  const effectiveDefault = defaultValue ?? readLiteralValue(inner);
+  const effectiveDefault =
+    defaultValue ?? (required ? onlyStart(inner) : undefined);
   const condition = readStudioCondition(fieldSchema);
   const column = readStudioColumn(fieldSchema);
   // A type marks its translatable texts, and the key each list holding them
@@ -399,6 +400,18 @@ export function zodFieldToStudioWidget(
     default:
       return { ...base, widget: "string" };
   }
+}
+
+/**
+ * What a field the author must fill starts as, where its schema leaves one
+ * answer: its fixed value, or a list with nothing in it yet.
+ */
+function onlyStart(inner: unknown): unknown {
+  const literal = readLiteralValue(inner);
+  if (literal !== undefined) return literal;
+  return inner instanceof z.ZodArray && inner.safeParse([]).success
+    ? []
+    : undefined;
 }
 
 /** What a field is for, as its schema says with `.describe()`, on the field

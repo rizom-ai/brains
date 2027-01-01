@@ -90,6 +90,7 @@ export interface StudioContext {
     | "declaresNameList"
     | "metadataFromFrontmatter"
     | "bodyFields"
+    | "bodyTemplate"
     | "folderTitles"
     | "displayTitle"
   >;

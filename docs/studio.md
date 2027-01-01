@@ -141,6 +141,8 @@ A new task you start on a project stays in that project's form while you move ar
 
 Library opens on everything you write and collect, newest first. Choose a type above the list to open that type's own list, or **Show older entries** to go further back.
 
+**New** in a type's list starts an entry of that type. Where a type keeps something under headings, such as a guide, a playbook or a case study, the writing opens with those headings. A type has no **New** when its form cannot make an entry: the brain makes it itself, such as a captured link or a message in your Inbox, or another page does, such as **Tasks** or **Network**.
+
 Under it, the menu lists Notes and up to six more types you have entries of, always in the same order, then **Images**, **Documents** and **Groups**. **All types** has every kind of entry the brain can keep, the empty ones too, so you can start the first one there. **Shared with me** comes first when there is something in it. The words of your website's pages are under Publishing → Site → •••, and decisions and insights under Brain → Memory → •••. Only destinations available to your account on this brain appear.
 
 - Use Back to return to your place in a list. If you have unsaved changes, **Keep editing** returns the keyboard to the field you were editing. When you reopen the same saved version of a document in this tab, Studio remembers your reading position and cursor without opening the keyboard.

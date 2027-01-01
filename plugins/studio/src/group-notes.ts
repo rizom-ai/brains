@@ -82,10 +82,10 @@ export async function keepingGroups(
   access: StudioRequestAccess,
   entityType: string,
 ): Promise<Group[]> {
-  if (
-    context.entityService.getEntityTypeConfig(entityType).fixedVisibility !==
-    undefined
-  )
+  const { fixedVisibility } =
+    context.entityService.getEntityTypeConfig(entityType);
+  // What a group keeps is restricted, so an always restricted type has groups.
+  if (fixedVisibility !== undefined && fixedVisibility !== "restricted")
     return [];
   const sharing = context.entitySharing();
   return sharing.readable(entityType) ? sharing.groups(access.principal) : [];

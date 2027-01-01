@@ -40,11 +40,21 @@ async function publicNote(
     : "Only an Admin, or someone with the right to publish it, can make this public.";
 }
 
+function hasFixedVisibility(
+  context: StudioContext,
+  entityType: string,
+): boolean {
+  return (
+    context.entityService.getEntityTypeConfig(entityType).fixedVisibility !==
+    undefined
+  );
+}
+
 /**
  * Who reads an entry of a type is one question: one of the person's own
  * groups, or else a level. A level a save would refuse is not offered. The
  * fields are the same for a new entry and an existing one; the entry says
- * which group it is kept for. Nothing is asked for a type that fixes its own.
+ * which group it is kept for. No level is asked for a type that fixes its own.
  */
 export async function typeAccessFields(
   context: StudioContext,
@@ -54,11 +64,18 @@ export async function typeAccessFields(
   /** Public is a choice for an entry that is public already. */
   isPublic = false,
 ): Promise<AccessField[]> {
-  if (
-    context.entityService.getEntityTypeConfig(entityType).fixedVisibility !==
-    undefined
-  )
-    return [];
+  const groups = await keepingGroups(context, access, entityType);
+  const group: AccessField = {
+    name: GROUP_FIELD,
+    label: "Group",
+    widget: "select",
+    required: false,
+    default: "",
+    description: "Only the people in this group read and edit it.",
+    options: groups.map(({ name }) => name),
+  };
+  if (hasFixedVisibility(context, entityType))
+    return groups.length > 0 ? [group] : [];
   const note = await publicNote(context, access, entityType);
   const writable = canonicalContentVisibilitySchema.options.filter((level) =>
     canWriteVisibility(access.permissionLevel, level),
@@ -85,20 +102,8 @@ export async function typeAccessFields(
     ...(note !== undefined && { description: note }),
     options: offered,
   };
-  const groups = await keepingGroups(context, access, entityType);
   return groups.length > 0
-    ? [
-        {
-          name: GROUP_FIELD,
-          label: "Group",
-          widget: "select",
-          required: false,
-          default: "",
-          description: "Only the people in this group read and edit it.",
-          options: groups.map(({ name }) => name),
-        },
-        { ...visibility, condition: { field: GROUP_FIELD, value: "" } },
-      ]
+    ? [group, { ...visibility, condition: { field: GROUP_FIELD, value: "" } }]
     : [visibility];
 }
 
@@ -125,6 +130,8 @@ export async function entryAccessFields(
       defaultNoteVisibility,
       entity.visibility === "public",
     );
+  // There is no other level to move it to.
+  if (viaGroup && hasFixedVisibility(context, entityType)) return [];
   const note = await publicNote(context, access, entityType);
   if (!viaGroup)
     return entity.visibility === "public" && note !== undefined

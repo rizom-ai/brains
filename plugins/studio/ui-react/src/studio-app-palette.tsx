@@ -6,6 +6,7 @@ import type { EntityTypeInfo } from "./api";
 import type { OpenPage, OpenRecord } from "./app-view-props";
 import type { EditorWorkflowState } from "./editor-workflow";
 import { TAKE_PRIMARY_STEP_EVENT } from "./lifecycle-actions";
+import { startsInForm } from "./new-entry";
 import type { PaletteCommand } from "./palette-model";
 import { useStudioApi } from "./studio-api-context";
 import { applyClimateChoice } from "./studio-climate";
@@ -71,7 +72,7 @@ export function StudioAppPalette(props: {
         singularLabel: type.singularLabel,
         classification: type.classification,
         isSingleton: type.isSingleton,
-        canCreate: type.capabilities.canCreate,
+        canCreate: startsInForm(type),
         ...(type.starters && { starters: type.starters }),
       }))}
       hasChat={askChatPath !== undefined}

@@ -3623,7 +3623,7 @@
     },
     "playbook": {
       "fileClass": "---\nfields:\n  - id: title\n    name: title\n    type: Input\n  - id: status\n    name: status\n    options:\n      '0': draft\n      '1': active\n      '2': archived\n    type: Select\n  - id: audience\n    name: audience\n    options:\n      '0': admin\n      '1': trusted\n      '2': public\n    type: Select\n  - id: trigger\n    name: trigger\n    type: Input\n  - id: lifecycle\n    name: lifecycle\n    type: Input\n  - id: once\n    name: once\n    type: Boolean\n  - id: starterText\n    name: starterText\n    type: Input\n  - id: description\n    name: description\n    type: Input\n  - id: starterPrompt\n    name: starterPrompt\n    type: Input\n  - id: completionMode\n    name: completionMode\n    options:\n      '0': agent-confirmed\n      '1': manual\n    type: Select\nfilesPaths: playbook\n---\n",
-      "template": "---\ntitle: \"{{title}}\"\nstatus: active\naudience: admin\ntrigger: \"\"\nlifecycle: \"\"\nonce: false\nstarterText: \"\"\ndescription: \"\"\nstarterPrompt: \"\"\ncompletionMode: agent-confirmed\n---\n\n<!-- Write your content here -->\n",
+      "template": "---\ntitle: \"{{title}}\"\nstatus: active\naudience: admin\ntrigger: \"\"\nlifecycle: \"\"\nonce: false\nstarterText: \"\"\ndescription: \"\"\nstarterPrompt: \"\"\ncompletionMode: agent-confirmed\n---\n\nWhat this playbook helps someone do.\n\n## First step\n\nWhat to ask or do.\n\nDone when:\n\n- \n\n## Finish\n",
       "studioFields": [
         {
           "name": "title",

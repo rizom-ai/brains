@@ -14,6 +14,7 @@ import type {
 import { hasBodyText } from "./editor-content";
 import { jsonResponse } from "./editor-response";
 import { GROUPING_DEFINITIONS_TYPE } from "./grouping-definitions-contract";
+import { projectFormFields } from "./project-form";
 import { sectionFields } from "./section-fields";
 import {
   isGroupingContributorType,
@@ -114,6 +115,16 @@ export async function handleGetSchema(
     )),
   ];
 
+  const project = entityType === "project";
+  const formFields = project
+    ? await projectFormFields(
+        context,
+        access,
+        fields,
+        options.getGroupingDefinitions,
+      )
+    : fields;
+
   const contributorTypes: Array<{ entityType: string; label: string }> = [];
   // Preserve authored exclusions, but never render registered system types as
   // selectable "unavailable" choices. Only echo names already in this document.
@@ -136,6 +147,8 @@ export async function handleGetSchema(
       }
     }
   }
+  const hasBody = raw || (!section && hasBodyText(context, entityType));
+  const bodyTemplate = context.shapes.bodyTemplate(entityType);
   return jsonResponse({
     ...(entityType === GROUPING_DEFINITIONS_TYPE && {
       groupingDefinitions: {
@@ -147,8 +160,10 @@ export async function handleGetSchema(
     entityType,
     format: raw ? "raw" : "frontmatter",
     isSingleton: context.shapes.isSingleton(entityType),
-    hasBody: raw || (!section && hasBodyText(context, entityType)),
-    fields,
+    hasBody,
+    ...(hasBody && bodyTemplate !== "" && { bodyTemplate }),
+    ...(project && { addressedByFields: true }),
+    fields: formFields,
   });
 }
 

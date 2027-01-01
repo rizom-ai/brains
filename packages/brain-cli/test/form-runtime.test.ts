@@ -315,7 +315,7 @@ describe("the declared form on the entity store", () => {
           markdown: main.full.file,
         },
       }),
-    ).rejects.toThrow("Invalid form");
+    ).rejects.toThrow("Name the form with lowercase letters");
     expect(await opened.stored("form", "Work With Us")).toBeNull();
   });
 
