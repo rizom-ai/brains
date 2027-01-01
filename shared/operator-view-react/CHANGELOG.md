@@ -1,5 +1,42 @@
 # @brains/operator-view-react
 
+## 0.2.0-alpha.1330
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1330
+  - @brains/app-ui-react@0.2.0-alpha.1330
+  - @brains/utils@0.2.0-alpha.1330
+
+## 0.2.0-alpha.1329
+
+### Patch Changes
+
+- Updated dependencies [[`4d1b89d`](https://github.com/rizom-ai/brains/commit/4d1b89dcc0a89a1088b561afbb20a8554ddb71ba)]:
+  - @brains/sdk@0.2.0-alpha.1329
+  - @brains/utils@0.2.0-alpha.1329
+  - @brains/app-ui-react@0.2.0-alpha.1329
+
+## 0.2.0-alpha.1328
+
+### Patch Changes
+
+- [#2194](https://github.com/rizom-ai/brains/pull/2194) [`839107e`](https://github.com/rizom-ai/brains/commit/839107e443893552f039f8a0a062e4764e72c592) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio says what it is doing in one way everywhere: waiting, saved, failed or empty. A page that is slow to open keeps its navigation, a failure says what went wrong and offers Retry where trying again is safe, and a list that could not be read no longer claims to be empty.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1328
+  - @brains/app-ui-react@0.2.0-alpha.1328
+  - @brains/utils@0.2.0-alpha.1328
+
+## 0.2.0-alpha.1327
+
+### Patch Changes
+
+- Updated dependencies [[`90e364f`](https://github.com/rizom-ai/brains/commit/90e364f323e6aecf3e1e1720e57646ad4d92dcb5)]:
+  - @brains/utils@0.2.0-alpha.1327
+  - @brains/sdk@0.2.0-alpha.1327
+  - @brains/app-ui-react@0.2.0-alpha.1327
+
 ## 0.2.0-alpha.1326
 
 ### Patch Changes

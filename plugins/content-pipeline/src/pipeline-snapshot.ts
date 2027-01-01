@@ -8,14 +8,13 @@ import type { ProviderRegistry } from "./provider-registry";
 import type { QueueManager } from "./queue-manager";
 import type { RetryTracker } from "./retry-tracker";
 import type { PipelineContext } from "./lib/pipeline-context";
-import { missingPublishFields } from "./publish-requirements";
-
-const publicationStatusSchema = z.enum([
-  "draft",
-  "queued",
-  "published",
-  "failed",
-]);
+import { publicationMachine } from "./publication-machine";
+import { attemptStateOf, PublishAttempts } from "./publish-attempts";
+import {
+  missingPublishFields,
+  PUBLISH_UNCONFIRMED,
+} from "./publish-requirements";
+import { publishStatusSchema, type PublishStatus } from "./schemas/publishable";
 
 type PublicationQueueItemSchema = z.ZodObject<{
   entityId: z.ZodString;
@@ -80,6 +79,30 @@ export type PublicationFailureItem = z.output<
   typeof publicationFailureItemSchema
 >;
 
+type PublicationUnconfirmedItemSchema = z.ZodObject<{
+  entityId: z.ZodString;
+  entityType: z.ZodString;
+  title: z.ZodString;
+  reason: z.ZodString;
+  destination: z.ZodString;
+  marked: z.ZodBoolean;
+  blocked: z.ZodOptional<z.ZodString>;
+}>;
+
+/** What may already have gone out: a person checks before it is sent again. */
+export const publicationUnconfirmedItemSchema: PublicationUnconfirmedItemSchema =
+  z.object({
+    entityId: z.string(),
+    entityType: z.string(),
+    title: z.string(),
+    reason: z.string(),
+    destination: z.string(),
+    marked: z
+      .boolean()
+      .describe("Whether the entry's own status says unconfirmed"),
+    blocked: z.string().optional(),
+  });
+
 type PublicationDraftItemSchema = z.ZodObject<{
   entityId: z.ZodString;
   entityType: z.ZodString;
@@ -128,6 +151,7 @@ type PublicationPipelineSnapshotSchema = z.ZodObject<{
     queued: z.ZodNumber;
     generating: z.ZodNumber;
     failed: z.ZodNumber;
+    unconfirmed: z.ZodNumber;
     published: z.ZodNumber;
     needsOperator: z.ZodNumber;
   }>;
@@ -135,6 +159,7 @@ type PublicationPipelineSnapshotSchema = z.ZodObject<{
   queue: z.ZodArray<PublicationQueueItemSchema>;
   generating: z.ZodArray<PublicationJobItemSchema>;
   failures: z.ZodArray<PublicationFailureItemSchema>;
+  unconfirmed: z.ZodArray<PublicationUnconfirmedItemSchema>;
   published: z.ZodArray<PublishedItemSchema>;
   publishableEntityTypes: z.ZodArray<z.ZodString>;
   typeLabels: z.ZodRecord<z.ZodString, z.ZodString>;
@@ -147,6 +172,7 @@ export const publicationPipelineSnapshotSchema: PublicationPipelineSnapshotSchem
       queued: z.number().int().nonnegative(),
       generating: z.number().int().nonnegative(),
       failed: z.number().int().nonnegative(),
+      unconfirmed: z.number().int().nonnegative(),
       published: z.number().int().nonnegative(),
       needsOperator: z.number().int().nonnegative(),
     }),
@@ -154,6 +180,7 @@ export const publicationPipelineSnapshotSchema: PublicationPipelineSnapshotSchem
     queue: z.array(publicationQueueItemSchema),
     generating: z.array(publicationJobItemSchema),
     failures: z.array(publicationFailureItemSchema),
+    unconfirmed: z.array(publicationUnconfirmedItemSchema),
     published: z.array(publishedItemSchema),
     publishableEntityTypes: z.array(z.string()),
     /** What people call each publishable type, as Library names it. */
@@ -164,13 +191,13 @@ export type PublicationPipelineSnapshot = z.output<
   typeof publicationPipelineSnapshotSchema
 >;
 
-type PublicationStatus = z.output<typeof publicationStatusSchema>;
-
 interface PublicationEntityItem {
   entityId: string;
   entityType: string;
   title: string;
-  status: PublicationStatus;
+  status: PublishStatus;
+  /** Whether its own status is the one above. */
+  marked: boolean;
   updated: string;
   publishedAt?: string;
   missing: string[];
@@ -227,9 +254,18 @@ export async function getPublicationPipelineSnapshot(
     queued: 0,
     generating: 0,
     failed: 0,
+    unconfirmed: 0,
     published: 0,
     needsOperator: 0,
   };
+
+  // What may have gone out is in doubt whatever its entry says: a type may
+  // have no status for it, and an edit may have set another.
+  const inDoubt = new Set(
+    (await new PublishAttempts(context).list())
+      .filter((attempt) => attemptStateOf(attempt) === "unconfirmed")
+      .map(({ entityType, entityId }) => entityKey(entityType, entityId)),
+  );
 
   for (const entityType of publishableEntityTypes) {
     const requiredFields =
@@ -242,20 +278,26 @@ export async function getPublicationPipelineSnapshot(
         : {}),
     });
     for (const entity of entities) {
-      const parsedStatus = publicationStatusSchema.safeParse(
+      const parsedStatus = publishStatusSchema.safeParse(
         entity.metadata["status"],
       );
       if (!parsedStatus.success) continue;
 
-      summary[parsedStatus.data] += 1;
+      const key = entityKey(entityType, entity.id);
+      const status =
+        inDoubt.has(key) && publicationMachine.can(parsedStatus.data, "doubt")
+          ? "unconfirmed"
+          : parsedStatus.data;
+      summary[status] += 1;
       const error = entity.metadata["error"];
       const publishedAt = entity.metadata["publishedAt"];
       const blocked = publicationRefusal(entity);
-      entitiesByKey.set(entityKey(entityType, entity.id), {
+      entitiesByKey.set(key, {
         entityId: entity.id,
         entityType,
         title: getEntityTitle(entity.id, entity.metadata),
-        status: parsedStatus.data,
+        status,
+        marked: status === parsedStatus.data,
         updated: entity.updated,
         missing: missingPublishFields(requiredFields, entity),
         ...(blocked && { blocked }),
@@ -315,14 +357,21 @@ export async function getPublicationPipelineSnapshot(
         ...(entity.blocked && { blocked: entity.blocked }),
       };
     })
-    .sort(
-      (left, right) =>
-        left.title.localeCompare(right.title) ||
-        compareIds(left.entityId, right.entityId) ||
-        compareIds(left.entityType, right.entityType),
-    );
+    .sort(byTitle);
+  const unconfirmed = Array.from(entitiesByKey.values())
+    .filter((entity) => entity.status === "unconfirmed")
+    .map(({ entityId, entityType, title, error, marked, blocked }) => ({
+      entityId,
+      entityType,
+      title,
+      reason: error ?? PUBLISH_UNCONFIRMED,
+      destination: providerRegistry.get(entityType).name,
+      marked,
+      ...(blocked && { blocked }),
+    }))
+    .sort(byTitle);
 
-  summary.needsOperator = summary.draft + summary.failed;
+  summary.needsOperator = summary.draft + summary.failed + summary.unconfirmed;
 
   const entries = Array.from(entitiesByKey.values());
   const drafts = entries
@@ -360,6 +409,7 @@ export async function getPublicationPipelineSnapshot(
     queue,
     generating,
     failures,
+    unconfirmed,
     published,
     publishableEntityTypes,
     typeLabels: Object.fromEntries(
@@ -409,6 +459,17 @@ async function getGeneratingItems(
   return generating;
 }
 
+function byTitle(
+  left: Pick<PublicationEntityItem, "title" | "entityId" | "entityType">,
+  right: Pick<PublicationEntityItem, "title" | "entityId" | "entityType">,
+): number {
+  return (
+    left.title.localeCompare(right.title) ||
+    compareIds(left.entityId, right.entityId) ||
+    compareIds(left.entityType, right.entityType)
+  );
+}
+
 function entityKey(entityType: string, entityId: string): string {
   return `${entityType}\0${entityId}`;
 }
@@ -419,7 +480,7 @@ function entityKey(entityType: string, entityId: string): string {
  * consumers (e.g. reorder translation) filter identically.
  */
 export function hasPublicationStatus(status: unknown): boolean {
-  return publicationStatusSchema.safeParse(status).success;
+  return publishStatusSchema.safeParse(status).success;
 }
 
 function getEntityTitle(

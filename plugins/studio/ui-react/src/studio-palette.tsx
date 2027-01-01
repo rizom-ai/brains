@@ -31,6 +31,7 @@ import {
 import { initialPaletteState, paletteReducer } from "./palette-state";
 import { useStudioApi } from "./studio-api-context";
 import { errorMessage, studioPrincipalId } from "./ui-utils";
+import { StudioStatus } from "./studio-status";
 import { OPEN_STUDIO_PALETTE_EVENT } from "./palette-events";
 import { paletteStyles as s } from "./studio-palette.styles";
 import { usePhoneLayout, useShortLandscape } from "./use-phone-layout";
@@ -83,6 +84,7 @@ export function StudioPalette(props: {
   const phone = usePhoneLayout(true);
   const sideways = useShortLandscape() && phone;
   const field = useRef<HTMLInputElement>(null);
+  const returnFocus = useRef<HTMLElement | null>(null);
   const scope = related ? "Entries" : phone ? filter : "All";
   const title = related ? "Search saved entries" : "Search or run a command";
   const remote = search.kind === "found" ? search.result : null;
@@ -90,6 +92,18 @@ export function StudioPalette(props: {
 
   // ⌘K anywhere, and the chrome's chip, open it.
   useEffect(() => {
+    const rememberFocus = (): void => {
+      if (open) return;
+      const active = document.activeElement;
+      // A phone menu unmounts its items as soon as one opens Search.
+      // Radix labels the menu with the button that opens it.
+      const buttonId = active
+        ?.closest('[role="menu"]')
+        ?.getAttribute("aria-labelledby");
+      const button = buttonId ? document.getElementById(buttonId) : null;
+      returnFocus.current =
+        button ?? (active instanceof HTMLElement ? active : null);
+    };
     const keydown = (event: globalThis.KeyboardEvent): void => {
       if (
         event.defaultPrevented ||
@@ -100,9 +114,11 @@ export function StudioPalette(props: {
       )
         return;
       event.preventDefault();
+      rememberFocus();
       dispatch({ type: "toggled" });
     };
     const chip = (event: Event): void => {
+      rememberFocus();
       const question =
         event instanceof CustomEvent && typeof event.detail === "string"
           ? event.detail
@@ -115,7 +131,7 @@ export function StudioPalette(props: {
       window.removeEventListener("keydown", keydown);
       window.removeEventListener(OPEN_STUDIO_PALETTE_EVENT, chip);
     };
-  }, []);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -305,7 +321,8 @@ export function StudioPalette(props: {
       ))}
     </div>
   );
-  const message = stylex.props(s.empty, sideways && s.shortMessage);
+  const message = stylex.props(s.message, sideways && s.shortMessage);
+  const hint = stylex.props(s.message, s.empty, sideways && s.shortMessage);
 
   return (
     <Dialog
@@ -317,6 +334,14 @@ export function StudioPalette(props: {
       <DialogContent
         aria-describedby={undefined}
         data-studio-palette=""
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          if (field.current) return; // Search has already reopened.
+          const target = returnFocus.current;
+          returnFocus.current = null;
+          // A command may already have moved focus to its destination.
+          if (document.activeElement === document.body) target?.focus();
+        }}
         ref={phone ? fitSearchSheet : undefined}
         showCloseButton={!phone}
         fullScreen={phone}
@@ -400,38 +425,38 @@ export function StudioPalette(props: {
           )}
         </div>
         {related && (
-          <p {...message}>
+          <p {...hint}>
             These matches weren’t cited in the answer.
             {!sideways && " Try a shorter search to see different results."}
           </p>
         )}
         {scopes}
         {state.run.kind !== "resting" && (
-          <p {...message} role="status">
+          <StudioStatus
+            className={message.className}
+            tone={state.run.kind === "running" ? "busy" : "error"}
+          >
             {state.run.kind === "running" ? "Running…" : state.run.message}
-          </p>
+          </StudioStatus>
         )}
         {searching && (
-          <p role="status" {...message}>
+          <StudioStatus className={message.className} tone="busy">
             Searching…
-          </p>
+          </StudioStatus>
         )}
         {search.kind === "failed" && (
-          <p role="status" {...message}>
+          <StudioStatus
+            className={message.className}
+            tone="error"
+            onRetry={() => {
+              dispatch({ type: "retried" });
+              field.current?.focus();
+            }}
+          >
             {related
-              ? "Couldn’t search saved entries."
-              : "Couldn’t search pages and entries."}{" "}
-            <button
-              type="button"
-              {...stylex.props(s.control, s.cancel)}
-              onClick={() => {
-                dispatch({ type: "retried" });
-                field.current?.focus();
-              }}
-            >
-              Retry
-            </button>
-          </p>
+              ? "Could not search saved entries."
+              : "Could not search pages and entries."}
+          </StudioStatus>
         )}
         <div
           {...stylex.props(s.list, sideways && s.shortList)}
@@ -440,7 +465,7 @@ export function StudioPalette(props: {
           aria-busy={searching}
         >
           {items.length === 0 && remote !== null ? (
-            <p role="option" aria-disabled="true" {...message}>
+            <p role="option" aria-disabled="true" {...hint}>
               {related
                 ? query.trim().length < 2
                   ? "Type at least two characters to search."

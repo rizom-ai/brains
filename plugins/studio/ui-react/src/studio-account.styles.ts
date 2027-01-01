@@ -71,8 +71,6 @@ type Name =
   | "renameForm"
   | "renameInput"
   | "feedback"
-  | "feedbackError"
-  | "loading"
   | "empty"
   | "stack"
   | "pane";
@@ -586,21 +584,7 @@ export const accountStyles: Record<Name, stylex.StyleXStyles> = stylex.create({
     backgroundColor: "var(--console-bg)",
     maxHeight: "20dvh",
     overflowY: "auto",
-    overflowWrap: "anywhere",
-    color: "var(--console-ok)",
-    fontFamily: "var(--console-ui)",
-    fontSize: 13,
-    lineHeight: 1.5,
-    minHeight: { default: 22, ":empty": 0 },
-    margin: { default: "0 0 12px", ":empty": 0 },
-  },
-  feedbackError: { color: "var(--console-err)" },
-  loading: {
-    margin: 0,
-    padding: "36px 0",
-    color: "var(--console-text-muted)",
-    fontFamily: "var(--console-ui)",
-    fontSize: 14,
+    paddingBottom: { default: 12, ":empty": 0 },
   },
   empty: {
     margin: 0,

@@ -100,7 +100,7 @@ it("reads the models again when they could not be read", async () => {
   );
   expect(shown()).toContain("Checking available models…");
   await answer(new Response("private detail", { status: 503 }));
-  expect(shown()).toContain("Could not load the model catalog. Try again");
+  expect(shown()).toContain("Could not load the model catalog.Retry");
   expect(shown()).not.toContain("Checking available models…");
   expect(shown()).not.toContain("private detail");
   expect(
@@ -108,7 +108,7 @@ it("reads the models again when they could not be read", async () => {
   ).not.toBeNull();
 
   const retry = [...document.querySelectorAll("button")].find(
-    (each) => each.textContent === "Try again",
+    (each) => each.textContent === "Retry",
   );
   await act(async () => retry?.click());
   expect(shown()).toContain("Checking available models…");

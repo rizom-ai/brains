@@ -27,7 +27,9 @@ describe("NewsletterPlugin registration", () => {
       harness.getEntityRegistry().getEntityTypeConfig("newsletter"),
     ).toMatchObject({
       projectionSourceRole: "secondary",
-      publish: { publishStatuses: ["queued", "published", "failed"] },
+      publish: {
+        publishStatuses: ["queued", "published", "failed", "unconfirmed"],
+      },
       // Provider delivery ids were written after sending and never read.
       retiredFields: ["buttondownId", "resendBroadcastId"],
     });

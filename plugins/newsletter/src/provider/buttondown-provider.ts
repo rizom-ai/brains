@@ -1,6 +1,16 @@
-import type { PublishResult } from "@brains/contracts";
+import {
+  beforePublishing,
+  publishCallError,
+  type PublishAttemptInfo,
+  type PublishImageData,
+  type PublishLookup,
+  type PublishMediaData,
+  type PublishResult,
+  type PublishVideoData,
+} from "@brains/contracts";
 import type { Logger } from "@brains/utils/logger";
 import {
+  ButtondownApiError,
   ButtondownClient,
   type ButtondownClientDeps,
   type ButtondownConfig,
@@ -17,6 +27,9 @@ import { renderNewsletterEmail } from "./email-renderer";
 import { readSubject } from "./publish-handler";
 
 const BUTTONDOWN_HTML_MODE = "<!-- buttondown-editor-mode: fancy -->";
+
+/** How long an issue may take to show up among the emails. */
+const SHOWN_WITHIN_MS = 10 * 60 * 1000;
 
 /** Newsletter provider adapter backed by Buttondown. */
 export class ButtondownNewsletterProvider implements NewsletterDeliveryProvider {
@@ -36,15 +49,41 @@ export class ButtondownNewsletterProvider implements NewsletterDeliveryProvider 
   async publish(
     content: string,
     metadata: Record<string, unknown>,
+    _imageData?: PublishImageData | null,
+    _documentData?: PublishMediaData[],
+    _videoData?: PublishVideoData,
+    attempt?: PublishAttemptInfo,
   ): Promise<PublishResult> {
-    const subject = readSubject(metadata);
-    const rendered = renderNewsletterEmail({ subject, content });
-    const email = await this.client.createEmail({
-      subject,
-      body: `${BUTTONDOWN_HTML_MODE}\n${rendered.html}`,
-      status: "about_to_send",
+    const issue = await beforePublishing(() => {
+      const subject = readSubject(metadata);
+      const rendered = renderNewsletterEmail({ subject, content });
+      return { subject, body: `${BUTTONDOWN_HTML_MODE}\n${rendered.html}` };
     });
+    const email = await this.client
+      .createEmail({ ...issue, status: "about_to_send", key: attempt?.key })
+      .catch((error: unknown) => {
+        throw publishCallError(error, refusal(error));
+      });
     return { id: email.id };
+  }
+
+  /**
+   * By the name it was sent under. A draft was never sent; one that is
+   * deleted or ran into an error may have reached some readers. One that is
+   * not there did not arrive, unless it was sent only just now.
+   */
+  async findPublished(attempt: PublishAttemptInfo): Promise<PublishLookup> {
+    const email = await this.client.findEmail(
+      attempt.key,
+      attempt.firstTriedAt,
+    );
+    if (email?.status === "draft") return { outcome: "not-sent" };
+    if (email?.status === "deleted" || email?.status === "errored")
+      return { outcome: "unknown" };
+    if (email) return { outcome: "sent", result: { id: email.id } };
+    return Date.now() - Date.parse(attempt.lastTriedAt) > SHOWN_WITHIN_MS
+      ? { outcome: "not-sent" }
+      : { outcome: "unknown" };
   }
 
   /**
@@ -96,4 +135,12 @@ export class ButtondownNewsletterProvider implements NewsletterDeliveryProvider 
   async validateCredentials(): Promise<boolean> {
     return this.client.validateCredentials();
   }
+}
+
+/** The status an issue was refused with. A duplicate says that there is one
+ * already, which may be this very issue. */
+function refusal(error: unknown): number | undefined {
+  return error instanceof ButtondownApiError && error.code !== "email_duplicate"
+    ? error.status
+    : undefined;
 }

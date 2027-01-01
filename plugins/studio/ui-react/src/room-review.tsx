@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { StudioStatus, type StudioFeedback } from "./studio-status";
 import type { Room } from "@brains/contracts";
 import { Button, Textarea } from "@brains/app-ui-react";
 import {
@@ -72,7 +73,8 @@ export function DiscussionReview({
   const [work, setWork] = useState<ReviewWork>({ kind: "resting" });
   const busy = work.kind === "checking" || work.kind === "updating";
   const live = work.kind === "listening" || work.kind === "updating";
-  const tell = (said: string): void => setWork((now) => ({ ...now, said }));
+  const tell = (tone: StudioFeedback["tone"], text: string): void =>
+    setWork((now) => ({ ...now, said: { tone, text } }));
   const request = useRef<AbortController | undefined>(undefined);
   const last = useRef(latest);
   const remaining = useRef(10);
@@ -106,10 +108,10 @@ export function DiscussionReview({
       // Stop autonomous updates on errors, but keep what earlier ones found.
       if (!control.signal.aborted)
         setWork((now) =>
-          resting(
-            now,
-            "Could not check the discussion. Check your room access and try again.",
-          ),
+          resting(now, {
+            tone: "error",
+            text: "Could not check the discussion. Check your room access and try again.",
+          }),
         );
     } finally {
       if (request.current === control) request.current = undefined;
@@ -136,7 +138,9 @@ export function DiscussionReview({
       )
         return;
       if (remaining.current <= 0) {
-        setWork((now) => resting(now, "Automatic updates finished."));
+        setWork((now) =>
+          resting(now, { tone: "info", text: "Automatic updates finished." }),
+        );
         return;
       }
       remaining.current--;
@@ -238,14 +242,14 @@ export function DiscussionReview({
           is open. No microphone.
         </small>
       )}
-      <small role="status">
+      <StudioStatus inline tone={busy ? "busy" : (work.said?.tone ?? "info")}>
         {busy
           ? "Checking discussion…"
-          : (work.said ??
+          : (work.said?.text ??
             (view
               ? `${view.count} messages${view.partial ? " · incomplete history" : ""} · ${view.points.length} supported points`
               : ""))}
-      </small>
+      </StudioStatus>
       {view && !meeting && !commitments && (
         <Textarea
           aria-label="Editable proposal"
@@ -289,10 +293,10 @@ export function DiscussionReview({
                     await navigator.clipboard.writeText(
                       `Could you share an update on this? ${point.text}`,
                     );
-                    tell("Copied a private reminder draft.");
+                    tell("good", "Copied a private reminder draft.");
                   } catch {
                     // The visible draft can still be selected manually.
-                    tell("Select the reminder to copy it manually.");
+                    tell("error", "Select the reminder to copy it manually.");
                   }
                 }}
               >
@@ -350,10 +354,13 @@ export function DiscussionReview({
                   ),
                 ].join("\n"),
               );
-              tell("Copied with source links.");
+              tell("good", "Copied with source links.");
             } catch {
               // Clipboard permission can be denied. Leave the draft intact for manual selection.
-              tell("Could not copy. Select the text to copy it manually.");
+              tell(
+                "error",
+                "Could not copy. Select the text to copy it manually.",
+              );
             }
           }}
         >

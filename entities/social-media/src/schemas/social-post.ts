@@ -14,7 +14,8 @@ export type Platform = z.output<typeof platformSchema>;
  * - draft: Created but not ready for publishing
  * - queued: Ready to publish, waiting in queue
  * - published: Successfully posted to platform
- * - failed: Publish error after max retries
+ * - failed: It did not go out
+ * - unconfirmed: It may already have gone out, and nobody knows
  */
 export const socialPostStatusSchema: z.ZodEnum<{
   generating: "generating";
@@ -22,7 +23,15 @@ export const socialPostStatusSchema: z.ZodEnum<{
   queued: "queued";
   published: "published";
   failed: "failed";
-}> = z.enum(["generating", "draft", "queued", "published", "failed"]);
+  unconfirmed: "unconfirmed";
+}> = z.enum([
+  "generating",
+  "draft",
+  "queued",
+  "published",
+  "failed",
+  "unconfirmed",
+]);
 
 export type SocialPostStatus = z.output<typeof socialPostStatusSchema>;
 

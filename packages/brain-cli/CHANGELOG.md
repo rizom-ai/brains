@@ -1,5 +1,35 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1330
+
+No changes in this release.
+
+## 0.2.0-alpha.1329
+
+### Patch Changes
+
+- [#2192](https://github.com/rizom-ai/brains/pull/2192) [`4d1b89d`](https://github.com/rizom-ai/brains/commit/4d1b89dcc0a89a1088b561afbb20a8554ddb71ba) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A newsletter or social post that may already have gone out is no longer shown as failed with a plain **Retry**. When the provider never answers, or the brain stops before it does, the entry says **May have gone out**. Queueing, retrying and publishing it are refused, also after a restart or an edit of its status. **Send again…** in Studio, or `send-again` in Chat and the CLI, sends it after a confirmation that says it may go out twice. Before that the brain asks Buttondown or Bluesky whether it went out, and sends nothing if it did. Resend and LinkedIn cannot be asked, so check there first.
+
+  Buttondown's answers are read as its API documents them. A newsletter it accepted with a status such as `in_flight`, or without a publish date, was marked failed before, and a retry mailed every subscriber again.
+
+  Mail to an SMTP relay that refuses the connection was treated as possibly delivered and held back for 24 hours. It counts as not sent now, and the next try sends it.
+
+  Package authors: a provider throws `PublishNotSentError` when a publish certainly did not go out; any other error means nobody knows. Add `unconfirmed` to the `status` values of a type that publishes elsewhere, and `findPublished` to a provider that can look up what it sent.
+
+## 0.2.0-alpha.1328
+
+### Patch Changes
+
+- [#2194](https://github.com/rizom-ai/brains/pull/2194) [`839107e`](https://github.com/rizom-ai/brains/commit/839107e443893552f039f8a0a062e4764e72c592) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio says what it is doing in one way everywhere: waiting, saved, failed or empty. A page that is slow to open keeps its navigation, a failure says what went wrong and offers Retry where trying again is safe, and a list that could not be read no longer claims to be empty.
+
+## 0.2.0-alpha.1327
+
+### Patch Changes
+
+- [#2181](https://github.com/rizom-ai/brains/pull/2181) [`90e364f`](https://github.com/rizom-ai/brains/commit/90e364f323e6aecf3e1e1720e57646ad4d92dcb5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A long title no longer stops a brain's files and Git. A name made from a title is cut to what a file name holds in any script; names of up to 200 bytes stay as they are.
+
+  An entry whose file cannot be written no longer holds back the others, and the Sync page names it. A brain that was stuck on a long name catches up when it starts with this version. An existing entry with a name too long for a file stays in the brain and is listed on the Sync page: copy its text into a new entry, then delete it.
+
 ## 0.2.0-alpha.1326
 
 ### Patch Changes

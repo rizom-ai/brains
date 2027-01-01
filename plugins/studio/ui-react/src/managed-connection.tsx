@@ -24,6 +24,7 @@ import {
   type ConnectionWork,
 } from "./connection-change-machine";
 import { useStudioApi } from "./studio-api-context";
+import { StudioStatus } from "./studio-status";
 import {
   accountClass as css,
   accountStyles as styles,
@@ -390,18 +391,11 @@ export function ManagedConnection({
           </div>
         </form>
       )}
-      {busy && (
-        <p role="status" className={css("", styles.note)}>
-          Checking…
-        </p>
-      )}
+      {busy && <StudioStatus tone="busy">Checking connection…</StudioStatus>}
       {error && (
-        <p
-          role="alert"
-          className={css("", styles.feedback, styles.feedbackError)}
-        >
+        <StudioStatus tone="error" className={css("", styles.feedback)}>
           {error}
-        </p>
+        </StudioStatus>
       )}
       {instance && !view.inUse && (
         <div className={css("", styles.actions)}>

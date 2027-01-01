@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { StudioStatus } from "./studio-status";
 import { stepped } from "@brains/utils/state-machine";
 import { Button } from "@brains/app-ui-react";
 import type { ConnectionType } from "@brains/contracts/owner-connection";
@@ -345,28 +346,25 @@ export default function StudioModels({
         />
       </div>
       {work.kind === "failed" ? (
-        <div
-          role="alert"
-          className={css("", styles.feedback, styles.feedbackError)}
+        <StudioStatus
+          tone="error"
+          placement="section"
+          retryLabel="Reload"
+          onRetry={() => window.location.reload()}
         >
-          {work.error}{" "}
-          <Button variant="link" onClick={() => window.location.reload()}>
-            Reload
-          </Button>
-        </div>
+          {work.error}
+        </StudioStatus>
       ) : restarting ? (
-        <p className={css("", models.pending)} role="status">
+        <StudioStatus tone="busy" placement="section">
           Restarting the Brain… This page will reconnect automatically.
-        </p>
+        </StudioStatus>
       ) : (
         <>
-          {notice && (
-            <p role="status" className={detail}>
-              {notice}
-            </p>
-          )}
+          {notice && <StudioStatus tone="info">{notice}</StudioStatus>}
           {!view ? (
-            <p role="status">Loading models…</p>
+            <StudioStatus tone="busy" placement="section">
+              Loading models…
+            </StudioStatus>
           ) : step.page === "overview" ? (
             <>
               {!view.writable ? (

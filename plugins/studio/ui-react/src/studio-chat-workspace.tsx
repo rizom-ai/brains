@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { StudioStatus } from "./studio-status";
 import { libraryStyles as library } from "./studio-library.styles";
 import { useAppFetch, useFollowTail } from "@brains/app-ui-react";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
@@ -193,8 +194,17 @@ export function StudioChatWorkspace(
     question: props.question,
     sessionId: props.sessionId,
     setDraft: (question) => {
-      if (question || props.newChat)
+      if (question || props.newChat) {
         draftStore.offerQuestion(draftKey, question);
+        // The conversation list can still cover the field on a phone.
+        window.requestAnimationFrame(() => {
+          if (
+            currentDraftKey.current === draftKey &&
+            document.activeElement === document.body
+          )
+            focusComposer();
+        });
+      }
       chatSessions.setConversationsOpen(false);
       props.onQuestionHandled?.();
     },
@@ -493,16 +503,22 @@ export function StudioChatWorkspace(
                     )}
                     aria-label="Room"
                   >
-                    <p
-                      role="status"
-                      className={chatClass("", chatLayout.empty)}
+                    <StudioStatus
+                      placement="page"
+                      tone={
+                        roomsQuery.isPending
+                          ? "busy"
+                          : roomsQuery.isError
+                            ? "error"
+                            : undefined
+                      }
                     >
                       {roomsQuery.isPending
-                        ? "Opening the room…"
+                        ? "Loading room…"
                         : roomsQuery.isError
                           ? "The rooms cannot be reached. Trying again…"
                           : "This room is not open to you."}
-                    </p>
+                    </StudioStatus>
                   </section>
                 )
               ) : (

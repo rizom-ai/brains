@@ -21,6 +21,7 @@ import {
   publishingReorder,
   publishingRetry,
   publishingSchedule,
+  publishingSendAgain,
   publishingUnschedule,
 } from "./publishing-actions";
 
@@ -58,6 +59,10 @@ export const publishAction: WorkspaceActionOf<typeof publishingPublish> =
   workspaceActionOf(publishingPublish, {
     label: "Publish now",
   });
+export const sendAgainAction: WorkspaceActionOf<typeof publishingSendAgain> =
+  workspaceActionOf(publishingSendAgain, {
+    label: "Send again…",
+  });
 
 const publishableEntities = defineEntityCatalog({
   id: "publishable-entities",
@@ -81,6 +86,7 @@ export function emptyQueue(data: PublicationPipelineSnapshot): boolean {
     data.generating,
     data.published,
     data.failures,
+    data.unconfirmed,
   ].every((items) => items.length === 0);
 }
 
@@ -124,6 +130,7 @@ export const publishingWorkspace: StudioWorkspaceDefinition<
     typeof publishAction,
     typeof scheduleAction,
     typeof unscheduleAction,
+    typeof sendAgainAction,
   ],
   typeof queueQuerySchema
 > = defineStudioWorkspace({
@@ -148,6 +155,7 @@ export const publishingWorkspace: StudioWorkspaceDefinition<
     publishAction,
     scheduleAction,
     unscheduleAction,
+    sendAgainAction,
   ],
   view: ({ data }) => {
     const typeLabel = (entityType: string): string =>
@@ -159,7 +167,8 @@ export const publishingWorkspace: StudioWorkspaceDefinition<
       | typeof removeAction
       | typeof retryAction
       | typeof reorderAction
-      | typeof publishAction;
+      | typeof publishAction
+      | typeof sendAgainAction;
     type PublishingBlock = OperatorViewBlock<PublishingAction>;
     const target = (item: {
       entityType: string;
@@ -230,6 +239,32 @@ export const publishingWorkspace: StudioWorkspaceDefinition<
             ],
       })),
     };
+    const unconfirmed: Extract<
+      PublishingBlock,
+      { type: "matrix" }
+    >["cells"][number] = {
+      id: "unconfirmed",
+      label: "May have gone out",
+      tone: "warn",
+      empty: "Nothing is in doubt.",
+      items: data.unconfirmed.map((item) => ({
+        id: `unconfirmed-${item.entityType}-${item.entityId}`,
+        title: item.title,
+        description: item.blocked ?? item.reason,
+        metadata: [
+          typeLabel(item.entityType),
+          destinationLabel(item.destination),
+        ],
+        tone: "warn",
+        link: targetLink(item.entityType, item.entityId),
+        // The shell holds the button to the entry's own status. Where that
+        // says something else, the agent still sends it again.
+        actions:
+          item.blocked || !item.marked
+            ? []
+            : [{ action: sendAgainAction, input: target(item) }],
+      })),
+    };
     // The matrix stacks on phones. Keep unresolved deliveries above history,
     // but don't put an empty column ahead of drafts.
     const needsRetry = data.failures.length > 0;
@@ -240,6 +275,7 @@ export const publishingWorkspace: StudioWorkspaceDefinition<
       id: "publishing-board",
       columns: 4,
       cells: [
+        ...(data.unconfirmed.length > 0 ? [unconfirmed] : []),
         ...(needsRetry ? [failed] : []),
         {
           id: "drafts",
@@ -476,12 +512,20 @@ export const publishingWorkspace: StudioWorkspaceDefinition<
         ...(data.view && { value: data.view }),
         options: [{ value: "calendar", label: "Calendar" }],
       },
-      status: needsRetry
-        ? {
-            label: `${data.summary.failed} failed · ${data.summary.published} published`,
-            tone: "error",
-          }
-        : { label: `${data.summary.published} published`, tone: "neutral" },
+      status: {
+        label: [
+          ...(data.summary.unconfirmed > 0
+            ? [`${data.summary.unconfirmed} may have gone out`]
+            : []),
+          ...(needsRetry ? [`${data.summary.failed} failed`] : []),
+          `${data.summary.published} published`,
+        ].join(" · "),
+        tone: needsRetry
+          ? "error"
+          : data.summary.unconfirmed > 0
+            ? "warn"
+            : "neutral",
+      },
       blocks: [
         ...preparing,
         data.view === "calendar" ? calendarList(data, typeLabel) : board,

@@ -6,6 +6,7 @@ import { useState, type ReactElement } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { EntryActions } from "./studio-chat-document";
 import { useStudioApi } from "./studio-api-context";
+import { StudioStatus } from "./studio-status";
 import { studioEntityPath } from "../../src/studio-paths";
 import { getStudioRouterBasePath } from "./studio-router";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
@@ -26,8 +27,14 @@ function CurrentEntry({
     refetchOnWindowFocus: false,
     gcTime: 0,
   });
-  if (entry.isPending) return <p role="status">Loading entry…</p>;
-  if (!entry.data) return <p role="status">Entry preview unavailable.</p>;
+  if (entry.isPending)
+    return <StudioStatus tone="busy">Loading entry…</StudioStatus>;
+  if (!entry.data)
+    return (
+      <StudioStatus tone="error" onRetry={() => void entry.refetch()}>
+        Entry preview unavailable.
+      </StudioStatus>
+    );
   const { body, displayTitle } = entry.data;
   return (
     <div className={chatClass("", chatLayout.impact)}>

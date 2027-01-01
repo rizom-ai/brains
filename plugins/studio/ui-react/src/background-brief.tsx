@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { StudioStatus } from "./studio-status";
 import { Button, Input, NativeSelect } from "@brains/app-ui-react";
 import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactElement } from "react";
@@ -220,7 +221,9 @@ export function BackgroundBrief({
               })}
             </>
           ) : (
-            <p role="status">Briefing unavailable. Refresh to check access.</p>
+            <StudioStatus tone="error">
+              Briefing unavailable. Refresh to check access.
+            </StudioStatus>
           )}
           <Button
             type="button"
