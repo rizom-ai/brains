@@ -1,5 +1,15 @@
 # @brains/ask-content
 
+## 0.2.0-alpha.1337
+
+### Patch Changes
+
+- Updated dependencies [[`d6a5ff8`](https://github.com/rizom-ai/brains/commit/d6a5ff8dd772eb3ec5dd0567cc4491e17d99966c)]:
+  - @brains/content-formatters@0.2.0-alpha.1337
+  - @brains/utils@0.2.0-alpha.1337
+  - @brains/contracts@0.2.0-alpha.1337
+  - @brains/sdk@0.2.0-alpha.1337
+
 ## 0.2.0-alpha.1336
 
 ### Patch Changes
