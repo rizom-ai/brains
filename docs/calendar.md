@@ -57,6 +57,7 @@ An event is an [`event`](./entity-types-reference.md#event) record: a title, a s
 - In chat, or with **Ask** beside the month or an open event, ask the brain to plan, move, change, call off or list events. It uses `calendar_act` (`add`, `reschedule`, `reword` for the title and notes, `details` for the rest) and `calendar_list`, which reads between two moments or a whole `month`, and works out time zone offsets itself.
 - To cancel one occurrence rather than the whole series, read the event by id with `calendar_list`. Send `details` with the complete `excludedDates` list including the new day, and `open.revision` as `addExclusionsRevision`. To put a skipped occurrence back, remove that date and pass `open.revision` as `removeExclusionsRevision` instead. Make additions and removals separately. If the event has changed, read it again and rebuild the list from the current skipped days.
 - A repeating event keeps its clock time when the clocks change.
+- A rule for repeating that gives no dates is refused when the event is saved, with what is wrong with it. An event that already has such a rule is shown on its first day only, and the page names it until you correct the rule or call the event off.
 - Members see shared events. Admins also see the calendars the brain follows.
 
 ## Show the brain's events in another calendar
@@ -82,7 +83,7 @@ rizom.ai lists them on its activities page. Other sites do not list events yet.
 
 ## Follow another calendar
 
-**Follow a calendar**, under **Setup**, takes any calendar's iCalendar address, starting with `https://` or `webcal://`. In Google Calendar it is under **Settings → the calendar → Secret address in iCal format**. The brain reads the address on its schedule and when you choose **Read again now**. A followed calendar's events are shown, not stored as records. If an address cannot be read, the brain keeps showing what it last held and says so.
+**Follow a calendar**, under **Setup**, takes any calendar's iCalendar address, starting with `https://` or `webcal://`. In Google Calendar it is under **Settings → the calendar → Secret address in iCal format**. The brain reads the address on its schedule and when you choose **Read again now**. A followed calendar's events are shown, not stored as records. If an address cannot be read, the brain keeps showing what it last held and says so. An event in it that cannot be read, or whose rule for repeating gives no dates, is left out, and the Calendar page names it.
 
 ## Connect Google Calendar
 
