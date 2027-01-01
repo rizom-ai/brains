@@ -21,6 +21,7 @@ export async function verifyHomeDraft(page: Bun.WebView): Promise<void> {
   await waitForText(page, "Everyone can read this note once you save it.");
   await waitForText(page, "Choose Restricted for admins only.");
   await waitForText(page, "This draft stays in this tab");
+  await waitForText(page, "Ask in Chat can sync a copy to your account");
   await evaluatePage(page, () => {
     const field = document.querySelector<HTMLSelectElement>(
       "[data-home-composer] select",
@@ -56,13 +57,15 @@ export async function verifyHomeDraft(page: Bun.WebView): Promise<void> {
       );
     }
     const expected = action === "New chat" ? "" : text;
-    await waitForPage(`${action} opens the intended composer`, () =>
+    await waitForPage(`${action} focuses the intended draft`, () =>
       evaluatePageWith(
         page,
-        (value) =>
-          document.querySelector<HTMLTextAreaElement>(
+        (value) => {
+          const field = document.querySelector<HTMLTextAreaElement>(
             'textarea[aria-label="Message"]',
-          )?.value === value,
+          );
+          return field?.value === value && document.activeElement === field;
+        },
         expected,
       ),
     );
@@ -99,6 +102,7 @@ export async function verifyHomeDraft(page: Bun.WebView): Promise<void> {
     );
     if (parked) {
       await waitForSelector(page, "#chat-navigation-title");
+      await waitForText(page, "Its text can also sync to your account.");
       await clickText(
         page,
         '[role="dialog"] button, [role="alertdialog"] button',

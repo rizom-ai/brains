@@ -193,8 +193,17 @@ export function StudioChatWorkspace(
     question: props.question,
     sessionId: props.sessionId,
     setDraft: (question) => {
-      if (question || props.newChat)
+      if (question || props.newChat) {
         draftStore.offerQuestion(draftKey, question);
+        // The conversation list can still cover the field on a phone.
+        window.requestAnimationFrame(() => {
+          if (
+            currentDraftKey.current === draftKey &&
+            document.activeElement === document.body
+          )
+            focusComposer();
+        });
+      }
       chatSessions.setConversationsOpen(false);
       props.onQuestionHandled?.();
     },

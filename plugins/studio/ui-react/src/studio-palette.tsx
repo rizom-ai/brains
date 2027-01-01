@@ -83,6 +83,7 @@ export function StudioPalette(props: {
   const phone = usePhoneLayout(true);
   const sideways = useShortLandscape() && phone;
   const field = useRef<HTMLInputElement>(null);
+  const returnFocus = useRef<HTMLElement | null>(null);
   const scope = related ? "Entries" : phone ? filter : "All";
   const title = related ? "Search saved entries" : "Search or run a command";
   const remote = search.kind === "found" ? search.result : null;
@@ -90,6 +91,18 @@ export function StudioPalette(props: {
 
   // ⌘K anywhere, and the chrome's chip, open it.
   useEffect(() => {
+    const rememberFocus = (): void => {
+      if (open) return;
+      const active = document.activeElement;
+      // A phone menu unmounts its items as soon as one opens Search.
+      // Radix labels the menu with the button that opens it.
+      const buttonId = active
+        ?.closest('[role="menu"]')
+        ?.getAttribute("aria-labelledby");
+      const button = buttonId ? document.getElementById(buttonId) : null;
+      returnFocus.current =
+        button ?? (active instanceof HTMLElement ? active : null);
+    };
     const keydown = (event: globalThis.KeyboardEvent): void => {
       if (
         event.defaultPrevented ||
@@ -100,9 +113,11 @@ export function StudioPalette(props: {
       )
         return;
       event.preventDefault();
+      rememberFocus();
       dispatch({ type: "toggled" });
     };
     const chip = (event: Event): void => {
+      rememberFocus();
       const question =
         event instanceof CustomEvent && typeof event.detail === "string"
           ? event.detail
@@ -115,7 +130,7 @@ export function StudioPalette(props: {
       window.removeEventListener("keydown", keydown);
       window.removeEventListener(OPEN_STUDIO_PALETTE_EVENT, chip);
     };
-  }, []);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -317,6 +332,14 @@ export function StudioPalette(props: {
       <DialogContent
         aria-describedby={undefined}
         data-studio-palette=""
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          if (field.current) return; // Search has already reopened.
+          const target = returnFocus.current;
+          returnFocus.current = null;
+          // A command may already have moved focus to its destination.
+          if (document.activeElement === document.body) target?.focus();
+        }}
         ref={phone ? fitSearchSheet : undefined}
         showCloseButton={!phone}
         fullScreen={phone}

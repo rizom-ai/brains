@@ -8,7 +8,7 @@ import { Window } from "happy-dom";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type { StudioChatHandoff } from "../../src/chat-handoff-contract";
-import { watchRequests } from "../../test/fixtures/settled";
+import { untilShown, watchRequests } from "../../test/fixtures/settled";
 import { StudioApi } from "./api";
 import { StudioApiProvider } from "./studio-api-context";
 import { studioChatDraftKey } from "./studio-chat-draft-key";
@@ -282,6 +282,46 @@ it("leaves the draft in its conversation alone when nothing was written", async 
   await render();
   expect(field().value).toBe("Asked about it before");
   expect(store.hasOtherDrafts(ABOUT_ITEM)).toBe(false);
+});
+
+it("focuses the carried question once and leaves it ready for review", async () => {
+  handoff = null;
+  question = "When does the Lantern project meet?";
+  await render();
+  await untilShown(
+    () => document.activeElement === field(),
+    "the message field to receive focus",
+  );
+  expect(field().value).toBe(question);
+  expect(asked).toEqual([]);
+  const other = document.body.appendChild(document.createElement("button"));
+  other.focus();
+  await render();
+  expect(document.activeElement).toBe(other);
+});
+
+it("requires a fresh Enter before sending a carried draft", async () => {
+  handoff = null;
+  question = "What is next this week?";
+  await render();
+  const enter = async (repeat: boolean): Promise<void> => {
+    await act(async () => {
+      field().dispatchEvent(
+        new window.KeyboardEvent("keydown", {
+          key: "Enter",
+          bubbles: true,
+          cancelable: true,
+          repeat,
+        }),
+      );
+    });
+    await settle();
+  };
+  await enter(true);
+  expect(asked).toEqual([]);
+  expect(field().value).toBe(question);
+  await enter(false);
+  expect(asked.map(([, text]) => text)).toEqual([question]);
 });
 
 it("keeps a question asked from elsewhere apart from the item", async () => {

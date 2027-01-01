@@ -575,6 +575,9 @@ function Composer(props: {
       {text && (
         <p className={cx(styles.composerNote)}>
           This draft stays in this tab until you reload or close it.
+          {props.canAsk &&
+            trimmed &&
+            " Ask in Chat can sync a copy to your account before you send it."}
         </p>
       )}
       {receipt && receipt.kind !== "saving" && (
