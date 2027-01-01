@@ -15,6 +15,7 @@ import { snapshotEntityMutation } from "./entity-mutation-request";
 import type { EmbeddingDB } from "./db/embedding-db";
 import type { SqliteAssetRepository } from "./sqlite-asset-repository";
 import type {
+  AddFileOriginRequest,
   BaseEntity,
   EntityJobOptions,
   EntityMutationResult,
@@ -635,7 +636,7 @@ export class EntityMutations {
           await assertNotFrozen(transaction, this.entityRegistry, entity);
           if (fold)
             await assertNotFrozen(transaction, this.entityRegistry, fold.prior);
-          const previousFromBrains = await assertStaysOnTheSite(
+          const previously = await assertStaysOnTheSite(
             transaction,
             this.entityRegistry,
             plan,
@@ -715,7 +716,7 @@ export class EntityMutations {
           return this.followers.follow(
             transaction,
             { ...entity, metadata },
-            previousFromBrains,
+            previously,
             markDirty,
           );
         },
@@ -781,6 +782,11 @@ export class EntityMutations {
       },
       options,
     );
+  }
+
+  /** Say that a file came from an entry too; see EntityFollowers. */
+  public addFileOrigin(request: AddFileOriginRequest): Promise<void> {
+    return this.followers.addFileOrigin(request);
   }
 
   /** Hold stored versions and quotes to their entries; see EntityFollowers. */

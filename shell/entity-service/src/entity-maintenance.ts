@@ -146,6 +146,11 @@ export class EntityMaintenance {
     );
   }
 
+  /** Files stored before their entries were kept are found beside them. */
+  indexAttachments(): Promise<void> {
+    return this.deps.entityMutations.followers.indexAttachments();
+  }
+
   /** Versions and quotes more people may read than their entry are narrowed. */
   holdFollowersToEntries(): Promise<StoredRecordRepair> {
     return this.deps.entityMutations.holdFollowersToEntries();

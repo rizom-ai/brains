@@ -60,6 +60,12 @@ describe("what is kept for someone's groups", () => {
       createTestEntityAdapter("slip", { hasBody: true }),
       { embeddable: false },
     );
+    registry.registerEntityType(
+      "image",
+      baseEntitySchema,
+      createTestEntityAdapter("image", { hasBody: true }),
+      { binaryStorage: "data-url" },
+    );
     const dbConfig = { url: `file:${dir}/entities.db` };
     await migrateEntities(dbConfig, logger);
     service = EntityService.createFresh({
@@ -139,8 +145,7 @@ describe("what is kept for someone's groups", () => {
       createMockSystemServices({
         entityService: service,
         entityRegistry: registry,
-        keptRecords: (actor, askedAt, type) =>
-          keptRecordsOf(shell, actor, askedAt, type),
+        keptRecords: (actor, askedAt) => keptRecordsOf(shell, actor, askedAt),
         memberGroupIds: (actor) => memberGroupIds(shell, actor),
       }),
     );
@@ -157,13 +162,14 @@ describe("what is kept for someone's groups", () => {
     id: string,
     visibility: "shared" | "restricted",
     content: string,
+    source: Record<string, string> = {},
   ): Promise<void> {
     await service.createEntity({
       entity: createTestEntity(entityType, {
         id,
         content,
         visibility,
-        metadata: { title: `Title of ${id}` },
+        metadata: { title: `Title of ${id}`, ...source },
       }),
     });
   }
@@ -287,6 +293,27 @@ describe("what is kept for someone's groups", () => {
       expect(JSON.stringify(found)).toContain('"keptFor":["Board"]');
       expect([...noted]).toEqual(["grp_board"]);
     }
+  });
+
+  it("is found with the picture that came from it, by nobody else", async () => {
+    await keep("minutes");
+    await save("image", "scan", "shared", "data:image/png;base64,AA==", {
+      sourceEntityType: "note",
+      sourceEntityId: "minutes",
+    });
+    const scan = { entityType: "image", id: "scan" };
+    expect(await run("system_get", scan, at(user("alice")))).toMatchObject({
+      success: true,
+    });
+    expect(
+      await run("system_list", { entityType: "image" }, at(user("alice"))),
+    ).toMatchObject({ data: { count: 1 } });
+    expect(await run("system_get", scan, at(user("bob")))).toMatchObject({
+      success: false,
+    });
+    expect(
+      await run("system_list", { entityType: "image" }, at(user("bob"))),
+    ).toMatchObject({ data: { count: 0 } });
   });
 
   it("tells whose records a search counted, though none was strong enough", async () => {

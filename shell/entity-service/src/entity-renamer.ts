@@ -1,4 +1,5 @@
 import { and, eq } from "drizzle-orm";
+import { filesFrom, moveAttachments } from "./entity-attachments";
 import { TRANSLATION_TYPE, versionsOf } from "./entity-dependents";
 import type { EntityEventPublisher } from "./entity-event-publisher";
 import type { EntityFollowers, FollowedWrite } from "./entity-followers";
@@ -88,7 +89,7 @@ export class EntityRenamer {
    * Give an entity another id. The row, its search index and both journals
    * move in one transaction, and its language versions with it; each embedding
    * follows, unchanged. Nothing is deleted or created, and one event for each
-   * says so.
+   * says so. The files that came from it say its new id.
    */
   public async renameEntity(
     request: RenameEntityRequest,
@@ -150,6 +151,11 @@ export class EntityRenamer {
             { entityType, id, newId },
             markDirty,
           );
+          await this.moveFiles(
+            transaction,
+            { entityType, id, newId },
+            markDirty,
+          );
           return {
             versions: moved,
             followers: await this.followers.follow(
@@ -203,6 +209,7 @@ export class EntityRenamer {
     await transaction
       .delete(entities)
       .where(and(eq(entities.entityType, entityType), eq(entities.id, id)));
+    await moveAttachments(transaction, { entityType, id, newId });
     await this.recorder.recordEntityRemoval(
       transaction,
       { entityType, entityId: id },
@@ -278,6 +285,65 @@ export class EntityRenamer {
       },
       Promise.resolve([]),
     );
+  }
+
+  /** The files that say they came from an entry say its new id. */
+  private async moveFiles(
+    transaction: EntityTransaction,
+    { entityType, id, newId }: MovedEntity,
+    markDirty: (input: MarkProjectionDirtyInput) => void,
+  ): Promise<void> {
+    const files = await filesFrom(transaction, { entityType, id: newId });
+    await files.reduce<Promise<void>>(async (previous, file) => {
+      await previous;
+      const row = await storedRow(transaction, file.entityType, file.id);
+      if (
+        row?.metadata["sourceEntityType"] !== entityType ||
+        row.metadata["sourceEntityId"] !== id
+      )
+        return;
+      await this.mutationAdmission?.assertMutationAdmission({
+        operation: "update",
+        entityType: file.entityType,
+        entityId: file.id,
+      });
+      const metadata = { ...row.metadata, sourceEntityId: newId };
+      await transaction
+        .update(entities)
+        .set({ metadata })
+        .where(
+          and(
+            eq(entities.entityType, file.entityType),
+            eq(entities.id, file.id),
+          ),
+        );
+      await this.recorder.recordEntityUpsert(
+        transaction,
+        {
+          operation: "update",
+          entityType: file.entityType,
+          entityId: file.id,
+          markdown: row.content,
+          contentHash: row.contentHash,
+          metadata,
+        },
+        undefined,
+        undefined,
+      );
+      const { visibility, groups, fromBrains } = normalizeEntityRow(row);
+      markDirty(
+        this.recorder.dirtyUpsert({
+          entity: {
+            ...file,
+            visibility,
+            ...(groups && { groups }),
+            ...(fromBrains && { fromBrains }),
+          },
+          contentHash: row.contentHash,
+          metadata,
+        }),
+      );
+    }, Promise.resolve());
   }
 
   private async announce(

@@ -85,6 +85,7 @@ export function promoteUploadJob(
             "Only image uploads can be promoted to image entities",
           );
         }
+        const { sourceEntityType, sourceEntityId } = pending.metadata;
 
         const identity = getUploadImageIdentity({
           filename: upload.record.filename,
@@ -108,6 +109,8 @@ export function promoteUploadJob(
             sourceUploadId: data.uploadId,
             sourceFilename: upload.record.filename,
             sourceMediaType: upload.record.mediaType,
+            ...(sourceEntityType && { sourceEntityType }),
+            ...(sourceEntityId && { sourceEntityId }),
             attachmentType: "uploaded",
           },
         );

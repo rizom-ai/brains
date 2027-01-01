@@ -21,6 +21,28 @@ If none fits, keep the material out of the Brain. **Restricted does not mean “
 
 A team Brain normally keeps decisions and tasks it picks up from conversations **Shared**. In Studio, a fresh Home tab and new Library notes also start **Shared** on Team brains. Home remembers an explicit audience choice in that tab. This does not change existing notes, uploads or file sync.
 
+## <a name="files"></a>Pictures, PDFs and translations follow their entry
+
+A file that came from an entry can be read only by someone who can read that entry. It came from the entry when it was:
+
+- uploaded while writing the entry in Studio;
+- fetched from an address in the entry's file, when a folder is synced;
+- generated for the entry, or chosen as its stock photo;
+- made from the entry, such as a PDF or a social image;
+- a translation of the entry.
+
+Make the entry Restricted and these files are hidden with it. Make it Public again and they are back. If a file came from several entries, anyone who can read one of them can read the file. A file you made more private than its entry stays so.
+
+**Files of their own keep their own audience.** A picture uploaded to the image library, a logo, a profile picture or a picture chosen in the site or dashboard settings stays as it is, whichever entries show it. The other way around, a picture that came from a private entry stays hidden in a public entry that only shows it. To publish it, upload it to the library or into the public entry.
+
+Studio shows the audience a file has by itself. It can say Public while the entry it came from is Restricted; the entry decides.
+
+### <a name="older-files"></a>Check older pictures
+
+Earlier versions did not record where every picture came from. After an update, the brain cannot tell which entry these belong to: pictures uploaded into an entry, stock photos, and fetched pictures whose entry was renamed, deleted or given another picture before the update. They keep the audience they have, and saving the entry again does not change that.
+
+To find them, open **Library → Images** in Studio as an Admin and set the **Visibility** filter to Public. A fetched picture is often called "Cover image for" or "Inline image 1 for" and the entry's name. To hide a picture, open its details and make it Restricted.
+
 ## <a name="before-sync"></a>Before syncing a folder
 
 Use an empty vault or folder. Keep the originals outside it. For a new Markdown note, set the audience **before** copying it into the synced folder. Add `visibility: shared` to the existing YAML header, or start a new file like this:

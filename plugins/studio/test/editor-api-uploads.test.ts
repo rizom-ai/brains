@@ -14,14 +14,14 @@ function uploadRequest(
     cookie?: string;
     file?: File;
     visibility?: string;
-    writing?: { principal: string; id?: string };
+    writing?: { principal: string; id?: string; type?: string };
   } = {},
 ): Request {
   const form = new FormData();
   if (options.file) form.set("file", options.file);
   if (options.visibility) form.set("visibility", options.visibility);
   if (options.writing) {
-    form.set("writingType", "note");
+    form.set("writingType", options.writing.type ?? "note");
     form.set("principal", options.writing.principal);
     if (options.writing.id) form.set("writingId", options.writing.id);
   }
@@ -83,6 +83,63 @@ describe("studio editor uploads", () => {
     expect(seen).toHaveLength(1);
     expect(seen[0]?.kind).toBe("upload");
     expect(seen[0]?.id.length).toBeGreaterThan(0);
+  });
+
+  it("says which entry an image is uploaded into, and nothing of one in the library or in the brain's own pages", async () => {
+    const shell = createEditorTestShell();
+    await createSessionCookie(shell);
+    const admin = await authServiceOf(
+      shell.getAuthRegistry(),
+    ).createAuthSession();
+    const seen: unknown[] = [];
+    shell.getEntityRegistry().registerUploadSaveHandler({
+      entityType: "image",
+      mediaTypes: ["image/*"],
+      handler: async ({ targetEntityType, targetEntityId }) => {
+        seen.push([targetEntityType, targetEntityId]);
+        return {
+          success: true,
+          data: { entityId: "picture", status: "created" },
+        };
+      },
+    });
+    await shell.getEntityService().createEntity({
+      entity: {
+        entityType: "note",
+        id: "tea",
+        content: "Draft",
+        metadata: {},
+        visibility: "public",
+      },
+    });
+    const plugin = await registerPlugin(shell);
+    const upload = async (writing?: {
+      id?: string;
+      type?: string;
+    }): Promise<number> =>
+      (
+        await findRoute(plugin, "/studio/api/upload", "POST").handler(
+          uploadRequest({
+            cookie: admin.cookie,
+            file: pngFile(),
+            visibility: "public",
+            ...(writing && {
+              writing: { principal: admin.subject, ...writing },
+            }),
+          }),
+        )
+      ).status;
+    expect(await upload({ id: "tea" })).toBe(201);
+    // A new entry has no id yet: the store learns it when it is saved.
+    expect(await upload({})).toBe(201);
+    expect(await upload()).toBe(201);
+    expect(await upload({ type: "site-info" })).toBe(201);
+    expect(seen).toEqual([
+      ["note", "tea"],
+      ["note", undefined],
+      [undefined, undefined],
+      [undefined, undefined],
+    ]);
   });
 
   it("checks image uploads against the current account and saved entry before staging", async () => {

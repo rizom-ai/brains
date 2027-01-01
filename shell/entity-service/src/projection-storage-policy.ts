@@ -1,4 +1,5 @@
 import { validatePersist } from "./entity-write-planner";
+import { clearAttachments, recordAttachments } from "./entity-attachments";
 import type { EntityFollowers } from "./entity-followers";
 import { framedDocument, type EntitySerializer } from "./entity-serializer";
 import type { ProjectionEntityStoragePolicy } from "./projection-store";
@@ -17,6 +18,9 @@ export function projectionStoragePolicy(
   followers: () => Pick<EntityFollowers, "followTarget">,
 ): ProjectionEntityStoragePolicy {
   return {
+    attach: (transaction, row) =>
+      recordAttachments(transaction, options.entityRegistry, row),
+    detach: clearAttachments,
     follow: (transaction, target) =>
       followers().followTarget(transaction, target),
     assetRepository,

@@ -44,6 +44,19 @@ export interface ProjectionEntityStoragePolicy {
     entity: ProjectionPersistEntity,
     operation: "create" | "update",
   ): Promise<ProjectionPersistEntity>;
+  /** Keep what a written row says belongs to which entry. */
+  attach?(
+    transaction: EntityTransaction,
+    row: Pick<
+      ProjectionPersistEntity,
+      "entityType" | "id" | "content" | "metadata"
+    >,
+  ): Promise<void>;
+  /** Forget what a row said belongs to which entry, once it is gone. */
+  detach?(
+    transaction: EntityTransaction,
+    row: Pick<ProjectionPersistEntity, "entityType" | "id">,
+  ): Promise<void>;
   /** Bring what follows a written entity to it, in the same transaction. */
   follow?(
     transaction: EntityTransaction,
@@ -181,6 +194,10 @@ export class ProjectionWriteIntentApplier {
           and(eq(entities.entityType, entityType), eq(entities.id, entityId)),
         );
       await deleteEntityFts(transaction, entityType, entityId);
+      await this.storagePolicy?.detach?.(transaction, {
+        entityType,
+        id: entityId,
+      });
       await this.entityExportStore.record(transaction, {
         entityType,
         entityId,
@@ -309,6 +326,7 @@ export class ProjectionWriteIntentApplier {
     if (this.storagePolicy?.isFullTextSearchable(entityType) !== false) {
       await insertEntityFts(transaction, entityType, entityId, entity.content);
     }
+    await this.storagePolicy?.attach?.(transaction, entity);
     await this.entityExportStore.record(transaction, {
       entityType,
       entityId,

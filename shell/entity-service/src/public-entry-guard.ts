@@ -1,7 +1,12 @@
 import { StaysHereRefusal } from "@brains/contracts";
 import { and, eq } from "drizzle-orm";
 import type { EntityDB } from "./db";
-import { quotingOf, TRANSLATION_TYPE, versionsOf } from "./entity-dependents";
+import {
+  quotingOf,
+  TRANSLATION_TYPE,
+  versionsOf,
+  type EntryPolicy,
+} from "./entity-dependents";
 import type { EntityUpdatePlan } from "./entity-write-planner";
 import { untouchedStub } from "./generation-retention";
 import { takeKeptHereConsent } from "./kept-here-consent";
@@ -52,16 +57,21 @@ async function isOnTheSite(
  *
  * It goes by the row as it is in the transaction, never as the write was
  * planned: an Admin may have chosen Allow sharing since, which a write that
- * still names the brain must not undo. Answers the brains the row named.
+ * still names the brain must not undo. Answers who could read the row, and
+ * the brains it named.
  */
 export async function assertStaysOnTheSite(
   db: Database,
   registry: EntityRegistry,
   plan: EntityUpdatePlan,
-): Promise<readonly string[]> {
+): Promise<EntryPolicy> {
   const { entity, options, fold, followed } = plan;
   const [row] = await db
-    .select({ fromBrains: entities.fromBrains })
+    .select({
+      fromBrains: entities.fromBrains,
+      visibility: entities.visibility,
+      groups: entities.groups,
+    })
     .from(entities)
     .where(
       and(
@@ -70,13 +80,17 @@ export async function assertStaysOnTheSite(
       ),
     )
     .limit(1);
-  const previously = row?.fromBrains ?? [];
+  const previously: EntryPolicy = {
+    visibility: row?.visibility ?? entity.visibility,
+    brains: row?.fromBrains ?? [],
+    groups: row?.groups ?? undefined,
+  };
   const brains = (entity.fromBrains ?? []).filter(
     (brain) => !followed?.stored?.brains.includes(brain),
   );
   const agreed = takeKeptHereConsent(options, entity, brains, plan);
   if (brains.length === 0 || agreed) return previously;
-  const added = brains.filter((brain) => !previously.includes(brain));
+  const added = brains.filter((brain) => !previously.brains.includes(brain));
   const leaving = [
     ...(added.length > 0
       ? [
