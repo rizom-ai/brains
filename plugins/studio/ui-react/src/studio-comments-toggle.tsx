@@ -39,7 +39,9 @@ export function StudioCommentsToggle(props: {
       aria-pressed={comments.open}
       title={
         comments.selected
-          ? "Comment on the selected words"
+          ? comments.attaching
+            ? "Use these words for the comment"
+            : "Comment on the selected words"
           : "Comments on this entry"
       }
       onPointerDown={() => {
@@ -53,7 +55,11 @@ export function StudioCommentsToggle(props: {
         else comments.setOpen(!comments.open);
       }}
     >
-      {comments.selected ? "Comment" : ["Comments", ...count].join(" · ")}
+      {comments.selected
+        ? comments.attaching
+          ? "Use words"
+          : "Comment"
+        : ["Comments", ...count].join(" · ")}
     </Button>
   );
 }

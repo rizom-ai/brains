@@ -30,6 +30,7 @@ import {
 } from "react";
 import type { FieldDescriptor, ValidationIssue } from "./api";
 import { uploadImage } from "./mutations";
+import { useImageWriting } from "./writing-images";
 import { invalidateAfterUpload } from "./queries";
 import { useStudioApi } from "./studio-api-context";
 import { StudioImageDetails } from "./studio-image-details";
@@ -110,6 +111,7 @@ function ImageField(props: {
   const { descriptor, value, onChange } = props;
   const queryClient = useQueryClient();
   const api = useStudioApi();
+  const writing = useImageWriting();
   const say = useStudioNotice();
   const { state, running, run, forget } = useAction<string, FailedUpload>();
   const current = typeof value === "string" && value.length > 0 ? value : null;
@@ -139,7 +141,7 @@ function ImageField(props: {
   const startUpload = (file: File): void => {
     void run(
       async (action) => {
-        const uploaded = await uploadImage(api, file).catch(
+        const uploaded = await uploadImage(api, file, writing).catch(
           (cause: unknown) => ({ why: errorMessage(cause) }),
         );
         if ("why" in uploaded) {

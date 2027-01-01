@@ -65,6 +65,7 @@ export function paletteRoutes({
         const input = z
           .union([
             z.strictObject({ query: z.string().trim().min(2).max(12_000) }),
+            z.strictObject({ link: z.string().trim().min(2).max(200) }),
             z.strictObject({
               recent: recentLocations,
               principal: z.string().min(1),
@@ -78,7 +79,12 @@ export function paletteRoutes({
           input.data.principal !== access.principal.userId
         )
           return jsonResponse({ error: "Selection unavailable" }, 404);
-        const query = "query" in input.data ? input.data.query : "";
+        const query =
+          "query" in input.data
+            ? input.data.query
+            : "link" in input.data
+              ? input.data.link
+              : "";
         try {
           const entries = await paletteEntries({
             context: getContext(),
@@ -86,7 +92,7 @@ export function paletteRoutes({
             query,
             ...("recent" in input.data
               ? { recent: input.data.recent }
-              : { related: true }),
+              : { related: "query" in input.data }),
             access,
             entityDisplay: getEntityDisplay(),
           });

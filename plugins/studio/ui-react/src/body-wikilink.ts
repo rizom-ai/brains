@@ -2,6 +2,7 @@ import type { EditorState, TransactionSpec } from "@codemirror/state";
 import { styleTags, tags } from "@lezer/highlight";
 import type { InlineContext, MarkdownConfig } from "@lezer/markdown";
 import { wikiLinkMarkdown } from "@brains/utils/wiki-link";
+import { selectedWords } from "./body-formatting";
 
 /**
  * Links to entries have one form: `[[type/id|words]]`. The vault mirrors the
@@ -68,8 +69,11 @@ export function insertLink(
   state: EditorState,
   choice: LinkChoice,
 ): TransactionSpec {
-  const range = state.selection.main;
-  const selected = state.sliceDoc(range.from, range.to).trim();
+  const {
+    from,
+    to,
+    text: selected,
+  } = selectedWords(state, state.selection.main);
   const insert =
     choice.kind === "entry"
       ? wikiLinkMarkdown({
@@ -79,8 +83,8 @@ export function insertLink(
         })
       : `[${(selected || choice.url).replace(/[[\]]/g, "")}](${choice.url})`;
   return {
-    changes: { from: range.from, to: range.to, insert },
-    selection: { anchor: range.from + insert.length },
+    changes: { from, to, insert },
+    selection: { anchor: from + insert.length },
     scrollIntoView: true,
     userEvent: "input.link",
   };

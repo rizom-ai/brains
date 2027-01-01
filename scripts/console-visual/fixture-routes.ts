@@ -854,11 +854,14 @@ header{display:flex;justify-content:space-between;padding:28px 64px;font:600 15p
 
   // ⌘K in Studio: what a trusted member may run and open before anything is
   // typed; once something is, the entries it finds too, as a link picks them.
-  const studioPalette: FixtureRoute = (_request, url) =>
-    url.pathname === "/studio/api/palette"
+  const studioPalette: FixtureRoute = async (request, url) =>
+    url.pathname === "/studio/api/palette" ||
+    (url.pathname === "/studio/api/related-entries" &&
+      "link" in (await request.clone().json()))
       ? json({
           groups: [
-            ...(url.searchParams.get("q")
+            ...(url.searchParams.get("q") ||
+            url.pathname === "/studio/api/related-entries"
               ? [
                   {
                     id: "entries",

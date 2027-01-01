@@ -19,6 +19,7 @@ import {
   type RecoveryWay,
 } from "./conflict-recovery-machine";
 import { useStudioApi } from "./studio-api-context";
+import { studioPrincipalId } from "./ui-utils";
 import { StudioStatus } from "./studio-status";
 
 import { recoveryStyles as styles } from "./studio-recovery.styles";
@@ -44,6 +45,21 @@ export function StudioConflictRecovery(props: {
   onUseLatest: (entity: EntityDetail) => void;
 }): ReactElement {
   const api = useStudioApi();
+  const principal = studioPrincipalId();
+  const localVersion = rescueVersion(props.draft, props.body);
+  const current = useRef(localVersion);
+  current.current = localVersion;
+  const readSaved = async (): Promise<EntityDetail> => {
+    const { entityType, id } = props.entity;
+    const entity = await api.fetchEntity(entityType, id, principal);
+    if (
+      entity.id !== id ||
+      entity.entityType !== entityType ||
+      principal !== studioPrincipalId()
+    )
+      throw new Error("Entry unavailable. Reopen it before comparing.");
+    return entity;
+  };
   const [open, setOpen] = useState(false);
   const [recovery, setRecovery] = useState<ConflictRecovery>({
     kind: "resting",
@@ -68,6 +84,7 @@ export function StudioConflictRecovery(props: {
       ? recovery.latest
       : null;
   const refused = recovery.kind === "resting" ? recovery.error : null;
+  const changed = recovery.kind === "resting" && recovery.changed;
   const error = copying.failure ?? refused;
   const move = (
     step: Parameters<typeof conflictRecoveryMachine.next>[1],
@@ -85,19 +102,50 @@ export function StudioConflictRecovery(props: {
     keepHere = false,
   ): Promise<void> => {
     if (
-      conflictId === undefined ||
+      (conflictId === undefined && action !== "keep-current") ||
       !conflictRecoveryMachine.can(recovery.kind, "resolve")
     )
       return;
     const generation = ++request.current;
     move("resolve", { kind: "resolving", asked: question });
     try {
-      await api.resolveConflict(conflictId, action, keepHere);
-      const stored = await api.fetchEntity(
-        props.entity.entityType,
-        props.entity.id,
-      );
+      // The comparison may have been open for some time. Check before
+      // discarding either a browser draft or a server-kept conflict.
+      const fresh = await readSaved();
       if (request.current !== generation) return;
+      const reviewed = question.latest;
+      if (
+        fresh.contentHash !== reviewed.contentHash ||
+        rescueVersion(fresh.frontmatter, fresh.body) !==
+          rescueVersion(reviewed.frontmatter, reviewed.body) ||
+        JSON.stringify(fresh.versions) !== JSON.stringify(reviewed.versions) ||
+        current.current !== localVersion
+      ) {
+        move("rest", {
+          kind: "resting",
+          latest: fresh,
+          error: null,
+          changed: true,
+        });
+        setOpen(true);
+        return;
+      }
+      if (conflictId !== undefined)
+        await api.resolveConflict(conflictId, action, keepHere);
+      // Even dismissing a kept conflict takes a round trip during which
+      // another writer can save. Reopen on what is stored after settlement.
+      const stored = conflictId === undefined ? fresh : await readSaved();
+      if (request.current !== generation) return;
+      if (current.current !== localVersion) {
+        move("rest", {
+          kind: "resting",
+          latest: stored,
+          error: null,
+          changed: true,
+        });
+        setOpen(true);
+        return;
+      }
       rest();
       setOpen(false);
       props.onUseLatest(stored);
@@ -127,7 +175,6 @@ export function StudioConflictRecovery(props: {
     },
     [],
   );
-  const localVersion = rescueVersion(props.draft, props.body);
   useEffect(clearCopy, [localVersion, clearCopy]);
   const copyMine = (): Promise<boolean> => {
     const failed = "Copy unavailable. Select Your version manually.";
@@ -150,10 +197,7 @@ export function StudioConflictRecovery(props: {
     if (copying.failure) clearCopy();
     move("load", { kind: "loading", way });
     try {
-      const entity = await api.fetchEntity(
-        props.entity.entityType,
-        props.entity.id,
-      );
+      const entity = await readSaved();
       if (request.current !== generation) return;
       if (way === "latest")
         move("askLatest", { kind: "confirming-latest", latest: entity });
@@ -239,6 +283,11 @@ export function StudioConflictRecovery(props: {
           {conflictId !== undefined && (
             <p>Admins can also review this conflict in their Inbox.</p>
           )}
+          {changed && (
+            <StudioStatus>
+              These versions changed. Review them again before choosing.
+            </StudioStatus>
+          )}
           {error && <StudioStatus tone="error">{error}</StudioStatus>}
           <div {...stylex.props(styles.versions)}>
             <label>
@@ -313,16 +362,7 @@ export function StudioConflictRecovery(props: {
           confirmLabel="Replace with latest"
           pending={resolving}
           onCancel={() => rest()}
-          onConfirm={() => {
-            // With a kept version, taking the latest also drops it.
-            if (conflictId !== undefined) {
-              void resolve(asked, "keep-current");
-              return;
-            }
-            props.onUseLatest(asked.latest);
-            rest();
-            setOpen(false);
-          }}
+          onConfirm={() => void resolve(asked, "keep-current")}
         >
           <p>
             This discards your local edits. Copy your version first if you want

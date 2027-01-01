@@ -354,11 +354,21 @@ function apiRequest(
 }
 
 function uploadRequest(
-  options: { cookie?: string; file?: File; visibility?: string } = {},
+  options: {
+    cookie?: string;
+    file?: File;
+    visibility?: string;
+    writing?: { principal: string; id?: string };
+  } = {},
 ): Request {
   const form = new FormData();
   if (options.file) form.set("file", options.file);
   if (options.visibility) form.set("visibility", options.visibility);
+  if (options.writing) {
+    form.set("writingType", "note");
+    form.set("principal", options.writing.principal);
+    if (options.writing.id) form.set("writingId", options.writing.id);
+  }
   return new Request("https://yeehaa.io/studio/api/upload", {
     method: "POST",
     headers: options.cookie
@@ -417,6 +427,69 @@ describe("studio editor uploads", () => {
     expect(seen).toHaveLength(1);
     expect(seen[0]?.kind).toBe("upload");
     expect(seen[0]?.id.length).toBeGreaterThan(0);
+  });
+
+  it("checks image uploads against the current account and saved entry before staging", async () => {
+    const shell = createEditorTestShell();
+    await createSessionCookie(shell);
+    const auth = authServiceOf(shell.getAuthRegistry());
+    const admin = await auth.createAuthSession();
+    const member = await auth.createUser({
+      displayName: "Viewer",
+      role: "trusted",
+      status: "active",
+    });
+    const trusted = await auth.createAuthSession(member.userId);
+    const seen: (string | undefined)[] = [];
+    shell.getEntityRegistry().registerUploadSaveHandler({
+      entityType: "image",
+      mediaTypes: ["image/*"],
+      handler: async (input) => {
+        seen.push(input.visibility);
+        return {
+          success: true,
+          data: { entityId: "picture", status: "created" },
+        };
+      },
+    });
+    const plugin = await registerPlugin(shell);
+    const route = findRoute(plugin, "/studio/api/upload", "POST");
+    const upload = async (
+      session: typeof admin,
+      visibility: string,
+      id?: string,
+      principal = session.subject,
+    ): Promise<number> =>
+      (
+        await route.handler(
+          uploadRequest({
+            cookie: session.cookie,
+            file: pngFile(),
+            visibility,
+            writing: { principal, ...(id && { id }) },
+          }),
+        )
+      ).status;
+    await shell.getEntityService().createEntity({
+      entity: {
+        entityType: "note",
+        id: "secret",
+        content: "Draft",
+        metadata: {},
+        visibility: "restricted",
+      },
+    });
+    expect(await upload(admin, "unknown")).toBe(400);
+    expect(await upload(admin, "public", "secret", trusted.subject)).toBe(403);
+    expect(await upload(admin, "public", "secret")).toBe(409);
+    expect(await upload(admin, "shared", "secret")).toBe(409);
+    expect(await upload(trusted, "shared", "secret")).toBe(404);
+    expect(await upload(trusted, "restricted")).toBe(403);
+    expect(await upload(admin, "restricted", "secret")).toBe(201);
+    expect(await upload(admin, "restricted")).toBe(201);
+    expect(await upload(trusted, "shared")).toBe(201);
+    expect(await upload(admin, "public")).toBe(201);
+    expect(seen).toEqual(["restricted", "restricted", "shared", "public"]);
   });
 
   it("checks the document audience before promotion and sets it on the initial write", async () => {

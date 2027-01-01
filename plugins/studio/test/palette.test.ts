@@ -335,6 +335,24 @@ describe("the palette route", () => {
     ]);
   });
 
+  test("a deliberate link lookup uses normal search relevance and the caller's scope", async () => {
+    const { lookup, search, found } = await fixture();
+    search.mockResolvedValue([{ entity: found, score: 0.4, excerpt: "" }]);
+    const response = await lookup({ link: "Commons" });
+    expect(response.status).toBe(200);
+    expect(search.mock.calls[0]?.[0]).toEqual({
+      query: "Commons",
+      options: { limit: 6, visibilityScope: "shared" },
+    });
+    expect(
+      studioPaletteSchema.parse(await response.json()).groups[0]?.items[0]
+        ?.href,
+    ).toBe("/studio/entities/post/commons");
+    expect((await lookup({ link: "Commons", query: "other" })).status).toBe(
+      400,
+    );
+  });
+
   test("distinguishes an unavailable search from no matches and rejects a caller-supplied scope", async () => {
     const { lookup, search } = await fixture();
     for (const body of [
