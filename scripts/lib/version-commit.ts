@@ -31,6 +31,22 @@ export function gitIn(
   };
 }
 
+/** Commands for which any nonzero exit is a failure. */
+export async function runGitOrThrow(
+  git: Git,
+  args: readonly [string, ...string[]],
+): Promise<string> {
+  const result = await git(args);
+  if (result.exitCode !== 0) throw gitFailure(args[0], result);
+  return result.stdout;
+}
+
+export function gitFailure(command: string, result: GitResult): Error {
+  return new Error(
+    `git ${command} failed (${result.exitCode}): ${result.stderr}`,
+  );
+}
+
 /**
  * Commits the release's version bump and puts it on main.
  *
@@ -50,16 +66,16 @@ export async function pushVersionCommit(options: {
 }): Promise<VersionPush> {
   const { git, message, mergeWhenMainMoved } = options;
   const log = options.log ?? console.log;
-  await succeed(git, ["add", "-A"]);
+  await runGitOrThrow(git, ["add", "-A"]);
   const staged = await git(["diff", "--cached", "--quiet"]);
   if (staged.exitCode === 0) {
     log("No version changes to commit.");
     return "unchanged";
   }
-  if (staged.exitCode !== 1) throw failure("git diff --cached", staged);
-  await succeed(git, ["commit", "--quiet", "-m", message]);
-  const version = await succeed(git, ["rev-parse", "HEAD"]);
-  const base = await succeed(git, ["rev-parse", "HEAD^"]);
+  if (staged.exitCode !== 1) throw gitFailure("diff --cached", staged);
+  await runGitOrThrow(git, ["commit", "--quiet", "-m", message]);
+  const version = await runGitOrThrow(git, ["rev-parse", "HEAD"]);
+  const base = await runGitOrThrow(git, ["rev-parse", "HEAD^"]);
   if (await pushToMain(git, version, log)) {
     log(`Pushed version commit ${version} to main.`);
     return "pushed";
@@ -79,7 +95,7 @@ export async function pushVersionCommit(options: {
       throw new Error(
         `main (${main}) no longer contains the released commit ${base}; rerun the release on the new main.`,
       );
-    if (contained.exitCode !== 0) throw failure("git merge-base", contained);
+    if (contained.exitCode !== 0) throw gitFailure("merge-base", contained);
     if (!mergeWhenMainMoved)
       throw new Error(
         `main moved to ${main} during a stable release, which never merges; rerun the release on the new main.`,
@@ -93,9 +109,9 @@ export async function pushVersionCommit(options: {
       throw new Error(
         `Version commit ${version} conflicts with main (${main}); resolve the conflict on main and rerun the release.\n${merged.stdout}`,
       );
-    if (merged.exitCode !== 0) throw failure("git merge-tree", merged);
+    if (merged.exitCode !== 0) throw gitFailure("merge-tree", merged);
     const tree = merged.stdout.split("\n")[0] ?? "";
-    const merge = await succeed(git, [
+    const merge = await runGitOrThrow(git, [
       "commit-tree",
       tree,
       "-p",
@@ -126,16 +142,6 @@ async function pushToMain(
 }
 
 async function fetchMain(git: Git): Promise<string> {
-  await succeed(git, ["fetch", "--quiet", "origin", "main"]);
-  return succeed(git, ["rev-parse", "FETCH_HEAD^{commit}"]);
-}
-
-async function succeed(git: Git, args: readonly string[]): Promise<string> {
-  const result = await git(args);
-  if (result.exitCode !== 0) throw failure(`git ${args[0]}`, result);
-  return result.stdout;
-}
-
-function failure(command: string, result: GitResult): Error {
-  return new Error(`${command} failed (${result.exitCode}): ${result.stderr}`);
+  await runGitOrThrow(git, ["fetch", "--quiet", "origin", "main"]);
+  return runGitOrThrow(git, ["rev-parse", "FETCH_HEAD^{commit}"]);
 }

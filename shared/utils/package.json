@@ -26,6 +26,7 @@
     "./atomic-write": "./src/atomic-write.ts",
     "./bytes": "./src/bytes.ts",
     "./chunk-message": "./src/chunk-message.ts",
+    "./comment-threads": "./src/comment-threads.ts",
     "./clone": "./src/clone.ts",
     "./date": "./src/date.ts",
     "./deferred": "./src/deferred.ts",

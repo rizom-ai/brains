@@ -1,4 +1,5 @@
 import type { CommentAction, CommentThread } from "@brains/vault-sync";
+import { placeComments } from "@brains/utils/comment-threads";
 import { getErrorMessage } from "@brains/utils/error";
 import {
   locatePassage,
@@ -73,28 +74,14 @@ export function placedThreads(
   buffer: string,
   threads: readonly CommentThread[],
 ): PlacedThread[] {
-  const placed = threads.map((thread) => ({
-    thread,
-    range: locatePassage(buffer, thread.passage),
-  }));
-  const open = placed.filter(({ thread }) => !thread.resolved);
+  const { open, resolved } = placeComments(buffer, threads);
   return [
-    ...open
-      .filter(({ range }) => range)
-      .sort(
-        (a, b) =>
-          (a.range?.from ?? 0) - (b.range?.from ?? 0) ||
-          a.thread.created.localeCompare(b.thread.created),
-      ),
-    ...open.filter(({ range }) => !range),
-    ...placed
-      .filter(({ thread }) => thread.resolved)
-      .sort((a, b) =>
-        (b.thread.resolved?.at ?? "").localeCompare(
-          a.thread.resolved?.at ?? "",
-        ),
-      ),
-  ].map(({ thread, range }) => placedAt(buffer, thread, range));
+    ...open.map(({ thread, range }) => placedAt(buffer, thread, range)),
+    // The CLI needs byte positions for jumping to resolved threads, too.
+    ...resolved.map((thread) =>
+      placedAt(buffer, thread, locatePassage(buffer, thread.passage)),
+    ),
+  ];
 }
 
 /**

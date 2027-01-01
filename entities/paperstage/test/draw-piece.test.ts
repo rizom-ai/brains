@@ -297,6 +297,18 @@ describe("charging a visitor's draw to the brain's budget", () => {
     expect(draw.settled).toEqual([{ leaseId: "lease-1", cost: 53_530 }]);
   });
 
+  it("records the measured cost even when the provider returns an empty picture", async () => {
+    const draw = await drawing({
+      generate: async (): Promise<string> => "",
+      costMicroUsd: 12_000,
+    });
+    await expect(draw.run(leased)).rejects.toThrow(
+      "The image model sent no picture",
+    );
+    expect(draw.settled).toEqual([{ leaseId: "lease-1", cost: 12_000 }]);
+    expect(await draw.stored(INPUT.id)).toBeNull();
+  });
+
   it("settles to the whole quote when the cost was not measured", async () => {
     const draw = await drawing({});
     await draw.run(leased);
@@ -309,21 +321,13 @@ describe("charging a visitor's draw to the brain's budget", () => {
         throw new Error("Image generation failed");
       },
     });
-    const failed = await draw.run(leased).then(
-      () => undefined,
-      (error: unknown) => error,
-    );
-    expect(failed).toBeInstanceOf(Error);
+    await expect(draw.run(leased)).rejects.toThrow("Image generation failed");
     expect(draw.settled).toEqual([{ leaseId: "lease-1", cost: "unknown" }]);
   });
 
   it("frees the lease when the brain has no image model to draw with", async () => {
     const draw = await drawing({ canGenerate: false });
-    const failed = await draw.run(leased).then(
-      () => undefined,
-      (error: unknown) => error,
-    );
-    expect(String(failed)).toContain("Drawing is not available");
+    await expect(draw.run(leased)).rejects.toThrow("Drawing is not available");
     expect(draw.settled).toEqual([{ leaseId: "lease-1", cost: 0 }]);
   });
 

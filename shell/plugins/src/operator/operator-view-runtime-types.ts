@@ -1,6 +1,10 @@
 import type { JsonValue } from "@brains/contracts";
 import type { OperatorFieldControl } from "./operator-field-contract";
 import type {
+  OperatorFlowBlock,
+  OperatorFlowStep,
+  OperatorGroupBlock,
+  OperatorGroupItem,
   OperatorKeyValueItem,
   OperatorKeyValuesBlock,
   OperatorMeterBlock,
@@ -16,6 +20,14 @@ import type {
   OperatorStatsBlock,
   OperatorTextBlock,
 } from "./operator-display-blocks";
+import type {
+  OperatorLaunchIntent,
+  OperatorQueryBlock,
+  OperatorQueryDefinition,
+  OperatorQueryOption,
+  OperatorQuerySearchControl,
+  OperatorQuerySelectControl,
+} from "./operator-link-contract";
 import type { OperatorScalar, OperatorTone } from "./operator-view-bounds";
 
 // The renderer's names for the contract's types. A plugin authors an
@@ -24,64 +36,7 @@ import type { OperatorScalar, OperatorTone } from "./operator-view-bounds";
 export type RuntimeOperatorScalar = OperatorScalar;
 export type RuntimeOperatorTone = OperatorTone;
 
-export type RuntimeOperatorLaunchIntent =
-  | { readonly target: "account-settings" }
-  /** Opens a shared connection's form under Connections. */
-  | { readonly target: "connection"; readonly id: string }
-  | { readonly target: "invitations" }
-  | {
-      readonly target: "admin-peer-invite";
-      readonly peerId: string;
-      readonly displayName: string;
-    }
-  | { readonly target: "inbox" }
-  | {
-      readonly target: "inbox";
-      readonly source: "mail";
-      readonly filter?:
-        "high-priority" | "needs-reply" | "unclassified" | undefined;
-    }
-  | { readonly target: "publishing" }
-  | { readonly target: "site" }
-  | { readonly target: "traffic" }
-  | { readonly target: "board"; readonly project?: string | undefined }
-  | { readonly target: "project"; readonly value: string }
-  | { readonly target: "opportunity-project"; readonly id: string }
-  /** Opens Memory, on a channel's entries and one of them when named. */
-  | {
-      readonly target: "memory";
-      readonly channel?: string | undefined;
-      readonly selected?: string | undefined;
-    }
-  | {
-      readonly target: "inbox-open-entity";
-      readonly entityType: string;
-      readonly entityId: string;
-    }
-  | {
-      readonly target: "inbox-capture-note";
-      readonly title: string;
-      readonly summary?: string | undefined;
-      readonly entityType: string;
-      readonly entityId: string;
-    }
-  /** Opens the Board to track an Inbox item as a card. */
-  | {
-      readonly target: "inbox-track-action-item";
-      readonly sourceId: string;
-      readonly title: string;
-      readonly summary?: string | undefined;
-      readonly entityType: string;
-      readonly entityId: string;
-    }
-  | {
-      readonly target: "inbox-discuss-in-chat";
-      readonly sourceId: string;
-      readonly itemId: string;
-      readonly label: string;
-    }
-  /** Opens Chat with a question in the composer, for the person to send. */
-  | { readonly target: "ask-in-chat"; readonly question: string };
+export type RuntimeOperatorLaunchIntent = OperatorLaunchIntent;
 
 export type RuntimeOperatorLinkTarget =
   | { readonly kind: "external"; readonly href: string }
@@ -117,35 +72,10 @@ export type RuntimeOperatorNoticeBlock = OperatorNoticeBlock;
 export type RuntimeOperatorWebpageBlock = OperatorWebpageBlock;
 export type RuntimeOperatorTextBlock = OperatorTextBlock;
 
-export interface RuntimeOperatorGroupItem {
-  readonly id: string;
-  readonly label: string;
-  readonly value?: RuntimeOperatorScalar | undefined;
-  readonly description?: string | undefined;
-  readonly tone?: RuntimeOperatorTone | undefined;
-}
-
-export interface RuntimeOperatorGroupBlock {
-  readonly type: "group";
-  readonly id: string;
-  readonly label: string;
-  readonly items: readonly RuntimeOperatorGroupItem[];
-}
-
-export interface RuntimeOperatorFlowStep {
-  readonly id: string;
-  readonly label: string;
-  readonly status: "idle" | "active" | "complete" | "failed";
-  readonly detail?: string | undefined;
-}
-
-export interface RuntimeOperatorFlowBlock {
-  readonly type: "flow";
-  readonly id: string;
-  readonly label: string;
-  readonly direction?: "forward" | "bidirectional" | undefined;
-  readonly steps: readonly RuntimeOperatorFlowStep[];
-}
+export type RuntimeOperatorGroupItem = OperatorGroupItem;
+export type RuntimeOperatorGroupBlock = OperatorGroupBlock;
+export type RuntimeOperatorFlowStep = OperatorFlowStep;
+export type RuntimeOperatorFlowBlock = OperatorFlowBlock;
 
 export type RuntimeOperatorMeterItem = OperatorMeterItem;
 export type RuntimeOperatorMeterBlock = OperatorMeterBlock;
@@ -174,45 +104,11 @@ export interface RuntimeOperatorMonthBlock {
   readonly items: readonly RuntimeOperatorMonthItem[];
 }
 
-export interface RuntimeOperatorQueryOption {
-  readonly value: string;
-  readonly label: string;
-  readonly count?: number | undefined;
-}
-
-export interface RuntimeOperatorQueryControl {
-  readonly key: string;
-  readonly label: string;
-  readonly value?: string | undefined;
-  readonly allLabel?: string | undefined;
-  readonly allFirst?: boolean | undefined;
-  readonly options: readonly RuntimeOperatorQueryOption[];
-}
-
-export interface RuntimeOperatorQuerySearch {
-  readonly key: string;
-  readonly label: string;
-  readonly value?: string | undefined;
-  readonly placeholder?: string | undefined;
-}
-
-export interface RuntimeOperatorQueryDefinition {
-  readonly search?: RuntimeOperatorQuerySearch | undefined;
-  readonly controls: readonly RuntimeOperatorQueryControl[];
-  readonly pagination?:
-    | {
-        readonly offset: number;
-        readonly limit: number;
-        readonly total: number;
-        readonly label?: string | undefined;
-      }
-    | undefined;
-}
-
-export interface RuntimeOperatorQueryBlock extends RuntimeOperatorQueryDefinition {
-  readonly type: "query";
-  readonly id: string;
-}
+export type RuntimeOperatorQueryOption = OperatorQueryOption;
+export type RuntimeOperatorQueryControl = OperatorQuerySelectControl;
+export type RuntimeOperatorQuerySearch = OperatorQuerySearchControl;
+export type RuntimeOperatorQueryDefinition = OperatorQueryDefinition;
+export type RuntimeOperatorQueryBlock = OperatorQueryBlock;
 
 export interface RuntimeOperatorLinkItem {
   readonly label: string;

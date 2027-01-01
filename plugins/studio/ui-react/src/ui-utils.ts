@@ -21,6 +21,22 @@ export function studioPrincipalIsAdmin(): boolean {
   return studioRootAttribute("data-studio-principal-role") === "admin";
 }
 
+/** Navigation should leave an editor, dialog or modified search field in place. */
+export function isEditingPage(frame: HTMLElement | null): boolean {
+  if (!frame) return false;
+  if (
+    frame.querySelector(
+      "textarea, [contenteditable=true], [role=dialog], form input:not([type=search])",
+    )
+  )
+    return true;
+  const searches =
+    frame.querySelectorAll<HTMLInputElement>("input[type=search]");
+  return Array.from(searches).some(
+    (field) => field.value !== field.defaultValue,
+  );
+}
+
 /** Hand the browser a text file to save. */
 export function saveTextFile(name: string, text: string, type: string): void {
   const url = URL.createObjectURL(new Blob([text], { type }));
