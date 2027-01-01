@@ -1,4 +1,3 @@
-import { createExternalActorId } from "@brains/contracts";
 import { emptyPluginState } from "../base/empty-state";
 import type {
   ChannelDeliveryInput,
@@ -44,6 +43,7 @@ import {
   createMessageCoordinator,
   subscribeMessageCoordination,
 } from "./message-coordination";
+import { channelActorRef, resolveChannelIdentity } from "./channel-identity";
 import { takeInboundAttachments } from "./inbound-attachment-intake";
 import { sharedUploadScope } from "../service/upload-registry";
 import type { UserPermissionLevel } from "@brains/templates";
@@ -419,14 +419,18 @@ class DeclarativeMessageInterfacePlugin<
     }
     const context = this.getContext();
     const interfaceType = this.definition.channel.type;
-    const permission = context.permissions.getUserLevel(
+    const {
+      permissionLevel: permission,
+      isAnchor,
+      principal,
+    } = await resolveChannelIdentity(
+      context.permissions,
       interfaceType,
       input.sender.id,
+      {},
+      context.auth.get(),
     );
-    const isAnchor = context.permissions.isAnchor(
-      interfaceType,
-      input.sender.id,
-    );
+    const displayName = principal?.displayName ?? input.sender.displayName;
     const conversationId = [
       interfaceType,
       input.channel.id,
@@ -475,18 +479,14 @@ class DeclarativeMessageInterfacePlugin<
           interfaceId: this.id,
           channelId: input.channel.id,
           actor: {
-            identity: {
-              kind: "external",
-              externalActorId: createExternalActorId(
-                interfaceType,
-                input.sender.id,
-              ),
-            },
+            identity: channelActorRef(
+              interfaceType,
+              input.sender.id,
+              principal,
+            ),
             interfaceType,
             role: "user",
-            ...(input.sender.displayName
-              ? { displayName: input.sender.displayName }
-              : {}),
+            ...(displayName ? { displayName } : {}),
           },
           source: {
             channelId: input.channel.id,
