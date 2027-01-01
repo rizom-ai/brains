@@ -169,12 +169,17 @@ export type DirectoryDeleteJobData = z.output<typeof directoryDeleteJobSchema>;
  */
 export const coverImageConversionJobSchema: z.ZodObject<{
   filePath: z.ZodString;
+  entityType: z.ZodString;
+  entityId: z.ZodString;
   sourceUrl: z.ZodURL;
   postTitle: z.ZodString;
   postSlug: z.ZodString;
   customAlt: z.ZodOptional<z.ZodString>;
 }> = z.object({
   filePath: z.string(),
+  /** The entry the file is, whose readers are the image's readers */
+  entityType: z.string(),
+  entityId: z.string(),
   sourceUrl: z.url(),
   postTitle: z.string(),
   postSlug: z.string(),
@@ -190,10 +195,15 @@ export type CoverImageConversionJobData = z.output<
  */
 export const inlineImageConversionJobSchema: z.ZodObject<{
   filePath: z.ZodString;
+  entityType: z.ZodString;
+  entityId: z.ZodString;
   postSlug: z.ZodString;
 }> = z.object({
   /** Path to the markdown file to update */
   filePath: z.string(),
+  /** The entry the file is, whose readers are its images' readers */
+  entityType: z.string(),
+  entityId: z.string(),
   /** Slug of the post (used for generating image IDs) */
   postSlug: z.string(),
 });

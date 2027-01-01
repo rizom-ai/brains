@@ -1,5 +1,6 @@
 import {
   firstPartyJobHandler,
+  internalFullScope,
   type FirstPartyJobHandler,
   type ServiceEntityMutations,
 } from "@brains/sdk/internal/service-runtime";
@@ -75,10 +76,58 @@ async function trackDownloadOnce(
   });
 }
 
-/** Download the photo and store it as an image under the photo's id. */
+/** What the image of a photo chosen for an entry says it came from. */
+interface ChosenFor extends Record<string, string> {
+  sourceEntityType: string;
+  sourceEntityId: string;
+}
+
+/**
+ * The image already saved of this photo: one anyone may read, or else the
+ * one this entry chose before. Another private entry's stays out: it says
+ * which entry it was chosen for.
+ */
+async function savedPhoto(
+  { entityService }: SelectPhotoHandlerDeps,
+  { photoId, imageUrl }: SelectPhotoJobData,
+  source: ChosenFor | undefined,
+): Promise<string | undefined> {
+  const open = await entityService.getEntity({
+    entityType: "image",
+    id: photoId,
+  });
+  if (open) return open.id;
+  const [sameAddress] = await entityService.listEntities({
+    entityType: "image",
+    options: { limit: 1, filter: { metadata: { sourceUrl: imageUrl } } },
+  });
+  if (sameAddress) return sameAddress.id;
+  const own = source
+    ? await entityService.listEntities({
+        entityType: "image",
+        options: {
+          filter: {
+            metadata: source,
+            visibilityScope: internalFullScope(
+              "a photo an entry chose before is found again for it",
+            ),
+          },
+        },
+      })
+    : [];
+  return own.find(
+    ({ id, metadata }) => id === photoId || metadata["sourceUrl"] === imageUrl,
+  )?.id;
+}
+
+/**
+ * Download the photo and store it as an image under the photo's id, or under
+ * the next free one when another entry's image has it.
+ */
 async function savePhoto(
   deps: SelectPhotoHandlerDeps,
   data: SelectPhotoJobData,
+  source: ChosenFor | undefined,
   progress: ProgressReporter,
 ): Promise<string> {
   await step(progress, 35, "Downloading stock photo");
@@ -93,16 +142,41 @@ async function savePhoto(
       title: imageTitle,
       alt: data.alt ?? imageTitle,
       sourceUrl: data.imageUrl,
+      ...source,
     },
   );
+  const taken = await deps.entityService.getEntity({
+    entityType: "image",
+    id: data.photoId,
+    visibilityScope: internalFullScope("whether a photo's id is taken"),
+  });
 
   await step(progress, 75, "Saving stock photo");
 
   const { entityId } = await deps.entityService.createEntity({
     entity: { id: data.photoId, ...imageData },
     stagedAsset,
+    ...(taken && { options: { deduplicateId: true } }),
   });
   return entityId;
+}
+
+/** The entry the photo is for, when it is stored. */
+async function chosenFor(
+  { entityService }: SelectPhotoHandlerDeps,
+  { targetEntityType, targetEntityId }: SelectPhotoJobData,
+): Promise<ChosenFor | undefined> {
+  if (!targetEntityType || !targetEntityId) return undefined;
+  const target = await entityService.getEntity({
+    entityType: targetEntityType,
+    id: targetEntityId,
+    visibilityScope: internalFullScope(
+      "a photo chosen for an entry says which, whoever may read it",
+    ),
+  });
+  return target
+    ? { sourceEntityType: targetEntityType, sourceEntityId: targetEntityId }
+    : undefined;
 }
 
 /** One progress step, out of a hundred. */
@@ -118,6 +192,7 @@ function step(
  * Materialize a selected stock photo: track the download, as the provider's
  * terms require, store the photo as an image under the photo's id with its
  * source URL, and set it as the target's cover when one is named. A photo
+ * chosen for an entry came from that entry, and is for who may read it. One
  * already stored, by an earlier attempt of this job or by another job, is
  * reused rather than downloaded again. Queued by the select tool under
  * stock-photo:select-photo, and run as the package: nobody is attributed
@@ -142,14 +217,10 @@ export function selectPhotoJob(
 
       await trackDownloadOnce(deps, jobId, data.downloadLocation);
 
-      // Only whether it is saved is read: its reference, no bytes.
-      const stored = await deps.entityService.getEntity({
-        entityType: "image",
-        id: data.photoId,
-      });
-      const entityId = stored
-        ? stored.id
-        : await savePhoto(deps, data, progress);
+      const source = await chosenFor(deps, data);
+      const entityId =
+        (await savedPhoto(deps, data, source)) ??
+        (await savePhoto(deps, data, source, progress));
 
       const result: SelectPhotoJobResult = {
         imageEntityId: entityId,

@@ -1,9 +1,7 @@
 import { z } from "@brains/utils/zod";
-import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
 import {
   type EnqueueJobRequest,
   type Tool,
-  type ServiceEntityReads,
   createTool,
 } from "@brains/sdk/internal/service-runtime";
 import type {
@@ -22,11 +20,7 @@ import { unsplashApiUrlSchema } from "../lib/unsplash-client";
 export interface StockPhotoToolsDeps {
   provider: StockPhotoProvider;
   /** Reads and the writes the class made, as the package. */
-  entityService: StockPhotoEntityWriter & {
-    listEntities(
-      request: Parameters<ServiceEntityReads["listEntities"]>[0],
-    ): Promise<BaseEntity[]>;
-  };
+  entityService: StockPhotoEntityWriter;
   fetchImage: FetchImageFn;
   /** Only enqueue by job type is used; asking for the whole job service would be a claim these tools do not make. */
   jobs: { enqueue(request: EnqueueJobRequest): Promise<string> };

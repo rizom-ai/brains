@@ -3,6 +3,7 @@ import { StudioAskToggle } from "./studio-ask-toggle";
 import { StudioCommentsToggle } from "./studio-comments-toggle";
 import { Button } from "@brains/app-ui-react";
 import type { ReactElement, ReactNode } from "react";
+import type { EntityDetail } from "./api";
 import type { StudioAppViewProps } from "./app-view-props";
 import { createEditorDocument } from "./editor-document";
 import { editorSaveLabel, SaveStateNotice } from "./editor-status";
@@ -25,12 +26,15 @@ export function StudioEditorSaveBar(
     model: StudioAppModel;
     autosaving: boolean;
     onRevealField: (field: HTMLElement) => void;
+    /** Saves the draft over a version the person chose to replace. */
+    saveOver: (latest: EntityDetail) => void;
+    saveBlocked: boolean;
     draftOffer: ReactNode;
     children: ReactNode;
   },
 ): ReactElement {
   const { editor, hasUnsavedChanges, dispatchEditor } = props;
-  const { mode, draft, body, save: saveState } = editor;
+  const { mode, draft, body, save: saveState, refusedSaves = [] } = editor;
   const { entitySchema, presentation, canEdit } = props.model;
   const site =
     props.model.selectedEntityType === "post" &&
@@ -123,8 +127,9 @@ export function StudioEditorSaveBar(
           // The strip already narrates a successful save; the text
           // notice stays for conflicts, errors, and no-op saves
           // (which the strip cannot distinguish from a real write).
+          // What was written since is not saved, whatever the last save did.
           state={
-            saveState.kind === "saved" && !saveState.noop
+            saveState.kind === "saved" && (hasUnsavedChanges || !saveState.noop)
               ? { kind: "idle" }
               : saveState
           }
@@ -135,16 +140,20 @@ export function StudioEditorSaveBar(
                 entity={mode.entity}
                 draft={draft}
                 body={body}
-                {...(saveState.kind === "conflict" &&
-                  saveState.conflictId !== undefined && {
-                    conflictId: saveState.conflictId,
-                  })}
-                onUseLatest={(entity) =>
-                  dispatchEditor({
-                    type: "documentOpened",
-                    document: createEditorDocument(entity),
-                  })
+                refusedSaves={refusedSaves}
+                // A refused delete leaves nothing of one's own to save.
+                onKeepMine={
+                  hasUnsavedChanges || refusedSaves.length > 0
+                    ? props.saveOver
+                    : undefined
                 }
+                saveBlocked={props.saveBlocked}
+                keepCopy={() => props.draftRecovery?.flush?.() ?? false}
+                onUseLatest={(entity) => {
+                  const document = createEditorDocument(entity);
+                  props.draftRecovery?.setAside?.(document);
+                  dispatchEditor({ type: "latestTaken", document });
+                }}
               />
             ) : undefined
           }

@@ -21,6 +21,8 @@ export type SaveKind =
 export const saveMachine: StateMachine<
   SaveKind,
   | "start"
+  | "keepMine"
+  | "takeLatest"
   | "land"
   | "loseRead"
   | "settle"
@@ -47,6 +49,10 @@ export const saveMachine: StateMachine<
       from: ["idle", "unconfirmed", "saved", "conflict", "error"],
       to: "saving",
     },
+    /** The draft as it is now is saved over the version it was compared with. */
+    keepMine: { from: ["conflict"], to: "saving" },
+    /** The draft gives way to the stored version; this browser keeps a copy. */
+    takeLatest: { from: ["conflict"], to: "idle" },
     /** The write is stored; what it stored is being read back. */
     land: { from: ["saving"], to: "reading" },
     /** That read failed, so the version to save over is not known. */

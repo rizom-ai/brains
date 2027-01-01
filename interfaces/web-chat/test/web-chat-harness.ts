@@ -26,6 +26,10 @@ export type JobStatus = Awaited<
   ReturnType<ReturnType<PluginTestHarness["getMockShell"]>["jobs"]["getStatus"]>
 >;
 
+/** Conversation ids as the clients make them: Studio's Chat, a remote agent. */
+export const CHAT_ID = "web-7d9f4c1e-2b6a-4e8d-9c3f-5a1b8e7d6c4f";
+export const REMOTE_CHAT_ID = "4b8e1d2c-9f3a-4c7b-8a5d-6e2f1c0b9d8a";
+
 interface AgentChatCall {
   message: string;
   conversationId: string;

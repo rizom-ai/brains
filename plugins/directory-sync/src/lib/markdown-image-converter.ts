@@ -8,7 +8,7 @@ import {
 } from "@brains/image";
 import { getErrorMessage } from "@brains/utils/error";
 import type { ImageFetcher } from "./frontmatter-image-converter";
-import { getOrCreateImageEntity } from "./image-entity-helper";
+import { getOrCreateImageEntity, type ImageEntry } from "./image-entity-helper";
 
 /**
  * Detection info for a single inline image
@@ -147,11 +147,13 @@ export class MarkdownImageConverter {
    *
    * @param content The markdown content to convert
    * @param postSlug The slug of the post (for generating image IDs)
+   * @param entry The entry the content is, whose readers read its images
    * @returns Conversion result with updated content
    */
   async convert(
     content: string,
     postSlug: string,
+    entry: ImageEntry,
   ): Promise<InlineConversionResult> {
     const detections = this.detectInlineImages(content, postSlug);
 
@@ -171,7 +173,11 @@ export class MarkdownImageConverter {
 
     for (const detection of detections) {
       try {
-        const imageId = await this.createImageEntity(detection, imageIndex++);
+        const imageId = await this.createImageEntity(
+          detection,
+          imageIndex++,
+          entry,
+        );
 
         // Replace the original markdown with entity reference
         // Preserve the alt text
@@ -211,10 +217,13 @@ export class MarkdownImageConverter {
   private async createImageEntity(
     detection: InlineImageDetection,
     index: number,
+    { entityType, entityId }: ImageEntry,
   ): Promise<string> {
     const { sourceUrl, alt, postSlug } = detection;
     return getOrCreateImageEntity(
       {
+        entityType,
+        entityId,
         id: `${postSlug}-inline-${index}`,
         title: alt || `Inline image ${index + 1} for ${postSlug}`,
         alt: alt || "",

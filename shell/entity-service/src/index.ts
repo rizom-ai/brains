@@ -155,6 +155,7 @@ export {
 export type { EmbeddingDB } from "./db/embedding-db";
 
 export type {
+  AddFileOriginRequest,
   BaseEntity,
   BulkMutationInput,
   DurableBulkMutationChildInput,
@@ -306,6 +307,7 @@ export {
 } from "./publish-policy";
 
 export {
+  isUnreadField,
   preserveSourceFrontmatter,
   withheldFields,
   withStoredFields,

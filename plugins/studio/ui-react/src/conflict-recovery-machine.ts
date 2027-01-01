@@ -18,9 +18,9 @@ export type ConflictRecovery =
     }
   | { kind: "loading"; way: RecoveryWay }
   | { kind: "confirming-latest"; latest: EntityDetail }
+  /** This browser cannot keep a copy of the draft: taking the latest loses it. */
+  | { kind: "confirming-loss"; latest: EntityDetail }
   | { kind: "confirming-mine"; latest: EntityDetail }
-  /** What saving the kept version does to a public entry, asked before it. */
-  | { kind: "confirming-kept-here"; latest: EntityDetail; message: string }
   /** asked: the question that was answered, on screen until it is done. */
   | { kind: "resolving"; asked: ConfirmingRecovery };
 
@@ -29,10 +29,11 @@ export type ConfirmingRecovery = Extract<
   { kind: `confirming-${string}` }
 >;
 
-/** Settling a refused save: a question is asked only over a version just read. */
+/** Settling a refused save: a question is asked only over a version just read.
+ * Keeping the draft is the editor's own save from there on. */
 export const conflictRecoveryMachine: StateMachine<
   ConflictRecovery["kind"],
-  "load" | "askLatest" | "askMine" | "resolve" | "askKeptHere" | "rest"
+  "load" | "askLatest" | "askMine" | "resolve" | "askLoss" | "rest"
 > = defineStateMachine({
   name: "conflict recovery",
   initial: ["resting"],
@@ -40,28 +41,28 @@ export const conflictRecoveryMachine: StateMachine<
     "resting",
     "loading",
     "confirming-latest",
+    "confirming-loss",
     "confirming-mine",
-    "confirming-kept-here",
     "resolving",
   ],
   steps: {
     load: { from: ["resting", "loading"], to: "loading" },
     askLatest: { from: ["resting", "loading"], to: "confirming-latest" },
     askMine: { from: ["resting", "loading"], to: "confirming-mine" },
+    /** The latest is taken, and the brain drops the saves it refused. */
     resolve: {
-      from: ["confirming-latest", "confirming-mine", "confirming-kept-here"],
+      from: ["confirming-latest", "confirming-loss"],
       to: "resolving",
     },
-    /** Keeping the draft would take a public entry off the site. */
-    askKeptHere: { from: ["resolving"], to: "confirming-kept-here" },
+    askLoss: { from: ["resolving"], to: "confirming-loss" },
     /** Read, refused, answered or put away: nothing is asked any more. */
     rest: {
       from: [
         "resting",
         "loading",
         "confirming-latest",
+        "confirming-loss",
         "confirming-mine",
-        "confirming-kept-here",
         "resolving",
       ],
       to: "resting",

@@ -394,7 +394,7 @@ export function createEntityUpdateTool(services: SystemServices): Tool {
         },
       );
       if (uneditable) return failure(uneditable);
-      const reach = await keptReach(services, context, input.entityType);
+      const reach = await keptReach(services, context);
       const scope: UpdateScope = {
         visibilityScope: permissionToVisibilityScope(
           context.userPermissionLevel,

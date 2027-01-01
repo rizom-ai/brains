@@ -40,8 +40,7 @@ export type SaveState =
   | ({ kind: "unread"; message: string } & StoredSave)
   /** noop: the entity service skipped a byte-identical write. */
   | { kind: "saved"; noop?: boolean }
-  /** conflictId: the conflict that holds the refused save, when one does. */
-  | { kind: "conflict"; message: string; conflictId?: string }
+  | { kind: "conflict"; message: string }
   /** The answer to the write went missing: it may or may not be stored. */
   | { kind: "unconfirmed"; message: string }
   | {
@@ -98,6 +97,9 @@ export interface EditorWorkflowState {
   save: SaveState;
   /** A failed write must not re-enable autosave over a newer revision. */
   needsReview?: boolean;
+  /** The conflicts the brain keeps this draft's refused saves in. Each holds
+   * an older text than the draft: they go once it is saved or given up. */
+  refusedSaves?: string[];
   /** The brains whose answers were put into the draft since it was saved. */
   writtenFrom?: string[];
   deleteOpen: boolean;
@@ -158,13 +160,18 @@ export type EditorWorkflowAction =
       pendingChanges: boolean;
       invalid: boolean;
     }
-  | { type: "saveStarted" }
+  /** over: the version the person compared the draft with and chose to replace. */
+  | { type: "saveStarted"; over?: EntityDetail }
+  /** The person chose the stored version over the draft. */
+  | { type: "latestTaken"; document: EditorDocument }
   /** The write is stored; what it stored is read back next. */
   | { type: "saveLanded"; entityId: string; outcome: SaveOutcome }
   | { type: "readBackFailed"; message: string }
   | {
       type: "saveFailed";
       save: Extract<SaveState, { kind: "conflict" | "error" | "unconfirmed" }>;
+      /** The conflict that holds the refused save, when one does. */
+      conflictId?: string;
     }
   | { type: "deleteRequested" }
   | { type: "deleteCancelled" }
@@ -367,6 +374,46 @@ function withEdits(
   return { next, conflict };
 }
 
+/** The draft as it is, over the version the person compared it with. A
+ * translation changed on both sides is not in that comparison: it still names
+ * the version it was opened with, so the brain refuses it, not overwrites. */
+export function draftOver(
+  state: EditorWorkflowState,
+  latest: EntityDetail,
+): EditorWorkflowState {
+  if (state.mode.kind !== "edit") return state;
+  const opened = state.mode.entity;
+  const before = savedVersions(opened);
+  const stored = savedVersions(latest);
+  const edited = changedVersions(state);
+  const unseen = edited.filter((language) =>
+    versionChanged(stored?.[language], before?.[language]),
+  );
+  return {
+    ...state,
+    mode: {
+      kind: "edit",
+      entity:
+        unseen.length > 0
+          ? withRefusedAsOpened(latest, opened, new Set(unseen))
+          : latest,
+    },
+    // If this save fails too, the next one asks again.
+    needsReview: true,
+    ...(state.versions && {
+      versions: {
+        ...stored,
+        ...Object.fromEntries(
+          edited.map((language) => [
+            language,
+            state.versions?.[language] ?? {},
+          ]),
+        ),
+      },
+    }),
+  };
+}
+
 /** The entry read again with no save to settle: something else changed it, as
  * a workspace step or a change to who may read it does. */
 function readAgain(
@@ -376,11 +423,15 @@ function readAgain(
   if (state.mode.kind !== "edit") return opened;
   const { entity } = state.mode;
   const versions = savedVersions(entity);
-  const { next, conflict } = withEdits(state, opened, {
+  const { next: merged, conflict } = withEdits(state, opened, {
     draft: entity.frontmatter,
     body: entity.body,
     ...(versions && { versions }),
   });
+  const next = {
+    ...merged,
+    ...(state.refusedSaves && { refusedSaves: state.refusedSaves }),
+  };
   const needsReview = conflict || state.needsReview === true;
   // The save under way still has to say how it ended.
   if (state.save.kind === "saving")
@@ -518,7 +569,7 @@ function failStep(
   return save.kind === "conflict" ? "review" : "refuse";
 }
 
-function withBrains(
+function withAdded(
   held: readonly string[] | undefined,
   added: readonly string[],
 ): string[] {
@@ -636,7 +687,7 @@ export function editorWorkflowReducer(
         ? state
         : {
             ...state,
-            writtenFrom: withBrains(state.writtenFrom, action.brains),
+            writtenFrom: withAdded(state.writtenFrom, action.brains),
           };
     case "versionChanged":
       return state.versions
@@ -663,7 +714,7 @@ export function editorWorkflowReducer(
                   versions: { ...state.versions, ...action.versions },
                 }),
               ...(action.writtenFrom && {
-                writtenFrom: withBrains(state.writtenFrom, action.writtenFrom),
+                writtenFrom: withAdded(state.writtenFrom, action.writtenFrom),
               }),
               ...(action.needsReview && { needsReview: true }),
             },
@@ -691,18 +742,31 @@ export function editorWorkflowReducer(
               },
             },
           };
-    case "saveStarted":
-      return state.mode.kind === "browse"
-        ? state
-        : moved(state, "start", {
-            kind: "saving",
-            submitted: {
-              draft: state.draft,
-              body: state.body,
-              ...(state.versions && { versions: state.versions }),
-              ...(state.writtenFrom && { writtenFrom: state.writtenFrom }),
-            },
-          });
+    case "saveStarted": {
+      const step = action.over ? "keepMine" : "start";
+      if (
+        state.mode.kind === "browse" ||
+        !saveMachine.can(state.save.kind, step)
+      )
+        return state;
+      const from = action.over ? draftOver(state, action.over) : state;
+      return moved(from, step, {
+        kind: "saving",
+        submitted: {
+          draft: from.draft,
+          body: from.body,
+          ...(from.versions && { versions: from.versions }),
+          ...(from.writtenFrom && { writtenFrom: from.writtenFrom }),
+        },
+      });
+    }
+    case "latestTaken":
+      return state.mode.kind === "edit" &&
+        saveMachine.can(state.save.kind, "takeLatest")
+        ? moved({ ...open(action.document), save: state.save }, "takeLatest", {
+            kind: "idle",
+          })
+        : state;
     case "saveLanded":
       return state.mode.kind === "browse"
         ? state
@@ -720,7 +784,18 @@ export function editorWorkflowReducer(
     case "saveFailed":
       return state.mode.kind === "browse"
         ? state
-        : moved(state, failStep(action.save), action.save);
+        : moved(
+            action.conflictId === undefined
+              ? state
+              : {
+                  ...state,
+                  refusedSaves: withAdded(state.refusedSaves, [
+                    action.conflictId,
+                  ]),
+                },
+            failStep(action.save),
+            action.save,
+          );
     case "deleteRequested":
       return state.mode.kind === "edit"
         ? { ...state, deleteOpen: true }

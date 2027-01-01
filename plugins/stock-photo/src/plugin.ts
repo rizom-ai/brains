@@ -63,6 +63,7 @@ export function createStockPhotoPackage(
             provider,
             fetchImage,
             entityService: {
+              listEntities: runtime.entityReads.listEntities,
               getEntity: runtime.entityReads.getEntity,
               ...runtime.entityWrites,
             },

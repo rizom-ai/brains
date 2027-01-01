@@ -50,6 +50,8 @@ function createEntityService(
     stageAsset: assets.stageAsset,
     discardStagedAsset: assets.discardStagedAsset,
     getEntity: async () => null,
+    listEntities: async () => [],
+    addFileOrigin: async (): Promise<void> => {},
     createEntity: async () => ({
       entityId: "abc123",
       jobId: "job-1",

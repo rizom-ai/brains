@@ -6,6 +6,7 @@ import type { IConversationService } from "@brains/plugins";
 import type { PluginTestHarness } from "@brains/plugins/test";
 import { createWebChatPlugin, type WebChatPlugin } from "./web-chat-plugin";
 import {
+  CHAT_ID,
   createSpyAgentService,
   makeConversation,
   makeFixedConversationService,
@@ -34,7 +35,7 @@ describe("WebChatPlugin", () => {
     const shell = harness.getMockShell();
     shell.setConversationService(
       makeFixedConversationService({
-        conversations: [makeConversation("test-conversation", "web-chat")],
+        conversations: [makeConversation(CHAT_ID, "web-chat")],
         messagesByConversation: {},
         addMessage: async (message): Promise<void> => {
           persistedMessages.push(message);
@@ -55,7 +56,7 @@ describe("WebChatPlugin", () => {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          id: "test-conversation",
+          id: CHAT_ID,
           messages: [
             {
               id: "assistant-message-1",
@@ -88,7 +89,7 @@ describe("WebChatPlugin", () => {
     expect(body).toContain("expired-call");
     expect(persistedMessages).toContainEqual(
       expect.objectContaining({
-        conversationId: "test-conversation",
+        conversationId: CHAT_ID,
         role: "assistant",
         metadata: expect.objectContaining({
           cards: [
@@ -133,7 +134,7 @@ describe("WebChatPlugin", () => {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          id: "test-conversation",
+          id: CHAT_ID,
           trigger: "submit-message",
           messages: [
             {
@@ -163,13 +164,13 @@ describe("WebChatPlugin", () => {
     expect(agent.chatCalls).toHaveLength(0);
     expect(agent.confirmCalls).toEqual([
       expect.objectContaining({
-        conversationId: "test-conversation",
+        conversationId: CHAT_ID,
         confirmed: true,
         approvalId: "approval:call-1",
         context: expect.objectContaining({
           userPermissionLevel: "trusted",
           interfaceType: "web-chat",
-          channelId: "test-conversation",
+          channelId: CHAT_ID,
           channelName: "Web Chat",
           actor: expect.objectContaining({
             identity: {
@@ -181,7 +182,7 @@ describe("WebChatPlugin", () => {
             role: "user",
           }),
           source: expect.objectContaining({
-            channelId: "test-conversation",
+            channelId: CHAT_ID,
             channelName: "Web Chat",
             metadata: expect.objectContaining({ trigger: "approval-response" }),
           }),
@@ -219,7 +220,7 @@ describe("WebChatPlugin", () => {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          id: "test-conversation",
+          id: CHAT_ID,
           messages: [
             {
               id: "user-message-1",
@@ -254,7 +255,7 @@ describe("WebChatPlugin", () => {
     expect(agent.chatCalls).toHaveLength(0);
     expect(agent.confirmCalls).toEqual([
       expect.objectContaining({
-        conversationId: "test-conversation",
+        conversationId: CHAT_ID,
         confirmed: true,
         approvalId: "approval:call-1",
         context: expect.objectContaining({ interfaceType: "web-chat" }),
@@ -278,7 +279,7 @@ describe("WebChatPlugin", () => {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          id: "test-conversation",
+          id: CHAT_ID,
           messages: [
             {
               id: "assistant-message",
@@ -341,7 +342,7 @@ describe("WebChatPlugin", () => {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          id: "test-conversation",
+          id: CHAT_ID,
           messages: [
             {
               id: "assistant-message-1",
@@ -374,13 +375,13 @@ describe("WebChatPlugin", () => {
     expect(agent.chatCalls).toHaveLength(0);
     expect(agent.confirmCalls).toEqual([
       expect.objectContaining({
-        conversationId: "test-conversation",
+        conversationId: CHAT_ID,
         confirmed: true,
         approvalId: "approval:call-1",
         context: expect.objectContaining({ interfaceType: "web-chat" }),
       }),
       expect.objectContaining({
-        conversationId: "test-conversation",
+        conversationId: CHAT_ID,
         confirmed: false,
         approvalId: "approval:call-2",
         context: expect.objectContaining({ interfaceType: "web-chat" }),
@@ -401,7 +402,7 @@ describe("WebChatPlugin", () => {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          id: "test-conversation",
+          id: CHAT_ID,
           messages: [
             {
               id: "assistant-message-1",
@@ -431,17 +432,17 @@ describe("WebChatPlugin", () => {
     expect(agent.chatCalls).toEqual([
       {
         message: "What happened next?",
-        conversationId: "test-conversation",
+        conversationId: CHAT_ID,
         context: expect.objectContaining({
           interfaceType: "web-chat",
-          channelId: "test-conversation",
+          channelId: CHAT_ID,
           channelName: "Web Chat",
           actor: expect.objectContaining({
             identity: {
               kind: "external",
               externalActorId: createExternalActorId(
                 "web-chat",
-                "web-chat:test-conversation:browser-user",
+                `web-chat:${CHAT_ID}:browser-user`,
               ),
             },
             interfaceType: "web-chat",
@@ -449,7 +450,7 @@ describe("WebChatPlugin", () => {
           }),
           source: expect.objectContaining({
             messageId: "user-message-2",
-            channelId: "test-conversation",
+            channelId: CHAT_ID,
             channelName: "Web Chat",
             metadata: expect.objectContaining({ trigger: "message" }),
           }),
@@ -484,7 +485,7 @@ describe("WebChatPlugin", () => {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          id: "test-conversation",
+          id: CHAT_ID,
           messages: [
             {
               role: "user",
@@ -505,7 +506,7 @@ describe("WebChatPlugin", () => {
       canonicalId: "user:owner",
     });
     expect(agent.chatCalls[0]?.context?.interfaceType).toBe("web-chat");
-    expect(agent.chatCalls[0]?.context?.channelId).toBe("test-conversation");
+    expect(agent.chatCalls[0]?.context?.channelId).toBe(CHAT_ID);
     expect(agent.chatCalls[0]?.context?.channelName).toBe("Web Chat");
   });
 });

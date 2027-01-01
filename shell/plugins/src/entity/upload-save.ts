@@ -24,6 +24,12 @@ export function createUploadSaveHandler(
         ...(input.visibility !== undefined
           ? { visibility: input.visibility }
           : {}),
+        ...(input.targetEntityType !== undefined && {
+          targetEntityType: input.targetEntityType,
+        }),
+        ...(input.targetEntityId !== undefined && {
+          targetEntityId: input.targetEntityId,
+        }),
         from: input.upload,
       },
       executionContext,

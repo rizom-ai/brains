@@ -1,6 +1,6 @@
 import type { RuntimeOperatorActionControl } from "@brains/sdk/internal/service-runtime";
 import type { EntityIdPathInput } from "@brains/sdk/internal/entity-runtime";
-import type { StudioApi } from "./api";
+import { ApiError, type StudioApi } from "./api";
 import type { WritingImage } from "./api-types";
 import type { VersionError } from "./translation-mode";
 import { errorMessage } from "./ui-utils";
@@ -37,6 +37,8 @@ export type SaveEntityInput =
       versions?: VersionInput[];
       /** The entry itself is unchanged: only its versions are written. */
       entryUnchanged?: boolean;
+      /** The conflicts that hold older texts of this draft, dropped after it. */
+      refusedSaves?: string[];
     };
 
 export interface DeleteEntityInput {
@@ -64,6 +66,8 @@ export interface SaveEntityResult {
   versionsWritten?: number;
   /** The language versions the save could not write, and why. */
   versionErrors?: VersionError[];
+  /** An older text of the draft could not be dropped from the Inbox. */
+  refusedSavesLeft?: true;
 }
 
 export function runDeclarativeWorkspaceAction(
@@ -177,7 +181,28 @@ export function saveEntity(
         },
         owner,
       );
-  return entry.then((result) => saveVersions(api, input, result));
+  return entry
+    .then((result) => saveVersions(api, input, result))
+    .then((result) => dropRefusedSaves(api, input, result));
+}
+
+/** Drop what the brain kept of this draft when it refused to save it: each
+ * is older than the text stored now. */
+async function dropRefusedSaves(
+  api: StudioApi,
+  { refusedSaves = [] }: Extract<SaveEntityInput, { kind: "update" }>,
+  result: SaveEntityResult,
+): Promise<SaveEntityResult> {
+  const outcomes = await Promise.allSettled(
+    refusedSaves.map((conflictId) => api.dismissConflict(conflictId)),
+  );
+  const left = outcomes.some(
+    (outcome) =>
+      outcome.status === "rejected" &&
+      // Someone else settled it meanwhile.
+      !(outcome.reason instanceof ApiError && outcome.reason.status === 409),
+  );
+  return left ? { ...result, refusedSavesLeft: true } : result;
 }
 
 /**

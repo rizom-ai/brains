@@ -208,6 +208,10 @@ export interface UploadSaveInput {
   upload: CreateFromUploadInput;
   title?: string;
   visibility?: ContentVisibility;
+  /** The entry it is uploaded into; none for a file kept on its own. */
+  targetEntityType?: string;
+  /** None while that entry is new. */
+  targetEntityId?: string;
 }
 
 export type UploadSaveHandler = (

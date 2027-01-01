@@ -1,6 +1,6 @@
 import { getErrorMessage } from "@brains/utils/error";
 import type { Logger } from "@brains/utils/logger";
-import type { JobRequest } from "../types";
+import type { JobRequest, RawEntity } from "../types";
 import type { FrontmatterImageConverter } from "./frontmatter-image-converter";
 import type { MarkdownImageConverter } from "./markdown-image-converter";
 import { resolveInSyncPath } from "./path-utils";
@@ -31,12 +31,12 @@ function queueJob(
 
 export function queueCoverImageConversionIfNeeded(
   deps: ImageJobQueueDeps,
-  content: string,
+  entry: RawEntity,
   filePath: string,
 ): void {
   if (!deps.jobQueueCallback) return;
 
-  const detection = deps.coverImageConverter.detectCoverImageUrl(content);
+  const detection = deps.coverImageConverter.detectCoverImageUrl(entry.content);
   if (!detection) return;
 
   queueJob(
@@ -45,6 +45,8 @@ export function queueCoverImageConversionIfNeeded(
       type: "cover-image-convert",
       data: {
         filePath: resolveInSyncPath(deps.syncPath, filePath),
+        entityType: entry.entityType,
+        entityId: entry.id,
         sourceUrl: detection.sourceUrl,
         postTitle: detection.postTitle,
         postSlug: detection.postSlug,
@@ -63,15 +65,14 @@ export function queueCoverImageConversionIfNeeded(
 
 export function queueInlineImageConversionIfNeeded(
   deps: ImageJobQueueDeps,
-  content: string,
+  entry: RawEntity,
   filePath: string,
-  postSlug: string,
 ): void {
   if (!deps.jobQueueCallback) return;
 
   const detections = deps.inlineImageConverter.detectInlineImages(
-    content,
-    postSlug,
+    entry.content,
+    entry.id,
   );
   if (detections.length === 0) return;
 
@@ -81,7 +82,9 @@ export function queueInlineImageConversionIfNeeded(
       type: "inline-image-convert",
       data: {
         filePath: resolveInSyncPath(deps.syncPath, filePath),
-        postSlug,
+        entityType: entry.entityType,
+        entityId: entry.id,
+        postSlug: entry.id,
       },
     },
     filePath,

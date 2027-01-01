@@ -9,6 +9,7 @@ import type {
 } from "@brains/entity-service";
 
 type DeleteEntityRequest = Parameters<IEntityService["deleteEntity"]>[0];
+type AddFileOriginRequest = Parameters<IEntityService["addFileOrigin"]>[0];
 type RenameEntityRequest = Parameters<IEntityService["renameEntity"]>[0];
 import { createMockShell } from "../src/test/mock-shell";
 import {
@@ -46,6 +47,7 @@ describe("a first-party service writing as its class wrote", () => {
     const upserted: UpsertEntityRequest<BaseEntity>[] = [];
     const deleted: DeleteEntityRequest[] = [];
     const renamed: RenameEntityRequest[] = [];
+    const origins: AddFileOriginRequest[] = [];
     const shell = createMockShell({
       entityService: {
         ...createMockEntityService(),
@@ -76,6 +78,9 @@ describe("a first-party service writing as its class wrote", () => {
         ): Promise<{ renamed: boolean }> => {
           renamed.push(request);
           return { renamed: true };
+        },
+        addFileOrigin: async (request: AddFileOriginRequest): Promise<void> => {
+          origins.push(request);
         },
         upsertEntity: async <T extends BaseEntity>(
           request: UpsertEntityRequest<T>,
@@ -173,10 +178,19 @@ describe("a first-party service writing as its class wrote", () => {
       { entityType: "note", id: "draft", newId: "final" },
     ]);
 
+    // A stored photo chosen again, for another entry.
+    const origin = {
+      file: { entityType: "image", id: "abc" },
+      entry: { entityType: "post", id: "my-post" },
+    };
+    await runtime.entityWrites.addFileOrigin(origin);
+    expect(origins).toEqual([origin]);
+
     expect(upserted).toEqual([
       { entity: { ...post, id: "week", entityType: "traffic-snapshot" } },
     ]);
     expect(Object.keys(runtime.entityWrites).sort()).toEqual([
+      "addFileOrigin",
       "createEntity",
       "deleteEntity",
       "discardStagedAsset",
