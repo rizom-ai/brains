@@ -1,12 +1,44 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { chromeBackend, chromeProfile } from "../accessibility/browser";
 import {
+  openCapturePage,
   rememberInteraction,
   restoreInteraction,
   settleVisualCapture,
 } from "./capture";
+import { FIXED_NOW } from "./options";
 
 const CHROMIUM_PATH = process.env["CONSOLE_CHROMIUM_PATH"];
+
+describe.skipIf(!CHROMIUM_PATH)("openCapturePage", () => {
+  // A page that left the year out of this year's dates drew every one of them
+  // differently from January on.
+  it("holds the page at one moment, however it asks for the time", async () => {
+    using server = Bun.serve({
+      port: 0,
+      fetch: () =>
+        new Response("<!doctype html>", {
+          headers: { "content-type": "text/html" },
+        }),
+    });
+    const origin = `http://127.0.0.1:${server.port}`;
+    const view = await openCapturePage(
+      { width: 400, height: 300 },
+      chromeBackend(CHROMIUM_PATH ?? ""),
+      origin,
+      "conversation",
+    );
+    try {
+      await view.navigate(origin);
+      const times = await view.evaluate<unknown[]>(
+        `[Date.now(), new Date().getTime(), Date.parse(Date()), new Date(0).getTime(), new Date(2020, 1, 3).getMonth(), new Date() instanceof Date]`,
+      );
+      expect(times).toEqual([FIXED_NOW, FIXED_NOW, FIXED_NOW, 0, 1, true]);
+    } finally {
+      view.close();
+    }
+  });
+});
 
 describe.skipIf(!CHROMIUM_PATH)("settleVisualCapture", () => {
   let view: Bun.WebView | undefined;
