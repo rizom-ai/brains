@@ -3,6 +3,7 @@ import {
   transition,
   type ServicePackageDefinition,
 } from "@brains/sdk/services";
+import { publishCompletedChannel } from "@brains/contracts";
 import {
   serviceRuntime,
   withWebRoutes,
@@ -14,6 +15,7 @@ import { ProviderRegistry } from "./provider-registry";
 import { RetryTracker } from "./retry-tracker";
 import { PublicationQueueService } from "./publication-queue-service";
 import { PublishExecutor } from "./publish-executor";
+import { publishCompleted } from "./scheduler-publish";
 import { PublishAssetRegistry } from "./publish-assets";
 import { PublishAssetPreflight } from "./publish-asset-preflight";
 import type { ContentScheduler } from "./scheduler";
@@ -116,6 +118,11 @@ function setUpContentPipeline(
     context,
     providerRegistry,
     publishAssetPreflight,
+    onPublished: (published): void =>
+      void runtime.messaging.broadcast(
+        publishCompletedChannel,
+        publishCompleted(published),
+      ),
   });
   const scheduler = createScheduler({
     context,

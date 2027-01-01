@@ -1,91 +1,99 @@
-import { getErrorMessage } from "@brains/utils/error";
-import type { Logger } from "@brains/utils/logger";
+import { computeContentHash } from "@brains/utils/hash";
+import { generateIdFromText } from "@brains/utils/string-utils";
 import type { PublishCompletedPayload } from "@brains/contracts";
-import type {
-  BaseEntity,
-  GetEntityRequest,
-} from "@brains/sdk/internal/entity-runtime";
-import type { NewsletterDeliveryProvider } from "./contracts";
+import {
+  internalFullScope,
+  type ServiceRuntime,
+} from "@brains/sdk/internal/service-runtime";
+import type { NewsletterMetadata } from "../entity";
 import { blogPostSourceSchema } from "./types";
 
-/**
- * Result of handling publish completed event
- */
-export type PublishHandlerResult =
-  | { success: true; deliveryId: string }
-  | { success: true; skipped: true; reason: string }
-  | { success: false; error: string };
+/** A post's own newsletter has this id, and so a post has one at most. */
+function postNewsletterId(postId: string): string {
+  // Two posts can share a slug: the hash is what tells them apart.
+  return generateIdFromText(postId, computeContentHash(postId).slice(0, 8));
+}
+
+/** What became of a published post's newsletter, and why when it is not sent. */
+export type PostNewsletterResult = { queued: string } | { skipped: string };
 
 /**
- * Handle publish:completed message to auto-send newsletter
+ * Write the newsletter of a post that was just published and put it in the
+ * publishing queue. From there it is an issue like any other: the publish
+ * pipeline sends it, once, and its entry says what became of it.
  *
- * When a blog post is published, this handler creates and sends
- * a newsletter with the post content to all subscribers.
+ * A post gets one newsletter, when it is first published. Published again,
+ * as after a correction, it gets none: not while the first is kept, in
+ * whatever state, and not after that was deleted or was sent by a release
+ * that kept none.
  */
-export async function handlePublishCompleted(
-  payload: PublishCompletedPayload,
-  provider: NewsletterDeliveryProvider,
-  entityService: {
-    getEntity(request: GetEntityRequest): Promise<BaseEntity | null>;
-  },
-  logger: Logger,
-): Promise<PublishHandlerResult> {
-  // Only handle post entity types
-  if (payload.entityType !== "post") {
-    return {
-      success: true,
-      skipped: true,
-      reason: "Only post entity types trigger auto-send",
-    };
-  }
+export async function queuePostNewsletter(
+  {
+    entityId,
+    republished,
+  }: Pick<PublishCompletedPayload, "entityId" | "republished">,
+  {
+    entityReads,
+    entityWrites,
+  }: Pick<ServiceRuntime, "entityReads" | "entityWrites">,
+): Promise<PostNewsletterResult> {
+  if (republished) return { skipped: "It was published before" };
 
-  // Fetch the post
-  const found = await entityService.getEntity({
+  const found = await entityReads.getEntity({
     entityType: "post",
-    id: payload.entityId,
+    id: entityId,
   });
+  if (!found) throw new Error(`Post ${entityId} not found`);
   // Parsed as the entity service parses a read it is handed a schema for.
-  const post = found ? blogPostSourceSchema.parse(found) : null;
+  const post = blogPostSourceSchema.parse(found);
 
-  if (!post) {
-    return {
-      success: false,
-      error: `Post ${payload.entityId} not found`,
-    };
-  }
+  const id = postNewsletterId(post.id);
+  const readIssue = (): ReturnType<typeof entityReads.getEntity> =>
+    entityReads.getEntity({
+      entityType: "newsletter",
+      id,
+      visibilityScope: internalFullScope("one newsletter for each post"),
+    });
+  const existing = { skipped: `It already has the newsletter ${id}` };
+  if (await readIssue()) return existing;
 
-  logger.info("Auto-sending newsletter for published post", {
-    postId: post.id,
-    title: post.metadata.title,
-  });
-
+  const metadata: NewsletterMetadata = {
+    subject: post.metadata.title,
+    status: "draft",
+    entityIds: [post.id],
+    sourceEntityType: "post",
+  };
   try {
-    const delivery = await provider.publish(post.content, {
-      subject: post.metadata.title,
+    await entityWrites.createEntity({
+      entity: {
+        id,
+        entityType: "newsletter",
+        content: post.content,
+        metadata,
+        // No more public than its post, whoever that was written with.
+        visibility: found.visibility,
+        ...(found.fromBrains && { fromBrains: found.fromBrains }),
+      },
+      options: { conditionalWrite: { expectedRevision: null } },
     });
-
-    logger.info("Newsletter sent for post", {
-      postId: post.id,
-      provider: provider.name,
-      deliveryId: delivery.id,
-    });
-
-    return {
-      success: true,
-      deliveryId: delivery.id,
-    };
   } catch (error) {
-    const msg = getErrorMessage(error);
-    logger.error("Failed to send newsletter for post", {
-      postId: post.id,
-      error: msg,
-    });
-
-    return {
-      success: false,
-      error: msg,
-    };
+    // The store and this package can carry separate copies of the error
+    // class: match its stable name, not its constructor.
+    if (error instanceof Error && error.name === "EntityWriteConflictError")
+      return existing;
+    throw error;
   }
+
+  // A draft that is moved to queued joins the publishing queue. One that
+  // arrived queued would be held, as an entry whose place was lost is.
+  const draft = await readIssue();
+  if (!draft) throw new Error(`Newsletter ${id} was not kept`);
+  const queued: NewsletterMetadata = { ...metadata, status: "queued" };
+  await entityWrites.updateEntity({
+    entity: { ...draft, metadata: queued },
+    options: { expectedContentHash: draft.contentHash },
+  });
+  return { queued: id };
 }
 
 /** The subject a newsletter is sent under; a newsletter without one is not sent. */

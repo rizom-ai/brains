@@ -94,7 +94,7 @@ export class ContentScheduler {
     entityId: string,
     result: PublishResult,
   ): void {
-    sendPublishCompleted(entityType, entityId, result, this.publishDeps);
+    sendPublishCompleted({ entityType, entityId, result }, this.publishDeps);
   }
 
   public failPublish(

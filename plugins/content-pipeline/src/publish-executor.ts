@@ -59,6 +59,8 @@ export interface PublishEntitySuccess {
   result: PublishResult;
   /** It had gone out before, so nothing was sent now. */
   alreadySent?: true | undefined;
+  /** It had a publication date already: this is not the first time. */
+  republished?: true | undefined;
 }
 
 export interface PublishEntityError {
@@ -139,6 +141,8 @@ export interface PublishExecutorDeps {
     | undefined;
   /** How a publish under way is held; the default keeps time by the clock. */
   lease?: PublishAttemptLease | undefined;
+  /** Hears each direct publish that succeeded; the scheduler tells of its own. */
+  onPublished?: ((published: PublishEntitySuccess) => void) | undefined;
 }
 
 /**
@@ -364,7 +368,11 @@ export class PublishExecutor implements PublishEntityExecutor {
         : await recordSentPublish(this.deps.context, entity, attempt, result);
     await this.attempts.remove(attempt);
     await this.runPublishAssetPreflight(recorded);
-    return { entity: publishableEntitySchema.parse(recorded), result };
+    return {
+      entity: publishableEntitySchema.parse(recorded),
+      result,
+      ...publishedBefore(entity, attempt),
+    };
   }
 
   /**
@@ -475,7 +483,11 @@ export class PublishExecutor implements PublishEntityExecutor {
 
     // Read back as written: it may be a newer version with the publish
     // fields set on it.
-    return { entity: publishableEntitySchema.parse(updated), result };
+    return {
+      entity: publishableEntitySchema.parse(updated),
+      result,
+      ...publishedBefore(entity, attempt),
+    };
   }
 
   public async publish(
@@ -483,7 +495,9 @@ export class PublishExecutor implements PublishEntityExecutor {
   ): Promise<PublishEntityResult> {
     const outcome = await this.publishOnce(input);
     // Skipped here only because a publish of it is already under way.
-    return "skipped" in outcome ? { error: PUBLISH_UNDER_WAY } : outcome;
+    if ("skipped" in outcome) return { error: PUBLISH_UNDER_WAY };
+    if (!("error" in outcome)) this.deps.onPublished?.(outcome);
+    return outcome;
   }
 
   /**
@@ -756,6 +770,19 @@ export class PublishExecutor implements PublishEntityExecutor {
     const [entity] = entities.map(publishableEntity);
     return entity ?? null;
   }
+}
+
+/**
+ * Whether the entry, as it was before this publish, had been published: it
+ * keeps the date of its first time through every correction.
+ */
+function publishedBefore(
+  entity: BaseEntity,
+  { publishTimestampField = "publishedAt" }: PublishAttempt,
+): { republished?: true } {
+  return typeof entity.metadata[publishTimestampField] === "string"
+    ? { republished: true }
+    : {};
 }
 
 /** Another publish of the entry is under way, here or in another process. */
