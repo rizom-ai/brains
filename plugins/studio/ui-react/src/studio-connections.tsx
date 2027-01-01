@@ -15,7 +15,6 @@ import {
   accountStyles as styles,
 } from "./studio-account.styles";
 import { StudioPageHead, studioAccessRequirement } from "./studio-page-head";
-import { headStyles } from "./studio-page-head.styles";
 import { ManagedConnection } from "./managed-connection";
 
 const statuses = {
@@ -123,7 +122,7 @@ export default function StudioConnections({
     setSelection({ ...next, view });
   }
   return (
-    <div className={css("", styles.connectionPage, headStyles.inset)}>
+    <div className={css("", styles.connectionPage)}>
       <StudioPageHead
         model={{
           access: studioAccessRequirement("admin"),
