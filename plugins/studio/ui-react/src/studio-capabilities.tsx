@@ -11,6 +11,7 @@ import type { CapabilityType } from "@brains/contracts/owner-connection";
 import { useState, useEffect, type ReactElement } from "react";
 import { capabilityMachine, type CapabilityStage } from "./capability-machine";
 import { useStudioApi } from "./studio-api-context";
+import { StudioStatus } from "./studio-status";
 import {
   accountStyles as styles,
   accountClass as css,
@@ -122,12 +123,9 @@ function Capability({ type }: { type: CapabilityType }): ReactElement {
       </p>
       <p className={css("", styles.rowDetail)}>{resume}</p>
       {error ? (
-        <p
-          role="alert"
-          className={css("", styles.feedback, styles.feedbackError)}
-        >
+        <StudioStatus tone="error" className={css("", styles.feedback)}>
           {error}
-        </p>
+        </StudioStatus>
       ) : reason ? (
         <p className={css("", styles.note)}>{reason}</p>
       ) : (

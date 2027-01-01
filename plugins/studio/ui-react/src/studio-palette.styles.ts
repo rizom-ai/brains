@@ -32,6 +32,7 @@ export const paletteStyles: Record<
   | "title"
   | "sub"
   | "kbd"
+  | "message"
   | "empty",
   stylex.StyleXStyles
 > = stylex.create({
@@ -223,13 +224,15 @@ export const paletteStyles: Record<
     fontSize: 11,
     color: "var(--console-text)",
   },
-  empty: {
-    margin: 0,
+  message: {
     paddingBlock: { default: 16, "@media (max-width: 640px)": 4 },
     paddingInline: 16,
     maxHeight: "25dvh",
     overflowY: "auto",
-    fontSize: 13,
+  },
+  empty: {
+    margin: 0,
+    fontSize: 14,
     color: "var(--console-text-muted)",
   },
 });

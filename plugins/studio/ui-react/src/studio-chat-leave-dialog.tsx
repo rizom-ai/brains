@@ -32,8 +32,10 @@ export function StudioChatLeaveDialog(props: {
           </strong>
         )}
         {props.dirtyForm
-          ? "Leaving discards your unsaved changes on the page. Your Chat draft stays in this tab."
-          : "Your message draft stays in this tab. Leaving stops receiving the response, but does not undo completed actions or background jobs."}
+          ? "Leaving discards your unsaved changes on the page."
+          : "Leaving stops the reply here. Completed actions stay in effect and background jobs keep running."}{" "}
+        You can resume your Chat draft in this tab. Its text can also sync to
+        your account.
       </p>
     </ConfirmDialog>
   );

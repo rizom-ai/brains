@@ -135,7 +135,10 @@ export function withStoredSourceFields(
   // read as its stored document keeps its own header, these fields laid
   // over it.
   if (form === "body")
-    return { ...entity, content: generateMarkdown(kept, entity.content) };
+    return {
+      ...entity,
+      content: generateMarkdown(kept, entity.content, { document: stored }),
+    };
   return Object.keys(kept).length === 0
     ? entity
     : { ...entity, content: mergeMarkdownFrontmatter(kept, entity.content) };

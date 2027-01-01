@@ -231,7 +231,8 @@ describe("a section's own page", () => {
     ).toEqual(names);
   });
 
-  it("shows in Publishing what did not go out before what waits, then what went out", async () => {
+  it("shows in Publishing what may have gone out and what did not before what waits, then what went out", async () => {
+    await add("post", "lost", { status: "unconfirmed" });
     await add("post", "waits", { status: "queued" });
     await add("post", "stuck", { status: "failed" });
     await add("post", "out", {
@@ -240,8 +241,12 @@ describe("a section's own page", () => {
     });
     await add("post", "draft", { status: "draft" });
     const page = await load("publish");
-    expect(ids(page, "queued")).toEqual(["stuck", "waits"]);
-    expect(page.bands[0]?.entries[0]?.failed).toBe(true);
+    expect(ids(page, "queued")).toEqual(["lost", "stuck", "waits"]);
+    expect(page.bands[0]?.entries.map(({ failed }) => failed)).toEqual([
+      undefined,
+      true,
+      undefined,
+    ]);
     expect(ids(page, "published")).toEqual(["out"]);
     expect(page.bands[1]?.entries[0]?.at).toBe("2026-11-03T00:00:00.000Z");
   });

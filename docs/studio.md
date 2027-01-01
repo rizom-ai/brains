@@ -79,13 +79,15 @@ The phone header fits on one row. Tap the magnifying glass to search. On Home, *
 
 On a phone, tap Search to open a full-screen list. Choose **Entries**, **Pages** or **Actions** to narrow it without retyping, or **All** to include Chat. **Entries** shows recent work before you type. Recent remembers only entry locations in your signed-in tab. Studio checks access again before showing titles and clears the list when you sign out. Turn the phone sideways and the filters become one selector beside your query. Tap the current filter to change it. Results scroll below the search field, and turning your phone keeps your query, filter and selection. Clear the text to start again, or tap **Retry** after a failed lookup. Cancel or go Back to return to your work.
 
-Press ⌘K (Ctrl+K) to search. In Writing, the same shortcut links selected words instead. Type a page, collection or entry title and press Enter to open the highlighted match. Search **Settings** to browse the settings available to you, or try **Passkeys** for Account, **Members** for People, **Budget** for Spending and **Automation** for Capabilities. Admins can also search for a provider or automation by name: for example, **OpenAI** leads to Models and **Discord** to Connections when available. Use the arrow keys to choose another result or select **Ask your brain** to take the text to Chat as a draft.
+Press ⌘K (Ctrl+K) to search. In Writing, the same shortcut links selected words instead. Press Escape to close Search and return to the field or button you were using. Type a page, collection or entry title and press Enter to open the highlighted match. Search **Settings** to browse the settings available to you, or try **Passkeys** for Account, **Members** for People, **Budget** for Spending and **Automation** for Capabilities. Admins can also search for a provider or automation by name: for example, **OpenAI** leads to Models and **Discord** to Connections when available. Use the arrow keys to choose another result or select **Ask your brain** to take the text to Chat as a draft.
 
 ### <a name="home"></a>Home
 
 Home is the page Studio opens on (Trusted and Admin). It shows what needs you and gives you a place to write. As you type, Home says who can read the note. The save button names the audience, for example **Save shared note**.
 
-With Chat available, choose **Ask in Chat** or press Ctrl/⌘+Enter to review your text in Chat. **New chat** in the header starts blank and leaves your Home text in place. Use **Resume draft** to return to an earlier unsent Chat draft. Nothing is sent until you choose **Send**.
+If Chat is available, choose **Ask in Chat** or press Ctrl/⌘+Enter to review a copy of your text in **Message**. Chat can sync this draft to your account before you send it. Press Enter in **Message** or choose **Send** to ask the assistant. Shift+Enter adds a new line.
+
+**New chat** in the header starts blank and leaves your Home text in place. Use **Resume draft** to return to an earlier unsent Chat draft.
 
 On an empty Home, **Try a note** puts an example in the box. Check the audience before saving. With Chat available, **Try a question** offers a question about that note. **Dismiss** hides the examples in this browser.
 
@@ -184,11 +186,11 @@ Edit the new post directly, or tell **Ask** what to change in it. **More documen
 
 ### <a name="publish"></a>Publishing
 
-Publishing opens on what is on its way out, anything that did not go out first, and on what went out last. Its pages get content out. Which ones appear depends on the bundles and add-ons installed.
+Publishing opens on what is on its way out, anything that may have gone out or did not go out first, and on what went out last. Its pages get content out. Which ones appear depends on the bundles and add-ons installed.
 
 **Queue** (Trusted, with `content-pipeline`) shows entries as a **Board** or a **Calendar**. When the queue is empty, choose **Start a draft** if you can create entries, or **View board** to explore the stages and open the calendar.
 
-The board groups entries into **Drafts**, **Queued**, **Scheduled**, **Published** and **Failed**. When deliveries fail, the header shows the count and **Failed** comes first, with the reason and **Retry publication** when available. Open a card by its title. Only public entries can be published. Changing visibility to Public makes an entry readable by everyone. Don’t change it just to clear a warning.
+The board groups entries into **Drafts**, **Queued**, **Scheduled**, **Published** and **Failed**. When deliveries fail, the header shows the count and **Failed** comes first, with the reason and **Retry publication** when available. When a destination never answered, the entry is not failed but **May have gone out**, which comes before everything else. Check the destination first. If it did not go out, choose **Send again…** and confirm: the Brain asks the destination where it can, and sends nothing if the entry went out. Queueing, retrying and publishing are refused for such an entry. Open a card by its title. Only public entries can be published. Changing visibility to Public makes an entry readable by everyone. Don’t change it just to clear a warning.
 
 On a ready draft, choose **Schedule or queue**:
 

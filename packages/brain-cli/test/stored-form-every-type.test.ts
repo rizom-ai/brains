@@ -175,6 +175,18 @@ describe("every text type's stored form", () => {
         );
       });
 
+      test("keeps all its golden file says, in either form", async () => {
+        const opened_ = await opened();
+        const unkept = async (markdown: string): Promise<string[]> =>
+          opened_.service.unkeptFrontmatterKeys(
+            markdown,
+            await imported(opened_, golden, markdown),
+            golden.type,
+          );
+        expect(await unkept(golden.markdown)).toEqual([]);
+        expect(await unkept(golden.previous ?? golden.markdown)).toEqual([]);
+      });
+
       test("is framed the same however the file was spaced", async () => {
         const opened_ = await opened();
         const spaced = golden.markdown

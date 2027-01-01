@@ -45,7 +45,7 @@ plugins:
 - The `publishing` bundle also schedules social-post generation daily, skipped while a social-post draft is waiting. A scheduled post shares a recent published blog post no social post was written from yet.
 - Ask the brain to write a post from text, from a blog post or deck, or from a prompt (`system_generate` with `social-post`).
 
-Posts move through the Publishing board in Studio like any publishable type: Drafts, Queued, Published, Failed (see [Studio](./studio.md#publish)). Sites can list them with `social-media:social-post-list` and `social-media:social-post-detail`.
+Posts move through the Publishing board in Studio like any publishable type: Drafts, Queued, Published, Failed, and May have gone out when the platform never answered (see [Studio](./studio.md#publish)). Before you send such a post again, the brain asks Bluesky whether it has it. LinkedIn cannot be asked: check the profile or page yourself. Sites can list them with `social-media:social-post-list` and `social-media:social-post-detail`.
 
 ## <a name="newsletter"></a>Newsletter
 
@@ -81,12 +81,12 @@ plugins:
 
 With a provider:
 
-- Newsletters publish through the content pipeline, so they appear on the Publishing board. A sent issue records `sentAt`.
+- Newsletters publish through the content pipeline, so they appear on the Publishing board. A sent issue records `sentAt`. When the provider never answers, the issue is **May have gone out** and is not sent again until you check and choose **Send again…**. The brain then asks Buttondown whether it has the issue, and sends nothing if it does. Resend is not asked: look at its broadcasts first.
 - The footer signup form gives new, existing and unsubscribed addresses the same response. A visitor confirms by email before anything changes on the list:
   - **Resend** sends no confirmation, so the brain mails one: a link to `/subscribe/confirm` on the brain's configured domain, where one button subscribes the address, or subscribes it again after it unsubscribed. The link works once, for a day. Until then nothing changes at Resend. This needs the brain's [outgoing email](./interface-setup.md#email) and a domain; without them the form is not shown, a posted signup is refused, and the log says why at the start. Rebuild the site after setting up email. The brain mails one address at most three times a day and sends at most 100 confirmations an hour.
   - **Buttondown** mails its own confirmation to a new address with `doubleOptIn: true`; with `false` a new address is on the list at once. An address that unsubscribed or never confirmed gets that confirmation too, with either setting and at most three times a day, and is on the list once it follows it. Any other address Buttondown already has is left as it is and gets no mail. Unsubscribing someone keeps them on record as unsubscribed, and ends a paid subscription. The API key can be of any version.
 - Another capability that signs someone up, such as Paperstage's paid waitlist, goes through the same confirmation, unless it verified the address itself with a mailed link or, with Resend, the address is on the list already. The visitor is answered the same either way.
-- The public signup endpoint accepts up to 10 attempts per hour from one network and 100 across all visitors, including malformed submissions. Further attempts get HTTP 429 until the window resets. Behind a proxy, set [`http.proxy`](../packages/brain-cli/docs/brain-yaml-reference.md) to match it, or all visitors count as one network.
+- The public signup endpoint accepts up to 10 attempts per hour from one network and 100 across all visitors, including malformed submissions. Further attempts get HTTP 429 until the window resets. Behind a proxy other than Cloudflare, set [`http.proxy`](../packages/brain-cli/docs/brain-yaml-reference.md) to match it, or only the limit across all visitors holds.
 - Admins can list, add and remove subscribers with `newsletter_subscribers`; an address an admin adds is subscribed at once, without a confirmation.
 - `autoSendOnPublish: true` creates and sends a newsletter each time a blog post is published.
 
@@ -268,6 +268,7 @@ Tell us what you have in mind.
 - A form without a `path` is served at `/forms/<id>`; its thanks page is `<path>/thanks`.
 - Field kinds are `text`, `email`, `longText`, `choice` (radio buttons) and `choices` (checkboxes, with an optional `max`).
 - `notify` controls whether a submission emails the owner. Admission limits belong to the add-on that serves the form (its `intake` settings in `brain.yaml`), not to the form.
+- A form takes up to 100 submissions an hour, of which one network can send 25, and up to 1,000 page views, of which one network can make 250. Past that, a visitor is asked to wait while others can still use the form. For a class or an event where many people answer over one connection, raise `networkSubmissions` under the add-on's `intake.admission`. Behind a proxy other than Cloudflare, set [`http.proxy`](../packages/brain-cli/docs/brain-yaml-reference.md) to match it. Until then the brain cannot tell visitors apart: only the limits for the whole site hold, and [it warns](../packages/brain-cli/docs/deployment-guide.md#proxy-in-front).
 - A form's language version, `form/<id>.<lang>.yaml` next to it, serves the form in that language at `/<lang>/<path>`. Copy may name the site's owner as `{owner}`.
 - A form added or changed in Studio is served without a restart, and its pages are built with the site.
 

@@ -1,3 +1,5 @@
+import { MAX_FILE_NAME_BYTES } from "@brains/entity-placement";
+
 /** A historical ID cannot be exported under the current placement rules. */
 export class EntityPlacementError extends Error {
   readonly entityType: string;
@@ -10,9 +12,12 @@ export class EntityPlacementError extends Error {
     entityId: string,
     relativePath: string,
     owner: { entityType: string; id: string },
+    nameTooLong = false,
   ) {
     super(
-      `${entityType}/${entityId} cannot use ${relativePath}: invalid placement (reads as ${owner.entityType}/${owner.id})`,
+      nameTooLong
+        ? `its file name would be longer than the ${MAX_FILE_NAME_BYTES} bytes a disk takes. Copy the text into a new entry with a shorter name, then delete this one.`
+        : `${entityType}/${entityId} cannot use ${relativePath}: invalid placement (reads as ${owner.entityType}/${owner.id})`,
     );
     this.name = "EntityPlacementError";
     this.entityType = entityType;

@@ -332,6 +332,7 @@ describe("content-pipeline Studio workspace registration", () => {
       ["retry", "queued", false],
       // Publishing asks first, as its action does.
       ["publish", "published", true],
+      ["send-again", "published", true],
     ]);
     // Entity types resolve against the caller so descriptors never disclose
     // types the actor cannot act on.

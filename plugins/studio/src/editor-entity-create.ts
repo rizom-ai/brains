@@ -528,6 +528,14 @@ export async function handleCreateEntity(
         undefined,
         "invalid-placement",
       );
+      if (placement.nameTooLong)
+        return jsonResponse(
+          {
+            error: "This name is too long for a file.",
+            issues: [{ path: ["segment"], message: "Choose a shorter name." }],
+          },
+          400,
+        );
       const nested = payload.idPath.length > 1;
       const reason = placement.owner
         ? `reads as ${placement.owner.entityType}/${placement.owner.id}`

@@ -68,8 +68,9 @@ async function save(request: unknown): Promise<Response> {
         },
         { status: 412 },
       );
-    store(texts);
-    return Response.json({ entityId: "harbor", jobId: "1", skipped: false });
+    const skipped = texts.body === entry().body;
+    if (!skipped) store(texts);
+    return Response.json({ entityId: "harbor", jobId: "1", skipped });
   }
   const conflictId = `conflict-${inbox.size + 1}`;
   inbox.set(conflictId, texts);
@@ -257,6 +258,17 @@ it("keeps the draft and asks again when mine could not be saved", async () => {
   expect(bar()).toStartWith("Saved");
   expect(entry().body).toBe(mine);
   expect(inbox.size).toBe(0);
+});
+
+it("does not call the entry saved already once more is written", async () => {
+  const footer = (): string =>
+    document.querySelector("[data-studio-save-bar]")?.textContent ?? "";
+  await press("Save changes");
+  expect(footer()).toContain("already saved");
+
+  await write(" One more line.");
+  expect(footer()).toContain("Unsaved changes");
+  expect(footer()).not.toContain("already saved");
 });
 
 it("asks first when mine takes a public entry off the site", async () => {

@@ -1,4 +1,4 @@
-import type { Git, GitResult } from "./version-commit";
+import { gitFailure, runGitOrThrow, type Git } from "./version-commit";
 
 /** A published package of the lane, as the checked-out commit declares it. */
 export interface TaggedPackage {
@@ -60,7 +60,7 @@ export async function pushReleaseTags(options: {
         );
       const since = await git(["merge-base", "--is-ancestor", epoch, source]);
       if (since.exitCode === 1) return [];
-      if (since.exitCode !== 0) throw failure("git merge-base", since);
+      if (since.exitCode !== 0) throw gitFailure("merge-base", since);
       return [{ tag, source }];
     }),
   );
@@ -71,7 +71,7 @@ export async function pushReleaseTags(options: {
   }
 
   const remote = remoteTagCommits(
-    await succeed(git, ["ls-remote", "--tags", "origin"]),
+    await runGitOrThrow(git, ["ls-remote", "--tags", "origin"]),
   );
   const states = await Promise.all(
     wanted.map(async ({ tag, source }) => ({
@@ -109,7 +109,7 @@ export async function pushReleaseTags(options: {
       await previous;
       if (local?.annotated) return;
       // A lightweight tag on the version commit becomes the annotated one.
-      await succeed(git, [
+      await runGitOrThrow(git, [
         "tag",
         "--force",
         "--annotate",
@@ -122,7 +122,7 @@ export async function pushReleaseTags(options: {
     Promise.resolve(),
   );
   if (missing.length > 0)
-    await succeed(git, [
+    await runGitOrThrow(git, [
       "push",
       "--atomic",
       "origin",
@@ -170,16 +170,6 @@ async function localTag(
     `refs/tags/${tag}^{commit}`,
   ]);
   if (commit.exitCode !== 0) return undefined;
-  const type = await succeed(git, ["cat-file", "-t", `refs/tags/${tag}`]);
+  const type = await runGitOrThrow(git, ["cat-file", "-t", `refs/tags/${tag}`]);
   return { commit: commit.stdout, annotated: type === "tag" };
-}
-
-async function succeed(git: Git, args: readonly string[]): Promise<string> {
-  const result = await git(args);
-  if (result.exitCode !== 0) throw failure(`git ${args[0]}`, result);
-  return result.stdout;
-}
-
-function failure(command: string, result: GitResult): Error {
-  return new Error(`${command} failed (${result.exitCode}): ${result.stderr}`);
 }

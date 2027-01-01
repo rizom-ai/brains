@@ -98,8 +98,10 @@ Per form:
 
 - **Admission** (`forms.<id>.admission`): origin and same-site checks, a body
   capped in bytes and read time with only the form's fields, a honeypot,
-  network identity from the socket peer (IPv4 /24, IPv6 /64), fixed-window
-  global and per-network limits on requests, forms and submissions, 32-byte
+  network identity from the visitor's address as the host resolved it (IPv4
+  /24, IPv6 /64), fixed-window limits on requests, forms and submissions, for
+  everyone together and for one network, which takes a quarter at most; a local
+  address (a proxy `http.proxy` does not name) has only the first, 32-byte
   tokens stored hashed, and HMAC dedup giving identical retries one record and
   changed retries a 409.
 - **Intake**: answers validated against the definition with per-field errors,

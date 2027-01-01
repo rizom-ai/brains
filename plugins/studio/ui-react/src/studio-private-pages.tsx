@@ -222,10 +222,10 @@ export function StudioPrivatePageView(props: {
     <StudioPrivateWorkspaceView label={activeWorkspace.label} navigation={menu}>
       <Suspense
         fallback={
-          <StudioStatus>
+          <StudioStatus placement="page" tone="busy">
             {activeAccount
-              ? "Opening your account…"
-              : `Opening ${activeWorkspace.label}…`}
+              ? "Loading your account…"
+              : `Loading ${activeWorkspace.label}…`}
           </StudioStatus>
         }
       >

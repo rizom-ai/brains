@@ -4,7 +4,6 @@ import { PUBLISH_FAILED } from "./publish-executor";
 import {
   announceUnrecordedFailures,
   executeWithProvider,
-  settleInterruptedPublishes,
   type PublishDeps,
   type TurnOutcome,
 } from "./scheduler-publish";
@@ -117,7 +116,7 @@ export class PublishScheduleRunner {
 
     try {
       const publishDeps = this.deps.getPublishDeps();
-      await settleInterruptedPublishes(publishDeps);
+      await publishDeps.publishExecutor?.settleInterrupted?.();
       await announceUnrecordedFailures(
         this.deps.config.queueManager.unrecordedFailures(),
         publishDeps,

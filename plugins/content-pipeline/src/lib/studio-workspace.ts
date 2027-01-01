@@ -6,6 +6,7 @@ import type {
   ServiceStudio,
 } from "@brains/sdk/internal/service-runtime";
 import { SdkError } from "@brains/contracts";
+import { truncateText } from "@brains/utils/string-utils";
 import type { z } from "@brains/utils/zod";
 import type { ProviderRegistry } from "../provider-registry";
 import type { QueueManager } from "../queue-manager";
@@ -39,6 +40,7 @@ import {
   reorderAction,
   retryAction,
   scheduleAction,
+  sendAgainAction,
   unscheduleAction,
 } from "./publishing-view";
 
@@ -212,6 +214,7 @@ async function preparePublish(
   deps: RegisterStudioWorkspaceDeps,
   input: StudioPublishingTarget,
   caller: OperatorCaller,
+  sendAgain = false,
 ): Promise<{ summary: string; revision: string }> {
   const entity = await requirePublicationEntity(context, deps, input, caller);
   context.permissions.assertEntityActionAllowed(
@@ -224,6 +227,7 @@ async function preparePublish(
     entityType: input.entityType,
     id: input.entityId,
     expectedContentHash: input.expectedContentHash,
+    sendAgain,
   });
   if ("error" in candidate) {
     throw new SdkError("conflict", { publicMessage: candidate.error });
@@ -233,6 +237,13 @@ async function preparePublish(
       ? candidate.entity.metadata["title"]
       : candidate.entity.id;
   const destination = deps.providerRegistry.get(input.entityType).name;
+  if (sendAgain) {
+    return {
+      // Chat shows no more than the first 200 characters of a question.
+      summary: `"${truncateText(label, 60)}" may already have gone out via ${destinationLabel(destination)}. Check there first: if it did, sending it again sends it twice. Send it again?`,
+      revision: candidate.entity.contentHash,
+    };
+  }
   return {
     summary:
       destination === "internal"
@@ -247,19 +258,29 @@ async function publishNow(
   deps: RegisterStudioWorkspaceDeps,
   input: StudioPublishingTarget,
   caller: OperatorCaller,
+  sendAgain = false,
 ): Promise<PublishResult> {
-  const { revision } = await preparePublish(context, deps, input, caller);
+  const { revision } = await preparePublish(
+    context,
+    deps,
+    input,
+    caller,
+    sendAgain,
+  );
   const result = await deps.publishExecutor.publish({
     entityType: input.entityType,
     id: input.entityId,
     expectedContentHash: revision,
+    sendAgain,
   });
   if ("error" in result) return { success: false, error: result.error };
   await deps.publicationQueueService.complete(input.entityType, input.entityId);
   deps.retryTracker.clearRetries(input.entityId);
   return {
     success: true,
-    message: `Published ${input.entityType}:${result.entity.id}`,
+    message: result.alreadySent
+      ? `${input.entityType}:${result.entity.id} had already gone out. Nothing was sent again.`
+      : `Published ${input.entityType}:${result.entity.id}`,
     data: {
       entityType: input.entityType,
       entityId: result.entity.id,
@@ -314,6 +335,14 @@ export interface PublishingHandlers {
     caller: OperatorCaller | null,
     input: StudioPublishingTarget,
   ): Promise<{ summary: string; revision: string }>;
+  sendAgain(
+    caller: OperatorCaller | null,
+    input: StudioPublishingTarget,
+  ): Promise<PublishResult>;
+  prepareSendAgain(
+    caller: OperatorCaller | null,
+    input: StudioPublishingTarget,
+  ): Promise<{ summary: string; revision: string }>;
 }
 type Success = z.output<SuccessSchema>;
 
@@ -358,6 +387,10 @@ export function createPublishingHandlers(
       publishNow(context, deps, input, signedIn(caller)),
     preparePublish: (caller, input) =>
       preparePublish(context, deps, input, signedIn(caller)),
+    sendAgain: (caller, input) =>
+      publishNow(context, deps, input, signedIn(caller), true),
+    prepareSendAgain: (caller, input) =>
+      preparePublish(context, deps, input, signedIn(caller), true),
   };
 }
 
@@ -419,6 +452,11 @@ export async function registerStudioWorkspace(
             bindingContext,
             ({ input, caller }) => handlers.publish(caller, input),
             ({ input, caller }) => handlers.preparePublish(caller, input),
+          ),
+          sendAgainAction.bind(
+            bindingContext,
+            ({ input, caller }) => handlers.sendAgain(caller, input),
+            ({ input, caller }) => handlers.prepareSendAgain(caller, input),
           ),
         ],
       }),

@@ -5,6 +5,7 @@ import type {
   PublishedRecord,
 } from "../../../src/published-library";
 import { useStudioApi } from "../studio-api-context";
+import { StudioStatus } from "../studio-status";
 import { RecordReader } from "./record-reader";
 import { ShelfPage } from "./shelf-page";
 import {
@@ -80,9 +81,13 @@ export function PublishedShelf({
           </AccountButton>
         )}
         {!reading ? (
-          <p role="status">Loading…</p>
+          <StudioStatus tone="busy" placement="section">
+            {selected ? "Loading item…" : "Loading published items…"}
+          </StudioStatus>
         ) : "error" in reading ? (
-          <p role="alert">{reading.error}</p>
+          <StudioStatus tone="error" placement="section">
+            {reading.error}
+          </StudioStatus>
         ) : "record" in reading ? (
           <RecordReader
             record={reading.record}
@@ -102,7 +107,9 @@ export function PublishedShelf({
             }
           />
         ) : reading.records.length === 0 ? (
-          <p className={cx("", s.empty)}>Nothing is published here yet.</p>
+          <StudioStatus placement="section">
+            Nothing is published here yet.
+          </StudioStatus>
         ) : (
           <>
             {reading.total !== undefined && (

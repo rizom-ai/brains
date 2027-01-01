@@ -1,8 +1,8 @@
-brainVersion: 0.1.1-alpha.14
+brainVersion: __BRAIN_VERSION__
 bundleContract: capability-bundles-v1
 githubOrg: <github-org>
 contentRepoPrefix: rover-
-domainSuffix: .rizom.ai
+domainSuffix: .example.com
 bundles:
   - core
   - media

@@ -5,6 +5,7 @@ import {
   sharedEntityStatement,
 } from "@brains/contracts";
 import { parseEntryAddress } from "@brains/utils/entry-address";
+import { sharedCopyId } from "../src/lib/shared-copies";
 import { sharedCopyMetadataSchema } from "../src/schemas/shared-copy";
 import {
   defineEntity,
@@ -169,6 +170,17 @@ describe("taking a copy of what a peer shares", () => {
     );
     expect(await copies(harness)).toEqual([]);
     await harness.reset();
+  });
+
+  it("names a copy no longer than a file name holds, and apart from one that begins alike", () => {
+    const copyOf = (id: string): string =>
+      sharedCopyId({ brain: "peer.example", type: "note", id });
+    const long = "知識".repeat(33);
+
+    expect(Buffer.byteLength(copyOf(long))).toBeLessThanOrEqual(200);
+    expect(copyOf(long)).toStartWith("peer-example--note--知識知識");
+    expect(copyOf(long)).not.toBe(copyOf(`${long}a`));
+    expect(copyOf("pricing")).toBe(COPY_ID);
   });
 
   it("stores the entity as a shared copy, apart from this brain's own notes", async () => {

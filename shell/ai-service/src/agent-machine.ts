@@ -34,7 +34,7 @@ import {
   approvedActionFailedMessage,
 } from "@brains/contracts";
 import { isPeerMessageTool } from "@brains/contracts/chat";
-import { actingLevelOf, type SharedPlace } from "./shared-place";
+import { actingLevelOf, type TurnLevels } from "./shared-place";
 
 export interface PendingConfirmationRequester {
   actorKey?: string;
@@ -61,134 +61,95 @@ export type RuntimePendingConfirmation = PendingConfirmation & {
   requester: PendingConfirmationRequester;
 };
 
-/**
- * Context for the agent state machine.
- * All fields are required (no optionals) to avoid exactOptionalPropertyTypes issues.
- */
-export interface AgentMachineContext {
-  guestExecution: GuestExecutionPolicy | undefined;
-  guestScreening: GuestScreening | undefined;
-  conversationId: string;
-  message: string;
+/** The caller, audience and routing for a message or approval decision. */
+export interface AgentTurnContext extends TurnLevels {
   interfaceType: string;
-  /** The installed interface the turn came through; its progress goes back there. */
+  /** The installed interface that receives progress for this turn. */
   interfaceId: string | undefined;
   channelId: string | undefined;
   channelName: string;
-  userPermissionLevel: UserPermissionLevel;
-  sharedPlace: SharedPlace | undefined;
-  groupReads?: Set<string> | undefined;
   isAnchor: boolean;
   actor: ConversationMessageActor | null;
   source: ConversationMessageSource | null;
+}
+
+/** Copy only the current turn's fields, clearing any previous group reads. */
+export function turnContext(turn: AgentTurnContext): AgentTurnContext {
+  return {
+    interfaceType: turn.interfaceType,
+    interfaceId: turn.interfaceId,
+    channelId: turn.channelId,
+    channelName: turn.channelName,
+    userPermissionLevel: turn.userPermissionLevel,
+    sharedPlace: turn.sharedPlace,
+    groupReads: turn.groupReads,
+    isAnchor: turn.isAnchor,
+    actor: turn.actor,
+    source: turn.source,
+  };
+}
+
+export interface ProcessMessageInput extends AgentTurnContext {
+  conversationId: string;
+  message: string;
   attachments: ChatAttachment[];
+  guestExecution?: GuestExecutionPolicy | undefined;
+  guestScreening?: GuestScreening | undefined;
   signal: AbortSignal | undefined;
+}
+
+export interface AgentMachineContext extends ProcessMessageInput {
+  guestExecution: GuestExecutionPolicy | undefined;
+  guestScreening: GuestScreening | undefined;
   response: AgentTurnResponse | null;
   pendingConfirmations: RuntimePendingConfirmation[];
   /** Retain only the identifiers until a new message starts a fresh turn. */
   expiredApprovalIds: string[];
   activeConfirmation: RuntimePendingConfirmation | null;
   error: string | null;
-  /** The last turn failed because the AI provider declined it on content policy. */
-  providerDeclined: boolean;
 }
 
-/**
- * Events that the agent machine can receive
- */
+interface ReceiveMessageEvent extends AgentTurnContext {
+  type: "RECEIVE_MESSAGE";
+  guestExecution?: GuestExecutionPolicy;
+  guestScreening?: GuestScreening;
+  message: string;
+  conversationId: string;
+  attachments: ChatAttachment[];
+  signal?: AbortSignal;
+}
+
+interface ApprovalEvent extends AgentTurnContext {
+  approvalId: string;
+  signal?: AbortSignal;
+}
+
 export type AgentMachineEvent =
   | { type: "EXPIRE"; ids: string[] }
-  | {
-      type: "RECEIVE_MESSAGE";
-      guestExecution?: GuestExecutionPolicy;
-      guestScreening?: GuestScreening;
-      message: string;
-      conversationId: string;
-      interfaceType: string;
-      interfaceId: string | undefined;
-      channelId: string | undefined;
-      channelName: string;
-      userPermissionLevel: UserPermissionLevel;
-      sharedPlace: SharedPlace | undefined;
-      groupReads?: Set<string> | undefined;
-      isAnchor: boolean;
-      actor: ConversationMessageActor | null;
-      source: ConversationMessageSource | null;
-      attachments: ChatAttachment[];
-      signal?: AbortSignal;
-    }
-  | {
-      type: "CONFIRM";
-      forPlaybook?: boolean;
-      approvalId: string;
-      interfaceType: string;
-      interfaceId: string | undefined;
-      channelId: string | undefined;
-      channelName: string;
-      userPermissionLevel: UserPermissionLevel;
-      sharedPlace: SharedPlace | undefined;
-      groupReads?: Set<string> | undefined;
-      isAnchor: boolean;
-      actor: ConversationMessageActor | null;
-      source: ConversationMessageSource | null;
-      signal?: AbortSignal;
-    }
-  | {
-      type: "CANCEL";
-      approvalId: string;
-      interfaceType: string;
-      interfaceId: string | undefined;
-      channelId: string | undefined;
-      channelName: string;
-      userPermissionLevel: UserPermissionLevel;
-      sharedPlace: SharedPlace | undefined;
-      groupReads?: Set<string> | undefined;
-      isAnchor: boolean;
-      actor: ConversationMessageActor | null;
-      source: ConversationMessageSource | null;
-      signal?: AbortSignal;
-    };
+  | ReceiveMessageEvent
+  | (ApprovalEvent & { type: "CONFIRM"; forPlaybook?: boolean })
+  | (ApprovalEvent & { type: "CANCEL" });
 
-/**
- * Input for the processMessage actor
- */
-export interface ProcessMessageInput {
-  guestExecution?: GuestExecutionPolicy | undefined;
-  guestScreening?: GuestScreening | undefined;
-  conversationId: string;
-  message: string;
-  interfaceType: string;
-  interfaceId: string | undefined;
-  channelId: string | undefined;
-  channelName: string;
-  userPermissionLevel: UserPermissionLevel;
-  sharedPlace: SharedPlace | undefined;
-  groupReads?: Set<string> | undefined;
-  isAnchor: boolean;
-  actor: ConversationMessageActor | null;
-  source: ConversationMessageSource | null;
-  attachments: ChatAttachment[];
-  signal: AbortSignal | undefined;
+function messageInput(
+  turn: ReceiveMessageEvent | AgentMachineContext,
+): ProcessMessageInput {
+  return {
+    ...turnContext(turn),
+    conversationId: turn.conversationId,
+    message: turn.message,
+    attachments: turn.attachments,
+    guestExecution: turn.guestExecution,
+    guestScreening: turn.guestScreening,
+    signal: turn.signal,
+  };
 }
 
-/**
- * Input for the executeConfirmedAction actor
- */
-export interface ExecuteActionInput {
+export interface ExecuteActionInput extends Omit<AgentTurnContext, "source"> {
   /** The groups whose own records the request may show. */
   groupRecordsOf?: readonly string[];
   originalMessage?: string;
   conversationId: string;
   pendingConfirmation: PendingConfirmation;
-  interfaceType: string;
-  interfaceId: string | undefined;
-  channelId: string | undefined;
-  channelName: string;
-  userPermissionLevel: UserPermissionLevel;
-  sharedPlace: SharedPlace | undefined;
-  groupReads?: Set<string> | undefined;
-  isAnchor: boolean;
-  actor: ConversationMessageActor | null;
   signal: AbortSignal | undefined;
 }
 
@@ -267,47 +228,31 @@ function remainingPendingConfirmations(
   );
 }
 
-function hasRemainingPendingConfirmations({
-  context,
-  event,
-}: {
-  context: AgentMachineContext;
-  event: AgentMachineEvent;
-}): boolean {
-  if (event.type !== "CONFIRM" && event.type !== "CANCEL") return false;
-  return remainingPendingConfirmations(context, event.approvalId).length > 0;
-}
-
 export function buildCancelledResponse(
   confirmation: PendingConfirmation | null,
 ): AgentResponse {
-  const summary = confirmation?.summary ?? "unknown action";
-  const input = toApprovalCardInput(confirmation?.args);
+  if (!confirmation) {
+    return { text: "Action cancelled: unknown action", usage: emptyUsage };
+  }
+
+  const { id, toolCallId, toolName, summary, preview } = confirmation;
+  const input = toApprovalCardInput(confirmation.args);
   return {
-    text:
-      confirmation && isPeerMessageTool(confirmation.toolName)
-        ? "Message declined. Nothing sent."
-        : `Action cancelled: ${summary}`,
-    ...(confirmation
-      ? {
-          cards: [
-            {
-              kind: "tool-approval",
-              id: confirmation.id,
-              ...(confirmation.toolCallId
-                ? { toolCallId: confirmation.toolCallId }
-                : {}),
-              toolName: confirmation.toolName,
-              ...(input ? { input } : {}),
-              summary,
-              ...(confirmation.preview !== undefined && {
-                preview: confirmation.preview,
-              }),
-              state: "output-denied",
-            },
-          ],
-        }
-      : {}),
+    text: isPeerMessageTool(toolName)
+      ? "Message declined. Nothing sent."
+      : `Action cancelled: ${summary}`,
+    cards: [
+      {
+        kind: "tool-approval",
+        id,
+        ...(toolCallId && { toolCallId }),
+        toolName,
+        ...(input && { input }),
+        summary,
+        ...(preview !== undefined && { preview }),
+        state: "output-denied",
+      },
+    ],
     usage: emptyUsage,
   };
 }
@@ -382,7 +327,6 @@ export const agentMachine: AgentMachine = setup({
     expiredApprovalIds: [],
     activeConfirmation: null,
     error: null,
-    providerDeclined: false,
   },
   states: {
     idle: {
@@ -390,28 +334,12 @@ export const agentMachine: AgentMachine = setup({
         RECEIVE_MESSAGE: {
           target: "processing",
           actions: assign(({ event }) => ({
-            message: event.message,
-            conversationId: event.conversationId,
-            interfaceType: event.interfaceType,
-            interfaceId: event.interfaceId,
-            channelId: event.channelId,
-            channelName: event.channelName,
-            userPermissionLevel: event.userPermissionLevel,
-            sharedPlace: event.sharedPlace,
-            groupReads: event.groupReads,
-            isAnchor: event.isAnchor,
-            actor: event.actor,
-            source: event.source,
-            attachments: event.attachments,
-            guestExecution: event.guestExecution,
-            guestScreening: event.guestScreening,
-            signal: event.signal,
+            ...messageInput(event),
             response: null,
             pendingConfirmations: [],
             expiredApprovalIds: [],
             activeConfirmation: null,
             error: null,
-            providerDeclined: false,
           })),
         },
       },
@@ -420,24 +348,7 @@ export const agentMachine: AgentMachine = setup({
     processing: {
       invoke: {
         src: "processMessage",
-        input: ({ context }) => ({
-          conversationId: context.conversationId,
-          message: context.message,
-          interfaceType: context.interfaceType,
-          interfaceId: context.interfaceId,
-          channelId: context.channelId,
-          channelName: context.channelName,
-          userPermissionLevel: context.userPermissionLevel,
-          sharedPlace: context.sharedPlace,
-          groupReads: context.groupReads,
-          isAnchor: context.isAnchor,
-          actor: context.actor,
-          source: context.source,
-          attachments: context.attachments,
-          guestExecution: context.guestExecution,
-          guestScreening: context.guestScreening,
-          signal: context.signal,
-        }),
+        input: ({ context }) => messageInput(context),
         onDone: [
           {
             guard: ({ event }): boolean =>
@@ -472,7 +383,6 @@ export const agentMachine: AgentMachine = setup({
           target: "idle",
           actions: assign(({ event }) => ({
             error: getErrorMessage(event.error, "Unknown error"),
-            providerDeclined: event.error instanceof AIProviderDeclinedError,
             response: failedResponse(
               event.error instanceof AIProviderDeclinedError
                 ? event.error.message
@@ -487,6 +397,7 @@ export const agentMachine: AgentMachine = setup({
     },
 
     awaitingConfirmation: {
+      // Expiry, cancellation and failed execution all leave via this guard.
       always: {
         guard: ({ context }): boolean =>
           context.pendingConfirmations.length === 0,
@@ -505,16 +416,7 @@ export const agentMachine: AgentMachine = setup({
         CONFIRM: {
           target: "executing",
           actions: assign(({ context, event }) => ({
-            interfaceType: event.interfaceType,
-            interfaceId: event.interfaceId,
-            channelId: event.channelId,
-            channelName: event.channelName,
-            userPermissionLevel: event.userPermissionLevel,
-            sharedPlace: event.sharedPlace,
-            groupReads: event.groupReads,
-            isAnchor: event.isAnchor,
-            actor: event.actor,
-            source: event.source,
+            ...turnContext(event),
             signal: event.signal,
             activeConfirmation: findPendingConfirmation(
               context,
@@ -527,54 +429,20 @@ export const agentMachine: AgentMachine = setup({
             ),
           })),
         },
-        CANCEL: [
-          {
-            guard: hasRemainingPendingConfirmations,
-            target: "awaitingConfirmation",
-            actions: assign(({ context, event }) => ({
-              interfaceType: event.interfaceType,
-              interfaceId: event.interfaceId,
-              channelId: event.channelId,
-              channelName: event.channelName,
-              userPermissionLevel: event.userPermissionLevel,
-              sharedPlace: event.sharedPlace,
-              groupReads: event.groupReads,
-              isAnchor: event.isAnchor,
-              actor: event.actor,
-              source: event.source,
-              response: buildCancelledResponse(
-                findPendingConfirmation(context, event.approvalId),
-              ),
-              pendingConfirmations: remainingPendingConfirmations(
-                context,
-                event.approvalId,
-              ),
-              activeConfirmation: null,
-              signal: undefined,
-            })),
-          },
-          {
-            target: "idle",
-            actions: assign(({ context, event }) => ({
-              interfaceType: event.interfaceType,
-              interfaceId: event.interfaceId,
-              channelId: event.channelId,
-              channelName: event.channelName,
-              userPermissionLevel: event.userPermissionLevel,
-              sharedPlace: event.sharedPlace,
-              groupReads: event.groupReads,
-              isAnchor: event.isAnchor,
-              actor: event.actor,
-              source: event.source,
-              response: buildCancelledResponse(
-                findPendingConfirmation(context, event.approvalId),
-              ),
-              pendingConfirmations: [],
-              activeConfirmation: null,
-              signal: undefined,
-            })),
-          },
-        ],
+        CANCEL: {
+          actions: assign(({ context, event }) => ({
+            ...turnContext(event),
+            response: buildCancelledResponse(
+              findPendingConfirmation(context, event.approvalId),
+            ),
+            pendingConfirmations: remainingPendingConfirmations(
+              context,
+              event.approvalId,
+            ),
+            activeConfirmation: null,
+            signal: undefined,
+          })),
+        },
       },
     },
 
@@ -640,35 +508,15 @@ export const agentMachine: AgentMachine = setup({
             })),
           },
         ],
-        onError: [
-          {
-            guard: ({ context }): boolean =>
-              context.pendingConfirmations.length > 0,
-            target: "awaitingConfirmation",
-            actions: assign(({ event }) => ({
-              error: getErrorMessage(event.error, "Unknown error"),
-              response: failedResponse(
-                approvedActionFailedMessage,
-                event.error,
-              ),
-              activeConfirmation: null,
-              signal: undefined,
-            })),
-          },
-          {
-            target: "idle",
-            actions: assign(({ event }) => ({
-              error: getErrorMessage(event.error, "Unknown error"),
-              response: failedResponse(
-                approvedActionFailedMessage,
-                event.error,
-              ),
-              pendingConfirmations: [],
-              activeConfirmation: null,
-              signal: undefined,
-            })),
-          },
-        ],
+        onError: {
+          target: "awaitingConfirmation",
+          actions: assign(({ event }) => ({
+            error: getErrorMessage(event.error, "Unknown error"),
+            response: failedResponse(approvedActionFailedMessage, event.error),
+            activeConfirmation: null,
+            signal: undefined,
+          })),
+        },
       },
     },
   },

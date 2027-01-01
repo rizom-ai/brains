@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { StudioStatus } from "./studio-status";
 import { Button, useAction } from "@brains/app-ui-react";
 import { errorMessage } from "./ui-utils";
 import {
@@ -90,12 +91,12 @@ export function StudioCommentsBeside(props: {
           ×
         </Button>
       </header>
-      {comments.away && (
-        <p role="status" {...stylex.props(s.notice)}>
-          Comments cannot be reached right now. What is shown may be old.
-        </p>
-      )}
       <div {...stylex.props(s.list)}>
+        {comments.away && (
+          <StudioStatus tone="error">
+            Comments cannot be reached right now. What is shown may be old.
+          </StudioStatus>
+        )}
         {draft && (
           <NewThread
             key={`${draft.before}\n${draft.quote}`}
@@ -130,12 +131,13 @@ export function StudioCommentsBeside(props: {
           </section>
         )}
         {!draft &&
+          !comments.away &&
           comments.threads.length === 0 &&
           comments.proposals.length === 0 && (
-            <p {...stylex.props(s.empty)}>
+            <StudioStatus tone="info">
               No comments yet. Select words in the entry and choose Comment to
               say something about them.
-            </p>
+            </StudioStatus>
           )}
         {placed.open.map(({ thread, range }) => (
           <Thread
@@ -227,11 +229,7 @@ function NewThread(props: {
               props.onCancel();
           }}
         />
-        {error && (
-          <p role="alert" {...stylex.props(s.error)}>
-            {error}
-          </p>
-        )}
+        {error && <StudioStatus tone="error">{error}</StudioStatus>}
         <div {...stylex.props(s.actions)}>
           <Button
             type="button"
@@ -303,11 +301,7 @@ function Proposal(props: {
           Dismiss
         </Button>
       </div>
-      {error && (
-        <p role="alert" {...stylex.props(s.error)}>
-          {error}
-        </p>
-      )}
+      {error && <StudioStatus tone="error">{error}</StudioStatus>}
     </article>
   );
 }
@@ -502,11 +496,7 @@ function Thread(props: {
           )}
         </div>
       )}
-      {error && (
-        <p role="alert" {...stylex.props(s.error)}>
-          {error}
-        </p>
-      )}
+      {error && <StudioStatus tone="error">{error}</StudioStatus>}
     </article>
   );
 }

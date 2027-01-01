@@ -78,12 +78,26 @@ const GERMAN_LETTERS: Record<string, string> = {
 };
 
 /**
+ * The longest slug, in bytes of UTF-8. A slug becomes a file name, and a disk
+ * takes 255 bytes of one, whatever the script: 85 Chinese characters. The
+ * rest is room for what is added to it: a number, a date, a language, an
+ * extension.
+ */
+const MAX_SLUG_BYTES = 200;
+
+/**
  * Convert a string to a URL-safe slug. Letters and digits of every script
  * are kept. Latin letters are transliterated, not dropped: German umlauts and
  * ß as German writes them, other accents bare. Compatibility forms such as
- * full-width letters fold to their plain equivalents.
+ * full-width letters fold to their plain equivalents. A long text's slug is
+ * cut to what a file name holds (`fitSlug`).
  */
 export function slugify(text: string): string {
+  return fitSlug(wholeSlug(text), MAX_SLUG_BYTES);
+}
+
+/** `slugify` however long the slug is, for a caller that cuts it itself. */
+export function wholeSlug(text: string): string {
   return text
     .toLowerCase()
     .trim()
@@ -96,6 +110,24 @@ export function slugify(text: string): string {
     .replace(/(^|[^\p{L}\p{M}])\p{M}+/gu, "$1") // Drop marks left without a letter
     .replace(/[\s_-]+/g, "-") // Replace spaces, underscores, hyphens with single hyphen
     .replace(/^-+|-+$/g, ""); // Remove leading/trailing hyphens
+}
+
+/**
+ * A slug of at most `maxBytes` bytes of UTF-8. One that fits stays as it is.
+ * One that is cut ends in a hash of the whole, so two long ones that begin
+ * alike stay two, and the same one is always cut the same way.
+ */
+export function fitSlug(slug: string, maxBytes: number): string {
+  if (startWithin(slug, maxBytes) === slug) return slug;
+  const hash = textHash(slug);
+  const start = startWithin(slug, maxBytes - hash.length - 1);
+  return `${start.replace(/-+$/, "")}-${hash}`;
+}
+
+/** As much of a text's start as fits in `maxBytes`, in whole characters. */
+function startWithin(text: string, maxBytes: number): string {
+  const { read } = new TextEncoder().encodeInto(text, new Uint8Array(maxBytes));
+  return text.slice(0, read);
 }
 
 /**

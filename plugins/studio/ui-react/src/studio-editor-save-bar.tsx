@@ -33,7 +33,7 @@ export function StudioEditorSaveBar(
     children: ReactNode;
   },
 ): ReactElement {
-  const { editor, syncStatus, hasUnsavedChanges, dispatchEditor } = props;
+  const { editor, hasUnsavedChanges, dispatchEditor } = props;
   const { mode, draft, body, save: saveState, refusedSaves = [] } = editor;
   const { entitySchema, presentation, canEdit } = props.model;
   const site =
@@ -118,11 +118,8 @@ export function StudioEditorSaveBar(
           </span>
         )}
         {props.readError && (
-          <StudioStatus tone="error">
+          <StudioStatus tone="error" onRetry={props.onRetryRead}>
             Your draft is unchanged. {props.readError}
-            <Button type="button" variant="ghost" onClick={props.onRetryRead}>
-              Retry
-            </Button>
           </StudioStatus>
         )}
         <SaveStateNotice
@@ -132,9 +129,7 @@ export function StudioEditorSaveBar(
           // (which the strip cannot distinguish from a real write).
           // What was written since is not saved, whatever the last save did.
           state={
-            saveState.kind === "saved" &&
-            (hasUnsavedChanges ||
-              ((syncStatus?.directorySync || inHeader) && !saveState.noop))
+            saveState.kind === "saved" && (hasUnsavedChanges || !saveState.noop)
               ? { kind: "idle" }
               : saveState
           }

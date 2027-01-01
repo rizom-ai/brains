@@ -101,9 +101,13 @@ export async function readPrereleaseHistory(
   const legacyFiles = rootFiles.filter((file) =>
     consumed.has(file.slice(0, -3)),
   );
-  for (const file of legacyFiles) {
-    if (archived.includes(file))
-      throw new Error(`Duplicate prerelease history: ${file}`);
+  // Versioning moves pending notes into pre/ by filename, just like migration.
+  const archivedNames = new Set(archived);
+  for (const file of rootFiles) {
+    if (archivedNames.has(file))
+      throw new Error(
+        `Duplicate prerelease history: ${file} already exists in .changeset/pre/. Use a unique filename for new changesets.`,
+      );
   }
   if (state === undefined && archived.length > 0) {
     throw new Error("Prerelease history exists without .changeset/pre.json");

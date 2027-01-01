@@ -90,7 +90,21 @@ export function StudioImagesView(props: {
         <MediaUploadStatus upload={upload} />
       </div>
       {library.error ? (
-        <StudioStatus tone="error">{errorMessage(library.error)}</StudioStatus>
+        <StudioStatus
+          placement="section"
+          tone="error"
+          onRetry={() => void library.refetch()}
+        >
+          Could not load images. {errorMessage(library.error)}
+        </StudioStatus>
+      ) : library.isPending ? (
+        <StudioStatus placement="section" tone="busy">
+          Loading images…
+        </StudioStatus>
+      ) : !total && !upload.running ? (
+        <StudioStatus placement="section">
+          No images yet. Upload an image to get started.
+        </StudioStatus>
       ) : null}
       <div {...stylex.props(styles.layout)}>
         <ul {...stylex.props(styles.grid)} aria-label="Images">

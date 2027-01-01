@@ -8,6 +8,7 @@ import { testGuestExecution } from "./fixtures/guest-execution";
 import { createMockMessageBus } from "@brains/messaging-service/test";
 import type { Tool } from "@brains/mcp-service";
 import { createBrainAgentFactory } from "../src/brain-agent";
+import { GuestTurnFailedError } from "../src/guest-turn-failure";
 import { extractToolResults } from "../src/agent-results";
 import type { BrainAgent, BrainCallOptions } from "../src/agent-types";
 import type { EntityLinks } from "../src/entity-citation";
@@ -123,6 +124,46 @@ function lookup(
     usage: usage(),
     warnings: [],
   };
+}
+
+/** What the provider, or the connection to it, answered a call with. */
+function refused(statusCode: number | undefined): APICallError {
+  return new APICallError({
+    message: "Provider unavailable",
+    url: "https://provider.test",
+    requestBodyValues: {},
+    ...(statusCode === undefined ? {} : { statusCode }),
+    isRetryable: false,
+  });
+}
+
+function failingAfter(
+  responses: ModelResponse[],
+  error: Error,
+): MockLanguageModelV3 {
+  return new MockLanguageModelV3({
+    doGenerate: async (): Promise<ModelResponse> => {
+      const response = responses.shift();
+      if (!response) throw error;
+      return response;
+    },
+  });
+}
+
+/** How a visitor's question fails, at ten micro-dollars a finished call. */
+async function failedTurn(
+  model: MockLanguageModelV3,
+): Promise<GuestTurnFailedError> {
+  const failure = await createAgent(model, [readTool()], ({ calls }) => ({
+    state: "known",
+    microUsd: calls.length * 10,
+    pricing: "check-revision",
+  }))
+    .generate({ messages: [{ role: "user", content: "Question" }], options })
+    .catch((error: unknown) => error);
+  if (!(failure instanceof GuestTurnFailedError))
+    throw new Error("The turn did not fail", { cause: failure });
+  return failure;
 }
 
 describe("guest retrieval stays local (real SDK, mocked provider)", () => {
@@ -678,12 +719,39 @@ describe("guest provider boundary (real SDK, mocked provider)", () => {
         });
       },
     });
-    await expect(
-      createAgent(model, []).generate({
-        messages: [{ role: "user", content: "Question" }],
-        options,
-      }),
-    ).rejects.toThrow("Provider unavailable");
+    const failure = await failedTurn(model);
+    expect(failure.message).toBe("Provider unavailable");
+    // Every call was answered with an error, so none of them is billed.
+    expect(failure.settlement.cost).toMatchObject({
+      state: "known",
+      microUsd: 0,
+    });
+  });
+
+  it("settles a turn that fails later at the calls that finished", async () => {
+    const failure = await failedTurn(
+      failingAfter(
+        [verdict("in-scope"), lookup("first", { query: "compost" })],
+        refused(500),
+      ),
+    );
+    expect(failure.settlement.usage.modelCalls).toBe(2);
+    expect(failure.settlement.cost).toMatchObject({
+      state: "known",
+      microUsd: 20,
+    });
+  });
+
+  it("does not know the cost of a turn whose last call broke off", async () => {
+    const calls = [verdict("in-scope"), lookup("first", { query: "compost" })];
+    const failures = await Promise.all(
+      [new Error("socket hang up"), refused(undefined), refused(200)].map(
+        (error) => failedTurn(failingAfter([...calls], error)),
+      ),
+    );
+    expect(failures.map(({ settlement }) => settlement.cost)).toEqual(
+      failures.map(() => ({ state: "unknown", reason: "missing-usage" })),
+    );
   });
 
   it("answers as the brain, with only the public read tool and no provider web search", async () => {

@@ -1,5 +1,6 @@
 import { Fragment, type JSX } from "react";
 import { formatDate } from "./utils/formatDate";
+import { getPageUrl } from "./utils/getPageUrl";
 import type { ContentItem } from "./ContentListItem";
 
 export interface ContentArchivePagination {
@@ -22,9 +23,8 @@ export interface ContentArchiveProps {
 
 interface ArchiveRowProps {
   item: ContentItem;
+  year: string;
 }
-
-type FeaturedRowProps = ArchiveRowProps;
 
 interface YearBreakProps {
   year: string;
@@ -51,15 +51,6 @@ const formatDayMonth = (date: string): string =>
 const getYear = (date: string): string => {
   const year = new Date(date).getFullYear();
   return Number.isFinite(year) ? String(year) : "Undated";
-};
-
-const getPageUrl = (baseUrl: string, page: number): string => {
-  if (page === 1) {
-    return baseUrl;
-  }
-
-  const cleanBase = baseUrl.endsWith("/") ? baseUrl.slice(0, -1) : baseUrl;
-  return `${cleanBase}/page/${page}`;
 };
 
 const getItemLabel = (title: string): string => {
@@ -93,14 +84,14 @@ const SeriesLabel = ({
   );
 };
 
-const FeaturedRow = ({ item }: FeaturedRowProps): JSX.Element => (
+const FeaturedRow = ({ item, year }: ArchiveRowProps): JSX.Element => (
   <section
     aria-label="Latest"
     className={`${railGridClass} mb-14 border-b border-rule pb-[4.5rem]`}
   >
     <div className="flex flex-row items-baseline gap-6 pt-0.5 md:flex-col md:items-start md:gap-0">
       <span className="font-heading text-[clamp(3.2rem,7vw,5.4rem)] font-light leading-[0.9] tracking-[-0.03em] text-accent [font-variant-numeric:tabular-nums] [font-variation-settings:'opsz'_144,'SOFT'_30] md:mb-5">
-        {getYear(item.date)}
+        {year}
       </span>
       <div className="flex w-full max-w-[168px] flex-col gap-1.5 border-rule-strong pt-2 font-mono md:border-t md:pt-3">
         <span className="text-[0.625rem] uppercase tracking-[0.26em] text-theme-light">
@@ -134,7 +125,7 @@ const FeaturedRow = ({ item }: FeaturedRowProps): JSX.Element => (
   </section>
 );
 
-const ArchiveRow = ({ item }: ArchiveRowProps): JSX.Element => (
+const ArchiveRow = ({ item, year }: ArchiveRowProps): JSX.Element => (
   <li className="group grid grid-cols-1 items-baseline gap-3 border-t border-rule py-[22px] transition-colors duration-150 hover:bg-[rgb(from_var(--color-accent)_r_g_b_/_0.025)] md:grid-cols-[200px_minmax(0,1fr)] md:gap-14">
     <a href={item.url} className="contents text-inherit no-underline">
       <div className="flex flex-row items-baseline gap-3.5 pt-0.5 md:flex-col md:gap-1.5">
@@ -145,7 +136,7 @@ const ArchiveRow = ({ item }: ArchiveRowProps): JSX.Element => (
           dateTime={item.date}
           className="font-mono text-[0.62rem] uppercase tracking-[0.18em] text-theme-light [font-variant-numeric:tabular-nums]"
         >
-          {getYear(item.date)}
+          {year}
         </time>
       </div>
       <div className="min-w-0">
@@ -251,10 +242,13 @@ export const ContentArchive = ({
   emptyMessage,
 }: ContentArchiveProps): JSX.Element => {
   const currentPage = pagination?.currentPage ?? 1;
-  const shouldFeature = currentPage === 1 && items.length > 0;
-  const featuredYear =
-    shouldFeature && items[0] ? getYear(items[0].date) : undefined;
-  const archiveItems = shouldFeature ? items.slice(1) : items;
+  const rows = items.map((item) => ({ item, year: getYear(item.date) }));
+  const featured = currentPage === 1 ? rows[0] : undefined;
+  const archiveRows = featured ? rows.slice(1) : rows;
+  const yearCounts = new Map<string, number>();
+  for (const { year } of archiveRows) {
+    yearCounts.set(year, (yearCounts.get(year) ?? 0) + 1);
+  }
   const itemLabel = getItemLabel(label);
 
   return (
@@ -274,43 +268,34 @@ export const ContentArchive = ({
         </p>
       ) : (
         <>
-          {shouldFeature && items[0] && <FeaturedRow item={items[0]} />}
+          {featured && <FeaturedRow {...featured} />}
 
-          {archiveItems.length > 0 && (
+          {archiveRows.length > 0 && (
             <>
               <header className="mb-7 flex items-baseline justify-between gap-6 font-mono text-[0.68rem] uppercase tracking-[0.24em] text-theme-light">
                 <span>Archive</span>
                 <span className="text-theme-muted">
-                  {shouldFeature
+                  {featured
                     ? "Older entries"
                     : `Page ${formatOrdinal(currentPage, 2)}`}
                 </span>
               </header>
 
               <ol className="m-0 list-none p-0">
-                {archiveItems.map((item, index) => {
-                  const year = getYear(item.date);
+                {archiveRows.map(({ item, year }, index) => {
                   const previousYear =
-                    index > 0
-                      ? getYear(archiveItems[index - 1]?.date ?? "")
-                      : featuredYear;
-                  const showYearBreak =
-                    previousYear === undefined || year !== previousYear;
-                  const yearCount = archiveItems.filter(
-                    (archiveItem) => getYear(archiveItem.date) === year,
-                  ).length;
-
+                    archiveRows[index - 1]?.year ?? featured?.year;
                   return (
                     <Fragment key={item.id}>
-                      {showYearBreak && (
+                      {year !== previousYear && (
                         <YearBreak
                           year={year}
-                          count={yearCount}
+                          count={yearCounts.get(year) ?? 0}
                           label={itemLabel}
                           latestDate={item.date}
                         />
                       )}
-                      <ArchiveRow item={item} />
+                      <ArchiveRow item={item} year={year} />
                     </Fragment>
                   );
                 })}

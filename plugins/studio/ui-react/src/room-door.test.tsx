@@ -366,7 +366,7 @@ describe("a channel of another chat app", () => {
     await press(button("Disconnect #team"));
     outcome = undefined;
     await press(button("Disconnect"));
-    expect(shown()).toContain("This did not work.");
+    expect(shown()).toContain("Could not make this change.");
     const [, remove] =
       document.querySelectorAll<HTMLButtonElement>('[role="radio"]');
     await press(remove);

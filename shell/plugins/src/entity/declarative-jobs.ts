@@ -23,6 +23,7 @@ import { z } from "@brains/utils/zod";
 import { generationPlaceholderSchema } from "../service/generation-placeholder";
 import {
   BaseGenerationJobHandler,
+  getPreallocatedEntityId,
   type GeneratedContent,
 } from "../service/base-generation-job-handler";
 import {
@@ -93,17 +94,6 @@ function morePrivate(
   next: ContentVisibility,
 ): ContentVisibility {
   return held === undefined || isVisibleWithinScope(held, next) ? next : held;
-}
-
-/** The allocated entity a generation fills, when its job was given one. */
-function allocatedEntityId(data: unknown): string | undefined {
-  if (typeof data !== "object" || data === null || !("entityId" in data)) {
-    return undefined;
-  }
-  const entityId = data.entityId;
-  return typeof entityId === "string" && entityId.trim().length > 0
-    ? entityId.trim()
-    : undefined;
 }
 
 /**
@@ -333,7 +323,7 @@ export class DeclarativeGenerationHandler extends BaseGenerationJobHandler<unkno
     progressReporter: ProgressReporter,
   ): Promise<GeneratedContent> {
     const { signal, input, authority, source } = this.currentRun();
-    const entityId = allocatedEntityId(data);
+    const entityId = getPreallocatedEntityId(data);
     // Written as its requester: a create of this type is held to its policy,
     // and an allocated entity is filled only while they may still see it, so
     // the write never lands at a visibility they may not write. A new entity

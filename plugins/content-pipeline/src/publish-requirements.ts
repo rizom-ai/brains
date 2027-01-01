@@ -3,6 +3,10 @@ import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
 export const PUBLICATION_CHANGED =
   "This entry changed elsewhere. Reopen it and review the latest version before publishing.";
 
+/** What a person is told of an entry nobody knows the delivery of. */
+export const PUBLISH_UNCONFIRMED =
+  "It may already have gone out: nothing confirmed it. Check where it publishes before you send it again.";
+
 /**
  * The fields an entry still has to fill before it can go out: those its type
  * declares as needed to publish, left empty. A draft may leave them empty.
