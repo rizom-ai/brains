@@ -60,6 +60,17 @@ describe("WebDAV creating files", () => {
     );
   });
 
+  it("refuses a name longer than a disk takes", async () => {
+    const brain = library();
+    const response = await drive(brain)(
+      "PUT",
+      `/dav/${encodeURIComponent("長".repeat(85))}.md`,
+      { body: doc("Long") },
+    );
+    expect(response.status).toBe(403);
+    expect(brain.creates).toEqual([]);
+  });
+
   it("creates a note at the root", async () => {
     const brain = library();
     const response = await drive(brain)("PUT", "/dav/ideas.md", {

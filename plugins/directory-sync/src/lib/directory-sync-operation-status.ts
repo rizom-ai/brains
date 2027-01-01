@@ -29,6 +29,7 @@ import {
 import {
   directorySyncIssueSchema,
   isImportIssue,
+  MAX_ISSUE_PATH_LENGTH,
   sanitizeMessage,
   standingKind,
   type DirectorySyncIssue,
@@ -505,7 +506,7 @@ export class DirectorySyncOperationStatusService {
     entityId: string;
   }): Promise<void> {
     const settled = [
-      `placement:${entity.entityType}/${entity.entityId}`,
+      placementIssueId(entity),
       `export:${this.exportPath(entity)}`,
     ];
     return this.mutate((status) => {
@@ -514,9 +515,30 @@ export class DirectorySyncOperationStatusService {
   }
 
   /**
-   * Every change waiting to be exported is. A file an earlier export could
-   * not write was not among them unless it was written now. Only a push
-   * reached the repository, and it is refused while the repository is ahead.
+   * Entities whose files could not be changed: each a problem until it is, in
+   * place of an earlier refusal of its name or place, which no longer holds.
+   */
+  recordExportFailures(
+    failures: Array<{ entityType: string; entityId: string; message: string }>,
+  ): Promise<void> {
+    const refusals = failures.map(placementIssueId);
+    return this.mutate((status) => {
+      status.issues = status.issues.filter(({ id }) => !refusals.includes(id));
+      for (const failure of failures) {
+        this.prependIssue(status, {
+          kind: "export",
+          path: this.exportPath(failure),
+          message: failure.message,
+        });
+      }
+    });
+  }
+
+  /**
+   * Every change waiting to be exported is, but for those with a problem of
+   * their own. A file an earlier export could not write was not among them
+   * unless it was written now. Only a push reached the repository, and it is
+   * refused while the repository is ahead.
    */
   exportsDrained(pushed: boolean): Promise<void> {
     return this.mutate((status) => {
@@ -865,7 +887,8 @@ export class DirectorySyncOperationStatusService {
     const issue: DirectorySyncIssue = {
       id: `${input.kind}:${safePath ?? sanitizeMessage(input.message, 80)}`,
       kind: input.kind,
-      ...(safePath ? { path: safePath } : {}),
+      // The id tells two issues apart; the path is for reading.
+      ...(safePath ? { path: safePath.slice(0, MAX_ISSUE_PATH_LENGTH) } : {}),
       message: sanitizeMessage(input.message),
       occurredAt: new Date(this.now()).toISOString(),
     };
@@ -923,6 +946,14 @@ function isPartOf(
   return active.batchId === undefined || active.batchId === job.batchId;
 }
 
+/** The id of the issue an entity's refused export leaves. */
+function placementIssueId(entity: {
+  entityType: string;
+  entityId: string;
+}): string {
+  return `placement:${entity.entityType}/${entity.entityId}`;
+}
+
 function healthyGitProgress(): Omit<RuntimeHealthCheck, "name"> {
   return { status: "healthy", message: "No stale directory Git pull" };
 }
@@ -939,5 +970,5 @@ function parseStoredJobResult(result: unknown): unknown {
 
 function normalizeRelativePath(path: string): string {
   const normalized = path.replaceAll("\\", "/").replace(/^\.\//, "");
-  return normalized.slice(0, 300) || "content file";
+  return normalized.slice(0, MAX_ISSUE_PATH_LENGTH) || "content file";
 }
