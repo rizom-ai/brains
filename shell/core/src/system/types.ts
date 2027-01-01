@@ -47,7 +47,6 @@ export interface SystemServices {
   keptRecords: (
     actor: ActorRef,
     askedAt: UserPermissionLevel,
-    entityType?: string,
   ) => Promise<KeptForMember[]>;
   /** The people groups someone is in now; every one for an Admin. */
   memberGroupIds: (actor: ActorRef) => Promise<readonly string[]>;

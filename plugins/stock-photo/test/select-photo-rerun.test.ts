@@ -34,6 +34,8 @@ interface Fixture {
   pings: string[];
   downloads: string[];
   saves: string[];
+  /** The entities the public cannot read, such as what only a private entry uses. */
+  hidden: Set<string>;
   /** Set to make the next call of that step die, as a kill would. */
   dieIn: { fetch?: boolean; cover?: boolean };
 }
@@ -47,6 +49,7 @@ function fixture(): Fixture {
   const pings: string[] = [];
   const downloads: string[] = [];
   const saves: string[] = [];
+  const hidden = new Set<string>();
   const dieIn: Fixture["dieIn"] = {};
   const now = new Date().toISOString();
   for (const id of ["post-a", "post-b"]) {
@@ -84,8 +87,10 @@ function fixture(): Fixture {
     entityService: {
       stageAsset: assets.stageAsset,
       discardStagedAsset: assets.discardStagedAsset,
-      getEntity: async ({ entityType, id }) =>
-        entities.get(key(entityType, id)) ?? null,
+      getEntity: async ({ entityType, id, visibilityScope }) =>
+        visibilityScope !== "restricted" && hidden.has(key(entityType, id))
+          ? null
+          : (entities.get(key(entityType, id)) ?? null),
       createEntity: async ({ entity }) => {
         const id = entity.id ?? "unnamed";
         if (entities.has(key(entity.entityType, id))) {
@@ -131,7 +136,7 @@ function fixture(): Fixture {
       },
     },
   };
-  return { deps, entities, pings, downloads, saves, dieIn };
+  return { deps, entities, pings, downloads, saves, hidden, dieIn };
 }
 
 function run(
@@ -227,6 +232,18 @@ describe("the select-photo job run again", () => {
       photo.downloadLocation,
     ]);
     expect(state.downloads).toEqual([photo.imageUrl]);
+    expect(state.saves).toEqual(["abc123"]);
+  });
+
+  it("reuses a photo that only a private entry shows", async () => {
+    const state = fixture();
+    await run(state, "job-a", "post-a");
+    state.hidden.add(key("image", "abc123"));
+
+    expect(await run(state, "job-b", "post-b")).toMatchObject({
+      imageEntityId: "abc123",
+      coverSet: true,
+    });
     expect(state.saves).toEqual(["abc123"]);
   });
 });

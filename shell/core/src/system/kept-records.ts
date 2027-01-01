@@ -29,11 +29,13 @@ const none: KeptReach = { read: {}, keptFor: () => [] };
  * groups they are in now: a Trusted person's, or a guest's, whose account is
  * Public and who reads nothing else beyond what is public. Nowhere else, and never in a room, which
  * goes by its own group. Asked anew at every call: membership is as it is now.
+ *
+ * It is every record of theirs, whatever type the call reads: a picture is
+ * read through the note it is in.
  */
 export async function keptReach(
   { keptRecords }: Pick<SystemServices, "keptRecords">,
   context: ToolContext,
-  entityType?: string,
 ): Promise<KeptReach> {
   const { noteGroupRecords, actor } = context;
   if (
@@ -46,11 +48,7 @@ export async function keptReach(
     context.readerGroupId !== undefined
   )
     return none;
-  const kept = await keptRecords(
-    actor,
-    context.userPermissionLevel,
-    entityType,
-  );
+  const kept = await keptRecords(actor, context.userPermissionLevel);
   if (kept.length === 0) return none;
   const scope = permissionToVisibilityScope(context.userPermissionLevel);
   return {

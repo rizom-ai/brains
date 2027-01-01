@@ -162,6 +162,13 @@
       "when": 1798782673517,
       "tag": "0022_entities_type_id_idx",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "6",
+      "when": 1798795434899,
+      "tag": "0023_entity_attachments",
+      "breakpoints": true
     }
   ]
 }

@@ -259,6 +259,7 @@ export function createMockEntityService(
     applyFixedVisibility: mock(() =>
       Promise.resolve({ changed: 0, skipped: 0 }),
     ),
+    indexAttachments: mock(() => Promise.resolve()),
     holdFollowersToEntries: mock(() =>
       Promise.resolve({ changed: 0, skipped: 0 }),
     ),

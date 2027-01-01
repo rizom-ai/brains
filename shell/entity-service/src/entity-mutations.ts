@@ -635,7 +635,7 @@ export class EntityMutations {
           await assertNotFrozen(transaction, this.entityRegistry, entity);
           if (fold)
             await assertNotFrozen(transaction, this.entityRegistry, fold.prior);
-          const previousFromBrains = await assertStaysOnTheSite(
+          const previously = await assertStaysOnTheSite(
             transaction,
             this.entityRegistry,
             plan,
@@ -715,7 +715,7 @@ export class EntityMutations {
           return this.followers.follow(
             transaction,
             { ...entity, metadata },
-            previousFromBrains,
+            previously,
             markDirty,
           );
         },

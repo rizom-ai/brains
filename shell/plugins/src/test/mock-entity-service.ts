@@ -705,6 +705,7 @@ export function createMockEntityService(
     fileTextOf: async () => undefined,
     searchTextOf: async (entity: BaseEntity) => entity.content,
     applyFixedVisibility: async () => ({ changed: 0, skipped: 0 }),
+    indexAttachments: async (): Promise<void> => {},
     holdFollowersToEntries: async () => ({ changed: 0, skipped: 0 }),
     rewriteRetiredFields: async () => ({ changed: 0, skipped: 0 }),
     reconcileDeclaredMetadata: async () => ({ reconciled: 0 }),

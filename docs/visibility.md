@@ -21,6 +21,15 @@ If none fits, keep the material out of the Brain. **Restricted does not mean “
 
 A team Brain normally keeps decisions and tasks it picks up from conversations **Shared**. In Studio, a fresh Home tab and new Library notes also start **Shared** on Team brains. Home remembers an explicit audience choice in that tab. This does not change existing notes, uploads or file sync.
 
+## <a name="files"></a>Pictures, PDFs and translations follow their entry
+
+- Nobody can read a picture in an entry, a PDF or social image made from it, or its translation without being allowed to read the entry.
+- When several entries show the same picture, anyone who can read one of them can read the picture.
+- Make the entry Restricted and its files are hidden with it. Make it Public again and they are back.
+- A picture that was already more private than its entry stays so.
+
+Studio shows the audience a file has by itself. It can say Public while the entry that holds the file is Restricted; the entry decides.
+
 ## <a name="before-sync"></a>Before syncing a folder
 
 Use an empty vault or folder. Keep the originals outside it. For a new Markdown note, set the audience **before** copying it into the synced folder. Add `visibility: shared` to the existing YAML header, or start a new file like this:

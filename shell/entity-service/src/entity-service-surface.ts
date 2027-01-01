@@ -334,6 +334,11 @@ export abstract class EntityServiceSurface implements IEntityService {
     return this.maintenance.applyFixedVisibility();
   }
 
+  public async indexAttachments(): Promise<void> {
+    await this.initialize();
+    return this.maintenance.indexAttachments();
+  }
+
   public async holdFollowersToEntries(): Promise<StoredRecordRepair> {
     await this.initialize();
     return this.maintenance.holdFollowersToEntries();

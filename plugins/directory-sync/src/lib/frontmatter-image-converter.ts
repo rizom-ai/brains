@@ -7,6 +7,7 @@ import { parseMarkdown, generateMarkdown } from "@brains/utils/markdown";
 import { slugify } from "@brains/utils/string-utils";
 import {
   getOrCreateImageEntity,
+  type ImageEntry,
   type ImageFetcher,
 } from "./image-entity-helper";
 
@@ -126,7 +127,7 @@ export class FrontmatterImageConverter {
    * Convert coverImageUrl to coverImageId in frontmatter
    * Works on any markdown content with a coverImageUrl HTTP URL
    */
-  async convert(content: string): Promise<ConversionResult> {
+  async convert(content: string, entry: ImageEntry): Promise<ConversionResult> {
     // Parse frontmatter
     let parsed;
     try {
@@ -166,7 +167,7 @@ export class FrontmatterImageConverter {
 
     // Convert the image URL
     try {
-      const imageId = await this.createImageEntity(imageContext);
+      const imageId = await this.createImageEntity(imageContext, entry);
 
       // Clone frontmatter and replace coverImageUrl with coverImageId
       const newFrontmatter = { ...frontmatter };
@@ -188,11 +189,16 @@ export class FrontmatterImageConverter {
     }
   }
 
-  private async createImageEntity(context: ImageContext): Promise<string> {
+  private async createImageEntity(
+    context: ImageContext,
+    { entityType, entityId }: ImageEntry,
+  ): Promise<string> {
     const { postTitle, postSlug, sourceUrl, customAlt } = context;
     const imageTitle = `Cover image for ${postTitle}`;
     return getOrCreateImageEntity(
       {
+        entityType,
+        entityId,
         id: `${postSlug}-cover`,
         title: imageTitle,
         alt: customAlt ?? imageTitle,

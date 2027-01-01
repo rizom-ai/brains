@@ -1,6 +1,9 @@
 import { writeOnCurrent } from "@brains/utils/write-on-current";
 import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
-import type { ServiceEntityWrites } from "@brains/sdk/internal/service-runtime";
+import type {
+  ContentVisibility,
+  ServiceEntityWrites,
+} from "@brains/sdk/internal/service-runtime";
 
 /**
  * Set an image entity as the cover image on a target entity.
@@ -21,6 +24,7 @@ export interface StockPhotoEntityWriter extends Pick<
   getEntity(request: {
     entityType: string;
     id: string;
+    visibilityScope?: ContentVisibility;
   }): Promise<BaseEntity | null>;
 }
 

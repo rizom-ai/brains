@@ -146,6 +146,11 @@ export class EntityMaintenance {
     );
   }
 
+  /** Files are found beside the entries that name them or that they are made from. */
+  indexAttachments(): Promise<void> {
+    return this.deps.entityMutations.followers.indexAttachments();
+  }
+
   /** Versions and quotes more people may read than their entry are narrowed. */
   holdFollowersToEntries(): Promise<StoredRecordRepair> {
     return this.deps.entityMutations.holdFollowersToEntries();

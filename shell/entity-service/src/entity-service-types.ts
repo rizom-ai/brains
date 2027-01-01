@@ -401,6 +401,11 @@ export interface EntityServiceClient extends ICoreEntityService, EntityUpdater {
    */
   applyFixedVisibility(): Promise<StoredRecordRepair>;
   /**
+   * Take which files and language versions belong to which entries anew from
+   * every stored row. Reads go by it, so it is done before any is served.
+   */
+  indexAttachments(): Promise<void>;
+  /**
    * Narrow each stored language version, and each entity that quotes an
    * entry, that more people may read than that entry. Never widens one.
    */

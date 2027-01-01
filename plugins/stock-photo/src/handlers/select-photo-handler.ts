@@ -1,5 +1,6 @@
 import {
   firstPartyJobHandler,
+  internalFullScope,
   type FirstPartyJobHandler,
   type ServiceEntityMutations,
 } from "@brains/sdk/internal/service-runtime";
@@ -142,10 +143,13 @@ export function selectPhotoJob(
 
       await trackDownloadOnce(deps, jobId, data.downloadLocation);
 
-      // Only whether it is saved is read: its reference, no bytes.
+      // Only whether it is saved is read: its reference, no bytes. One that
+      // only a private entry shows is saved too, though the public cannot
+      // read it until this entry shows it.
       const stored = await deps.entityService.getEntity({
         entityType: "image",
         id: data.photoId,
+        visibilityScope: internalFullScope("whether a photo is already saved"),
       });
       const entityId = stored
         ? stored.id

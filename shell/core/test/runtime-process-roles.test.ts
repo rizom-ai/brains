@@ -313,6 +313,11 @@ describe("supervised runtime process roles", () => {
       order.push("groupings");
       await original();
     });
+    spyOn(shell.getEntityService(), "indexAttachments").mockImplementation(
+      async () => {
+        order.push("attachments");
+      },
+    );
     spyOn(shell.getEntityService(), "rewriteRetiredFields").mockImplementation(
       async () => {
         order.push("retired fields");
@@ -353,6 +358,7 @@ describe("supervised runtime process roles", () => {
       });
     await shell.initialize();
 
+    // Reads go by which files belong to which entries, so that comes first.
     // Stored entities lose retired frontmatter once groupings are current,
     // then declared types' metadata is re-derived from what is stored, all
     // before pluginsRegistered: the initial sync it queues plans its import
@@ -360,6 +366,7 @@ describe("supervised runtime process roles", () => {
     // settles, after that import, so a pending file edit lands first. The
     // embedding backfill runs off the boot path.
     expect(order.filter((step) => step !== "embeddings")).toEqual([
+      "attachments",
       "groupings",
       "retired fields",
       "fixed visibility",
@@ -577,6 +584,7 @@ describe("supervised runtime process roles", () => {
     const storedForms = spyOn(shell.getEntityService(), "rewriteStoredForms");
     const fixed = spyOn(shell.getEntityService(), "applyFixedVisibility");
     const held = spyOn(shell.getEntityService(), "holdFollowersToEntries");
+    const indexed = spyOn(shell.getEntityService(), "indexAttachments");
     await shell.initialize();
     expect(reproject).not.toHaveBeenCalled();
     expect(rewrite).not.toHaveBeenCalled();
@@ -584,6 +592,7 @@ describe("supervised runtime process roles", () => {
     expect(storedForms).not.toHaveBeenCalled();
     expect(fixed).not.toHaveBeenCalled();
     expect(held).not.toHaveBeenCalled();
+    expect(indexed).not.toHaveBeenCalled();
 
     const registrations = shell
       .getJobQueueService()

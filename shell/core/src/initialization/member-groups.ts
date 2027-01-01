@@ -55,7 +55,6 @@ export async function keptRecordsOf(
   services: Services & Pick<ShellServices, "entityService" | "entityRegistry">,
   actor: ActorRef,
   askedAt: GroupMember["permissionLevel"],
-  entityType?: string,
 ): Promise<KeptForMember[]> {
   const member = await memberOf(services, actor);
   if (member?.permissionLevel !== askedAt) return [];
@@ -66,6 +65,5 @@ export async function keptRecordsOf(
       adapters: services.entityRegistry,
     },
     member,
-    entityType,
   );
 }

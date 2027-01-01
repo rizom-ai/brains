@@ -1,9 +1,16 @@
-import { groupsAtVisibility, sameBrains } from "@brains/contracts";
+import {
+  entityGroupsSchema,
+  groupsAtVisibility,
+  isVisibleWithinScope,
+  sameBrains,
+  sameGroups,
+} from "@brains/contracts";
 import { computeContentHash } from "@brains/utils/hash";
 import { getErrorMessage } from "@brains/utils/error";
 import type { Logger } from "@brains/utils/logger";
 import { and, asc, eq } from "drizzle-orm";
 import type { EntityDB } from "./db";
+import { attachedTo, indexAllAttachments } from "./entity-attachments";
 import { normalizeEntityRow, type EntityData } from "./entity-data";
 import {
   brainsBeside,
@@ -51,6 +58,8 @@ export interface FollowedWrite {
 type Policy = Pick<EntityData, "visibility"> & {
   fromBrains: string[];
   quotedBrains: string[];
+  /** Unset, it is kept for the groups it was. */
+  groups?: string[];
 };
 
 type StoredFollower = EntityData & { quotedBrains: string[] | null };
@@ -58,7 +67,7 @@ type StoredFollower = EntityData & { quotedBrains: string[] | null };
 type StoredPolicy = Pick<
   StoredFollower,
   "visibility" | "fromBrains" | "quotedBrains"
->;
+> & { groups?: string[] | null | undefined };
 
 export interface EntityFollowersDeps {
   db: EntityDB;
@@ -77,6 +86,7 @@ export interface EntityFollowersDeps {
 /** The entry a transaction has just written. */
 type WrittenEntry = Pick<BaseEntity, "entityType" | "id" | "visibility"> & {
   fromBrains?: readonly string[] | null | undefined;
+  groups?: readonly string[] | null | undefined;
   metadata: Record<string, unknown>;
 };
 
@@ -85,6 +95,10 @@ type WrittenEntry = Pick<BaseEntity, "entityType" | "id" | "visibility"> & {
  * the entities that quote it. Nobody may read either who may not read the
  * entry, so both are written in the transaction that writes the entry. Each
  * is read there too, under the write lock, so no save of it is lost.
+ *
+ * The files an entry names are written only to open them with it. That they
+ * close with it, and with any other entry that names them, is settled where
+ * they are read: see `readerConditions`.
  *
  * Only who may read it is written. Its text stays, so neither the checks of
  * its type nor a freeze are asked.
@@ -119,13 +133,14 @@ export class EntityFollowers {
    * version takes the visibility of an entry that changed, wider or narrower,
    * and a change in its brains: what it names beside those, it was itself
    * written from, and keeps. For an entry that is new, and for what quotes
-   * one, who may read it is only ever narrowed.
+   * one, who may read it is only ever narrowed; a file it names is only ever
+   * opened further.
    */
   async follow(
     transaction: EntityTransaction,
     entry: WrittenEntry,
-    /** The brains behind the entry until now; none for a new entry. */
-    previously: readonly string[] | undefined,
+    /** Who could read the entry until now; none for a new entry. */
+    previously: EntryPolicy | undefined,
     markDirty: (input: MarkProjectionDirtyInput) => void,
   ): Promise<FollowedWrite[]> {
     const brains = brainsBehind(entry);
@@ -136,7 +151,9 @@ export class EntityFollowers {
       transaction,
     );
     const quoting =
-      entry.visibility !== "public" || brains.length > 0 || previously?.length
+      entry.visibility !== "public" ||
+      brains.length > 0 ||
+      previously?.brains.length
         ? await quotingOf(
             this.deps.entityRegistry,
             entry.entityType,
@@ -144,7 +161,15 @@ export class EntityFollowers {
             transaction,
           )
         : [];
+    const files = previously
+      ? await attachedTo(transaction, entry, "named")
+      : [];
     const followers = [
+      ...files.map((file) => ({
+        ...file,
+        policyOf: (stored: StoredFollower): Policy =>
+          openedWith(stored, entry, previously),
+      })),
       ...versions.map(({ id }) => ({
         entityType: TRANSLATION_TYPE,
         id,
@@ -161,7 +186,7 @@ export class EntityFollowers {
           ...brainsBeside(
             [
               ...(stored.fromBrains ?? []).filter(
-                (brain) => !previously?.includes(brain),
+                (brain) => !previously?.brains.includes(brain),
               ),
               ...brains,
             ],
@@ -235,6 +260,13 @@ export class EntityFollowers {
         operation: "update",
       });
     }, Promise.resolve());
+  }
+
+  /** Take which files belong to which entries anew from every stored row. */
+  indexAttachments(): Promise<void> {
+    return this.deps.projectionStore.runTransaction((transaction) =>
+      indexAllAttachments(transaction, this.deps.entityRegistry),
+    );
   }
 
   /**
@@ -384,18 +416,22 @@ export class EntityFollowers {
     if (!stored) return [];
     const policy = policyOf(stored);
     if (samePolicy(stored, policy)) return [];
-    const { mutationAdmission, projectionNow, recorder } = this.deps;
+    const { entityRegistry, mutationAdmission, projectionNow, recorder } =
+      this.deps;
     await mutationAdmission?.assertMutationAdmission({
       operation: "update",
       entityType,
       entityId: id,
     });
     const groups = groupsAtVisibility(
-      stored.groups ?? undefined,
+      policy.groups ?? stored.groups ?? undefined,
       policy.visibility,
     );
     const { fromBrains, quotedBrains, visibility } = policy;
-    const content = this.restated(stored, { visibility, groups, fromBrains });
+    // A file's content is its bytes, which say nothing of who may read them.
+    const content = entityRegistry.getEntityTypeConfig(entityType).binaryStorage
+      ? stored.content
+      : this.restated(stored, { visibility, groups, fromBrains });
     const written: EntityData = {
       ...stored,
       content,
@@ -450,7 +486,11 @@ export class EntityFollowers {
       ...(await this.follow(
         transaction,
         written,
-        brainsBehind(stored),
+        {
+          visibility: stored.visibility,
+          brains: brainsBehind(stored),
+          groups: stored.groups ?? undefined,
+        },
         markDirty,
       )),
     ];
@@ -488,9 +528,39 @@ function ownBrains({ fromBrains, quotedBrains }: StoredPolicy): string[] {
   return (fromBrains ?? []).filter((brain) => !quotedBrains?.includes(brain));
 }
 
+/**
+ * Who may read a file once an entry that names it has changed. One that
+ * everyone who could read the entry could read too opens with it, and for the
+ * groups the entry is kept for. One that was kept from some of them stays as
+ * it is: whoever wrote the entry may have named what they could not read.
+ */
+function openedWith(
+  stored: StoredFollower,
+  entry: WrittenEntry,
+  previously: EntryPolicy | undefined,
+): Policy {
+  const opens =
+    previously !== undefined &&
+    isVisibleWithinScope(stored.visibility, previously.visibility) &&
+    isVisibleWithinScope(entry.visibility, stored.visibility);
+  return {
+    visibility: opens ? entry.visibility : stored.visibility,
+    fromBrains: stored.fromBrains ?? [],
+    quotedBrains: stored.quotedBrains ?? [],
+    ...(opens && {
+      groups: entityGroupsSchema.parse([
+        ...(stored.groups ?? []),
+        ...(entry.groups ?? []),
+      ]),
+    }),
+  };
+}
+
 function samePolicy(stored: StoredPolicy, policy: Policy): boolean {
   return (
     stored.visibility === policy.visibility &&
+    (policy.groups === undefined ||
+      sameGroups(stored.groups ?? undefined, policy.groups)) &&
     sameBrains(stored.fromBrains ?? [], policy.fromBrains) &&
     sameBrains(stored.quotedBrains ?? [], policy.quotedBrains)
   );
