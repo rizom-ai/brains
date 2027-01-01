@@ -1,5 +1,47 @@
 # @brains/blog
 
+## 0.2.0-alpha.1326
+
+### Patch Changes
+
+- Updated dependencies [[`49c0851`](https://github.com/rizom-ai/brains/commit/49c0851032ecbc048f08aa3975628b7d7dedf709)]:
+  - @brains/contracts@0.2.0-alpha.1326
+  - @brains/utils@0.2.0-alpha.1326
+  - @brains/sdk@0.2.0-alpha.1326
+  - @rizom/brain-ui@0.2.0-alpha.1326
+  - @brains/atproto-contracts@0.2.0-alpha.1326
+  - @brains/media-page-composer@0.2.0-alpha.1326
+  - @brains/site-composition@0.2.0-alpha.1326
+  - @brains/image@0.2.0-alpha.1326
+
+## 0.2.0-alpha.1325
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1325
+  - @rizom/brain-ui@0.2.0-alpha.1325
+  - @brains/atproto-contracts@0.2.0-alpha.1325
+  - @brains/contracts@0.2.0-alpha.1325
+  - @brains/image@0.2.0-alpha.1325
+  - @brains/media-page-composer@0.2.0-alpha.1325
+  - @brains/site-composition@0.2.0-alpha.1325
+  - @brains/utils@0.2.0-alpha.1325
+
+## 0.2.0-alpha.1324
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1324
+  - @brains/image@0.2.0-alpha.1324
+  - @brains/media-page-composer@0.2.0-alpha.1324
+  - @rizom/brain-ui@0.2.0-alpha.1324
+  - @brains/atproto-contracts@0.2.0-alpha.1324
+  - @brains/contracts@0.2.0-alpha.1324
+  - @brains/site-composition@0.2.0-alpha.1324
+  - @brains/utils@0.2.0-alpha.1324
+
 ## 0.2.0-alpha.1323
 
 ### Patch Changes

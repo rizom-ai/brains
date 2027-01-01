@@ -48,7 +48,6 @@ function machineContext(
     expiredApprovalIds: [],
     activeConfirmation: null,
     error: null,
-    providerDeclined: false,
     ...overrides,
   };
 }

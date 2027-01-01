@@ -1,5 +1,54 @@
 # @brains/studio
 
+## 0.2.0-alpha.1326
+
+### Patch Changes
+
+- Updated dependencies [[`49c0851`](https://github.com/rizom-ai/brains/commit/49c0851032ecbc048f08aa3975628b7d7dedf709)]:
+  - @brains/contracts@0.2.0-alpha.1326
+  - @brains/utils@0.2.0-alpha.1326
+  - @brains/sdk@0.2.0-alpha.1326
+  - @brains/document@0.2.0-alpha.1326
+  - @brains/project-evidence@0.2.0-alpha.1326
+  - @brains/app-ui-react@0.2.0-alpha.1326
+  - @brains/operator-view-react@0.2.0-alpha.1326
+  - @brains/console-theme@0.2.0-alpha.1326
+  - @brains/brand-rizom@0.2.0-alpha.1326
+  - @brains/installable@0.2.0-alpha.1326
+
+## 0.2.0-alpha.1325
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1325
+  - @brains/app-ui-react@0.2.0-alpha.1325
+  - @brains/brand-rizom@0.2.0-alpha.1325
+  - @brains/console-theme@0.2.0-alpha.1325
+  - @brains/contracts@0.2.0-alpha.1325
+  - @brains/document@0.2.0-alpha.1325
+  - @brains/installable@0.2.0-alpha.1325
+  - @brains/operator-view-react@0.2.0-alpha.1325
+  - @brains/project-evidence@0.2.0-alpha.1325
+  - @brains/utils@0.2.0-alpha.1325
+
+## 0.2.0-alpha.1324
+
+### Patch Changes
+
+- [#2186](https://github.com/rizom-ai/brains/pull/2186) [`a746268`](https://github.com/rizom-ai/brains/commit/a7462680ad4add454cdd8a1e25b9e63ac045e655) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Writing a new entry in Studio keeps the cursor in the field you are typing in. Before, in most types (a project, case study, milestone or event, among others) the cursor jumped to the first field that was still empty after the first letter: the title was stored as "Q", and the rest of it ended up in other fields. A save that is refused still takes you to the field to fix.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1324
+  - @brains/document@0.2.0-alpha.1324
+  - @brains/operator-view-react@0.2.0-alpha.1324
+  - @brains/app-ui-react@0.2.0-alpha.1324
+  - @brains/brand-rizom@0.2.0-alpha.1324
+  - @brains/console-theme@0.2.0-alpha.1324
+  - @brains/contracts@0.2.0-alpha.1324
+  - @brains/installable@0.2.0-alpha.1324
+  - @brains/project-evidence@0.2.0-alpha.1324
+  - @brains/utils@0.2.0-alpha.1324
+
 ## 0.2.0-alpha.1323
 
 ### Patch Changes

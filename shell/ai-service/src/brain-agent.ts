@@ -24,7 +24,12 @@ import {
   isGuestToolAllowed,
   requireGuestExecutionPolicy,
 } from "./guest-execution";
-import { guestTurnSettlement, type GuestPricing } from "./openai-guest-pricing";
+import { GuestTurnFailedError } from "./guest-turn-failure";
+import {
+  guestTurnSettlement,
+  nothingCalled,
+  type GuestPricing,
+} from "./openai-guest-pricing";
 import { judgeGuestQuestion, neutralGuestRefusal } from "./guest-screening";
 import { guestEntityTarget, namedGuestPage } from "./guest-citations";
 import { reasoningProviderOptions } from "./generation-options";
@@ -55,7 +60,7 @@ import {
 } from "./local-answer-reminders";
 import { createMessageBusEmitter } from "./tool-events";
 import { convertToSDKTools } from "./sdk-tools";
-import { retryDeclinedTurnOnce } from "./provider-declined";
+import { refusedByProvider, retryDeclinedTurnOnce } from "./provider-declined";
 import { createToolCallRepair } from "./tool-call-repair";
 
 export type { BrainAgentConfig, BrainCallOptions } from "./agent-types";
@@ -728,18 +733,42 @@ export function createBrainAgentFactory(
             guestSettlement: guestTurnSettlement(judged, options.guestPricing),
             guestScreening: { outcome: "refused", category: judgment.category },
           };
+        // What each finished model call reported, kept as it finishes: a turn
+        // that fails later still owes for the calls before.
+        const finished: Array<{ usage?: LanguageModelUsage }> = [...judged];
+        let calling = false;
         const { result, text, declined, retriedAfter } =
-          await retryDeclinedTurnOnce((onStepEnd) =>
-            agent.generate({
+          await retryDeclinedTurnOnce((onStepEnd) => {
+            calling = false;
+            return agent.generate({
               ...params,
-              onStepEnd,
+              onStepStart: () => {
+                calling = true;
+              },
+              onStepEnd: (step) => {
+                calling = false;
+                finished.push(step);
+                onStepEnd(step);
+              },
               options: {
                 ...params.options,
                 guestSourceRequested:
                   judgment.kind === "judged" && judgment.sourceRequested,
               },
-            }),
-          );
+            });
+          }).catch((error: unknown): never => {
+            // A call that broke off reported nothing, so its cost is unknown.
+            const calls =
+              calling && !refusedByProvider(error)
+                ? [...finished, {}]
+                : finished;
+            throw new GuestTurnFailedError(
+              error,
+              calls.length === 0
+                ? nothingCalled
+                : guestTurnSettlement(calls, options.guestPricing),
+            );
+          });
         return {
           text,
           ...(declined && { declined: true as const }),
@@ -749,10 +778,7 @@ export function createBrainAgentFactory(
             ...(retriedAfter ? [retriedAfter.totalUsage] : []),
             result.totalUsage,
           ]),
-          guestSettlement: guestTurnSettlement(
-            [...judged, ...(retriedAfter?.steps ?? []), ...result.steps],
-            options.guestPricing,
-          ),
+          guestSettlement: guestTurnSettlement(finished, options.guestPricing),
           guestScreening:
             judgment.kind === "judged"
               ? {

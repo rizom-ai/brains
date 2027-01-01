@@ -235,6 +235,28 @@ test("first site CLI3 version leaves the pending core lane byte-identical", asyn
   ).toBe(coreSource);
 });
 
+test.each(["core", "site"])(
+  "%s rejects a pending changeset that would overwrite an archived release note",
+  async (lane) => {
+    const root = await fixture();
+    await migratePrereleaseHistory(root);
+    const name = `${lane}--past.md`;
+    const archive = join(root, ".changeset", "pre", name);
+    const pending = join(root, ".changeset", name);
+    const original = await readFile(archive, "utf8");
+    const replacement = `${original}\nAnother release note.\n`;
+    await writeFile(pending, replacement);
+
+    for (const args of [["check"], ["version", lane]]) {
+      const result = await run(root, "release-lane.ts", ...args);
+      expect(result.exit).not.toBe(0);
+      expect(result.output).toContain(`Duplicate prerelease history: ${name}`);
+      expect(await readFile(archive, "utf8")).toBe(original);
+      expect(await readFile(pending, "utf8")).toBe(replacement);
+    }
+  },
+);
+
 test("new archive stale references fail the real check before any version operation", async () => {
   const root = await fixture();
   await migratePrereleaseHistory(root);

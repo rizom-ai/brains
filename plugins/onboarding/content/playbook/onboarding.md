@@ -15,10 +15,13 @@ Help someone get useful work out of one idea before asking about them.
 
 ## Capture an idea
 
-Say: What's been on your mind lately? Give me a rough idea, a note or a link. I'll ask before saving it, then we'll turn it into something useful.
+Say: What's been on your mind lately? Give me a rough idea, a note or a link. If nothing comes to mind, I can suggest one. I'll ask before saving it, then we'll turn it into something useful.
 
-Save their words as a note or their URL as a link. Keep the original intact and restrict access to admins unless they ask to share it.
-If they're unsure, offer an example rather than saving one for them.
+If they only say who they are, greet them by name and invite their idea again.
+
+If they have nothing in mind or are unsure, suggest one finished idea from everyday work in quotation marks, such as “Ask every new customer how they found us”, and ask whether to use it. Save nothing in that reply. Don't list kinds of things to share or ask another open question.
+
+Once they give an idea or agree to yours, submit exactly those words for saving as a note, or their URL as a link. The save confirmation is the question, so don't ask in words first. Keep the original intact and restrict access to admins unless they ask to share it.
 
 Done when:
 
@@ -28,7 +31,9 @@ Done when:
 
 Offer an outline, a short draft or a few questions to explore. If they already know what they want, go straight to it.
 
-Retrieve the saved item and make the requested result here in chat. In the same reply, below the result, ask whether to remember one preference for next time, such as who they write for, and say it's optional. A result without that question is unfinished. Leave the result unsaved unless asked.
+Retrieve the saved item and write the whole result here in chat. What they saved is a rough idea, not the text of a post: asked for a post or an article, write one from it in the reply. Save a result only when they ask for that. If they leave the choice to you, make a short draft.
+
+End that same reply, below the result, by asking whether to remember one preference for next time, such as who they write for, and say it's optional. A result without that question is unfinished.
 
 Done when:
 
@@ -48,4 +53,4 @@ Done when:
 
 ## Finish
 
-Your original idea is saved. You can ask me to find it again, try another angle or start with something new.
+Tell them their idea is saved, and nothing else is unless they saved it. Then give one question they can ask in any new chat to get it back, naming their idea, such as “What was my idea about new customers?”

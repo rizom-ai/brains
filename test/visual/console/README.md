@@ -45,3 +45,9 @@ bun run visual:console --update
 ```
 
 The harness also asserts viewport width, document-level overflow, that no prose word breaks across lines, responsive editor/chat modes, modal-sheet bounds, and bottom composer/save-bar placement. A comparison fails when more than 0.2% of pixels differ beyond the per-channel tolerance. Failed captures are written to `artifacts/` for review and are not committed. Core CI builds both app bundles and runs this comparison with Chrome.
+
+The same CI job types a new entry of every type Studio offers, in Chrome, on a whole brain with its real types, checks and store. It compares no pictures: it checks that the cursor stays in the field being written and that what was typed is what is held and stored. With both app bundles built and `CONSOLE_CHROMIUM_PATH` set:
+
+```bash
+bun test scripts/console-visual/new-entry-typing.test.ts
+```

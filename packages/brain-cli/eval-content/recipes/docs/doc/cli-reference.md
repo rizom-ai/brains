@@ -60,7 +60,7 @@ Existing projects are not rewritten. See [upgrading a generated starter](https:/
 
 ### `brain init <directory>`
 
-Scaffold a new brain instance. Interactive setup asks for a production domain unless you supply `--domain`. Leave it blank for local use. Set `domain` in `brain.yaml` before deploying. For Git sync, set `GIT_SYNC_TOKEN` in `.env` to a token with read and write access to the content repository.
+Scaffold a new brain instance. Interactive setup asks for a production domain unless you supply `--domain`. Leave it blank for local use. Set `domain` in `brain.yaml` before deploying; for a subdomain, read [what works there](/docs/deployment-guide#subdomain) first. For Git sync, set `GIT_SYNC_TOKEN` in `.env` to a token with read and write access to the content repository.
 
 ```bash
 brain init mybrain

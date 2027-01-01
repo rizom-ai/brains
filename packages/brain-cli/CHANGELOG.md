@@ -1,5 +1,39 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1326
+
+### Patch Changes
+
+- [#2173](https://github.com/rizom-ai/brains/pull/2173) [`d046a6b`](https://github.com/rizom-ai/brains/commit/d046a6bebf406e6dcc4331ac158c7e0525f6e527) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Onboarding now helps someone who has nothing in mind: it suggests one idea they can accept with a yes. What they ask for, such as a short post, is written in chat instead of being offered for saving as a copy of their note. It ends with a question they can ask later to get their idea back. An onboarding guide you edited stays as it is.
+
+- [#2183](https://github.com/rizom-ai/brains/pull/2183) [`49c0851`](https://github.com/rizom-ai/brains/commit/49c0851032ecbc048f08aa3975628b7d7dedf709) Thanks [@yeehaa123](https://github.com/yeehaa123)! - One visitor can no longer use up the public budget or close a form for everyone. A computer that dropped its cookie before every question was a new visitor each time, and a question it walked away from was charged the full $0.05 cap, so a $10 month was gone in about six minutes and Ask closed for everyone. Everyone behind one internet connection now counts together: at most 20 questions an hour and 60 a day, two at a time, 20 open browser sessions, and 2% of the monthly budget in an hour or 3% in a day. A visitor past that is told that too much came from their network and when to come back, and everyone else is still answered. A question is charged what it cost: one whose visitor leaves is finished and charged as usual, and one that fails is charged for the AI calls it finished. The cap is left for a cost nobody can know. The contact form, quizzes and every other form on the site take at most a quarter of their hourly limit from one network, 25 submissions and 250 page views, where one visitor could use all of it; `intake.admission` in `brain.yaml` still overrides that. A brain behind a proxy that `http.proxy` does not name sees every visitor at the proxy's address. It keeps only the limits for the whole site then, newsletter sign-up included, and says so once in its log and as the warning `shell:visitor-address` in `/health/operate`. The generated deployment, with Cloudflare in front, needs no setting.
+
+## 0.2.0-alpha.1325
+
+### Patch Changes
+
+- [#2188](https://github.com/rizom-ai/brains/pull/2188) [`2bc3ab0`](https://github.com/rizom-ai/brains/commit/2bc3ab045fe187fbb0cace01af21b3b364232e1b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A new fleet repository starts on the current Brain version. `brains-ops init` wrote a version from April 2026 into `pilot.yaml`, which could not read the configuration the same tool generates, so the first brain never started. It now writes the version released together with `@rizom/ops`. A repository created earlier keeps its `brainVersion`: if that is `0.1.1-alpha.14`, change it yourself.
+
+  A new fleet repository no longer names someone else's domain. Its example user is `alice.example.com`, and `brains-ops render` does not look up or contact example names.
+
+  A deploy installs the nightly backup also when the TLS check of a public address fails. On a subdomain such as `mybrain.example.com` that check always fails for the preview address, so a brain there never got its backups. Existing repositories get this with `brain init . --deploy`. The deployment guide now says what works on a subdomain.
+
+## 0.2.0-alpha.1324
+
+### Patch Changes
+
+- [#2182](https://github.com/rizom-ai/brains/pull/2182) [`f99a013`](https://github.com/rizom-ai/brains/commit/f99a0135cf977ec6b1efe80c6f89eda0b086102e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An entry the brain derives stays as a person left it. Before, a series, skill, SWOT or social post that its owner made private was public again, with new AI text over theirs, as soon as something it is derived from changed. A skill written by hand was overwritten the same way.
+
+  - Once somebody edits a derived entry, or changes who may read it, the brain no longer rewrites it, reopens it or deletes it. An entry made by hand is never rewritten.
+  - To have the brain derive such a skill or SWOT again, delete it: a new one comes at the next change it is derived from.
+  - A series without public posts is still removed, also when its text was edited, except a private one that was made by hand or still has posts.
+  - A topic made private no longer stops the brain from finding new topics.
+  - No model is asked for a SWOT or a social post that would not be kept.
+
+- [#2185](https://github.com/rizom-ai/brains/pull/2185) [`8f27692`](https://github.com/rizom-ai/brains/commit/8f27692bfc9015f2f3d408c8c8f717a7a1f92032) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A repeat rule that no day fits no longer stops the brain. A rule such as `FREQ=DAILY;BYDAY=1MO`, easily written for "every first Monday", made the brain look for the next date forever as soon as someone opened the Calendar, and again after every restart; other rules closed the Calendar for every event, or were saved for an event that then never appeared. The brain now stops looking after a fixed amount of work, whatever the rule says. A rule without dates is refused when it is saved, in chat, in Studio or in a file, with what is wrong and how to write it. An event that already has one is shown on its first day and named on the Calendar page, where it can be corrected. An event of a followed calendar that cannot be read or followed is left out and named, and the rest of that calendar stays.
+
+- [#2186](https://github.com/rizom-ai/brains/pull/2186) [`a746268`](https://github.com/rizom-ai/brains/commit/a7462680ad4add454cdd8a1e25b9e63ac045e655) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Writing a new entry in Studio keeps the cursor in the field you are typing in. Before, in most types (a project, case study, milestone or event, among others) the cursor jumped to the first field that was still empty after the first letter: the title was stored as "Q", and the rest of it ended up in other fields. A save that is refused still takes you to the field to fix.
+
 ## 0.2.0-alpha.1323
 
 ### Patch Changes

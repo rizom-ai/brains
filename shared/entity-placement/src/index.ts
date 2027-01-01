@@ -3,6 +3,7 @@ export {
   containmentOf,
   getEntityFileExtension,
   isVersionPath,
+  MAX_FILE_NAME_BYTES,
   parseEntityPath,
   resolveEntityPlacement,
   TRANSLATION_TYPE,
@@ -11,6 +12,7 @@ export {
 } from "./placement";
 export {
   DOCUMENT_EXTENSIONS,
+  DOCUMENT_SIDECAR_SUFFIX,
   getExtensionForDocumentMediaType,
   IMAGE_EXTENSIONS,
   getExtensionForFormat,

@@ -1,5 +1,33 @@
 # @brains/calendar
 
+## 0.2.0-alpha.1326
+
+### Patch Changes
+
+- Updated dependencies [[`49c0851`](https://github.com/rizom-ai/brains/commit/49c0851032ecbc048f08aa3975628b7d7dedf709)]:
+  - @brains/contracts@0.2.0-alpha.1326
+  - @brains/utils@0.2.0-alpha.1326
+  - @brains/sdk@0.2.0-alpha.1326
+
+## 0.2.0-alpha.1325
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1325
+  - @brains/contracts@0.2.0-alpha.1325
+  - @brains/utils@0.2.0-alpha.1325
+
+## 0.2.0-alpha.1324
+
+### Patch Changes
+
+- [#2185](https://github.com/rizom-ai/brains/pull/2185) [`8f27692`](https://github.com/rizom-ai/brains/commit/8f27692bfc9015f2f3d408c8c8f717a7a1f92032) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A repeat rule that no day fits no longer stops the brain. A rule such as `FREQ=DAILY;BYDAY=1MO`, easily written for "every first Monday", made the brain look for the next date forever as soon as someone opened the Calendar, and again after every restart; other rules closed the Calendar for every event, or were saved for an event that then never appeared. The brain now stops looking after a fixed amount of work, whatever the rule says. A rule without dates is refused when it is saved, in chat, in Studio or in a file, with what is wrong and how to write it. An event that already has one is shown on its first day and named on the Calendar page, where it can be corrected. An event of a followed calendar that cannot be read or followed is left out and named, and the rest of that calendar stays.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1324
+  - @brains/contracts@0.2.0-alpha.1324
+  - @brains/utils@0.2.0-alpha.1324
+
 ## 0.2.0-alpha.1323
 
 ### Patch Changes

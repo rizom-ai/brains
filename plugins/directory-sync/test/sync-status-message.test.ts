@@ -115,6 +115,7 @@ describe("sync:path:request placement preview", () => {
         leaf: { start: 5, end: 8 },
         owner: { entityType: "book", id: ".md" },
         writable: false,
+        nameTooLong: false,
       });
     } finally {
       await harness.reset();
@@ -156,6 +157,31 @@ describe("sync:path:request placement preview", () => {
       }
     },
   );
+});
+
+describe("sync:path:request for a name no disk takes", () => {
+  it("says the name is what stands in the way", async () => {
+    const harness = await setup({ directorySync: fakeDirectorySync() });
+    try {
+      const ask = async (entityId: string): Promise<unknown> =>
+        directorySyncPathContract.response.parse(
+          await harness.sendMessage(directorySyncPathContract.name, {
+            entityType: "note",
+            entityId,
+          }),
+        );
+      expect(await ask("x".repeat(253))).toMatchObject({
+        writable: false,
+        nameTooLong: true,
+      });
+      expect(await ask("x".repeat(252))).toMatchObject({
+        writable: true,
+        nameTooLong: false,
+      });
+    } finally {
+      await harness.reset();
+    }
+  });
 });
 
 describe("sync:status:request message handler", () => {

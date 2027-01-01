@@ -41,7 +41,7 @@ describe("writeFileAtomic", () => {
 
   it("names temporary files so the watcher and git can recognize them", () => {
     const temp = atomicWriteTempPath("/sync/post/hello.md");
-    expect(temp.startsWith("/sync/post/.hello.md.")).toBe(true);
+    expect(temp.startsWith("/sync/post/.")).toBe(true);
     expect(isAtomicWriteTemp(temp)).toBe(true);
     expect(isAtomicWriteTemp("/sync/post/hello.md")).toBe(false);
   });

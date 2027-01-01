@@ -40,12 +40,13 @@ export function registerMessageHandlers(
       input,
       context.entityService.fileExtension(input.entityType),
     );
-    const { relativePath, owner, writable } = resolveEntityPlacement(
-      input.entityType,
-      input.entityId,
-      extension,
-      containmentOf(context.entityService),
-    );
+    const { relativePath, owner, writable, nameTooLong } =
+      resolveEntityPlacement(
+        input.entityType,
+        input.entityId,
+        extension,
+        containmentOf(context.entityService),
+      );
     const [first, ...rest] = decodeEntityIdPath(input.entityId);
     const segment = rest.at(-1) ?? first;
     const end = relativePath.length - extension.length;
@@ -54,7 +55,7 @@ export function registerMessageHandlers(
       segment && relativePath.endsWith(`${segment}${extension}`)
         ? { start: end - segment.length, end }
         : null;
-    return { relativePath, leaf, owner, writable };
+    return { relativePath, leaf, owner, writable, nameTooLong };
   });
 
   context.runtime.answer(directorySyncStatusContract, async () => {

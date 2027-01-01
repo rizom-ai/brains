@@ -906,6 +906,7 @@ export class Shell implements IShell {
         domain: this.config.siteBaseUrl,
         logger: logger.child(HTTP_HOST_ID),
         messageBus,
+        operationalHealth: this.services.operationalHealthRegistry,
         auth: () => this.services.authRegistry.get(),
         getRoutes: () => this.httpRouteRegistry.getSnapshot(),
         getPlugins: () =>
