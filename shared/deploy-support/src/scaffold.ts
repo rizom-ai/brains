@@ -465,6 +465,7 @@ ${predeployBackupSkipCondition}
         run: bundle exec kamal lock release
 
       - name: Deploy
+        id: deploy
         env:
           SERVER_IP: \${{ steps.provision.outputs.server_ip }}
           VERSION: \${{ github.event.workflow_run.head_sha || github.sha }}
@@ -512,9 +513,10 @@ ${predeployBackupSkipCondition}
           fi
           check "https://$PREVIEW_DOMAIN/"
 
-      # Last: a wrong bucket setting must not hide the checks above.
+      # Last: a wrong bucket setting must not hide the checks above. A check
+      # that fails must not leave a deployed brain without backups either.
       - name: Install nightly backups off the server
-        if: vars.BRAIN_NIGHTLY_BACKUP == 'true'
+        if: \${{ !cancelled() && steps.deploy.outcome == 'success' && vars.BRAIN_NIGHTLY_BACKUP == 'true' }}
         run: bun deploy/scripts/install-nightly-backup.ts
 
       - name: Dump remote proxy diagnostics

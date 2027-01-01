@@ -139,7 +139,7 @@ export function renderAgentContextItem(input: {
     blockedTransitions.length > 0 &&
       "Blocked events are not valid events; do not call playbook_manage action=send-event with a blocked event.",
     checksReply &&
-      "Deliver the result in chat. If this step asks you to offer a choice after the result, include it once in the same reply, separate from the work. The guide advances automatically when your reply meets the outcome. Don't call playbook_manage to advance or check your work.",
+      "Deliver the result in chat. Asked to turn something into a post, an article or an outline, write it out in the reply without calling system_create or system_generate, unless they ask to save it. If this step asks you to offer a choice after the result, include it once in the same reply, separate from the work. The guide advances automatically when your reply meets the outcome. Don't call playbook_manage to advance or check your work.",
     !checksReply &&
       blockedTransitions.length > 0 &&
       "For gated durable states, operator-provided details are not enough to send NEXT; first complete the required system_create/system_update/system_delete action or use existing current-run evidence that the Done When condition has already been met.",

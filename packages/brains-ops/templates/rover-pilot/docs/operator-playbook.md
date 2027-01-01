@@ -238,7 +238,7 @@ For a new pilot user, the operator bootstrap order is:
 
 The shared cert bootstrap writes local cert artifacts under `.brains-ops/certs/shared/`, which stays repo-local and ignored by git.
 
-Preview hosts use the shape `<handle>-preview.rizom.ai`, so one wildcard origin cert for `*.rizom.ai` covers both the primary and preview hosts for every pilot user.
+Preview hosts use the shape `<handle>-preview.example.com`, so one wildcard origin cert for `*.example.com` covers both the primary and preview hosts for every pilot user.
 
 ## Pilot user offboarding
 
@@ -322,8 +322,8 @@ bunx brains-ops verify-user . <handle>
 
 For every bundle posture it checks:
 
-- `https://<handle>.rizom.ai/health/operate` returns `200`;
-- unauthenticated `POST https://<handle>.rizom.ai/mcp` returns the expected auth failure;
+- `https://<handle>.example.com/health/operate` returns `200`;
+- unauthenticated `POST https://<handle>.example.com/mcp` returns the expected auth failure;
 - background jobs are not repeatedly failing, except for missing optional integrations.
 
 A `core`-only instance is MCP-only; a bare `GET /` may return `401` without indicating a bad deploy. When `site` is selected, verification also checks the browser and Studio/login surfaces.
@@ -423,8 +423,8 @@ Use this for browser/Studio-first users who should receive their own first-passk
 
 4. Verify the generated `users/<handle>/brain.yaml` contains `auth-service.setupEmail` set to the user's address and `email` interface config.
 5. Ask the user to complete passkey setup from the email link, then use:
-   - Dashboard: `https://<handle>.rizom.ai/`
-   - Studio: `https://<handle>.rizom.ai/studio`
+   - Dashboard: `https://<handle>.example.com/`
+   - Studio: `https://<handle>.example.com/studio`
 
 Notes:
 

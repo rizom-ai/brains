@@ -1,5 +1,65 @@
 # @brains/entity-service
 
+## 0.2.0-alpha.1326
+
+### Patch Changes
+
+- Updated dependencies [[`49c0851`](https://github.com/rizom-ai/brains/commit/49c0851032ecbc048f08aa3975628b7d7dedf709)]:
+  - @brains/contracts@0.2.0-alpha.1326
+  - @brains/utils@0.2.0-alpha.1326
+  - @brains/operation-context@0.2.0-alpha.1326
+  - @brains/job-queue@0.2.0-alpha.1326
+  - @brains/messaging-service@0.2.0-alpha.1326
+  - @brains/assets@0.2.0-alpha.1326
+  - @brains/db@0.2.0-alpha.1326
+
+## 0.2.0-alpha.1325
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1325
+  - @brains/contracts@0.2.0-alpha.1325
+  - @brains/db@0.2.0-alpha.1325
+  - @brains/operation-context@0.2.0-alpha.1325
+  - @brains/utils@0.2.0-alpha.1325
+  - @brains/job-queue@0.2.0-alpha.1325
+  - @brains/messaging-service@0.2.0-alpha.1325
+
+## 0.2.0-alpha.1324
+
+### Patch Changes
+
+- [#2182](https://github.com/rizom-ai/brains/pull/2182) [`f99a013`](https://github.com/rizom-ai/brains/commit/f99a0135cf977ec6b1efe80c6f89eda0b086102e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An entry the brain derives stays as a person left it. Before, a series, skill, SWOT or social post that its owner made private was public again, with new AI text over theirs, as soon as something it is derived from changed. A skill written by hand was overwritten the same way.
+
+  - Once somebody edits a derived entry, or changes who may read it, the brain no longer rewrites it, reopens it or deletes it. An entry made by hand is never rewritten.
+  - To have the brain derive such a skill or SWOT again, delete it: a new one comes at the next change it is derived from.
+  - A series without public posts is still removed, also when its text was edited, except a private one that was made by hand or still has posts.
+  - A topic made private no longer stops the brain from finding new topics.
+  - No model is asked for a SWOT or a social post that would not be kept.
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1324
+  - @brains/contracts@0.2.0-alpha.1324
+  - @brains/db@0.2.0-alpha.1324
+  - @brains/operation-context@0.2.0-alpha.1324
+  - @brains/utils@0.2.0-alpha.1324
+  - @brains/job-queue@0.2.0-alpha.1324
+  - @brains/messaging-service@0.2.0-alpha.1324
+
+## 0.2.0-alpha.1323
+
+### Patch Changes
+
+- Updated dependencies [[`01a0985`](https://github.com/rizom-ai/brains/commit/01a0985dcca0b01918c8580e0570ee6055d5594a)]:
+  - @brains/utils@0.2.0-alpha.1323
+  - @brains/assets@0.2.0-alpha.1323
+  - @brains/contracts@0.2.0-alpha.1323
+  - @brains/db@0.2.0-alpha.1323
+  - @brains/job-queue@0.2.0-alpha.1323
+  - @brains/messaging-service@0.2.0-alpha.1323
+  - @brains/operation-context@0.2.0-alpha.1323
+
 ## 0.2.0-alpha.1322
 
 ### Patch Changes

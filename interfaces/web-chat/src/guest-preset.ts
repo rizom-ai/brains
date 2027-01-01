@@ -37,8 +37,8 @@ const providerNames: Readonly<Record<string, string>> = {
 
 /**
  * Shared execution defaults. A hosted policy opens only on the brain's budget,
- * which is the ceiling: these counts only stop floods, sized
- * well above what one site's visitors ask.
+ * which is the ceiling: these counts only stop floods, sized well above what
+ * one site's visitors ask, and keep one network from taking it all.
  */
 export function createDefaultGuestPolicy(
   origin: string,
@@ -56,12 +56,20 @@ export function createDefaultGuestPolicy(
       requestsPerMinute: 30,
       requestsPerDay: 1000,
       maxStoredCredentials: 300,
+      // As many browsers as one network has questions in the same hour.
+      networkCredentials: 20,
     },
     limits: {
       messageCharacters: 4000,
       userTurns: 10,
       requestsPerMinute: 6,
       requestsPerDay: 30,
+      // Everyone behind one address shares these: room for a household or an
+      // office, and well within what the site answers a minute and a day, so
+      // other visitors are still served.
+      networkRequestsPerHour: 20,
+      networkRequestsPerDay: 60,
+      networkConcurrency: 2,
       globalRequestsPerMinute: 30,
       globalRequestsPerDay: 300,
       globalConcurrency: 3,
@@ -74,6 +82,10 @@ export function createDefaultGuestPolicy(
     budget: {
       dailyUsd: 4,
       maxTurnUsd: DEFAULT_PUBLIC_TURN_MICRO_USD / 1_000_000,
+      // At most what the whole budget comes to on an average day: a network
+      // that takes its share every day of the month still does not empty it.
+      networkHourlyShare: 0.02,
+      networkDailyShare: 0.03,
     },
     usageRecord: {
       maxRecords: 1000,

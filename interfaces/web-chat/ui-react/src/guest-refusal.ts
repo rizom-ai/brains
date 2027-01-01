@@ -1,4 +1,4 @@
-import type { GuestChatRefusal } from "@brains/contracts/chat";
+import { ChatApiError, type GuestChatRefusal } from "@brains/contracts/chat";
 import type { GuestBoxState } from "./guest-box-types";
 
 /** Where a turned-away question leaves the visitor. */
@@ -24,6 +24,16 @@ export function aboutWait(seconds: number): string {
 
 const notRetried = "Nothing will be retried automatically.";
 
+/** Why asking is paused, where there is more to say than `pauseReason`. */
+const pauseReasons: Partial<Record<GuestChatRefusal["error"], string>> = {
+  "visitor-busy": "Another question is still running.",
+  "deployment-busy": "Another question is still running.",
+  "network-busy": "Other questions from your network are still running.",
+  "network-rate-limit":
+    "Too many questions came from your network. Everyone on it counts together.",
+};
+const pauseReason = "Too many questions were asked in a short time.";
+
 /**
  * What a 429 means for the visitor, by the reason the brain gave.
  *
@@ -48,20 +58,21 @@ export function guestRefusalOutcome(
     };
   const waitSeconds = refusal?.retryAfterSeconds;
   if (refusal && waitSeconds !== undefined) {
-    const running =
-      refusal.error === "visitor-busy" || refusal.error === "deployment-busy";
     return {
       state: "paused",
       waitSeconds,
-      status: `${
-        running
-          ? "Another question is still running."
-          : "Too many questions were asked in a short time."
-      } You can ask again in ${aboutWait(waitSeconds)}. ${notRetried}`,
+      status: `${pauseReasons[refusal.error] ?? pauseReason} You can ask again in ${aboutWait(waitSeconds)}. ${notRetried}`,
     };
   }
   return {
     state: "limit",
     status: `A guest limit has been reached, or another request is still running. ${notRetried}`,
   };
+}
+
+/** Why chat could not be opened, where the brain gave a limit as the reason. */
+export function openingRefused(error: unknown): string | undefined {
+  return error instanceof ChatApiError && error.guestRefusal?.retryAfterSeconds
+    ? guestRefusalOutcome(error.guestRefusal).status
+    : undefined;
 }

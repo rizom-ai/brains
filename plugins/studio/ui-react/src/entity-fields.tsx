@@ -21,7 +21,6 @@ import {
 } from "@brains/app-ui-react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  useEffect,
   useId,
   useLayoutEffect,
   useRef,
@@ -35,7 +34,10 @@ import { invalidateAfterUpload } from "./queries";
 import { useStudioApi } from "./studio-api-context";
 import { StudioImageDetails } from "./studio-image-details";
 import type { FieldAssist, FieldAssistVariant } from "./field-assist-machine";
-import { useFieldIssueOrigin } from "./field-issue-source";
+import {
+  useFieldIssueOrigin,
+  useFocusOnRefusedSave,
+} from "./field-issue-source";
 import {
   GroupField,
   GridField,
@@ -484,6 +486,18 @@ export function Field(props: FieldProps): ReactElement | null {
   return <EditableField {...props} />;
 }
 
+/** The control that names its field's error, where the field has one. */
+function invalidControl(field: HTMLElement): HTMLElement | null {
+  const control = field.querySelector<HTMLElement>(
+    'input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [role="switch"]:not([disabled])',
+  );
+  const errorId = field.getAttribute("aria-describedby") ?? "";
+  // The control names its error among what describes it (a hint may too).
+  return control?.getAttribute("aria-describedby")?.split(" ").includes(errorId)
+    ? control
+    : null;
+}
+
 function EditableField(props: FieldProps): ReactElement {
   const errorId = useId();
   const issueOrigin = useFieldIssueOrigin();
@@ -491,23 +505,7 @@ function EditableField(props: FieldProps): ReactElement {
   const issues =
     props.issues?.filter((issue) => issue.path[0] === props.descriptor.name) ??
     [];
-  useEffect(() => {
-    const node = group.current;
-    if (
-      !node?.hasAttribute("data-studio-invalid-field") ||
-      node !==
-        node.closest("form")?.querySelector("[data-studio-invalid-field]")
-    )
-      return;
-    const control = node.querySelector<HTMLElement>(
-      'input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [role="switch"]:not([disabled])',
-    );
-    // The control names its error among what describes it (a hint may too).
-    (control?.getAttribute("aria-describedby")?.split(" ").includes(errorId)
-      ? control
-      : node
-    ).focus();
-  }, [props.issues, errorId]);
+  useFocusOnRefusedSave(group, props.issues, invalidControl);
   return (
     <div
       ref={group}

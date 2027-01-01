@@ -841,9 +841,9 @@ describe("initPilotRepo", () => {
       "utf8",
     );
     expect(userOnboarding).toContain("Welcome to your brain");
-    expect(userOnboarding).toContain("https://<handle>.rizom.ai/chat");
-    expect(userOnboarding).toContain("https://<handle>.rizom.ai/");
-    expect(userOnboarding).toContain("https://<handle>.rizom.ai/studio");
+    expect(userOnboarding).toContain("https://<handle>.example.com/chat");
+    expect(userOnboarding).toContain("https://<handle>.example.com/");
+    expect(userOnboarding).toContain("https://<handle>.example.com/studio");
     expect(userOnboarding).toContain("asked to set a passkey");
     expect(userOnboarding).toContain("## What it is");
     expect(userOnboarding).toContain("## Your first five minutes");

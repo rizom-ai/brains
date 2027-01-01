@@ -204,6 +204,17 @@ describe("challenger choice", () => {
       chooseChallenger(active, support(tally("Architecture", 3)), 5, {
         visibility: "public",
         allRead: true,
+        hiddenIds: new Set(),
+      }),
+    ).toBeNull();
+  });
+
+  it("never chooses a candidate whose id a topic made private has", () => {
+    expect(
+      chooseChallenger([], support(tally("Architecture", 3)), 5, {
+        visibility: "public",
+        allRead: true,
+        hiddenIds: new Set(["architecture"]),
       }),
     ).toBeNull();
   });
@@ -214,6 +225,7 @@ describe("challenger choice", () => {
       chooseChallenger(active, support(tally("Architecture", 3)), 5, {
         visibility: "shared",
         allRead: true,
+        hiddenIds: new Set(),
       })?.candidate.slug,
     ).toBe("architecture");
   });
@@ -223,6 +235,7 @@ describe("challenger choice", () => {
       chooseChallenger([topic("One")], support(tally("Two", 1)), 5, {
         visibility: "public",
         allRead: false,
+        hiddenIds: new Set(),
       }),
     ).toEqual({ candidate: tally("Two", 1) });
   });
@@ -238,12 +251,14 @@ describe("challenger choice", () => {
       chooseChallenger(active, tallies, 2, {
         visibility: "public",
         allRead: false,
+        hiddenIds: new Set(),
       }),
     ).toBeNull();
     expect(
       chooseChallenger(active, tallies, 2, {
         visibility: "public",
         allRead: true,
+        hiddenIds: new Set(),
       }),
     ).toEqual({ candidate: tally("Three", 5), replace: topic("One") });
   });
@@ -253,6 +268,7 @@ describe("challenger choice", () => {
     chooseChallenger([topic("Renamed", "architecture")], tallies, 5, {
       visibility: "public",
       allRead: true,
+      hiddenIds: new Set(),
     });
     expect(tallies.get("architecture")?.canEnter).toBe(true);
   });

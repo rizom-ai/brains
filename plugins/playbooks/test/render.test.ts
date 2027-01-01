@@ -160,7 +160,11 @@ describe("renderAgentContextItem", () => {
       "include it once in the same reply, separate from the work",
     );
     expect(content).not.toContain("NEXT");
-    expect(content).not.toContain("system_create");
+    // The tools are named only to keep the result in the reply.
+    expect(content).toContain(
+      "write it out in the reply without calling system_create or system_generate, unless they ask to save it",
+    );
+    expect(content).not.toContain("complete the required system_create");
     expect(content).not.toContain("event=SKIP");
     expect(content).not.toContain("accept the one available continuation");
   });

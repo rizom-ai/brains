@@ -21,6 +21,9 @@ const issueKindSchema: z.ZodEnum<{
 ]);
 export type DirectorySyncIssueKind = z.output<typeof issueKindSchema>;
 
+/** The longest path an issue keeps, in characters. */
+export const MAX_ISSUE_PATH_LENGTH = 300;
+
 export const directorySyncIssueSchema: z.ZodObject<{
   id: z.ZodString;
   kind: typeof issueKindSchema;
@@ -30,7 +33,7 @@ export const directorySyncIssueSchema: z.ZodObject<{
 }> = z.object({
   id: z.string().min(1),
   kind: issueKindSchema,
-  path: z.string().min(1).max(300).optional(),
+  path: z.string().min(1).max(MAX_ISSUE_PATH_LENGTH).optional(),
   message: z.string().min(1).max(400),
   occurredAt: z.string().datetime(),
 });

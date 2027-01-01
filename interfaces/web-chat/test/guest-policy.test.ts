@@ -63,7 +63,7 @@ describe("guest policy", () => {
     expect(
       guestPolicySchema.safeParse({
         ...testGuestPolicy,
-        budget: { dailyUsd: 1, maxTurnUsd: 2 },
+        budget: { ...testGuestPolicy.budget, dailyUsd: 1, maxTurnUsd: 2 },
       }).success,
     ).toBe(false);
   });

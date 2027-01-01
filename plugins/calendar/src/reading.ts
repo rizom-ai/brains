@@ -6,6 +6,7 @@ import {
   agendaOf,
   calendarKindSchema,
   dayIn,
+  skippedEventSchema,
   startOfDay,
   type CalendarSource,
 } from "./agenda";
@@ -122,6 +123,18 @@ export const calendarSummarySchema: CalendarSummarySchema = z.object({
   checkedAt: z.string().optional(),
 });
 
+/** How many events that could not be followed are named. */
+const SKIPPED_NAMED = 20;
+
+type SkippedSchema = z.ZodObject<{
+  total: z.ZodNumber;
+  events: z.ZodArray<typeof skippedEventSchema>;
+}>;
+export const skippedSchema: SkippedSchema = z.object({
+  total: z.number().int().positive(),
+  events: z.array(skippedEventSchema),
+});
+
 const pageView: z.ZodObject<
   { query: z.ZodRecord<z.ZodString, z.ZodString>; total: z.ZodNumber },
   z.core.$strict
@@ -144,6 +157,7 @@ type ListOutputSchema = z.ZodObject<{
   dates: z.ZodArray<typeof datedEntrySchema>;
   more: z.ZodBoolean;
   incomplete: z.ZodOptional<z.ZodLiteral<true>>;
+  skipped: z.ZodOptional<SkippedSchema>;
   calendars: z.ZodArray<CalendarSummarySchema>;
   open: z.ZodOptional<typeof openedEventSchema>;
 }>;
@@ -163,7 +177,12 @@ export const listOutput: ListOutputSchema = z.object({
     .literal(true)
     .optional()
     .describe(
-      "Something could not be read, so every count here is a minimum: say so. calendars names one that failed.",
+      "Something could not be read, so every count here is a minimum: say so. calendars names one that failed, skipped the events.",
+    ),
+  skipped: skippedSchema
+    .optional()
+    .describe(
+      `Events whose times could not be worked out, such as by a repeat rule no day fits, the first ${SKIPPED_NAMED} of them named. One of the brain's own is in events on its first day only, until calendar_act details gives it another recurrence; one of another calendar is in none of events and is corrected there.`,
     ),
   calendars: z.array(calendarSummarySchema),
   open: openedEventSchema.optional().describe("The event asked for, whole"),
@@ -255,12 +274,14 @@ export async function listingOf(
     timezone,
     now,
   );
-  const events =
+  const asked = ({ event }: { event?: string | undefined }): boolean =>
+    input.event === undefined || event === input.event;
+  const agenda =
     input.show === "deadlines"
-      ? []
-      : agendaOf(sources, { from, to, timezone }).filter(
-          ({ event }) => input.event === undefined || event === input.event,
-        );
+      ? { items: [], skipped: [] }
+      : agendaOf(sources, { from, to, timezone });
+  const events = agenda.items.filter(asked);
+  const skipped = agenda.skipped.filter(asked);
   // One event read by itself is about that event alone.
   const dates =
     input.show === "events" || input.event !== undefined
@@ -275,6 +296,7 @@ export async function listingOf(
   const limit = input.limit ?? DEFAULT_LIMIT;
   const incomplete =
     dates.more ||
+    skipped.length > 0 ||
     (input.show !== "deadlines" &&
       sources.some(
         (source) => source.incomplete === true || source.error !== undefined,
@@ -297,6 +319,12 @@ export async function listingOf(
     dates: dates.entries.slice(0, limit),
     more: events.length > limit || incomplete || dates.entries.length > limit,
     ...(incomplete && { incomplete }),
+    ...(skipped.length > 0 && {
+      skipped: {
+        total: skipped.length,
+        events: skipped.slice(0, SKIPPED_NAMED),
+      },
+    }),
     calendars: sources.map((source) => ({
       id: source.id,
       name: source.name,

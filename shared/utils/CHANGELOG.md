@@ -1,5 +1,27 @@
 # @brains/utils
 
+## 0.2.0-alpha.1326
+
+### Patch Changes
+
+- [#2183](https://github.com/rizom-ai/brains/pull/2183) [`49c0851`](https://github.com/rizom-ai/brains/commit/49c0851032ecbc048f08aa3975628b7d7dedf709) Thanks [@yeehaa123](https://github.com/yeehaa123)! - One visitor can no longer use up the public budget or close a form for everyone. A computer that dropped its cookie before every question was a new visitor each time, and a question it walked away from was charged the full $0.05 cap, so a $10 month was gone in about six minutes and Ask closed for everyone. Everyone behind one internet connection now counts together: at most 20 questions an hour and 60 a day, two at a time, 20 open browser sessions, and 2% of the monthly budget in an hour or 3% in a day. A visitor past that is told that too much came from their network and when to come back, and everyone else is still answered. A question is charged what it cost: one whose visitor leaves is finished and charged as usual, and one that fails is charged for the AI calls it finished. The cap is left for a cost nobody can know. The contact form, quizzes and every other form on the site take at most a quarter of their hourly limit from one network, 25 submissions and 250 page views, where one visitor could use all of it; `intake.admission` in `brain.yaml` still overrides that. A brain behind a proxy that `http.proxy` does not name sees every visitor at the proxy's address. It keeps only the limits for the whole site then, newsletter sign-up included, and says so once in its log and as the warning `shell:visitor-address` in `/health/operate`. The generated deployment, with Cloudflare in front, needs no setting.
+
+## 0.2.0-alpha.1325
+
+No changes in this release.
+
+## 0.2.0-alpha.1324
+
+No changes in this release.
+
+## 0.2.0-alpha.1323
+
+### Patch Changes
+
+- [#2180](https://github.com/rizom-ai/brains/pull/2180) [`01a0985`](https://github.com/rizom-ai/brains/commit/01a0985dcca0b01918c8580e0570ee6055d5594a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Symbolic links in a brain's content folder are no longer followed. A link committed to the content repository could make the brain import a text file from elsewhere on the server, write or rename files there, and push what it read. The brain now reads, writes, renames and deletes nothing through a link, and an issue under Sync names the link. `brain assets:reconcile` and `brain assets:verify` read no link under `image/` or `document/` either: they name each one and end with a failure.
+
+  On Windows, `brain vault` no longer writes an entry named like `D:note.md` to another drive: it lists the entry as an issue. An entry whose name has no place in the folder no longer stops the sync of the others.
+
 ## 0.2.0-alpha.1322
 
 No changes in this release.

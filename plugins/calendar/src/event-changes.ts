@@ -7,7 +7,6 @@ import {
 import { SdkError } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 import { eventMetadataSchema, type EventMetadata } from "./entity/schema";
-import { isRecurrenceRule } from "./occurrences";
 import { revisionOf, wordsRevisionOf } from "./opened-event";
 import {
   clockTime,
@@ -178,12 +177,6 @@ type Details = Omit<
 /** An event's fields with some of its details changed; an empty one is gone. */
 function withDetails(metadata: EventMetadata, changes: Details): EventMetadata {
   const next = { ...metadata, ...changes };
-  const { recurrence } = changes;
-  if (recurrence && !isRecurrenceRule(recurrence)) {
-    refuse(
-      "How it repeats is an iCalendar rule, such as FREQ=WEEKLY;BYDAY=MO.",
-    );
-  }
   const kept = Object.fromEntries(
     Object.entries(next).filter(
       ([, value]) =>

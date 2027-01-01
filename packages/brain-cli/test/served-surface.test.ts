@@ -198,6 +198,15 @@ async function readBody(
   }
 }
 
+/**
+ * What the deployment's proxy adds to a request for the brain's public name:
+ * Cloudflare's header for the visitor, and the edge Kamal's proxy saw.
+ */
+const fromProxy = {
+  "cf-connecting-ip": "203.0.113.5",
+  "x-forwarded-for": "172.68.10.20",
+};
+
 async function requestSurface(
   port: number,
   request: SurfaceRequest,
@@ -210,6 +219,7 @@ async function requestSurface(
     headers: {
       "accept-encoding": "gzip",
       ...(request.host ? { host: request.host } : {}),
+      ...(request.host?.endsWith(".example.test") ? fromProxy : {}),
       ...request.headers,
     },
     ...(request.body !== undefined ? { body: request.body } : {}),

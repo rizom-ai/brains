@@ -86,7 +86,8 @@ interface Fixture {
   /** The FAQ that answered in the model's place, if one did. */
   askedBefore: { faqId: string } | undefined;
   readMessages: (() => Promise<void>) | undefined;
-  browser: () => Browser;
+  /** A browser, at the address the host resolved for it where that matters. */
+  browser: (visitorAddress?: string) => Browser;
   /** The owner's usage record, as a Studio reader would see it. */
   records: () => Promise<GuestUsageEvent[]>;
   denials: () => Promise<GuestUsageDenial[]>;
@@ -429,7 +430,7 @@ async function setup(
   await plugin.ready();
   // The real HTTP host snapshots routes before activation, not per request.
   const routes = plugin.getWebRoutes();
-  state.browser = (): Browser => {
+  state.browser = (visitorAddress): Browser => {
     let cookie = "";
     const fetch = async (
       path: string,
@@ -455,7 +456,9 @@ async function setup(
           : (options.peerAddress ?? "127.0.0.1");
       const response = await route.handler(
         request,
-        remoteAddress ? { remoteAddress } : undefined,
+        remoteAddress
+          ? { remoteAddress, ...(visitorAddress ? { visitorAddress } : {}) }
+          : undefined,
       );
       const setCookie = response.headers.get("Set-Cookie");
       if (setCookie) cookie = setCookie.split(";")[0] ?? "";
@@ -539,7 +542,7 @@ describe("guest HTTP Chat integration (mocked agent)", () => {
     ).toBe(404);
     expect(state.calls).toHaveLength(0);
 
-    openWithBudget(state, 0.1);
+    openWithBudget(state);
     expect((await browser.client.openGuestSession()).canSend).toBe(true);
     expect(
       (await browser.fetch("/ask/assets/guest.js", { method: "GET" })).status,
@@ -578,7 +581,9 @@ describe("guest HTTP Chat integration (mocked agent)", () => {
     const second = await post(browser, message("Follow-up", id));
     expect(second.status).toBe(200);
     await events(second);
-    // Two answers of unknown cost are charged $0.05 each: the $0.10 is spent.
+    // Two answers of unknown cost are charged $0.05 each; others spend the rest.
+    expect(state.spend.chargedMicroUsd).toBe(100_000);
+    state.spend.chargedMicroUsd = 10_000_000;
     expect((await browser.client.openGuestSession()).canSend).toBe(false);
     expect(
       (await browser.client.getGuestHistory(id, submission)).messages,
@@ -719,14 +724,18 @@ describe("guest HTTP Chat integration (mocked agent)", () => {
     expect(first.status).toBe(200);
     const id = conversationId(first);
     await events(first);
-    const second = await post(browser, message("Follow-up", id));
+    const elsewhere = state.browser("198.51.100.9");
+    await elsewhere.client.openGuestSession();
+    const second = await post(elsewhere, message("Someone else's"));
     expect(second.status).toBe(200);
     await events(second);
     expect(state.calls).toHaveLength(2);
     // The $0.10 is spent: a new visitor gets no session, so no question runs.
-    const other = state.browser();
+    const other = state.browser("192.0.2.7");
     await expect(other.client.openGuestSession()).rejects.toThrow("(503)");
-    expect((await post(browser, message("Third", id))).status).toBe(429);
+    const third = await post(browser, message("Third", id));
+    expect(third.status).toBe(429);
+    expect(await third.json()).toEqual({ error: "budget-exhausted" });
     expect(state.calls).toHaveLength(2);
     expect(
       (await browser.client.getGuestHistory(id, submission)).messages.length,

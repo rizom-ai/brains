@@ -172,6 +172,60 @@ describe("the shell's HTTP host", () => {
     );
   });
 
+  it("names its visitors behind Cloudflare and Kamal's proxy with nothing set, and warns behind a proxy it was not told about", async () => {
+    const seen: Array<string | undefined> = [];
+    const visitors: Plugin = {
+      ...routePlugin("/who"),
+      getWebRoutes: (): WebRouteDefinition[] => [
+        {
+          path: "/who",
+          public: true,
+          handler: (_request, transport): Response => {
+            seen.push(transport?.visitorAddress);
+            return new Response("seen");
+          },
+        },
+      ],
+    };
+    shell = Shell.createFresh(
+      config(
+        { enabled: true },
+        { plugins: [visitors], siteBaseUrl: "brain.example.test" },
+      ),
+      dependencies,
+    );
+    await shell.initialize();
+    const visit = (headers: Record<string, string>): Promise<Response> =>
+      // This test's own connection stands for the proxy's: both are private.
+      fetch(`http://127.0.0.1:${port}/who`, {
+        headers: { Host: "brain.example.test", ...headers },
+      });
+    const reported = async (): Promise<unknown> => {
+      const readiness = await shell?.getRuntimeReadiness();
+      return {
+        operationalStatus: readiness?.operationalStatus,
+        status: readiness?.checks.find(
+          ({ name }) => name === "shell:visitor-address",
+        )?.status,
+      };
+    };
+    const before = await reported();
+    expect(before).toMatchObject({ status: undefined });
+
+    await visit({
+      "CF-Connecting-IP": "203.0.113.5",
+      "X-Forwarded-For": "172.68.10.20",
+      "X-Forwarded-Proto": "https",
+    });
+    expect(seen).toEqual(["203.0.113.5"]);
+    expect(await reported()).toEqual(before);
+
+    await visit({ "X-Forwarded-For": "203.0.113.5" });
+    expect(seen.at(-1)).toBe("::ffff:127.0.0.1");
+    // A warning, so a deploy that looks at the health still goes out.
+    expect(await reported()).toEqual({ ...Object(before), status: "warning" });
+  });
+
   it("shows the health figures to an admin's session or MCP token only", async () => {
     shell = Shell.createFresh(config({ enabled: true }), dependencies);
     await shell.initialize();

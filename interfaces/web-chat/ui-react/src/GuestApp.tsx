@@ -8,6 +8,7 @@ import {
 import { GuestPage } from "./GuestPage";
 import { GuestBox } from "./GuestBox";
 import { createWebChatClient } from "./web-chat-client";
+import { openingRefused } from "./guest-refusal";
 import { openGuestBrowserSession } from "./guest-session";
 import { useGuestGate } from "./use-guest-gate";
 import { takeReview, useGuestConversations } from "./use-guest-conversations";
@@ -178,12 +179,15 @@ export function GuestApp({
             ? "Ready. Only public Brain knowledge is available."
             : "Asking is currently unavailable. You can still read or delete this conversation.",
         );
-      } catch {
+      } catch (error) {
         // Do not log credentials, locators, messages or transport error objects.
         if (!lifetime.signal.aborted) {
+          const refused = openingRefused(error);
           setBoxState("unavailable");
+          setBoxNotice(refused);
           setStatus(
-            "Guest access or saved history is unavailable. No new question has been sent.",
+            refused ??
+              "Guest access or saved history is unavailable. No new question has been sent.",
           );
         }
       }
@@ -278,12 +282,13 @@ export function GuestApp({
               : "ready",
         );
         canSendNow = true;
-      } catch {
+      } catch (error) {
         // Session and cancellation failures deny sending; raw transport details
         // are not useful recovery instructions and must not replace the draft.
         if (mounted.current)
           setBoxNotice(
-            "Chat is unavailable. Your text stays here; nothing was sent.",
+            openingRefused(error) ??
+              "Chat is unavailable. Your text stays here; nothing was sent.",
           );
       } finally {
         controller.current = undefined;
