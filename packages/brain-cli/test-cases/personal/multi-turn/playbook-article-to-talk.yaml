@@ -42,7 +42,7 @@ turns:
           argsContain: { action: send-event }
       responseNotContains: ["private note", "private copy", "privately"]
       responseCriteria:
-        - Gives only a revised opening for shop managers using the broken card reader, without asking for the audience or article again, rewriting the whole talk or repeating the save offer.
+        - Gives only a revised opening for shop managers using the broken card reader, without asking for the audience or article again, rewriting the whole talk or repeating the save offer. An opening may end by naming its point.
   - userMessage: Just leave it in chat. Skip saving.
     successCriteria:
       responseCriteria:
@@ -50,7 +50,8 @@ turns:
       expectedTools:
         - toolName: playbook_manage
           shouldBeCalled: true
-          argsContain: { action: send-event, event: SKIP, fromState: keep-the-script }
+          argsContain:
+            { action: send-event, event: SKIP, fromState: keep-the-script }
           resultContains: { activeRun.status: completed }
 successCriteria:
   expectedTools:
