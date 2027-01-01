@@ -198,7 +198,11 @@ export function subscriptionsOf(deps: SubscriptionDeps): Subscriptions {
         }
         const snapshot = nextSnapshot(
           null,
-          { step: "fetch", entries: calendar.entries },
+          {
+            step: "fetch",
+            entries: calendar.entries,
+            unread: calendar.unread,
+          },
           deps.now(),
         );
         await deps.snapshots.set(id, snapshot);
@@ -222,8 +226,8 @@ export function subscriptionsOf(deps: SubscriptionDeps): Subscriptions {
       const results = await Promise.all(
         (await all()).map(async (subscription) => {
           try {
-            const { entries } = await read(open(subscription.address));
-            await keepRead(subscription, { step: "fetch", entries });
+            const { entries, unread } = await read(open(subscription.address));
+            await keepRead(subscription, { step: "fetch", entries, unread });
             return true;
           } catch (error) {
             await keepRead(subscription, {
@@ -246,6 +250,7 @@ export function subscriptionsOf(deps: SubscriptionDeps): Subscriptions {
             name,
             kind: "subscribed",
             entries: (snapshot?.entries ?? []).map(fromStoredEntry),
+            unread: snapshot?.unread,
             error: snapshot?.error,
             checkedAt: snapshot?.checkedAt,
           };

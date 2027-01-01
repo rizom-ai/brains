@@ -291,6 +291,11 @@ them. Projections reference source/target definitions and write through the
 typed target helper. Persistence, markdown/frontmatter validation, visibility,
 search indexing, scheduling, and loop prevention stay runtime-owned.
 
+A projection keeps rewriting the entries it wrote, until somebody else changes
+one: an edit, or a change of who may read it. From then on the entry is
+theirs, as one made by hand is, and the projection's writes and deletes leave
+it as it is, also once its source is deleted or made private.
+
 ### The stored format
 
 An entity is stored as a markdown file: a header and a body. The header is

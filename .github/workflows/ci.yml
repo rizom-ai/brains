@@ -346,6 +346,11 @@ jobs:
           CONSOLE_CHROMIUM_PATH: ${{ steps.chrome.outputs.chrome-path }}
         run: bun test scripts/accessibility scripts/console-visual/capture.test.ts
 
+      - name: Type a new entry of every type Studio offers
+        env:
+          CONSOLE_CHROMIUM_PATH: ${{ steps.chrome.outputs.chrome-path }}
+        run: bun test scripts/console-visual/new-entry-typing.test.ts
+
       - name: Compare console baselines and audit accessibility
         env:
           CONSOLE_CHROMIUM_PATH: ${{ steps.chrome.outputs.chrome-path }}

@@ -7,7 +7,12 @@ import {
   type OperatorViewBlock,
 } from "@brains/sdk/services";
 import { z } from "@brains/utils/zod";
-import { agendaItemSchema, dayIn, type AgendaItem } from "./agenda";
+import {
+  agendaItemSchema,
+  dayIn,
+  type AgendaItem,
+  type SkippedEvent,
+} from "./agenda";
 import { datedEntrySchema, type DatedEntry } from "./dates";
 import { EVENT_ENTITY_TYPE } from "./entity/schema";
 import { calendarEdit } from "./event-changes";
@@ -26,6 +31,7 @@ import {
   monthFrom,
   monthSchema,
   showSchema,
+  skippedSchema,
 } from "./reading";
 import {
   calendarRefresh,
@@ -110,6 +116,7 @@ type CalendarDataSchema = z.ZodObject<{
   dates: z.ZodArray<typeof datedEntrySchema>;
   show: z.ZodOptional<typeof showSchema>;
   more: z.ZodBoolean;
+  skipped: z.ZodOptional<typeof skippedSchema>;
   calendars: z.ZodArray<typeof calendarSummarySchema>;
   links: typeof linksOutput.shape.links;
   google: z.ZodOptional<typeof googleStatusSchema>;
@@ -130,6 +137,8 @@ export const calendarDataSchema: CalendarDataSchema = z.object({
   dates: z.array(datedEntrySchema),
   show: showSchema.optional(),
   more: z.boolean(),
+  /** The events whose times could not be worked out. */
+  skipped: skippedSchema.optional(),
   calendars: z.array(calendarSummarySchema),
   links: linksOutput.shape.links,
   /** The Google Calendar connection, for those who run the calendar. */
@@ -458,6 +467,32 @@ function dateRow(entry: DatedEntry): {
         : { label: entry.label, tone: "neutral" },
     ],
     link: entryLink(entry),
+  };
+}
+
+/** One event whose times could not be worked out, and where that leaves it. */
+function skippedLine({ kind, title, calendar, problem }: SkippedEvent): string {
+  return kind === "brain"
+    ? `“${title}” is shown on its first day only. ${problem}`
+    : `“${title}” from ${calendar} is not shown. ${problem}`;
+}
+
+/** What the page says when it does not hold all there is. */
+function skippedNotice({
+  total,
+  events,
+}: z.output<typeof skippedSchema>): CalendarBlock {
+  const lines = events.map(skippedLine);
+  const unnamed = total - events.length;
+  return {
+    type: "notice",
+    tone: "warn",
+    ...(total === 1
+      ? { text: lines.join("") }
+      : {
+          text: `The times of ${total} events could not be worked out.`,
+          details: [...lines, ...(unnamed > 0 ? [`And ${unnamed} more.`] : [])],
+        }),
   };
 }
 
@@ -826,6 +861,7 @@ export const calendarWorkspace: ReturnType<
         ...(data.outcome
           ? [{ type: "notice" as const, ...OUTCOME_NOTICES[data.outcome] }]
           : []),
+        ...(data.skipped ? [skippedNotice(data.skipped)] : []),
         ...(tab === "setup"
           ? setup
           : [beside(tab, data, tab === "month" ? month : [months, ...listed])]),

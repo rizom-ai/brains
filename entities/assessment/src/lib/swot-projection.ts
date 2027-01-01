@@ -5,6 +5,7 @@ import {
   type ProjectionWriteIntent,
 } from "@brains/sdk/entities";
 import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
+import { internalFullScope } from "@brains/sdk/internal/service-runtime";
 import { z } from "@brains/utils/zod";
 import { createSwotContent } from "./swot-content";
 import {
@@ -31,7 +32,7 @@ const identitySchema = z.looseObject({
   profileCategory: z.enum(["person", "team", "organization"]).optional(),
 });
 
-const swotProjectionInputSchema = z.object({
+const swotSourcesSchema = z.object({
   draftPrompt: z.string(),
   refinementPrompt: z.string(),
   promptContext: ProjectionJsonObjectSchema,
@@ -40,7 +41,29 @@ const swotProjectionInputSchema = z.object({
   model: z.string(),
 });
 
+const swotProjectionInputSchema = z.union([
+  /** Somebody made or changed the SWOT: none is derived in its place. */
+  z.strictObject({ keptAsSet: z.literal(true) }),
+  swotSourcesSchema,
+]);
+
 type SwotProjectionInput = z.output<typeof swotProjectionInputSchema>;
+
+/** The brain's one SWOT. */
+const SWOT = { entityType: "swot", id: "swot" } as const;
+
+/** Whether the stored SWOT is as a person set it, whoever may read it. */
+async function isSetByPerson(
+  entities: Parameters<ProjectionRule["selectInput"]>[1]["entities"],
+): Promise<boolean> {
+  const stored = await entities.getEntity({
+    ...SWOT,
+    visibilityScope: internalFullScope(
+      "the SWOT rule leaves a SWOT made private as it is",
+    ),
+  });
+  return stored !== null && !(await entities.isProjectionOwnedEntity(SWOT));
+}
 
 function latestSourceUpdate(entities: readonly BaseEntity[]): string {
   return (
@@ -54,6 +77,7 @@ function latestSourceUpdate(entities: readonly BaseEntity[]): string {
 async function selectSwotInput(
   context: Parameters<ProjectionRule["selectInput"]>[1],
 ): Promise<SwotProjectionInput> {
+  if (await isSetByPerson(context.entities)) return { keptAsSet: true };
   const [agents, skills, draftPromptBase, refinementPrompt, appInfo] =
     await Promise.all([
       context.entities.listEntities({
@@ -124,6 +148,7 @@ async function deriveSwotIntent(
   context: Parameters<ProjectionRule["derive"]>[1],
   signal: AbortSignal,
 ): Promise<readonly ProjectionWriteIntent[]> {
+  if ("keptAsSet" in input) return [];
   let generated: z.output<typeof swotGenerationSchema>;
   if (input.totalInputs === 0) {
     generated = {
@@ -160,8 +185,7 @@ async function deriveSwotIntent(
     {
       operation: "upsert",
       entity: {
-        id: "swot",
-        entityType: "swot",
+        ...SWOT,
         content,
         metadata: { derivedAt: input.derivedAt },
         visibility: "public",
