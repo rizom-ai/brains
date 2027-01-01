@@ -1,5 +1,22 @@
 # @brains/studio
 
+## 0.2.0-alpha.1330
+
+### Patch Changes
+
+- [#2196](https://github.com/rizom-ai/brains/pull/2196) [`76744e5`](https://github.com/rizom-ai/brains/commit/76744e5e052f627dde8a8279440d7e560a3812b4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Closing Search in Studio restores focus and keeps your draft selection. Ask in Chat and New chat focus the message field. Holding Enter while opening Chat leaves your question ready for review. On phones, the end of the draft stays visible when the keyboard opens. Home explains when Chat can sync an unsent copy to your account.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1330
+  - @brains/app-ui-react@0.2.0-alpha.1330
+  - @brains/brand-rizom@0.2.0-alpha.1330
+  - @brains/console-theme@0.2.0-alpha.1330
+  - @brains/contracts@0.2.0-alpha.1330
+  - @brains/document@0.2.0-alpha.1330
+  - @brains/installable@0.2.0-alpha.1330
+  - @brains/operator-view-react@0.2.0-alpha.1330
+  - @brains/project-evidence@0.2.0-alpha.1330
+  - @brains/utils@0.2.0-alpha.1330
+
 ## 0.2.0-alpha.1329
 
 ### Patch Changes
