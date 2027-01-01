@@ -279,7 +279,7 @@ export const updateInput: z.ZodObject<{
   status: boardStatusSchema
     .optional()
     .describe(
-      "The column this card goes to, when they ask to move, start, block, finish or reopen it: open is To do, and reopening is open.",
+      "Only beside a new date, owner or project in this call: the column the card goes to. open is To do, and reopening is open. To only mark a card done, start, block or reopen it, use system_transition.",
     ),
   assigneeId: z.string().trim().min(1).max(200).optional(),
   dueDate: z.iso.date().optional(),
