@@ -555,6 +555,7 @@ export function createMockEntityService(
       return true;
     },
     // As the real store renames: the same entity under another id.
+    addFileOrigin: async (): Promise<void> => {},
     renameEntity: async (request): Promise<RenameEntityResult> => {
       const { entityType, id, newId, options } = request;
       const current = store.entities.get(store.entityKey(entityType, id));
@@ -713,6 +714,7 @@ export function createMockEntityService(
     fileTextOf: async () => undefined,
     searchTextOf: async (entity: BaseEntity) => entity.content,
     applyFixedVisibility: async () => ({ changed: 0, skipped: 0 }),
+    indexAttachments: async (): Promise<void> => {},
     holdFollowersToEntries: async () => ({ changed: 0, skipped: 0 }),
     rewriteRetiredFields: async () => ({ changed: 0, skipped: 0 }),
     reconcileDeclaredMetadata: async () => ({ reconciled: 0 }),

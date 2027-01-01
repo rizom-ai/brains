@@ -152,6 +152,10 @@ export interface TypeSchema {
   format: "raw" | "frontmatter";
   isSingleton: boolean;
   hasBody: boolean;
+  /** The body a new entry of the type starts from, where it states one. */
+  bodyTemplate?: string | undefined;
+  /** Set where the fields give an entry its address, so nobody names its file. */
+  addressedByFields?: true;
   fields: FieldDescriptor[];
 }
 

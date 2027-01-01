@@ -7,6 +7,9 @@ import { FrontmatterImageConverter } from "../../src/lib/frontmatter-image-conve
 import { createSilentLogger } from "@brains/test-utils";
 import { TINY_PNG_DATA_URL as VALID_PNG_DATA_URL } from "../fixtures";
 
+/** The entry whose text is converted. */
+const POST = { entityType: "post", entityId: "test-post" };
+
 describe("FrontmatterImageConverter", () => {
   let converter: FrontmatterImageConverter;
   let mockEntityService: ReturnType<typeof createMockEntityService>;
@@ -18,6 +21,7 @@ describe("FrontmatterImageConverter", () => {
 
     mockEntityService = createMockEntityService({
       returns: {
+        getEntity: createTestEntity("post", { id: "test-post" }),
         createEntity: {
           entityId: "generated-image-id",
           jobId: "job-1",
@@ -42,7 +46,7 @@ coverImageUrl: https://example.com/image.png
 
 Post content here.`;
 
-      const result = await converter.convert(content);
+      const result = await converter.convert(content, POST);
 
       expect(result.converted).toBe(true);
       expect(result.content).toContain("coverImageId:");
@@ -58,6 +62,7 @@ Post content here.`;
     ])("keeps a body that opens with a rule whole: %s", async (_, body) => {
       const result = await converter.convert(
         `---\ntitle: Test Post\ncoverImageUrl: https://example.com/image.png\n---\n${body}\n`,
+        POST,
       );
 
       expect(result.converted).toBe(true);
@@ -74,7 +79,7 @@ coverImageId: existing-image-id
 
 Post content here.`;
 
-      const result = await converter.convert(content);
+      const result = await converter.convert(content, POST);
 
       expect(result.converted).toBe(false);
       expect(result.content).toBe(content);
@@ -89,7 +94,7 @@ coverImageUrl: local-image.png
 
 Post content here.`;
 
-      const result = await converter.convert(content);
+      const result = await converter.convert(content, POST);
 
       expect(result.converted).toBe(false);
       expect(result.content).toBe(content);
@@ -103,7 +108,7 @@ title: Test Post
 
 Post content here.`;
 
-      const result = await converter.convert(content);
+      const result = await converter.convert(content, POST);
 
       expect(result.converted).toBe(false);
       expect(result.content).toBe(content);
@@ -120,6 +125,7 @@ Post content here.`;
       });
       const entityServiceWithExisting = createMockEntityService({
         returns: {
+          getEntity: createTestEntity("post", { id: "test-post" }),
           createEntity: { entityId: "new-id", jobId: "job-1", skipped: false },
           listEntities: [existingImage],
         },
@@ -138,7 +144,7 @@ coverImageUrl: https://example.com/image.png
 
 Post content here.`;
 
-      const result = await converterWithExisting.convert(content);
+      const result = await converterWithExisting.convert(content, POST);
 
       expect(result.converted).toBe(true);
       expect(result.imageId).toBe("existing-image-id");
@@ -156,7 +162,7 @@ coverImageUrl: https://example.com/image.png
 
 Post content here.`;
 
-      const result = await converter.convert(content);
+      const result = await converter.convert(content, POST);
 
       expect(result.converted).toBe(false);
       expect(result.content).toBe(content);
@@ -174,7 +180,7 @@ tags:
 
 Post content here.`;
 
-      const result = await converter.convert(content);
+      const result = await converter.convert(content, POST);
 
       expect(result.converted).toBe(true);
       expect(result.content).toContain("title: Test Post");
@@ -191,7 +197,7 @@ coverImageUrl: https://example.com/path/to/image.png
 
 Post content here.`;
 
-      await converter.convert(content);
+      await converter.convert(content, POST);
 
       expect(mockEntityService.createEntity).toHaveBeenCalledWith({
         stagedAsset: expect.anything(),
@@ -212,7 +218,7 @@ coverImageUrl: https://example.com/image.png
 
 Post content here.`;
 
-      await converter.convert(content);
+      await converter.convert(content, POST);
 
       expect(mockEntityService.createEntity).toHaveBeenCalledWith({
         stagedAsset: expect.anything(),
@@ -237,7 +243,7 @@ coverImageAlt: A beautiful sunset over the mountains
 
 Post content here.`;
 
-      await converter.convert(content);
+      await converter.convert(content, POST);
 
       expect(mockEntityService.createEntity).toHaveBeenCalledWith({
         stagedAsset: expect.anything(),
@@ -261,7 +267,7 @@ coverImageAlt: Custom alt text
 
 Post content here.`;
 
-      const result = await converter.convert(content);
+      const result = await converter.convert(content, POST);
 
       expect(result.converted).toBe(true);
       expect(result.content).not.toContain("coverImageAlt:");

@@ -99,7 +99,7 @@ You can create and update entities through several paths:
 - direct edits to markdown files in `brain-data/` when `directory-sync` is active
 - generation jobs owned by entity plugins, for example link capture, image generation, newsletter generation, and social-post generation
 
-Some fields are the brain's own record, such as where an entry came from or the state of its processing. A schema marks them `studioWidget: "provenance"` or `"hidden"`. Studio shows them read-only or leaves them off its form, and `system_create` and `system_update` do not set them. `system_update` refuses a `fields` operation that names one, and refuses an `edits`, `content`, `document` or `source` operation whose result would change one, naming the fields. Values are compared as the fields read them, so restating a field in another order or quoting changes nothing.
+Some fields are the brain's own record, such as where an entry came from or the state of its processing. A schema marks them `studioWidget: "provenance"` or `"hidden"`. Studio shows them read-only or leaves them off its form, and `system_create` and `system_update` do not set them. A type that cannot do without one has no **New** in Studio. `system_update` refuses a `fields` operation that names one, and refuses an `edits`, `content`, `document` or `source` operation whose result would change one, naming the fields. Values are compared as the fields read them, so restating a field in another order or quoting changes nothing.
 
 ## Identity entities
 

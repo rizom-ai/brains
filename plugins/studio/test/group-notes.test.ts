@@ -74,6 +74,12 @@ describe("a group's own notes in Studio", () => {
       createTestEntityAdapter("prompt", { hasBody: true }),
       { classification: "system" },
     );
+    registry.registerEntityType(
+      "lead",
+      baseEntitySchema,
+      createTestEntityAdapter("lead", { hasBody: true }),
+      { fixedVisibility: "restricted" },
+    );
     const dbConfig = { url: `file:${dir}/entities.db` };
     await migrateEntities(dbConfig, logger);
     service = EntityService.createFresh({
@@ -217,6 +223,48 @@ describe("a group's own notes in Studio", () => {
     expect(named(outsider, "visibility")?.condition).toBeUndefined();
     // An Admin keeps a note for any group.
     expect(named(await fields(admin), "forGroup")?.options).toEqual(["Board"]);
+  });
+
+  it("offers an always restricted type's groups, and no choice of readers beside them", async () => {
+    const lead = async (
+      cookie: string,
+      id?: string,
+    ): Promise<z.output<typeof field>[]> =>
+      schemaReply.parse(
+        await (
+          await api("GET", `schema?type=lead${id ? `&id=${id}` : ""}`, cookie)
+        ).json(),
+      ).fields;
+    expect(named(await lead(alice), "forGroup")?.options).toEqual(["Board"]);
+    expect(named(await lead(alice), "visibility")).toBeUndefined();
+    expect(named(await lead(carol), "forGroup")).toBeUndefined();
+
+    const response = await api("POST", "entities", alice, {
+      entityType: "lead",
+      frontmatter: { forGroup: "Board" },
+      body: "A call for the harbor fund",
+    });
+    expect(response.status).toBe(201);
+    const { entityId: id } = created.parse(await response.json());
+    const kept = await service.getEntityRaw({
+      entityType: "lead",
+      id,
+      visibilityScope: "restricted",
+      source: true,
+    });
+    expect(kept).toMatchObject({ visibility: "restricted", groups: ["Board"] });
+    // A member of the group opens it, with nowhere wider to move it to.
+    const forBob = await api("GET", `entities?type=lead&id=${id}`, bob);
+    expect(forBob.status).toBe(200);
+    expect(
+      opened
+        .extend({
+          entity: opened.shape.entity.extend({
+            accessFields: z.array(field).optional(),
+          }),
+        })
+        .parse(await forBob.json()).entity.accessFields ?? [],
+    ).toEqual([]);
   });
 
   it("a member writes a note for the group, another edits it, and nobody else finds it", async () => {

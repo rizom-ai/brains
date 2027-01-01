@@ -152,17 +152,22 @@ describe("an entry's language versions", () => {
     expect(await versions()).toEqual([undefined, ["own.example"]]);
   });
 
-  test("are deleted with their entry, and only its own", async () => {
-    await create("page", "home");
-    await create("page", "home:cover");
-    await create("translation", "page:home:zh-TW");
-    await create("translation", "page:home:cover:zh-TW");
-    expect(
-      await ctx.entityService.deleteEntity({ entityType: "page", id: "home" }),
-    ).toBe(true);
-    expect(await read("translation", "page:home:zh-TW")).toBeNull();
-    expect(await read("translation", "page:home:cover:zh-TW")).not.toBeNull();
-  });
+  test.each(["home", "🎉 home"])(
+    "are deleted with their entry, and only its own: %s",
+    async (id) => {
+      await create("page", id);
+      await create("page", `${id}:cover`);
+      await create("translation", `page:${id}:zh-TW`);
+      await create("translation", `page:${id}:cover:zh-TW`);
+      expect(
+        await ctx.entityService.deleteEntity({ entityType: "page", id }),
+      ).toBe(true);
+      expect(await read("translation", `page:${id}:zh-TW`)).toBeNull();
+      expect(
+        await read("translation", `page:${id}:cover:zh-TW`),
+      ).not.toBeNull();
+    },
+  );
 
   const rename = (id: string, newId: string): Promise<unknown> =>
     ctx.entityService.renameEntity({ entityType: "page", id, newId });

@@ -1,3 +1,4 @@
+import { createTestEntity } from "@brains/entity-service/test";
 import { createMockServicePluginContext } from "@brains/plugins/test";
 import {
   describe,
@@ -66,6 +67,7 @@ describe("InlineImageConversionJobHandler", () => {
     context = createMockServicePluginContext({
       returns: {
         entityService: {
+          getEntity: createTestEntity("post", { id: "test-post" }),
           listEntities: [],
           createEntity: {
             entityId: "test-image-id",
@@ -106,7 +108,12 @@ Just plain text without images.`;
       givenPost(content);
 
       const result = await handler.process(
-        { filePath: postPath, postSlug: "test-post" },
+        {
+          filePath: postPath,
+          postSlug: "test-post",
+          entityType: "post",
+          entityId: "test-post",
+        },
         "job-123",
         progressReporter,
       );
@@ -128,7 +135,12 @@ Already converted: ![Alt](entity://image/existing-id)`;
       givenPost(content);
 
       const result = await handler.process(
-        { filePath: postPath, postSlug: "test-post" },
+        {
+          filePath: postPath,
+          postSlug: "test-post",
+          entityType: "post",
+          entityId: "test-post",
+        },
         "job-123",
         progressReporter,
       );
@@ -149,7 +161,12 @@ Here is an image: ![Alt text](https://example.com/image.png)`;
       givenPost(content);
 
       const result = await handler.process(
-        { filePath: postPath, postSlug: "test-post" },
+        {
+          filePath: postPath,
+          postSlug: "test-post",
+          entityType: "post",
+          entityId: "test-post",
+        },
         "job-123",
         progressReporter,
       );
@@ -185,7 +202,12 @@ A paragraph typed while the image was on its way.
       });
 
       const result = await handler.process(
-        { filePath: postPath, postSlug: "test-post" },
+        {
+          filePath: postPath,
+          postSlug: "test-post",
+          entityType: "post",
+          entityId: "test-post",
+        },
         "job-123",
         progressReporter,
       );
@@ -213,7 +235,12 @@ A paragraph typed while the image was on its way.
       });
 
       const result = await handler.process(
-        { filePath, postSlug: "test-post" },
+        {
+          filePath,
+          postSlug: "test-post",
+          entityType: "post",
+          entityId: "test-post",
+        },
         "job-123",
         progressReporter,
       );
@@ -241,7 +268,12 @@ No image after all.
       });
 
       const result = await handler.process(
-        { filePath: postPath, postSlug: "test-post" },
+        {
+          filePath: postPath,
+          postSlug: "test-post",
+          entityType: "post",
+          entityId: "test-post",
+        },
         "job-123",
         progressReporter,
       );
@@ -281,7 +313,12 @@ title: Test Post
 `);
 
       const result = await handler.process(
-        { filePath: postPath, postSlug: "test-post" },
+        {
+          filePath: postPath,
+          postSlug: "test-post",
+          entityType: "post",
+          entityId: "test-post",
+        },
         "job-123",
         progressReporter,
       );
@@ -303,7 +340,12 @@ title: Test Post
       givenPost(content);
 
       const result = await handler.process(
-        { filePath: postPath, postSlug: "test-post" },
+        {
+          filePath: postPath,
+          postSlug: "test-post",
+          entityType: "post",
+          entityId: "test-post",
+        },
         "job-123",
         progressReporter,
       );
@@ -315,7 +357,12 @@ title: Test Post
 
     it("should handle file read errors gracefully", async () => {
       const result = await handler.process(
-        { filePath: join(dir, "missing.md"), postSlug: "test-post" },
+        {
+          filePath: join(dir, "missing.md"),
+          postSlug: "test-post",
+          entityType: "post",
+          entityId: "test-post",
+        },
         "job-123",
         progressReporter,
       );
@@ -339,7 +386,12 @@ slug: test-post
         chmodSync(dir, 0o555);
 
         const result = await handler.process(
-          { filePath: postPath, postSlug: "test-post" },
+          {
+            filePath: postPath,
+            postSlug: "test-post",
+            entityType: "post",
+            entityId: "test-post",
+          },
           "job-123",
           progressReporter,
         );
@@ -361,7 +413,12 @@ Just text.`;
       givenPost(content);
 
       await handler.process(
-        { filePath: postPath, postSlug: "test-post" },
+        {
+          filePath: postPath,
+          postSlug: "test-post",
+          entityType: "post",
+          entityId: "test-post",
+        },
         "job-123",
         progressReporter,
       );
@@ -387,7 +444,12 @@ No real images here.`;
       givenPost(content);
 
       const result = await handler.process(
-        { filePath: postPath, postSlug: "test-post" },
+        {
+          filePath: postPath,
+          postSlug: "test-post",
+          entityType: "post",
+          entityId: "test-post",
+        },
         "job-123",
         progressReporter,
       );

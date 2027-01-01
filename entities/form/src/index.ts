@@ -133,6 +133,25 @@ const formMarkdown = storedFormCodec<typeof formMetadataSchema>({
 });
 
 /**
+ * Where a form the engine would not run is wrong, for its editor. The engine
+ * says why on import; never echo the definition here.
+ */
+function refusal(error: unknown): Error {
+  if (!(error instanceof z.ZodError)) return new Error("Invalid form");
+  const places = new Set(error.issues.map(({ path }) => path[0] ?? "steps"));
+  return new z.ZodError(
+    [...places].map((place) => ({
+      code: "custom",
+      path: [place],
+      message:
+        place === "id"
+          ? "Name the form with lowercase letters, numbers and hyphens, starting with a letter."
+          : "Invalid form",
+    })),
+  );
+}
+
+/**
  * The `form` type. A form is served by the package its target belongs to;
  * installing this alone serves nothing. The forms engine parses a form's
  * whole document, its steps, copy and scoring, so a form reads as its
@@ -164,9 +183,8 @@ export const form: EntityDefinition<"form", typeof formMetadataSchema> =
     ({ id, content }) => {
       try {
         parseFormMarkdown(id, content);
-      } catch {
-        // The engine says why on import; never echo the definition here.
-        throw new Error("Invalid form");
+      } catch (error) {
+        throw refusal(error);
       }
     },
   );

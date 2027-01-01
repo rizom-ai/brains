@@ -58,21 +58,24 @@ describe("contained entity types", () => {
     expect(String(await failureOf(post("lone")))).toContain("container");
   });
 
-  test("deletes a container's contents with it, and only its own", async () => {
-    await note("a");
-    await note("ab");
-    await post("a:1");
-    await post("a:2");
-    await post("ab:1");
+  test.each(["a", "🎉 a"])(
+    "deletes a container's contents with it, and only its own: %s",
+    async (id) => {
+      await note(id);
+      await note(`${id}b`);
+      await post(`${id}:1`);
+      await post(`${id}:2`);
+      await post(`${id}b:1`);
 
-    await ctx.entityService.deleteEntity({ entityType: "note", id: "a" });
+      await ctx.entityService.deleteEntity({ entityType: "note", id });
 
-    expect(await exists("note", "a")).toBe(false);
-    expect(await exists("post", "a:1")).toBe(false);
-    expect(await exists("post", "a:2")).toBe(false);
-    expect(await exists("note", "ab")).toBe(true);
-    expect(await exists("post", "ab:1")).toBe(true);
-  });
+      expect(await exists("note", id)).toBe(false);
+      expect(await exists("post", `${id}:1`)).toBe(false);
+      expect(await exists("post", `${id}:2`)).toBe(false);
+      expect(await exists("note", `${id}b`)).toBe(true);
+      expect(await exists("post", `${id}b:1`)).toBe(true);
+    },
+  );
 
   test("keeps a container's contents when a conditional delete finds it changed", async () => {
     await note("a");

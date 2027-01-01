@@ -63,8 +63,12 @@ const validationSchema = z.object({
 });
 
 /** Schema failures and cross-entity persist failures share the field-error UI.
- * A write refused to keep a public entry on the site says why in its words. */
-export function editorValidationResponse(error: unknown): Response | undefined {
+ * A write refused to keep a public entry on the site says why in its words.
+ * `named` is the box a new entry's id was typed in, for what is wrong with it. */
+export function editorValidationResponse(
+  error: unknown,
+  named?: "segment",
+): Response | undefined {
   const refusal = staysHereRefusalIn(error);
   if (refusal) return jsonResponse({ error: refusal.publicMessage }, 409);
   if (!isEntityValidationError(error)) return undefined;
@@ -76,7 +80,9 @@ export function editorValidationResponse(error: unknown): Response | undefined {
   return jsonResponse(
     {
       error: "Invalid entity data",
-      issues: parsed.success ? parsed.data.issues : [],
+      issues: (parsed.success ? parsed.data.issues : []).map((issue) =>
+        named && issue.path[0] === "id" ? { ...issue, path: [named] } : issue,
+      ),
     },
     400,
   );

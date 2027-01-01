@@ -90,12 +90,56 @@ describe("editorSaveBlockReason", () => {
           presentation: "split",
           entitySchema: {
             ...schema,
-            fields: [{ name: "title", label: "Title", widget: "string" }],
+            fields: [
+              { name: "title", label: "Title", widget: "string" },
+              { name: "status", label: "Status", widget: "select" },
+            ],
           },
         }),
         false,
       ),
     ).toBe("Fix the highlighted fields first.");
+  });
+
+  it("says what was refused where no field of the form shows it", () => {
+    const refused = (
+      path: string,
+      message: string,
+      draft: Record<string, unknown> = {},
+    ): string | undefined =>
+      editorSaveBlockReason(
+        editorWorkflowReducer(initialEditorWorkflowState, {
+          type: "creationStarted",
+          draft,
+          prefix: null,
+        }),
+        model({
+          destinationBlocked: true,
+          fieldIssues: [{ path: [path], message }],
+          entitySchema: {
+            ...schema,
+            fields: [
+              { name: "title", label: "Title", widget: "string" },
+              {
+                name: "visibility",
+                label: "Visibility",
+                widget: "select",
+                condition: { field: "forGroup", value: "" },
+              },
+            ],
+          },
+        }),
+        false,
+      );
+    expect(refused("body", "Separate the slides with ---.")).toBe(
+      "Separate the slides with ---.",
+    );
+    // A value the type keeps in its text, under a heading of its own.
+    expect(refused("description", "Required.")).toBe("Description: Required.");
+    // A field left off the form for what another one says is not highlighted.
+    expect(
+      refused("visibility", "It is always shared.", { forGroup: "Board" }),
+    ).toBe("Visibility: It is always shared.");
   });
 
   it("points at invalid fields", () => {

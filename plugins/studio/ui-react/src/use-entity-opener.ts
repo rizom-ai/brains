@@ -18,6 +18,7 @@ import {
   entitySchemaQueryOptions,
   studioKeys,
 } from "./queries";
+import { startsInForm } from "./new-entry";
 import { emptyDraft, studioPrincipalId } from "./ui-utils";
 import { isWithdrawn, readErrorMessage } from "./read-error";
 
@@ -121,7 +122,7 @@ export function useEntityOpener(input: EntityOpenerInput): EntityOpener {
   // Filters and paging only change the list query. Only creation uses the
   // search string to choose a starter or a destination folder.
   const creationSearch = createMode ? routeSearch : "";
-  const canCreateType = activeType?.capabilities.canCreate === true;
+  const canCreateType = startsInForm(activeType);
   const nestsType = activeType?.hierarchy.nested !== false;
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -236,7 +237,7 @@ export function useEntityOpener(input: EntityOpenerInput): EntityOpener {
           dispatchEditor({
             type: "creationStarted",
             draft: next.draft,
-            body: next.body,
+            body: next.body || (loadedSchema.bodyTemplate ?? ""),
             ...(loadedSchema.isSingleton && { singleton: true }),
             ...(prefill && { prefilled: true }),
             // Never turn a private email subject into the saved note URL.
@@ -244,6 +245,7 @@ export function useEntityOpener(input: EntityOpenerInput): EntityOpener {
               inboxId: `inbox-${crypto.randomUUID()}`,
             }),
             ...(!prefill &&
+              !loadedSchema.addressedByFields &&
               !loadedSchema.isSingleton && {
                 prefix: nestsType
                   ? collectionQuery(creationSearch).prefix
@@ -301,6 +303,7 @@ export function useEntityOpener(input: EntityOpenerInput): EntityOpener {
             type: "creationStarted",
             singleton: true,
             draft: emptyDraft(loadedSchema.fields),
+            body: loadedSchema.bodyTemplate ?? "",
           });
         }
         return undefined;

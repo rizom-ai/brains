@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import {
   isOwnMachineRequest,
   cameThroughProxy,
+  countedNetwork,
   isLocalAddress,
   isPrivatePeer,
   peerNetwork,
@@ -73,6 +74,29 @@ describe("isPrivatePeer", () => {
       expect(isPrivatePeer(peer)).toBe(true);
     for (const peer of ["203.0.113.7", "172.32.0.1", "2001:db8::1", undefined])
       expect(isPrivatePeer(peer)).toBe(false);
+  });
+});
+
+describe("countedNetwork", () => {
+  it("limits a public visitor's network, and not a local address, which may be anyone's", () => {
+    expect(countedNetwork("203.0.113.7")).toEqual({
+      name: "v4:203.0.113",
+      limited: true,
+    });
+    expect(countedNetwork("2001:db8:1:2::9")).toEqual({
+      name: "v6:2001:db8:1:2",
+      limited: true,
+    });
+    for (const address of [proxy, "::ffff:127.0.0.1", "fe80::1%eth0"])
+      expect(countedNetwork(address)).toEqual({
+        name: "local",
+        limited: false,
+      });
+  });
+
+  it("names no network without an address", () => {
+    expect(countedNetwork(undefined)).toBeUndefined();
+    expect(countedNetwork("not an address")).toBeUndefined();
   });
 });
 

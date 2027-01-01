@@ -111,21 +111,29 @@ describe("Studio published shelves for Public readers", () => {
       createTestEntity("prompt", { id: "system", visibility: "public" }),
     ])
       await service.createEntity({ entity });
-    const { entity, stagedAsset } = await stageDocumentEntity(service, pdf, {
-      origin: "rendered",
-      filename: "report.pdf",
-      title: "Field report",
-      sourceEntityId: "private-source",
-      sourceEntityType: "note",
-    });
-    await service.createEntity({
-      entity: {
-        ...createTestEntity("document", { id: "report" }),
-        ...entity,
-        visibility: "public",
-      },
-      stagedAsset,
-    });
+    const madeFrom = async (
+      id: string,
+      sourceEntityId: string,
+    ): Promise<void> => {
+      const { entity, stagedAsset } = await stageDocumentEntity(service, pdf, {
+        origin: "rendered",
+        filename: `${id}.pdf`,
+        title: "Field report",
+        sourceEntityId,
+        sourceEntityType: "note",
+      });
+      await service.createEntity({
+        entity: {
+          ...createTestEntity("document", { id }),
+          ...entity,
+          visibility: "public",
+        },
+        stagedAsset,
+      });
+    };
+    await madeFrom("report", "essay");
+    // Stored public, but made from a note the public cannot read.
+    await madeFrom("team-report", "team");
   });
   afterEach(async () => {
     await studio.shutdown();
@@ -212,6 +220,9 @@ describe("Studio published shelves for Public readers", () => {
     expect(await list.json()).toMatchObject({
       records: [{ id: "report", format: "pdf", title: "Field report" }],
     });
+    expect(
+      (await api("published-file?type=document&id=team-report", guest)).status,
+    ).toBe(404);
     const preview = await api("published-file?type=document&id=report", guest);
     expect(preview.headers.get("content-type")).toBe("application/pdf");
     expect(preview.headers.get("content-disposition")).toContain("inline");

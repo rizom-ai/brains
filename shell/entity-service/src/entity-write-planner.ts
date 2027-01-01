@@ -82,7 +82,7 @@ function assertFixedVisibility(
       code: "custom",
       path: ["visibility"],
       input: entity.visibility,
-      message: `A ${entity.entityType} is always ${fixed}; it cannot be stored as ${entity.visibility}.`,
+      message: `Visibility for ${entity.entityType} entries is always ${fixed}. It cannot be set to ${entity.visibility}.`,
     },
   ]);
 }

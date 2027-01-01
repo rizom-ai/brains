@@ -155,6 +155,7 @@ export {
 export type { EmbeddingDB } from "./db/embedding-db";
 
 export type {
+  AddFileOriginRequest,
   BaseEntity,
   BulkMutationInput,
   DurableBulkMutationChildInput,

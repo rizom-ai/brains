@@ -56,6 +56,11 @@ export interface StudioEntityTypeInfo {
    * section's; the editor asks for them by the entry's id.
    */
   fieldsPerEntry?: boolean;
+  /**
+   * Set where a person who may create an entry cannot do it in the form: the
+   * brain makes it, or a page of its own. New does not offer it.
+   */
+  createdElsewhere?: true;
   /** Fields an entry must fill before it can be queued or published. */
   publishRequires?: string[] | undefined;
   /** Draft destinations before narrowing to the source note's audience. */

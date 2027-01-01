@@ -11,6 +11,9 @@ import {
 } from "../fixtures";
 import { computeAssetDigest, createAssetRef } from "@brains/plugins";
 
+/** The entry whose text is converted. */
+const POST = { entityType: "post", entityId: "test-post" };
+
 describe("MarkdownImageConverter", () => {
   let converter: MarkdownImageConverter;
   let mockEntityService: ReturnType<typeof createMockEntityService>;
@@ -22,6 +25,7 @@ describe("MarkdownImageConverter", () => {
 
     mockEntityService = createMockEntityService({
       returns: {
+        getEntity: createTestEntity("post", { id: "test-post" }),
         createEntity: {
           entityId: "generated-image-id",
           jobId: "job-1",
@@ -291,7 +295,7 @@ slug: test-post
 
 Here is an image: ![Alt text](https://example.com/image.png)`;
 
-      const result = await converter.convert(content, "test-post");
+      const result = await converter.convert(content, "test-post", POST);
 
       expect(result.converted).toBe(true);
       expect(result.content).toContain("entity://image/");
@@ -309,7 +313,7 @@ First: ![First](https://example.com/first.png)
 
 Second: ![Second](https://example.com/second.png)`;
 
-      const result = await converter.convert(content, "test-post");
+      const result = await converter.convert(content, "test-post", POST);
 
       expect(result.converted).toBe(true);
       expect(result.convertedCount).toBe(2);
@@ -324,7 +328,7 @@ slug: test-post
 
 Just plain text.`;
 
-      const result = await converter.convert(content, "test-post");
+      const result = await converter.convert(content, "test-post", POST);
 
       expect(result.converted).toBe(false);
       expect(result.content).toBe(content);
@@ -339,7 +343,7 @@ slug: test-post
 
 ![Beautiful sunset](https://example.com/sunset.png)`;
 
-      const result = await converter.convert(content, "test-post");
+      const result = await converter.convert(content, "test-post", POST);
 
       expect(result.content).toContain("![Beautiful sunset](entity://image/");
     });
@@ -357,7 +361,7 @@ slug: my-post
       // Spied before the call: the recorded arguments come back typed by the
       // member instead of being reached for through an assertion.
       const createEntity = spyOn(mockEntityService, "createEntity");
-      await converter.convert(content, "my-post");
+      await converter.convert(content, "my-post", POST);
 
       const calls = createEntity.mock.calls;
       expect(calls[0]?.[0]?.entity.id).toMatch(/^my-post-inline-/);
@@ -374,6 +378,7 @@ slug: my-post
       });
       const entityServiceWithExisting = createMockEntityService({
         returns: {
+          getEntity: createTestEntity("post", { id: "test-post" }),
           createEntity: { entityId: "new-id", jobId: "job-1", skipped: false },
           listEntities: [existingImage],
         },
@@ -392,7 +397,11 @@ slug: test-post
 
 ![Alt](https://example.com/image.png)`;
 
-      const result = await converterWithExisting.convert(content, "test-post");
+      const result = await converterWithExisting.convert(
+        content,
+        "test-post",
+        POST,
+      );
 
       expect(result.converted).toBe(true);
       expect(result.content).toContain("entity://image/existing-image-id");
@@ -412,7 +421,7 @@ slug: test-post
 
 ![Will succeed](https://example.com/success.png)`;
 
-      const result = await converter.convert(content, "test-post");
+      const result = await converter.convert(content, "test-post", POST);
 
       // First image fails, second succeeds
       expect(result.convertedCount).toBe(1);
@@ -428,7 +437,7 @@ slug: test-post
 
 ![A beautiful landscape photo](https://example.com/landscape.png)`;
 
-      await converter.convert(content, "test-post");
+      await converter.convert(content, "test-post", POST);
 
       expect(mockEntityService.createEntity).toHaveBeenCalledWith({
         stagedAsset: expect.anything(),
@@ -450,7 +459,7 @@ slug: test-post
 
 ![Sunset over mountains](https://example.com/sunset.png)`;
 
-      await converter.convert(content, "test-post");
+      await converter.convert(content, "test-post", POST);
 
       expect(mockEntityService.createEntity).toHaveBeenCalledWith({
         stagedAsset: expect.anything(),
@@ -471,7 +480,7 @@ slug: test-post
 
 ![](https://example.com/image.png)`;
 
-      await converter.convert(content, "test-post");
+      await converter.convert(content, "test-post", POST);
 
       expect(mockEntityService.createEntity).toHaveBeenCalledWith({
         stagedAsset: expect.anything(),
@@ -493,7 +502,7 @@ slug: test-post
 
 ![Robot](https://example.com/robot.png)`;
 
-    await converter.convert(content, "test-post");
+    await converter.convert(content, "test-post", POST);
 
     const ref = createAssetRef(computeAssetDigest(TINY_PNG_BYTES));
     expect(mockEntityService.createEntity).toHaveBeenCalledWith({

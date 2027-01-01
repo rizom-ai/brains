@@ -152,6 +152,14 @@ export interface FoldEntityRequest<T extends BaseEntity = BaseEntity> {
   >;
 }
 
+/** Record another entry a stored file came from. */
+export interface AddFileOriginRequest {
+  /** The stored image, document or video. */
+  file: { entityType: string; id: string };
+  /** An entry it came from, beside those it is known to have come from. */
+  entry: { entityType: string; id: string };
+}
+
 /**
  * Give an entity another id and keep everything else about it: one change,
  * never a delete and a create. The new id must be free.

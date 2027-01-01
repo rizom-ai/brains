@@ -42,7 +42,10 @@ export const DRAW_PATH: string = `${PASTE_PAGE_PATH}/draw`;
 export const DRAWN_PATH: string = DRAWN_PIECE_PATH;
 
 /** How many pieces one network may have drawn in an hour; the brain draws as many as its budget pays for. */
-export const DRAW_LIMITS: VisitorLimits = { perAskerPerHour: 6 };
+export const DRAW_LIMITS: VisitorLimits = {
+  perAskerPerHour: 6,
+  togetherPerHour: 30,
+};
 
 /** The email gate a drawing goes through: who asks, and their day's count. */
 export type DrawGate = Pick<DrawAccess, "drawerOf" | "take" | "refund">;

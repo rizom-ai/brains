@@ -9,7 +9,10 @@ import { getErrorMessage } from "@brains/utils/error";
 import { parseMarkdown, generateMarkdown } from "@brains/utils/markdown";
 import { PROGRESS_STEPS, JobResult } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
-import { stageImageEntity } from "@brains/image";
+import {
+  getOrCreateImageEntity,
+  type ImageFetcher,
+} from "../lib/image-entity-helper";
 import { coverImageConversionJobSchema } from "../types";
 import type { CoverImageConversionJobData, IFileOperations } from "../types";
 
@@ -22,9 +25,6 @@ export interface ImageConversionResult {
   error?: string;
 }
 
-/** Function to fetch an image URL and return base64 data URL */
-export type ImageFetcher = (url: string) => Promise<string>;
-
 /**
  * Job handler for converting coverImageUrl to coverImageId in markdown files
  *
@@ -32,11 +32,9 @@ export type ImageFetcher = (url: string) => Promise<string>;
  * The handler:
  * 1. Re-reads the file (may have changed since job was queued)
  * 2. Checks if already converted (skip if coverImageId exists)
- * 3. Checks for existing image by sourceUrl (deduplication)
- * 4. Fetches image from URL
- * 5. Creates image entity
- * 6. Re-reads the file again: it may have been saved while the image was fetched
- * 7. Updates that file's frontmatter (coverImageUrl → coverImageId)
+ * 3. Reuses the image saved from this URL, or fetches it and creates one
+ * 4. Re-reads the file again: it may have been saved while the image was fetched
+ * 5. Updates that file's frontmatter (coverImageUrl → coverImageId)
  */
 export class CoverImageConversionJobHandler {
   /** The data the queue hands this job, as its schema parses it. */
@@ -65,6 +63,7 @@ export class CoverImageConversionJobHandler {
     progressReporter: ProgressReporter,
   ): Promise<ImageConversionResult> {
     const { filePath, sourceUrl, postTitle, postSlug, customAlt } = data;
+    const { entityType, entityId } = data;
 
     this.logger.debug("Starting image conversion job", {
       jobId,
@@ -125,90 +124,35 @@ export class CoverImageConversionJobHandler {
 
       await reportProgress(progressReporter, {
         progress: PROGRESS_STEPS.FETCH,
-        message: "Checking for existing image",
+        message: `Getting the image from ${sourceUrl}`,
       });
 
-      // Step 3: Check for existing image with this sourceUrl (deduplication)
-      const existing = await this.context.entityService.listEntities({
-        entityType: "image",
-        options: {
-          filter: { metadata: { sourceUrl } },
-          limit: 1,
-        },
-      });
-
+      // Step 3: The image saved from this URL before, or a new one
+      const imageTitle = `Cover image for ${postTitle}`;
       let imageId: string;
-
-      if (existing[0]) {
-        // Reuse existing image
-        imageId = existing[0].id;
-        this.logger.debug("Reusing existing image entity", {
+      try {
+        imageId = await getOrCreateImageEntity(
+          {
+            entityType,
+            entityId,
+            id: `${postSlug}-cover`,
+            title: imageTitle,
+            alt: customAlt ?? imageTitle,
+            sourceUrl,
+          },
+          this.context.entityService,
+          this.fetcher,
+          this.logger,
+        );
+      } catch (error) {
+        this.logger.error("Failed to get the cover image", {
           sourceUrl,
-          imageId,
+          error: getErrorMessage(error),
         });
-        await reportProgress(progressReporter, {
-          progress: PROGRESS_STEPS.EXTRACT,
-          message: `Reusing existing image: ${imageId}`,
-        });
-      } else {
-        // Step 4: Fetch image from URL
-        await reportProgress(progressReporter, {
-          progress: PROGRESS_STEPS.PROCESS,
-          message: `Fetching image from ${sourceUrl}`,
-        });
-
-        let dataUrl: string;
-        try {
-          dataUrl = await this.fetcher(sourceUrl);
-        } catch (error) {
-          this.logger.error("Failed to fetch image", {
-            sourceUrl,
-            error: getErrorMessage(error),
-          });
-          return JobResult.failure(error);
-        }
-
-        await reportProgress(progressReporter, {
-          progress: PROGRESS_STEPS.GENERATE,
-          message: "Creating image entity",
-        });
-
-        // Step 5: Stage the fetched bytes and create the image entity
-        const coverId = `${postSlug}-cover`;
-        const imageTitle = `Cover image for ${postTitle}`;
-        let staged: Awaited<ReturnType<typeof stageImageEntity>>;
-        try {
-          staged = await stageImageEntity(
-            this.context.entityService,
-            { dataUrl },
-            { title: imageTitle, alt: customAlt ?? imageTitle, sourceUrl },
-          );
-        } catch (error) {
-          this.logger.error("Fetched image cannot be stored", {
-            sourceUrl,
-            error: getErrorMessage(error),
-          });
-          return JobResult.failure(error);
-        }
-
-        // An earlier cover of this post may hold the ID, when the cover's
-        // URL changed: that image keeps it, this one takes the next suffix.
-        const created = await this.context.entityService.createEntity({
-          entity: { id: coverId, ...staged.entity },
-          stagedAsset: staged.stagedAsset,
-          options: { deduplicateId: true },
-        });
-        imageId = created.entityId;
-
-        this.logger.debug("Created image entity", { imageId, sourceUrl });
-
-        await reportProgress(progressReporter, {
-          progress: PROGRESS_STEPS.EXTRACT,
-          message: `Created image: ${imageId}`,
-        });
+        return JobResult.failure(error);
       }
 
-      // Step 6: Update frontmatter
+      // Step 4: Update frontmatter
       await reportProgress(progressReporter, {
         progress: PROGRESS_STEPS.SAVE,
         message: "Updating file",

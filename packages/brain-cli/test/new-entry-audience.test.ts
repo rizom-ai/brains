@@ -290,28 +290,29 @@ describe("an event someone made Public", () => {
 });
 
 describe("another type with an audience of its own", () => {
-  it("starts an opportunity Restricted, the only level it may have", async () => {
-    const { starts } = await offered("opportunity");
-    expect(starts).toBe("restricted");
+  it("stores an opportunity as Restricted and refuses a wider audience", async () => {
     const fields = {
       title: "Harbor fund",
       kind: "grant",
       status: "watch",
       applicant: "foundation",
     };
-    expect(
-      (await saved("opportunity", { ...fields, visibility: starts }))
-        .visibility,
-    ).toBe("restricted");
+    expect((await saved("opportunity", fields)).visibility).toBe("restricted");
     const wider = await save("opportunity", {
       ...fields,
       title: "Pier fund",
       visibility: "shared",
     });
     expect(wider.status).toBe(400);
-    expect(await wider.text()).toContain(
-      "Opportunities must have restricted visibility",
-    );
+    expect(await wider.json()).toMatchObject({
+      issues: [
+        {
+          path: ["visibility"],
+          message:
+            "Visibility for opportunity entries is always restricted. It cannot be set to shared.",
+        },
+      ],
+    });
   });
 
   it.each(["decision", "insight"])(

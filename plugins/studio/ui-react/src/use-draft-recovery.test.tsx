@@ -60,7 +60,28 @@ function opened(): EditorWorkflowState {
   });
 }
 
-function Probe(props: { editor: EditorWorkflowState }): ReactElement | null {
+/** A browser whose storage takes nothing more, until it does. */
+function fullStorage(): Storage & { full: boolean } {
+  return {
+    full: true,
+    get length(): number {
+      return localStorage.length;
+    },
+    key: (index) => localStorage.key(index),
+    getItem: (name) => localStorage.getItem(name),
+    removeItem: (name) => localStorage.removeItem(name),
+    clear: () => localStorage.clear(),
+    setItem(name, value): void {
+      if (this.full) throw new Error("Full");
+      localStorage.setItem(name, value);
+    },
+  };
+}
+
+function Probe(props: {
+  editor: EditorWorkflowState;
+  storage?: Storage;
+}): ReactElement | null {
   recovery = useDraftRecovery({
     principalId: "usr_alex",
     entityType: "post",
@@ -68,7 +89,7 @@ function Probe(props: { editor: EditorWorkflowState }): ReactElement | null {
     hasUnsavedChanges: hasUnsavedEditorChanges(props.editor),
     fields,
     dispatch: (action) => dispatched.push(action),
-    storage: localStorage,
+    storage: props.storage ?? localStorage,
     now: () => at,
     delay: 0,
   });
@@ -339,6 +360,45 @@ describe("draft recovery", () => {
     recovery.forget();
     window.dispatchEvent(new window.Event("pagehide"));
     expect(copies()).toEqual([]);
+  });
+
+  it("offers the draft back once the stored version took its place", async () => {
+    const draft = { ...opened(), body: "Mine" };
+    await act(async () => root.render(<Probe editor={draft} />));
+    const latest = opened();
+    if (latest.mode.kind !== "edit") throw new Error("Not open");
+    const document = createEditorDocument(latest.mode.entity);
+    expect(recovery.flush?.()).toBe(true);
+    await act(async () => recovery.setAside?.(document));
+    await render(latest);
+    expect(copies().map(({ saved }) => saved.body)).toEqual(["Mine"]);
+    expect(recovery.offer).not.toBeNull();
+    // What is written and saved next is a draft of its own.
+    await render({ ...latest, body: "Written over theirs" });
+    expect(copies()).toHaveLength(2);
+    await render(latest);
+    expect(copies().map(({ saved }) => saved.body)).toEqual(["Mine"]);
+    await act(async () => recovery.restore());
+    expect(dispatched.at(-1)).toMatchObject({
+      type: "draftRestored",
+      body: "Mine",
+    });
+  });
+
+  it("says when this browser cannot keep all of a draft", async () => {
+    await render(opened());
+    expect(recovery.flush?.()).toBe(true);
+    await render({ ...opened(), draft: { title: "Mine", token: "s3cret" } });
+    expect(recovery.flush?.()).toBe(false);
+
+    const storage = fullStorage();
+    const draft = { ...opened(), body: "Too long to keep" };
+    await act(async () =>
+      root.render(<Probe editor={draft} storage={storage} />),
+    );
+    expect(recovery.flush?.()).toBe(false);
+    storage.full = false;
+    expect(recovery.flush?.()).toBe(true);
   });
 
   it("forgets a kept draft when it is discarded", async () => {

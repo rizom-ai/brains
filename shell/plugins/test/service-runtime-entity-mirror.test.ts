@@ -32,6 +32,7 @@ describe("a first-party service's entity mirror", () => {
       "upsertEntity",
       "renameEntity",
       "deleteEntity",
+      "addFileOrigin",
       "runBulkMutation",
       "serializeEntity",
       "deserializeEntity",
@@ -95,6 +96,10 @@ describe("a first-party service's entity mirror", () => {
     await mirror.upsertEntity({ entity: note });
     await mirror.renameEntity({ entityType: "note", id: "n1", newId: "n2" });
     await mirror.deleteEntity({ entityType: "note", id: "n2" });
+    await mirror.addFileOrigin({
+      file: { entityType: "image", id: "photo" },
+      entry: { entityType: "note", id: "n3" },
+    });
     await mirror.runBulkMutation(
       { source: "probe", operationId: "sweep" },
       async () => "done",

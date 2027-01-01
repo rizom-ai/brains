@@ -49,6 +49,10 @@ describe("an opportunity's stored record", () => {
     expect(await rejection(persist("shared"))).toMatch(/restricted/);
   });
 
+  it("has no other reader for an editor to offer", () => {
+    expect(opportunity.config?.fixedVisibility).toBe("restricted");
+  });
+
   it("accepts title, kind, status and applicant", () => {
     expect(problems(base)).toBe("");
   });

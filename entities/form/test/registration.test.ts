@@ -5,6 +5,7 @@ import {
   type MockShell,
   registerAll,
 } from "@brains/plugins/test";
+import { z } from "@brains/utils/zod";
 import { createFormPlugins } from "./form-plugins";
 
 async function installed(): Promise<{
@@ -94,14 +95,27 @@ describe("the form package's registered surface", () => {
       metadata: {},
     };
     expect(await validator(entity, { operation: "create" })).toBeUndefined();
-    await expect(
-      validator(
-        { ...entity, content: markdown.replace("kind: text", "kind: date") },
-        { operation: "create" },
-      ),
-    ).rejects.toThrow(/^Invalid form$/);
-    await expect(
-      validator({ ...entity, id: "Work With Us" }, { operation: "update" }),
-    ).rejects.toThrow(/^Invalid form$/);
+    const refused = async (
+      changed: Partial<typeof entity>,
+    ): Promise<unknown> => {
+      try {
+        await validator({ ...entity, ...changed }, { operation: "create" });
+      } catch (error) {
+        return error instanceof z.ZodError
+          ? error.issues.map(({ path, message }) => ({ path, message }))
+          : error;
+      }
+      return undefined;
+    };
+    expect(
+      await refused({ content: markdown.replace("kind: text", "kind: date") }),
+    ).toEqual([{ path: ["steps"], message: "Invalid form" }]);
+    expect(await refused({ id: "Work With Us" })).toEqual([
+      {
+        path: ["id"],
+        message:
+          "Name the form with lowercase letters, numbers and hyphens, starting with a letter.",
+      },
+    ]);
   });
 });

@@ -18,6 +18,24 @@ import type {
 export const TRANSLATION_TYPE = "translation";
 
 /**
+ * The rows whose id starts with this, and what of their id comes after it.
+ * The database counts the characters itself: an emoji is one to it, and two
+ * to JavaScript.
+ */
+function namedAfter(prefix: string): { matches: SQL; rest: SQL } {
+  return {
+    matches: sql`substr(${entities.id}, 1, length(${prefix})) = ${prefix}`,
+    rest: sql`substr(${entities.id}, length(${prefix}) + 1)`,
+  };
+}
+
+/** The entry a language version is of, by its id. */
+export function versionedEntry(id: string): DeleteEntityRequest {
+  const [entityType = "", ...rest] = id.split(":");
+  return { entityType, id: rest.slice(0, -1).join(":") };
+}
+
+/**
  * An entry's language versions, as stored: the `translation` rows named
  * `<type>:<entry id>:<language>`, never those of an entry nested under
  * it. None for a type that translates nothing.
@@ -33,15 +51,15 @@ export async function versionsOf(
     entityRegistry.getEntityTypeConfig(entityType).translatable !== true
   )
     return [];
-  const prefix = `${entityType}:${entityId}:`;
+  const named = namedAfter(`${entityType}:${entityId}:`);
   return db
     .select({ id: entities.id, visibility: entities.visibility })
     .from(entities)
     .where(
       and(
         eq(entities.entityType, TRANSLATION_TYPE),
-        sql`substr(${entities.id}, 1, ${prefix.length}) = ${prefix}`,
-        sql`instr(substr(${entities.id}, ${prefix.length + 1}), ':') = 0`,
+        named.matches,
+        sql`instr(${named.rest}, ':') = 0`,
       ),
     );
 }
@@ -88,6 +106,7 @@ export interface FollowedEntry {
 export interface EntryPolicy {
   visibility: ContentVisibility;
   brains: string[];
+  groups?: string[] | undefined;
 }
 
 /** What of a stored entity says which entry it follows. */
@@ -100,10 +119,8 @@ function followedAddress(
   entityRegistry: EntityRegistry,
   { entityType, id, metadata }: Follower,
 ): Omit<FollowedEntry, "stored"> | undefined {
-  if (entityType === TRANSLATION_TYPE) {
-    const [type = "", ...rest] = id.split(":");
-    return { as: "version", entityType: type, id: rest.slice(0, -1).join(":") };
-  }
+  if (entityType === TRANSLATION_TYPE)
+    return { as: "version", ...versionedEntry(id) };
   const fields = entityRegistry.getEntityTypeConfig(entityType).quotesEntry;
   return (
     fields && {
@@ -223,7 +240,7 @@ export async function dependentsOf(
   { entityType: containerType, id: containerId }: DeleteEntityRequest,
   db: Pick<EntityDB, "select">,
 ): Promise<DeleteEntityRequest[]> {
-  const prefix = `${containerId}:`;
+  const { matches } = namedAfter(`${containerId}:`);
   const containedTypes = [...entityRegistry.getContainment()]
     .filter(([, container]) => container === containerType)
     .map(([type]) => type);
@@ -233,12 +250,7 @@ export async function dependentsOf(
         await db
           .select({ id: entities.id })
           .from(entities)
-          .where(
-            and(
-              eq(entities.entityType, type),
-              sql`substr(${entities.id}, 1, ${prefix.length}) = ${prefix}`,
-            ),
-          )
+          .where(and(eq(entities.entityType, type), matches))
       ).map(({ id }) => ({ entityType: type, id })),
     ),
   );

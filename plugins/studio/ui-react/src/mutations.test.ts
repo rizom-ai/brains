@@ -253,6 +253,76 @@ describe("Studio save mutation", () => {
   });
 });
 
+describe("saving a draft the brain refused before", () => {
+  const input = {
+    kind: "update",
+    entityType: "note",
+    id: "harbor",
+    frontmatter: {},
+    body: "The newest text",
+    baseContentHash: "hash-2",
+    refusedSaves: ["first", "second"],
+  } as const;
+  const save = (
+    settle: (conflictId: string) => Response,
+    stored = Response.json({ entityId: "harbor", jobId: "1", skipped: false }),
+  ): { requests: string[]; result: ReturnType<typeof saveEntity> } => {
+    const requests: string[] = [];
+    stubFetch(async (url, options) => {
+      const { conflictId, action } = JSON.parse(String(options.body));
+      requests.push([url, conflictId, action].filter(Boolean).join(" "));
+      return url.endsWith("/conflicts") ? settle(conflictId) : stored;
+    });
+    return {
+      requests,
+      result: saveEntity(studioApi, {
+        ...input,
+        refusedSaves: [...input.refusedSaves],
+      }),
+    };
+  };
+
+  it("drops its older texts from the Inbox once the newest is stored", async () => {
+    const { requests, result } = save(() => Response.json({ resolved: true }));
+    expect(await result).toEqual({
+      entityId: "harbor",
+      jobId: "1",
+      skipped: false,
+    });
+    expect(requests).toEqual([
+      "/studio/api/entities",
+      "/studio/api/conflicts first keep-current",
+      "/studio/api/conflicts second keep-current",
+    ]);
+  });
+
+  it("keeps them while the newest is not stored", async () => {
+    const { requests, result } = save(
+      () => Response.json({ resolved: true }),
+      Response.json({ error: "Changed again" }, { status: 409 }),
+    );
+    const refused = await result.then(
+      () => null,
+      (error: unknown) => error,
+    );
+    expect(refused).toBeInstanceOf(ApiError);
+    expect(requests).toEqual(["/studio/api/entities"]);
+  });
+
+  it("says when one is left, not when someone settled it first", async () => {
+    const gone = save(() =>
+      Response.json({ error: "No longer exists" }, { status: 409 }),
+    );
+    expect((await gone.result).refusedSavesLeft).toBeUndefined();
+    const failed = save((conflictId) =>
+      conflictId === "first"
+        ? Response.json({ error: "Unavailable" }, { status: 503 })
+        : Response.json({ resolved: true }),
+    );
+    expect((await failed.result).refusedSavesLeft).toBe(true);
+  });
+});
+
 describe("saving an entry with its language versions", () => {
   it("writes each changed version after the entry, and names the ones refused", async () => {
     const requests: Array<[string, string, unknown]> = [];

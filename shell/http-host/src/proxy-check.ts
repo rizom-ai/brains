@@ -24,7 +24,7 @@ export class ProxyCheck {
 
   constructor(logger: Logger, proxy: TrustedProxy = DEFAULT_TRUSTED_PROXY) {
     this.logger = logger;
-    this.message = `Visitors cannot be told apart, so forms and visitor questions have only their site-wide limits: the proxy in front of this brain does not name them. Set http.proxy in brain.yaml to what is in front (it is "${proxy}").`;
+    this.message = `Visitors cannot be told apart, so what one of them may do is limited only for the whole site: the proxy in front of this brain does not name them. Set http.proxy in brain.yaml to what is in front (it is "${proxy}").`;
   }
 
   /** One request, from its socket peer, and the visitor the host made of it. */

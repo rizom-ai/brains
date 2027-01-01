@@ -38,6 +38,30 @@ describe("the guide type's markdown", () => {
     expect(parsed.content).toStartWith("## Bring your drafts in");
   });
 
+  it("starts a new guide from the headings its body keeps fields under", async () => {
+    const shell = createMockShell();
+    await installGuides(shell);
+    const body = shell
+      .getEntityRegistry()
+      .getAdapter("guide")
+      .getBodyTemplate();
+    const header =
+      "---\ntitle: Moving in\nslug: moving-in\norder: 1\npersona: The writer\n---\n\n";
+
+    expect((await read(header + body)).metadata).toMatchObject({
+      for: "",
+      material: [],
+    });
+    const written = body.replace("## For\n", "## For\n\nYou write.\n");
+    const parsed = await read(
+      `${header}${written}\n## Bring it in\n\nStart.\n`,
+    );
+    expect(parsed.metadata).toMatchObject({ for: "You write.", material: [] });
+    expect(parsed.content?.trim()).toBe("## Bring it in\n\nStart.");
+    // Without them it is no guide.
+    await expect(read(header)).rejects.toThrow();
+  });
+
   it("rejects markdown whose frontmatter is not a guide", async () => {
     await expect(
       read(writerMarkdown.replace("order: 10", "")),

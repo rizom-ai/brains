@@ -564,20 +564,36 @@ export async function handleCreateEntity(
       },
     });
   } catch (error) {
-    const invalid = editorValidationResponse(error);
+    const invalid = editorValidationResponse(
+      error,
+      payload.idPath && "segment",
+    );
     if (invalid) return invalid;
     // The packed plugin and source runtime can carry separate class copies.
     // Match the entity-service error's stable name, not constructor identity.
     if (error instanceof Error && error.name === "EntityWriteConflictError")
-      return jsonResponse(
-        {
-          error: "An entry already exists at this destination.",
-          issues: [
-            { path: ["segment"], message: "Choose a different segment." },
-          ],
-        },
-        409,
-      );
+      return entityType === "project"
+        ? jsonResponse(
+            {
+              error: "A project for this value already exists.",
+              issues: [
+                {
+                  path: ["value"],
+                  message: "A project for this value already exists.",
+                },
+              ],
+            },
+            409,
+          )
+        : jsonResponse(
+            {
+              error: "An entry already exists at this destination.",
+              issues: [
+                { path: ["segment"], message: "Choose a different segment." },
+              ],
+            },
+            409,
+          );
     throw error;
   }
   if (group) {

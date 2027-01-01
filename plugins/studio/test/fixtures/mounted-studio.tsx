@@ -38,6 +38,8 @@ export async function mountStudio(
   api: StudioApi,
   path: string,
   basePath = "/studio",
+  /** Who is signed in, as the page's root names them. */
+  principalId?: string,
 ): Promise<MountedStudio> {
   const window = new Window({ url: `https://studio.test${basePath}` });
   const restore = installDomGlobals(window, {
@@ -54,9 +56,12 @@ export async function mountStudio(
     cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
     getComputedStyle: window.getComputedStyle.bind(window),
   });
-  const root = createRoot(
-    document.body.appendChild(document.createElement("div")),
-  );
+  const page = document.body.appendChild(document.createElement("div"));
+  if (principalId !== undefined) {
+    page.setAttribute("data-studio-root", "");
+    page.setAttribute("data-studio-principal-id", principalId);
+  }
+  const root = createRoot(page);
   const client = createStudioQueryClient();
   const history = createMemoryHistory({ initialEntries: [path] });
   const router = createStudioRouter(basePath, App, history);

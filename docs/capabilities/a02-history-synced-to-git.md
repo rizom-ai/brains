@@ -2,6 +2,7 @@
 id: A2
 theme: Capture and retain what people know
 title: Full history, synced to git
+# An audience written back during import stays in the same Markdown file tracked by Git.
 canDo: Have every change versioned and recoverable, and keep a copy of everything in a git repository they control, which they can change in Studio
 feature: "`directory-sync` with git history and remote sync"
 packages:

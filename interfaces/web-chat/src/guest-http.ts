@@ -28,7 +28,7 @@ import type {
 } from "@brains/sdk/internal/interface-runtime";
 import { z } from "@brains/utils/zod";
 import { deferred } from "@brains/utils/deferred";
-import { isLocalAddress, peerNetwork } from "@brains/utils/network";
+import { countedNetwork } from "@brains/utils/network";
 import {
   GuestNetworkFullError,
   GuestVisitorStore,
@@ -156,10 +156,11 @@ export const GUEST_DENIAL_STATUS: Record<GuestAdmissionDenial, number> = {
 function limitedNetwork(
   transport: WebRouteTransportContext | undefined,
 ): string | undefined {
-  const address = transport?.visitorAddress ?? transport?.remoteAddress;
-  return isLocalAddress(address)
-    ? undefined
-    : (peerNetwork(address) ?? "unknown");
+  const network = countedNetwork(
+    transport?.visitorAddress ?? transport?.remoteAddress,
+  );
+  if (!network) return "unknown";
+  return network.limited ? network.name : undefined;
 }
 
 /** A refusal that ends by itself says when, in the header and the body. */

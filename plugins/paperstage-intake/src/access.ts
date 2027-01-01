@@ -16,6 +16,7 @@ import {
   mailHeaderRow,
   renderMailFrame,
 } from "@brains/utils/mail-frame";
+import type { CountedNetwork } from "@brains/utils/network";
 import { escapeHtml } from "@brains/utils/string-utils";
 import { writeStored } from "@brains/utils/write-stored";
 import { z } from "@brains/utils/zod";
@@ -59,7 +60,7 @@ export const LINK_LIMITS: {
   readonly perAddressPerHour: number;
   /** From the brain, to everyone. */
   readonly brainPerHour: number;
-  /** Of the brain's: to networks that had one this hour, together. */
+  /** Of the brain's: to networks that had one this hour, and to visitors it cannot tell apart, together. */
   readonly againPerHour: number;
 } = {
   perAskerPerHour: 5,
@@ -208,7 +209,11 @@ export class DrawAccess {
     this.codeTries = new HourlyCount(
       state,
       "paperstage-code-tries",
-      { perAskerPerHour: CODE_TRIES_PER_HOUR },
+      {
+        perAskerPerHour: CODE_TRIES_PER_HOUR,
+        // Every try of every link they can have mailed in an hour.
+        togetherPerHour: CODE_TRIES * LINK_LIMITS.againPerHour,
+      },
       now,
     );
     this.drawers = state.scoped({
@@ -222,7 +227,10 @@ export class DrawAccess {
     this.networks = new HourlyCount(
       state,
       "paperstage-draw-link-asks",
-      { perAskerPerHour: LINK_LIMITS.perAskerPerHour },
+      {
+        perAskerPerHour: LINK_LIMITS.perAskerPerHour,
+        togetherPerHour: LINK_LIMITS.againPerHour,
+      },
       now,
     );
     this.addresses = new HourlyCount(
@@ -405,7 +413,7 @@ export class DrawAccess {
   private async mailLink(
     request: Request,
     transport: WebRouteTransportContext | undefined,
-    network: string,
+    network: CountedNetwork,
     link: {
       email: string;
       news: boolean;
@@ -445,13 +453,15 @@ export class DrawAccess {
     return { cookie: setCookie(request, PENDING, waiting, life / 1000) };
   }
 
-  /** Count a mail to `network` in the brain's hour, if that has room: a first one, or one of the few further ones. */
-  private async brainMails(network: string): Promise<boolean> {
-    if (
-      (await this.firsts.count(network)) !== "allowed" &&
-      (await this.again.count("brain")) !== "allowed"
-    )
-      return false;
+  /**
+   * Count a mail to `network` in the brain's hour, if that has room: a first
+   * one, or one of the few further ones. Visitors the brain cannot tell apart
+   * have only the further ones: none of them can be known to be new.
+   */
+  private async brainMails(network: CountedNetwork): Promise<boolean> {
+    const first =
+      network.limited && (await this.firsts.count(network)) === "allowed";
+    if (!first && (await this.again.count("brain")) !== "allowed") return false;
     return (await this.brain.count("brain")) === "allowed";
   }
 

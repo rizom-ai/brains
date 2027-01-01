@@ -293,6 +293,7 @@ export function StudioLibraryPane(
             </>
           ) : (
             !scoped &&
+            !activeType?.createdElsewhere &&
             (!systemDesign || canCreate) && (
               <StudioNewEntry
                 entryLabel={entryLabel}

@@ -1,4 +1,7 @@
-import { bodyFieldsCodec } from "@brains/sdk/internal/entity-runtime";
+import {
+  bodyFieldsCodec,
+  withBodyTemplate,
+} from "@brains/sdk/internal/entity-runtime";
 import { defineEntity, type EntityDefinition } from "@brains/sdk/entities";
 import { guideAtproto } from "./atproto-projection";
 import { getTemplates } from "./lib/register-templates";
@@ -33,26 +36,30 @@ export function statedGuideFields(
  * editor and the vault's templates.
  */
 export const guide: EntityDefinition<"guide", typeof guideMetadataSchema> =
-  defineEntity({
-    type: "guide",
-    purpose:
-      "A moving-in guide: how one kind of user brings their material and habits into a brain.",
-    metadata: guideMetadataSchema,
-    // Its next form (docs/external-plugin-authoring.md, The stored format) states who it is
-    // for and the material it moves in above the guide's own sections,
-    // one heading per source.
-    markdown: bodyFieldsCodec({
+  withBodyTemplate(
+    defineEntity({
+      type: "guide",
+      purpose:
+        "A moving-in guide: how one kind of user brings their material and habits into a brain.",
       metadata: guideMetadataSchema,
-      header: guideFrontmatterSchema,
-      bodyFields: GUIDE_BODY_FIELDS,
-      place: "above",
-      mappings: guideBodyMappings,
-      // The class wrote its body from the line under its header.
-      content: (content) => content.replace(/^\n+/u, ""),
-      stated: statedGuideFields,
+      // Its next form (docs/external-plugin-authoring.md, The stored format) states who it is
+      // for and the material it moves in above the guide's own sections,
+      // one heading per source.
+      markdown: bodyFieldsCodec({
+        metadata: guideMetadataSchema,
+        header: guideFrontmatterSchema,
+        bodyFields: GUIDE_BODY_FIELDS,
+        place: "above",
+        mappings: guideBodyMappings,
+        // The class wrote its body from the line under its header.
+        content: (content) => content.replace(/^\n+/u, ""),
+        stated: statedGuideFields,
+      }),
+      config: { projectionSourceRole: "primary" },
+      instructions: GUIDE_INSTRUCTIONS,
+      atproto: guideAtproto,
+      templates: getTemplates(),
     }),
-    config: { projectionSourceRole: "primary" },
-    instructions: GUIDE_INSTRUCTIONS,
-    atproto: guideAtproto,
-    templates: getTemplates(),
-  });
+    // The fields a guide cannot do without that its body keeps.
+    "## For\n\n## Material\n",
+  );

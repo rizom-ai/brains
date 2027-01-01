@@ -66,6 +66,31 @@ test("a list of sentences is written one sentence to a box, not as tags", async 
   expect(changes.at(-1)).toEqual(["Plan a reading list."]);
 });
 
+test("a choice shows what is stored, also where it is no longer a choice", async () => {
+  await act(async () =>
+    root.render(
+      <Field
+        descriptor={{
+          name: "value",
+          label: "Value",
+          widget: "select",
+          options: ["Harbor", "Pier"],
+        }}
+        value="Old quay"
+        onChange={() => {}}
+      />,
+    ),
+  );
+  const select = document.querySelector("select");
+  expect(select?.value).toBe("Old quay");
+  expect([...(select?.options ?? [])].map((option) => option.value)).toEqual([
+    "",
+    "Old quay",
+    "Harbor",
+    "Pier",
+  ]);
+});
+
 test("a field says what it is for, as its schema describes it", async () => {
   await act(async () =>
     root.render(
