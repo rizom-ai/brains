@@ -1,4 +1,4 @@
-import type { PublishProvider } from "@brains/contracts";
+import { PublishNotSentError, type PublishProvider } from "@brains/contracts";
 import type { Logger } from "@brains/utils/logger";
 import type { IMessagingNamespace } from "../base/context-types";
 
@@ -29,7 +29,7 @@ export function loggedProvider(
   const provider: PublishProvider = Object.freeze({
     name,
     publish: async (): Promise<never> => {
-      throw new Error(
+      throw new PublishNotSentError(
         `Publish provider "${name}" is built by the brain's runtime`,
       );
     },

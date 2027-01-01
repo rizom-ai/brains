@@ -11,6 +11,11 @@ import {
   withWebRoutes,
 } from "@brains/sdk/internal/service-runtime";
 import type { WebRouteDefinition } from "@brains/sdk/internal/interface-runtime";
+import {
+  beforePublishing,
+  isPublishNotSent,
+  PublishNotSentError,
+} from "@brains/contracts";
 import type { ConnectionDetails } from "@brains/contracts/owner-connection";
 import type { FetchLike } from "@brains/utils/fetch-like";
 import type { Logger } from "@brains/utils/logger";
@@ -200,21 +205,39 @@ export function ownerNewsletterPackage(
           return value;
         },
       });
-      async function run<T>(
-        use: (client: NewsletterDeliveryProvider) => Promise<T>,
-      ): Promise<T> {
+      async function active(): Promise<NewsletterDeliveryProvider> {
         const value = await connection.active();
         if (!value) throw new Error("Newsletter delivery is not active");
+        return provider(value);
+      }
+      async function run<T>(
+        use: (client: NewsletterDeliveryProvider) => Promise<T>,
+        client: () => Promise<NewsletterDeliveryProvider> = active,
+      ): Promise<T> {
+        const delivery = await client();
         try {
-          return await use(provider(value));
-        } catch {
-          throw new Error("Newsletter provider request failed");
+          return await use(delivery);
+        } catch (error) {
+          const message = "Newsletter provider request failed";
+          throw isPublishNotSent(error)
+            ? new PublishNotSentError(message)
+            : new Error(message);
         }
       }
       const live: NewsletterDeliveryProvider = {
         name: "owner-newsletter",
-        publish: (content, metadata) =>
-          run((client) => client.publish(content, metadata)),
+        publish: (...issue) =>
+          run(
+            (client) => client.publish(...issue),
+            () => beforePublishing(active),
+          ),
+        findPublished: (...issue) =>
+          run(
+            async (client) =>
+              (await client.findPublished?.(...issue)) ?? {
+                outcome: "unknown",
+              },
+          ),
         signupConfirmation: () => run((client) => client.signupConfirmation()),
         createSubscriber: (subscriber) =>
           run((client) => client.createSubscriber(subscriber)),

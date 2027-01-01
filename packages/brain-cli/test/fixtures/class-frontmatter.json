@@ -1687,7 +1687,14 @@
         },
         "status": {
           "type": "string",
-          "enum": ["generating", "draft", "queued", "published", "failed"]
+          "enum": [
+            "generating",
+            "draft",
+            "queued",
+            "published",
+            "failed",
+            "unconfirmed"
+          ]
         },
         "coverImageId": {
           "description": "Image entity ID for post image",
@@ -1874,7 +1881,14 @@
         },
         "status": {
           "type": "string",
-          "enum": ["generating", "draft", "queued", "published", "failed"]
+          "enum": [
+            "generating",
+            "draft",
+            "queued",
+            "published",
+            "failed",
+            "unconfirmed"
+          ]
         },
         "entityIds": {
           "type": "array",

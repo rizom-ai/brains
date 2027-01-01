@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import {
   publishRegisterContract,
   publishRequestContract,
+  PublishNotSentError,
 } from "@brains/contracts";
 import {
   createPluginHarness,
@@ -128,13 +129,24 @@ describe("a request to publish an entry now", () => {
     expect(published).toEqual([]);
   });
 
-  it("says no more than that it failed when the provider throws", async () => {
+  it.each([
+    [
+      "that it failed when the provider refuses it",
+      new PublishNotSentError("ECONNREFUSED 10.0.0.7:5432 with token abc123"),
+      "It could not be published.",
+    ],
+    [
+      "that it may have gone out when the provider never answers",
+      new Error("10.0.0.7:5432 closed the connection with token abc123"),
+      "It may already have gone out: nothing confirmed it. Check where it publishes before you send it again.",
+    ],
+  ])("says no more than %s", async (_what, thrown, error) => {
     await harness.sendMessage(publishRegisterContract.name, {
       entityType: "post",
       provider: {
         name: "site",
         publish: async () => {
-          throw new Error("ECONNREFUSED 10.0.0.7:5432 with token abc123");
+          throw thrown;
         },
       },
     });
@@ -143,7 +155,7 @@ describe("a request to publish an entry now", () => {
 
     expect(answer).toMatchObject({
       success: false,
-      error: "It could not be published.",
+      error,
     });
   });
 

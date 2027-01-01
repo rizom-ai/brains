@@ -12,7 +12,15 @@ export const newsletterStatusSchema: z.ZodEnum<{
   queued: "queued";
   published: "published";
   failed: "failed";
-}> = z.enum(["generating", "draft", "queued", "published", "failed"]);
+  unconfirmed: "unconfirmed";
+}> = z.enum([
+  "generating",
+  "draft",
+  "queued",
+  "published",
+  "failed",
+  "unconfirmed",
+]);
 
 export type NewsletterStatus = z.output<typeof newsletterStatusSchema>;
 

@@ -53,8 +53,32 @@ export interface PublishVideoData {
   open(): Promise<AsyncIterable<Uint8Array>>;
 }
 
+/** One publish, as its provider can tell it from every other. */
+export interface PublishAttemptInfo {
+  /**
+   * The same each time this publish is tried again while nobody knows
+   * whether it went out, and never used for another: what a provider that
+   * takes one sends as its idempotency key.
+   */
+  key: string;
+  /** ISO times: when it was first tried, and when it was last. */
+  firstTriedAt: string;
+  lastTriedAt: string;
+}
+
+/** What a provider knows of a publish whose answer got lost. */
+export type PublishLookup =
+  | { outcome: "sent"; result: PublishResult }
+  | { outcome: "not-sent" }
+  | { outcome: "unknown" };
+
 export interface PublishProvider {
   name: string;
+  /**
+   * Send it, once. An error leaves it unknown whether it went out, unless it
+   * is a `PublishNotSentError`: throw that for whatever goes wrong before the
+   * call that cannot be taken back, and when that call was refused.
+   */
   publish(
     content: string,
     metadata: Record<string, unknown>,
@@ -62,7 +86,17 @@ export interface PublishProvider {
     documentData?: PublishMediaData[],
     /** A video the post goes out with instead of its other media. */
     videoData?: PublishVideoData,
+    attempt?: PublishAttemptInfo,
   ): Promise<PublishResult>;
+  /**
+   * Whether an earlier publish went out after all, for a provider that can
+   * tell: asked before it is sent again. Nothing is sent when it went out,
+   * nor when this throws.
+   */
+  findPublished?(
+    attempt: PublishAttemptInfo,
+    metadata: Record<string, unknown>,
+  ): Promise<PublishLookup>;
   validateCredentials?(): Promise<boolean>;
 }
 

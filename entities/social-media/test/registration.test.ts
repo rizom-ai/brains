@@ -67,7 +67,9 @@ describe("the social media package's registered surface", () => {
     const registry = harness.getEntityRegistry();
     expect(registry.getEntityTypeConfig("social-post")).toMatchObject({
       projectionSourceRole: "secondary",
-      publish: { publishStatuses: ["queued", "published", "failed"] },
+      publish: {
+        publishStatuses: ["queued", "published", "failed", "unconfirmed"],
+      },
     });
     const adapter = registry.getAdapter("social-post");
     expect(adapter.purpose).toBe(
