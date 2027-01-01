@@ -1,7 +1,7 @@
 {
   "name": "@brains/typescript-config",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1324",
+  "version": "0.2.0-alpha.1325",
   "files": [
     "base.json"
   ],
