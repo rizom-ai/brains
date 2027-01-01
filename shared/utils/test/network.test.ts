@@ -1,6 +1,8 @@
 import { describe, expect, it } from "bun:test";
 import {
   isOwnMachineRequest,
+  cameThroughProxy,
+  isLocalAddress,
   isPrivatePeer,
   peerNetwork,
   trustsForwardedHost,
@@ -71,6 +73,74 @@ describe("isPrivatePeer", () => {
       expect(isPrivatePeer(peer)).toBe(true);
     for (const peer of ["203.0.113.7", "172.32.0.1", "2001:db8::1", undefined])
       expect(isPrivatePeer(peer)).toBe(false);
+  });
+});
+
+describe("isLocalAddress", () => {
+  it("is true for every address no visitor has on the internet", () => {
+    for (const address of [
+      "127.0.0.1",
+      "::1",
+      "10.1.2.3",
+      "172.18.0.2",
+      "192.168.1.1",
+      "::ffff:10.0.0.2",
+      "fd00::1",
+      "169.254.10.1",
+      "fe80::1",
+      "fe80::1%eth0",
+      "100.64.0.1",
+      "100.127.255.254",
+    ])
+      expect({ address, local: isLocalAddress(address) }).toEqual({
+        address,
+        local: true,
+      });
+  });
+
+  it("is false for a public address, and for what is no address at all", () => {
+    for (const address of [
+      "203.0.113.7",
+      "172.32.0.1",
+      "100.63.0.1",
+      "100.128.0.1",
+      "169.253.0.1",
+      "2001:db8::1",
+      "fec0::1",
+      "evil",
+      "",
+      undefined,
+    ])
+      expect({ address, local: isLocalAddress(address) }).toEqual({
+        address,
+        local: false,
+      });
+  });
+});
+
+describe("cameThroughProxy", () => {
+  it("is true for a request that names a proxy, or asks for a public name", () => {
+    for (const sent of [
+      { host: "brain.example.com" },
+      { host: "brain.example.com:443" },
+      { host: "127.0.0.1:8080", "x-forwarded-for": visitor },
+      { host: "localhost:8080", via: "1.1 Caddy" },
+    ])
+      expect(cameThroughProxy(new Headers(sent))).toBe(true);
+  });
+
+  it("is false for somebody on this machine, and for a container beside the brain", () => {
+    for (const host of [
+      "localhost:8080",
+      "preview.localhost:8080",
+      "127.0.0.1:8080",
+      "[::1]:8080",
+      "[::ffff:10.0.0.2]:8080",
+      "172.18.0.5:8080",
+      "brain-web-1:8080",
+    ])
+      expect(cameThroughProxy(new Headers({ host }))).toBe(false);
+    expect(cameThroughProxy(new Headers())).toBe(false);
   });
 });
 

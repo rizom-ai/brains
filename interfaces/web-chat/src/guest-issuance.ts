@@ -31,7 +31,7 @@ const slotSchema: Strict<{
 }> = z
   .strictObject({
     id: z.string().uuid(),
-    /** The network it was given to, never the address; absent on older slots. */
+    /** The network it was given to, never the address; absent where it has no limit, and on older slots. */
     network: z
       .string()
       .regex(/^[a-f0-9]{64}$/)
@@ -121,7 +121,8 @@ export class GuestIssuance {
     const validatedLimits = guestIssuanceLimitsSchema.parse(limits);
     const policy = this.fingerprint(validatedLimits);
     const id = randomUUID();
-    const networkKey = digest("network", network ?? "unknown");
+    const networkKey =
+      network === undefined ? undefined : digest("network", network);
     try {
       return await attempt<GuestIssuanceResult>(
         32,
@@ -156,7 +157,9 @@ export class GuestIssuance {
           )
             return unavailable;
           const held = Object.values(state.slots)
-            .filter((slot) => slot.network === networkKey)
+            .filter(
+              (slot) => networkKey !== undefined && slot.network === networkKey,
+            )
             .flatMap(({ expiresAt }) => (expiresAt > now ? [expiresAt] : []));
           if (held.length >= validatedLimits.networkCredentials)
             return {
@@ -174,7 +177,7 @@ export class GuestIssuance {
                 createdAt: lifetime.createdAt,
                 expiresAt: lifetime.expiresAt,
                 id,
-                network: networkKey,
+                ...(networkKey ? { network: networkKey } : {}),
                 state: "pending",
               },
             },

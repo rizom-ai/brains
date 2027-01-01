@@ -110,7 +110,8 @@ interface Question {
   visitor: GuestVisitor;
   conversation: WebChatConversation;
   visitorKey: string;
-  networkKey: string;
+  /** Absent where no limit is one network's: see `reserve`. */
+  networkKey: string | undefined;
   conversationKey: string;
   id: string;
 }
@@ -212,8 +213,9 @@ export class GuestAdmission {
    * an owned history read or a server-minted, unpublished creation candidate.
    * Persist a candidate only after a fresh reservation; never execute against an
    * unpersisted candidate or use a duplicate receipt to recreate deleted history.
-   * The network is the host's to name, never the visitor's: those it could not
-   * name share one.
+   * The network is the host's to name, never the visitor's. Without one, as
+   * behind a proxy that does not name its visitors, only the limits of the
+   * visitor and the site hold.
    */
   async reserve(
     visitor: GuestVisitor,
@@ -249,7 +251,8 @@ export class GuestAdmission {
       visitor,
       conversation,
       visitorKey: digest(this.policy.origin, "visitor", visitor.id),
-      networkKey: digest("network", network ?? "unknown"),
+      networkKey:
+        network === undefined ? undefined : digest("network", network),
       conversationKey: digest(
         this.policy.origin,
         "conversation",
@@ -327,13 +330,13 @@ export class GuestAdmission {
     const ownMinute = minute.filter(
       (receipt) => receipt.visitor === visitorKey,
     );
-    const networkDay = day.filter((receipt) => receipt.network === networkKey);
+    const fromNetwork = (receipt: GuestAdmissionReceipt): boolean =>
+      networkKey !== undefined && receipt.network === networkKey;
+    const networkDay = day.filter(fromNetwork);
     const networkHour = networkDay.filter(
       (receipt) => now - receipt.createdAt < hourMs,
     );
-    const networkActive = active.filter(
-      (receipt) => receipt.network === networkKey,
-    );
+    const networkActive = active.filter(fromNetwork);
     // Preserve the first refusal reason, but wait out all known limits.
     const hourEnd = (r: GuestAdmissionReceipt): number => r.createdAt + hourMs;
     const dayEnd = (r: GuestAdmissionReceipt): number => r.createdAt + dayMs;
@@ -464,7 +467,7 @@ export class GuestAdmission {
       const receipt: GuestAdmissionReceipt = {
         id,
         visitor: visitorKey,
-        network: networkKey,
+        ...(networkKey ? { network: networkKey } : {}),
         conversation: conversationKey,
         fingerprint,
         createdAt: now,

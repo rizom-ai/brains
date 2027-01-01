@@ -82,7 +82,9 @@ that fails reports what its finished calls cost.
 A visitor is a cookie, which costs nothing to forget, so one network's questions,
 running answers, browser sessions and share of the monthly budget are limited
 too (`createDefaultGuestPolicy`). The network is the visitor's address as the
-host resolved it (IPv4 /24, IPv6 /64), kept only as a digest. A budget set for
+host resolved it (IPv4 /24, IPv6 /64), kept only as a digest. A local address is
+that of a proxy `http.proxy` does not name, so it has no limits of its own: only
+the visitor's and the site's hold. A budget set for
 guest chat before the brain had one becomes the brain's, with the month's
 charge. Background generation and indexing are accounted separately.
 

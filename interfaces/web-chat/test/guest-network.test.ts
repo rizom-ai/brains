@@ -1,5 +1,10 @@
 import { describe, expect, it, spyOn } from "bun:test";
 import type { GuestTurnSettlement } from "@brains/contracts/chat";
+import {
+  DEFAULT_TRUSTED_PROXY,
+  visitorAddress,
+  type TrustedProxy,
+} from "@brains/utils/network";
 import type { EnabledGuestPolicy } from "../src/guest-policy";
 import { createDefaultGuestPolicy } from "../src/guest-preset";
 import { guestDoor, type GuestBrowser, type GuestDoor } from "./guest-door";
@@ -49,15 +54,17 @@ interface Drain {
 
 /**
  * One computer that forgets its cookie before every question, asking until it
- * is turned away. `pause` is how long it waits in between.
+ * is turned away, `most` times at most. `pause` is how long it waits in
+ * between.
  */
 async function askUntilRefused(
   guest: GuestDoor,
   address: (question: number) => string,
   pause: number,
+  most = 400,
   question = 0,
 ): Promise<Drain> {
-  if (question === 400) return { answered: question, refused: undefined };
+  if (question === most) return { answered: question, refused: undefined };
   guest.now += pause;
   const browser = await guest.visit(address(question));
   if (browser.opened.status !== 200)
@@ -65,7 +72,7 @@ async function askUntilRefused(
   const response = await browser.ask(`question-${question}`);
   if (response.status !== 200) return { answered: question, refused: response };
   await response.text();
-  return askUntilRefused(guest, address, pause, question + 1);
+  return askUntilRefused(guest, address, pause, most, question + 1);
 }
 
 async function expectServed(browser: GuestBrowser): Promise<void> {
@@ -76,6 +83,90 @@ async function expectServed(browser: GuestBrowser): Promise<void> {
 }
 
 const retrySchema = { error: "network-rate-limit" };
+
+/** What the host makes of a visitor behind the proxy on the container network. */
+function resolved(
+  headers: Record<string, string>,
+  proxy: TrustedProxy = DEFAULT_TRUSTED_PROXY,
+): string {
+  const address = visitorAddress("172.18.0.2", new Headers(headers), proxy);
+  if (!address) throw new Error("The host resolved nobody");
+  return address;
+}
+
+describe("a brain behind a proxy it was not told about", () => {
+  // nginx, Caddy or Traefik: every visitor in the world has the proxy's address.
+  const anyone = resolved({ "x-forwarded-for": "203.0.113.5" });
+
+  it("answers more questions than one network may ask in an hour or a day", async () => {
+    const guest = await guestDoor({}, undefined, hosted());
+    answering(guest, 10);
+    // Each from a browser of its own, where one network has twenty.
+    const asked = await askUntilRefused(guest, () => anyone, 3_000, 70);
+    expect(asked).toEqual({ answered: 70, refused: undefined });
+  });
+
+  it("keeps no share of the budget from them", async () => {
+    const guest = await guestDoor({}, undefined, hosted());
+    answering(guest, undefined);
+    await askUntilRefused(guest, () => anyone, 3_000, 20);
+    // One network's share of a day is $0.30.
+    expect(guest.spend.chargedMicroUsd).toBe(1_000_000);
+  });
+
+  it("answers as many at once as the site does", async () => {
+    const guest = await guestDoor({}, undefined, hosted());
+    const writing = Promise.withResolvers<void>();
+    guest.chat = async (): Promise<Answer> => {
+      await writing.promise;
+      return {
+        text: "Compost.",
+        usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 },
+        guestSettlement: settledAt(10),
+      };
+    };
+    const start = async (): Promise<Response> =>
+      (await guest.visit(anyone)).ask("slow");
+    const asked = [await start(), await start(), await start(), await start()];
+    expect(asked.map(({ status }) => status)).toEqual([200, 200, 200, 429]);
+    expect(await asked[3]?.json()).toMatchObject({ error: "deployment-busy" });
+    writing.resolve();
+    await Promise.all(asked.slice(0, 3).map((response) => response.text()));
+  });
+
+  it("limits each network again once it is told", async () => {
+    const guest = await guestDoor({}, undefined, hosted());
+    answering(guest, 10);
+    const told = resolved(
+      { "x-forwarded-for": "203.0.113.5" },
+      "reverse-proxy",
+    );
+    const { answered } = await askUntilRefused(guest, () => told, 3_000);
+    expect(answered).toBe(20);
+  });
+});
+
+describe("the generated deployment: Cloudflare, then Kamal's proxy", () => {
+  const visitor = (address: string): string =>
+    resolved({
+      "cf-connecting-ip": address,
+      // Kamal's proxy names the Cloudflare edge it saw.
+      "x-forwarded-for": "172.68.10.20",
+      "x-forwarded-proto": "https",
+    });
+
+  it("limits each visitor's network with nothing set", async () => {
+    const guest = await guestDoor({}, undefined, hosted());
+    answering(guest, 10);
+    const { answered } = await askUntilRefused(
+      guest,
+      () => visitor("203.0.113.5"),
+      3_000,
+    );
+    expect(answered).toBe(20);
+    await expectServed(await guest.visit(visitor("198.51.100.9")));
+  });
+});
 
 describe("one anonymous computer", () => {
   it("cannot use up the month's public budget, and is told when to come back", async () => {

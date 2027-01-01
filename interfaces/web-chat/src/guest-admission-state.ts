@@ -29,7 +29,7 @@ const receiptSchema: Strict<{
   .strictObject({
     id: z.string().uuid(),
     visitor: digest,
-    /** The visitor's network, never the address; absent on older receipts. */
+    /** The visitor's network, never the address; absent where it has no limit, and on older receipts. */
     network: digest.optional(),
     conversation: digest,
     fingerprint: digest,

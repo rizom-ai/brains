@@ -87,7 +87,7 @@ export class GuestVisitorStore {
     });
   }
 
-  /** The network is the host's to name; visitors it could not name share one. */
+  /** The network is the host's to name; without one, only the site's limits hold. */
   async issue(
     request: Request,
     network?: string,

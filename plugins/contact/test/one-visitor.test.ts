@@ -1,6 +1,16 @@
 import { describe, expect, it } from "bun:test";
 import { createPluginHarness } from "@brains/plugins/test";
-import { FormAdmission, FormIntake, resolveFormPolicy } from "@brains/forms";
+import {
+  DEFAULT_TRUSTED_PROXY,
+  visitorAddress,
+  type TrustedProxy,
+} from "@brains/utils/network";
+import {
+  FormAdmission,
+  FormIntake,
+  resolveFormPolicy,
+  type FormPolicyOverrides,
+} from "@brains/forms";
 import { CONTACT_ADMISSION, CONTACT_SLOTS, contactRequestTarget } from "../src";
 import { createContactRequestPlugin } from "./contact-plugins";
 import { contactDefinition, contactHandlers, input } from "./intake-fixture";
@@ -10,21 +20,34 @@ const origin = "https://brain.test";
 type Handlers = ReturnType<typeof contactHandlers>;
 type Visitor = Parameters<Handlers["handle"]>[1];
 
-// Behind the proxy: one socket peer, and each visitor as the host resolved it.
-const busy: Visitor = {
-  remoteAddress: "10.0.0.2",
-  visitorAddress: "203.0.113.5",
-};
-const other: Visitor = {
-  remoteAddress: "10.0.0.2",
-  visitorAddress: "198.51.100.9",
-};
+/** What the host makes of a request from the proxy on the container network. */
+function through(
+  headers: Record<string, string>,
+  proxy: TrustedProxy = DEFAULT_TRUSTED_PROXY,
+): Visitor {
+  const remoteAddress = "172.18.0.2";
+  const visitor = visitorAddress(remoteAddress, new Headers(headers), proxy);
+  return { remoteAddress, ...(visitor ? { visitorAddress: visitor } : {}) };
+}
 
-async function contactForm(): Promise<Handlers> {
+// The generated deployment, which sets no proxy: Cloudflare names the visitor,
+// and Kamal's proxy passes that on beside the edge it saw itself.
+const busy = through({
+  "cf-connecting-ip": "203.0.113.5",
+  "x-forwarded-for": "172.68.10.20",
+});
+const other = through({
+  "cf-connecting-ip": "198.51.100.9",
+  "x-forwarded-for": "172.68.10.20",
+});
+
+async function contactForm(
+  overrides: FormPolicyOverrides = {},
+): Promise<Handlers> {
   const harness = createPluginHarness();
   await harness.installPlugin(createContactRequestPlugin());
   const state = harness.getMockShell().getRuntimeState();
-  const policy = resolveFormPolicy({}, origin);
+  const policy = resolveFormPolicy(overrides, origin);
   const admission = new FormAdmission(
     state,
     policy.admission,
@@ -105,5 +128,45 @@ describe("one visitor of the contact form", () => {
     );
     expect(sent).toBe(25);
     expect(await send(form, other, "From someone else")).toBe(303);
+  });
+});
+
+describe("the contact form behind a proxy the brain was not told about", () => {
+  // nginx, Caddy or Traefik: every visitor in the world has the proxy's address.
+  const anyone = through({ "x-forwarded-for": "203.0.113.5" });
+
+  it("takes as many page views as the whole form does, not one network's", async () => {
+    const form = await contactForm({
+      admission: {
+        globalRequests: 40,
+        globalForms: 40,
+        networkRequests: 10,
+        networkForms: 10,
+      },
+    });
+    const opened = await untilRefused(
+      async () => (await open(form, anyone)).status === 200,
+      50,
+    );
+    expect(opened).toBe(40);
+  });
+
+  it("takes as many notes as the whole form does, not one network's", async () => {
+    const form = await contactForm();
+    const sent = await untilRefused(
+      async (count) => (await send(form, anyone, `Note ${count}`)) === 303,
+      120,
+    );
+    expect(sent).toBe(100);
+  });
+
+  it("limits each network again once it is told", async () => {
+    const form = await contactForm();
+    const told = through({ "x-forwarded-for": "203.0.113.5" }, "reverse-proxy");
+    const sent = await untilRefused(
+      async (count) => (await send(form, told, `Note ${count}`)) === 303,
+      120,
+    );
+    expect(sent).toBe(25);
   });
 });

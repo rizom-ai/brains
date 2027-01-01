@@ -24,10 +24,11 @@ import type {
   InterfaceRuntime,
   ClassRuntimeState,
   WebRouteDefinition,
+  WebRouteTransportContext,
 } from "@brains/sdk/internal/interface-runtime";
 import { z } from "@brains/utils/zod";
 import { deferred } from "@brains/utils/deferred";
-import { peerNetwork } from "@brains/utils/network";
+import { isLocalAddress, peerNetwork } from "@brains/utils/network";
 import {
   GuestNetworkFullError,
   GuestVisitorStore,
@@ -145,6 +146,21 @@ export const GUEST_DENIAL_STATUS: Record<GuestAdmissionDenial, number> = {
   "conversation-limit": 429,
   "budget-exhausted": 429,
 };
+
+/**
+ * Whose limits a visitor draws on, as the host resolved it. None for a local
+ * address: it is that of a proxy the brain was not told about, or of somebody
+ * beside it, so one network's limits would be everyone's. Visitors the host
+ * could not resolve at all share one.
+ */
+function limitedNetwork(
+  transport: WebRouteTransportContext | undefined,
+): string | undefined {
+  const address = transport?.visitorAddress ?? transport?.remoteAddress;
+  return isLocalAddress(address)
+    ? undefined
+    : (peerNetwork(address) ?? "unknown");
+}
 
 /** A refusal that ends by itself says when, in the header and the body. */
 function denial(
@@ -311,7 +327,7 @@ export class GuestHttpHandlers {
     handler: (
       request: Request,
       policy: EnabledGuestPolicy,
-      /** Whose allowance this is: as the host resolved it, not as claimed. */
+      /** Whose limits apply beside the visitor's and the site's, if any. */
       network: string | undefined,
     ) => Promise<Response>,
     options: { recordsRefusals?: boolean } = {},
@@ -354,7 +370,7 @@ export class GuestHttpHandlers {
           const response = await handler(
             request,
             this.policy,
-            peerNetwork(transport?.visitorAddress ?? transport?.remoteAddress),
+            limitedNetwork(transport),
           );
           for (const [key, value] of Object.entries(noStore))
             response.headers.set(key, value);
