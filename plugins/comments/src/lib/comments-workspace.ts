@@ -12,10 +12,6 @@ import type { ConcerningThread, ThreadStore } from "./thread-store";
 
 /** The most threads the page lists. */
 const LISTED = 100;
-/** The longest entry id a row can link to. */
-const LINKABLE_ID_LENGTH = 120;
-/** The longest thread id a row can be keyed by. */
-const ROW_ID_LENGTH = 400;
 
 const itemSchema = z.strictObject({
   id: z.string(),
@@ -167,15 +163,11 @@ const commentsWorkspace = defineStudioWorkspace({
                 ? [{ label: "You take part", tone: "neutral" as const }]
                 : []),
             ],
-            ...(item.entityId.length <= LINKABLE_ID_LENGTH
-              ? {
-                  link: {
-                    catalog: commented,
-                    entityType: item.entityType,
-                    id: item.entityId,
-                  },
-                }
-              : {}),
+            link: {
+              catalog: commented,
+              entityType: item.entityType,
+              id: item.entityId,
+            },
           })),
         },
       ],
@@ -190,7 +182,7 @@ function itemOf(
   titleOf: (entry: BaseEntity) => string | undefined,
 ): Item[] {
   const last = thread.remarks.at(-1);
-  if (!last || thread.id.length > ROW_ID_LENGTH) return [];
+  if (!last) return [];
   return [
     {
       id: thread.id,
