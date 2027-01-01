@@ -1,5 +1,14 @@
 # @brains/template-definitions
 
+## 0.2.0-alpha.1335
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/content-formatters@0.2.0-alpha.1335
+  - @brains/contracts@0.2.0-alpha.1335
+  - @brains/utils@0.2.0-alpha.1335
+
 ## 0.2.0-alpha.1334
 
 ### Patch Changes

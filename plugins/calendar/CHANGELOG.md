@@ -1,5 +1,20 @@
 # @brains/calendar
 
+## 0.2.0-alpha.1335
+
+### Patch Changes
+
+- [#2190](https://github.com/rizom-ai/brains/pull/2190) [`2d489d1`](https://github.com/rizom-ai/brains/commit/2d489d140dcf5a7e165014896bfbaff9df57c73d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A new event is Restricted until someone opens it, however it is made. Studio's editor, a file put on the drive and an imported file that names no audience made it Public, so it was in the public calendar at `/calendar/public.ics` for anyone. An entity type now says where its new entries start (`defaultVisibility`), and Studio, the drive, the importer and `system_create` all start there.
+
+  Opportunities are always Restricted. Studio leaves out the audience selector, and a request to store an opportunity at another level explains why it was refused. Decisions and insights start Shared, and nobody can make a new one Public.
+
+  Entries you already have keep the audience they have. To find events that became public this way, open **Library → Events** in Studio and set the visibility filter to Public. The files of public events, decisions and insights now say `visibility: public`. The brain adds that line to the files it has when it starts, and the audience stays the same.
+
+- Updated dependencies [[`2d489d1`](https://github.com/rizom-ai/brains/commit/2d489d140dcf5a7e165014896bfbaff9df57c73d)]:
+  - @brains/sdk@0.2.0-alpha.1335
+  - @brains/contracts@0.2.0-alpha.1335
+  - @brains/utils@0.2.0-alpha.1335
+
 ## 0.2.0-alpha.1334
 
 ### Patch Changes
