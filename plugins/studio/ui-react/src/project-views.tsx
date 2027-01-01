@@ -41,15 +41,22 @@ export function ProjectViews({
       id: project.id,
       ...(view !== "overview" && { view }),
     });
-  const slots: { label: string; open: () => void }[] = [
-    { label: "Overview", open: () => local("overview") },
+  const slots: { id: string; label: string; open: () => void }[] = [
+    { id: "overview", label: "Overview", open: () => local("overview") },
     ...(chat
-      ? [{ label: "Conversation", open: (): void => local("conversation") }]
+      ? [
+          {
+            id: "conversation",
+            label: "Conversation",
+            open: (): void => local("conversation"),
+          },
+        ]
       : []),
-    { label: "Knowledge", open: () => local("knowledge") },
+    { id: "knowledge", label: "Knowledge", open: () => local("knowledge") },
     ...(board
       ? [
           {
+            id: "board",
             label: "Tasks",
             open: (): void =>
               select(board.id, {
@@ -63,6 +70,7 @@ export function ProjectViews({
     ...(calendar
       ? [
           {
+            id: "calendar",
             label: "Calendar",
             open: (): void => select(calendar.id, { projectScope: project.id }),
           },
@@ -71,12 +79,13 @@ export function ProjectViews({
   ];
   return (
     <nav aria-label="Project views" className={css("", s.line, s.views)}>
-      {slots.map(({ label, open }) => {
-        const active = selected === label.toLowerCase();
+      {slots.map(({ id, label, open }) => {
+        const active = selected === id;
         return (
           <Button
-            key={label}
+            key={id}
             type="button"
+            xstyle={s.view}
             variant={active ? "outline" : "ghost"}
             aria-current={active ? "page" : undefined}
             onClick={open}

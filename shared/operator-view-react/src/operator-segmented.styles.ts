@@ -28,7 +28,11 @@ export const segmentedStyles: Record<
     overflowX: "auto",
     scrollbarWidth: "thin",
   },
-  scrollButton: { whiteSpace: "nowrap", flexShrink: 0 },
+  scrollButton: {
+    whiteSpace: "nowrap",
+    flexShrink: 0,
+    "@media (max-width: 380px)": { paddingInline: 10 },
+  },
   attention: {
     color: {
       default: "var(--console-warn)",

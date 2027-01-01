@@ -20,7 +20,10 @@ export const imagesViewStyles: Record<
 > = stylex.create({
   page: { minWidth: 0 },
   // The open image's name heads its details at every width.
-  panelHead: { display: "flex", position: "static" },
+  panelHead: {
+    display: "flex",
+    position: { default: "static", "@media (max-width: 640px)": "sticky" },
+  },
   // The grid, and beside it the image being described.
   layout: {
     display: "grid",
@@ -38,8 +41,14 @@ export const imagesViewStyles: Record<
     display: "grid",
     // Columns no wider than a thumbnail needs, and no empty ones: a few
     // images leave no gap of unused columns before the details.
-    gridTemplateColumns: "repeat(auto-fit, minmax(150px, 220px))",
-    gap: 18,
+    gridTemplateColumns: {
+      default: "repeat(auto-fit, minmax(150px, 220px))",
+      "@media (min-width: 641px) and (max-width: 900px)":
+        "repeat(auto-fill, minmax(160px, 1fr))",
+      "@media (max-width: 640px)":
+        "repeat(auto-fill, minmax(min(128px, 100%), 1fr))",
+    },
+    gap: { default: 18, "@media (max-width: 640px)": 12 },
     margin: 0,
     padding: 0,
     listStyle: "none",
@@ -57,6 +66,7 @@ export const imagesViewStyles: Record<
     font: "inherit",
     textAlign: "left",
     cursor: "pointer",
+    ":hover": { backgroundColor: "var(--console-card-soft)" },
     outlineWidth: {
       default: null,
       ":focus-visible": 2,
@@ -81,6 +91,7 @@ export const imagesViewStyles: Record<
   },
   thumb: {
     display: "block",
+    width: "100%",
     aspectRatio: "4 / 3",
     overflow: "hidden",
     borderRadius: 6,

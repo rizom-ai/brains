@@ -170,6 +170,7 @@ export function Project({
         {step("withdraw", "Withdraw", true)}
         {inbox && view.steps.includes("approve") ? (
           <Link
+            standalone
             navigate={navigate}
             to={studioWorkspacePath(getStudioRouterBasePath(), inboxId)}
           >
@@ -205,7 +206,7 @@ export function Project({
       <article className={css("", s.row)}>
         <div>
           <h3 className={css("", s.rowTitle)}>
-            <Link navigate={navigate} to={projectUrl(brief.id)}>
+            <Link standalone navigate={navigate} to={projectUrl(brief.id)}>
               {title}
             </Link>
           </h3>
@@ -222,8 +223,8 @@ export function Project({
         <div className={css("", s.stack)}>
           <Bar counts={counts} />
           {board && (
-            <Link navigate={navigate} to={boardUrl()}>
-              See them
+            <Link standalone navigate={navigate} to={boardUrl()}>
+              View tasks
             </Link>
           )}
         </div>
@@ -251,6 +252,7 @@ export function Project({
           <div className={css("", s.stack)}>
             <span className={css("", s.taskTitle)}>
               <Link
+                standalone
                 navigate={navigate}
                 to={board ? boardUrl(card.id) : entry(card)}
               >
@@ -314,7 +316,9 @@ export function Project({
               {source}
             </div>
             <details className={css("", s.section)}>
-              <summary>Project records & brief</summary>
+              <summary className={css("", s.summary)}>
+                Project records & brief
+              </summary>
               <div className={css("", s.stack)}>
                 {rows
                   .filter((row) =>
@@ -365,7 +369,7 @@ export function Project({
               open={(row) => navigate(entry(row))}
             />
             <details className={css("", s.section)}>
-              <summary>
+              <summary className={css("", s.summary)}>
                 Project health · {report.risks.length} tasks to check
               </summary>
               <p className={css("", s.small)}>
@@ -398,7 +402,7 @@ export function Project({
               {!report.decisions.length && <p>No current decisions here.</p>}
               {report.decisions.map(({ decision, cards }) => (
                 <div key={decision.id} className={css("", s.task)}>
-                  <Link navigate={navigate} to={entry(decision)}>
+                  <Link standalone navigate={navigate} to={entry(decision)}>
                     {entityTitle(decision)}
                   </Link>
                   {cards.length ? (
@@ -450,7 +454,9 @@ export function Project({
             </section>
             {!!counts.done.length && (
               <details className={css("", s.section)}>
-                <summary>Done · {counts.done.length}</summary>
+                <summary className={css("", s.summary)}>
+                  Done · {counts.done.length}
+                </summary>
                 {list(counts.done)}
               </details>
             )}

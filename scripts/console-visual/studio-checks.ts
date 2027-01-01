@@ -706,7 +706,16 @@ export async function verifyCollectionFiltersFit(
     );
     if (!panel) throw Error("Missing open collection filters");
     const bounds = panel.getBoundingClientRect();
-    if (bounds.width <= 0 || panel.scrollWidth > panel.clientWidth + 1)
+    const controls = panel
+      .closest(".studio-chat-session-picker, [data-studio-library]")
+      ?.getBoundingClientRect();
+    if (
+      !controls ||
+      bounds.left < controls.left - 1 ||
+      bounds.right > controls.right + 1 ||
+      bounds.width <= 0 ||
+      panel.scrollWidth > panel.clientWidth + 1
+    )
       throw Error("Collection filters overflow their panel");
     for (const field of panel.querySelectorAll("select, input")) {
       const rect = field.getBoundingClientRect();

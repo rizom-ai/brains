@@ -89,6 +89,13 @@ export const collectionControlStyles: Record<
   },
   filters: {
     position: "static",
+    // In Chromium the disclosure's content box, not the grid inside it,
+    // is the flex item. Let it shrink to the conversation rail.
+    "::details-content": {
+      minWidth: 0,
+      maxWidth: "100%",
+      "@media (max-width: 640px)": { flexBasis: "100%" },
+    },
     display: {
       default: null,
       // Open, its panel sits in the row and pushes the results down, so it
@@ -100,7 +107,11 @@ export const collectionControlStyles: Record<
     display: "inline-flex",
     alignItems: "center",
     gap: 7,
-    minHeight: { default: 38, "@media (max-width: 640px)": 44 },
+    minHeight: {
+      default: 38,
+      "@media (max-width: 640px)": 44,
+      "@media (pointer: coarse)": 44,
+    },
     paddingInline: 11,
     // Longhands: a sibling style sets borderColor, and a shorthand loses to it.
     borderWidth: 1,
@@ -178,12 +189,9 @@ export const collectionControlStyles: Record<
         "color-mix(in srgb, var(--console-text) 9%, transparent)",
     },
   },
-  // The details content box participates in the wrapping row in Chromium.
   phoneDetails: {
     minWidth: 0,
     "::details-content": {
-      flexBasis: "100%",
-      minWidth: 0,
       order: { default: 0, "@media (max-height: 520px)": 1 },
     },
   },

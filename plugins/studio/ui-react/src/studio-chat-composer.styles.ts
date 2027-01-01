@@ -115,6 +115,7 @@ export const chatComposerStyles: Record<
       default: "block",
       "@media (max-width: 640px)": "none",
       "@media (max-height: 520px)": "none",
+      "@media (pointer: coarse)": "none",
     },
     marginTop: 8,
     fontSize: 11,
@@ -320,6 +321,7 @@ export const chatComposerStyles: Record<
     fontSize: 16,
     lineHeight: 1.5,
     color: "var(--console-text)",
+    "::placeholder": { color: "var(--console-text-muted)", opacity: 1 },
     outline: "none",
   },
   attachButton: {
@@ -328,7 +330,9 @@ export const chatComposerStyles: Record<
     minHeight: {
       default: 40,
       "@media (max-width: 640px)": "var(--console-touch)",
+      "@media (pointer: coarse)": 44,
     },
+    "@media (pointer: coarse)": { minWidth: 44, justifyContent: "center" },
     padding: "8px 12px",
     "@media (max-width: 640px)": {
       padding: 0,

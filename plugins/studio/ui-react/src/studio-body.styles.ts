@@ -27,7 +27,8 @@ export const bodyStyles: Record<BodyStyle, stylex.StyleXStyles> = stylex.create(
       display: "flex",
       alignItems: "center",
       gap: { default: 4, "@container (max-width: 720px)": 8 },
-      flexWrap: { default: "nowrap", "@container (max-width: 720px)": "wrap" },
+      // Let the tools shrink first. The count and mode switch stay together.
+      flexWrap: { default: "nowrap", ":has([role=status])": "wrap" },
       padding: "var(--studio-tools-inset, 12px 26px)",
       borderBottomWidth: 1,
       borderBottomStyle: "solid",
@@ -64,6 +65,7 @@ export const bodyStyles: Record<BodyStyle, stylex.StyleXStyles> = stylex.create(
     },
     metadata: {
       marginLeft: "auto",
+      whiteSpace: "nowrap",
       fontFamily: "var(--console-mono)",
       fontSize: {
         default: "var(--studio-word-count, 11px)",
@@ -77,8 +79,16 @@ export const bodyStyles: Record<BodyStyle, stylex.StyleXStyles> = stylex.create(
     markdownToggle: {
       display: "inline-grid",
       placeItems: "center",
-      minWidth: { default: 32, "@media (max-width: 640px)": 44 },
-      height: { default: 28, "@media (max-width: 640px)": 44 },
+      minWidth: {
+        default: 32,
+        "@media (max-width: 640px)": 44,
+        "@media (pointer: coarse)": 44,
+      },
+      height: {
+        default: 28,
+        "@media (max-width: 640px)": 44,
+        "@media (pointer: coarse)": 44,
+      },
       padding: "0 6px",
       borderWidth: 0,
       borderRadius: "var(--studio-panel-radius, 7px)",

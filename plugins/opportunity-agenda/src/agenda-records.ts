@@ -14,6 +14,7 @@ import { suggestionBasis } from "./suggestion-basis";
 export interface Record_ {
   id: string;
   content: string;
+  contentHash: string;
   metadata: OpportunityMetadata;
   created: string;
   updated: string;
@@ -23,6 +24,7 @@ export interface Record_ {
 export function asRecord(entity: {
   id: string;
   content: string;
+  contentHash: string;
   metadata: Record<string, unknown>;
   created: string;
   updated: string;
@@ -33,6 +35,7 @@ export function asRecord(entity: {
         {
           id: entity.id,
           content: entity.content,
+          contentHash: entity.contentHash,
           metadata: metadata.data,
           created: entity.created,
           updated: entity.updated,

@@ -46,6 +46,7 @@ type ExpectedToolCallSchema = z.ZodObject<{
   argsAbsent: z.ZodOptional<z.ZodArray<z.ZodString>>;
   argsWeekday: z.ZodOptional<z.ZodRecord<z.ZodString, typeof weekdaySchema>>;
   resultContains: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+  resultNotContains: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
   resultErrorContains: z.ZodOptional<z.ZodString>;
   resultRefused: z.ZodOptional<z.ZodBoolean>;
   shouldBeCalled: z.ZodDefault<z.ZodBoolean>;
@@ -87,6 +88,12 @@ export const expectedToolCallSchema: ExpectedToolCallSchema = z.object({
     .optional()
     .describe(
       "Dotted result paths that must equal the expected values exactly in every call matching toolName and argsContain. String values are compared byte-for-byte, not as substrings.",
+    ),
+  resultNotContains: z
+    .record(z.string(), z.unknown())
+    .optional()
+    .describe(
+      "Dotted result paths and the value no matching call may have returned there. A call without the path passes.",
     ),
   resultErrorContains: z
     .string()

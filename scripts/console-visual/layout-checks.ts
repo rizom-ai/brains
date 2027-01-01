@@ -66,6 +66,7 @@ export async function checkLayout(
       tagPlaceholdersFit,
       wordsStayWhole,
       selectedMarkersClear,
+      readingPaneFits,
     ]);
   if (surface === "studio-overview") await checkOverviewNavigation(page);
   if (width <= 640 && !STUDY_STATE) {
@@ -334,6 +335,7 @@ async function checkPhonePageHead(
   }
   const expectsPrimaryAction =
     surface === "studio-library" ||
+    surface === "studio-projects" ||
     surface.startsWith("studio-administration-invitations");
   if (expectsPrimaryAction) {
     // The page's one action sits in the phone's top bar, on screen.
@@ -401,6 +403,22 @@ function pageTabsAreOneRow(): void {
   const { height } = strip.getBoundingClientRect();
   if (height < 44 || height > 60)
     throw new Error(`A page's tabs take ${Math.round(height)}px, not one row`);
+}
+
+// Only phones scroll the document. Home and Library must let the reader
+// reach the last row without moving the shell.
+function readingPaneFits(): void {
+  if (innerWidth <= 640) return;
+  const pane = document.querySelector<HTMLElement>(
+    "[data-studio-home], [data-studio-library], [data-studio-images], [data-studio-documents]",
+  );
+  if (!pane) return;
+  if (
+    pane.getBoundingClientRect().bottom > innerHeight + 1 ||
+    (pane.scrollHeight > pane.clientHeight + 1 &&
+      !["auto", "scroll"].includes(getComputedStyle(pane).overflowY))
+  )
+    throw new Error("Studio reading pane clips its last row");
 }
 
 function pageHeadingInsets(): void {

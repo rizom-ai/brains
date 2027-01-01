@@ -14,6 +14,8 @@ const Talk = lazy(async () => ({
 import { studioWorkspacePath } from "../../src/studio-paths";
 import type { EntitySummary as Row, StudioNavigation } from "./api";
 import { Create } from "./chat-projects";
+import { usePublishPhoneBar } from "./phone-bar";
+import { usePhoneLayout } from "./use-phone-layout";
 import { Project } from "./project";
 import { Briefing } from "./project-briefing";
 import { ProjectBoard } from "./project-board";
@@ -152,10 +154,36 @@ export default function ProjectHome({
         (t) => t.entityType === "action-item" && t.capabilities.canUpdate,
       ),
   };
+  const phone = usePhoneLayout();
+  const [barOwner] = useState(() => Symbol("projects"));
+  const newProject = permissions?.canCreate && grouping && (
+    <Button type="button" onClick={() => navigate(`${projectUrl()}?new=1`)}>
+      + New project
+    </Button>
+  );
+  // The list gives its heading and action to the phone bar. On a project
+  // the bar shows the way back, leaving the full heading to wrap on the page.
+  const listing = !detail && !creating;
+  const back = {
+    label: "Projects",
+    onBack: (): void => navigate(projectUrl()),
+  };
+  usePublishPhoneBar(
+    barOwner,
+    !phone
+      ? null
+      : listing
+        ? {
+            title: "Projects",
+            action: newProject,
+            mode: newProject ? "labelled" : undefined,
+          }
+        : { back },
+  );
   const overview = (): ReactElement => (
     <>
       <div className={css("", s.headline)}>
-        <h1 className={css("", s.heading)}>Projects</h1>
+        {!phone && <h1 className={css("", s.heading)}>Projects</h1>}
         <div className={css("", s.line)}>
           <OperatorSegmentedGroup role="group" aria-label="Projects view" flush>
             {(["list", "board"] as const).map((value) => (
@@ -174,11 +202,7 @@ export default function ProjectHome({
               </OperatorSegmentedButton>
             ))}
           </OperatorSegmentedGroup>
-          {permissions?.canCreate && grouping && (
-            <Button onClick={() => navigate(`${projectUrl()}?new=1`)}>
-              + New project
-            </Button>
-          )}
+          {!phone && newProject}
         </div>
       </div>
       <p className={css("", s.intro)}>
@@ -197,44 +221,21 @@ export default function ProjectHome({
       )}
     </>
   );
-  return (
+  const projectPage = (
     <div className={css("", s.page, showTalk && s.talking)}>
-      {showTalk && (
-        <div className={css("", s.beside)}>
-          <Suspense fallback={<p role="status">Opening conversation…</p>}>
-            <Talk
-              key={talkKey}
-              chatApiPath={chat.apiPath}
-              draftStore={chat.draftStore}
-              entityType="project"
-              entityId={current.id}
-              title={entityTitle(current)}
-              typeLabel="project"
-              draft={readOnlyDraft(text(current, "goal"))}
-              selection={null}
-              onClearSelection={() => undefined}
-              fields={[]}
-              agents={[]}
-              onClose={toggleTalk}
-              onOpenInChat={(room) => navigate(studioRoomPath(room))}
-            />
-          </Suspense>
-        </div>
-      )}
-      {detail || creating ? (
+      {listing && overview()}
+      {!listing && (!phone || !creating) && (
         <div className={css("", s.eyebrow)}>
-          <Link to={projectUrl()} navigate={navigate}>
-            Projects
-          </Link>{" "}
-          /{" "}
-          {creating
-            ? "New"
-            : page.data?.[0]
-              ? text(page.data[0].brief, "phase")
-              : "Overview"}
+          {!phone && (
+            <>
+              <Link to={projectUrl()} navigate={navigate}>
+                Projects
+              </Link>{" "}
+              /{" "}
+            </>
+          )}
+          {creating ? "New" : current ? text(current, "phase") : "Overview"}
         </div>
-      ) : (
-        overview()
       )}
       {!grouping || !principal ? (
         <p role="alert">
@@ -272,7 +273,7 @@ export default function ProjectHome({
           </p>
         )
       ) : creating ? (
-        <div className={css("", s.form)}>
+        <div className={css("", s.form, s.stack)}>
           <h1 className={css("", s.heading)}>New project</h1>
           <Create
             grouping={grouping.key}
@@ -391,6 +392,31 @@ export default function ProjectHome({
             ) : null,
           )}
         </>
+      )}
+    </div>
+  );
+  return (
+    <div className={css("", s.frame)}>
+      {projectPage}
+      {showTalk && (
+        <Suspense fallback={<p role="status">Opening conversation…</p>}>
+          <Talk
+            key={talkKey}
+            chatApiPath={chat.apiPath}
+            draftStore={chat.draftStore}
+            entityType="project"
+            entityId={current.id}
+            title={entityTitle(current)}
+            typeLabel="project"
+            draft={readOnlyDraft(text(current, "goal"))}
+            selection={null}
+            onClearSelection={() => undefined}
+            fields={[]}
+            agents={[]}
+            onClose={toggleTalk}
+            onOpenInChat={(room) => navigate(studioRoomPath(room))}
+          />
+        </Suspense>
       )}
     </div>
   );

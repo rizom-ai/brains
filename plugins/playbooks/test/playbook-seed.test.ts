@@ -454,6 +454,10 @@ describe("operational reviews", () => {
       );
       const opportunity = capability === "opportunity";
       const entityType = opportunity ? "opportunity" : "action-item";
+      const onBoard = {
+        origin: "board",
+        capturedAt: "2026-12-01T09:00:00.000Z",
+      };
       const conversationId = "weekly";
       const record = (changed: boolean): void =>
         harness.addEntities([
@@ -469,6 +473,7 @@ describe("operational reviews", () => {
                   passedReason: "Private reason",
                 }
               : {
+                  ...onBoard,
                   status: changed ? "done" : "blocked",
                   assignedTo: [{ name: changed ? "Bo" : "Mo" }],
                   ...(changed ? { dueDate: "2027-01-07" } : {}),
@@ -478,7 +483,9 @@ describe("operational reviews", () => {
             id: "stale",
             entityType,
             contentHash: "modified",
-            metadata: { status: opportunity ? "watch" : "blocked" },
+            metadata: opportunity
+              ? { status: "watch" }
+              : { ...onBoard, status: "blocked" },
             content: "stale",
           },
         ]);
@@ -537,7 +544,9 @@ describe("operational reviews", () => {
           entityType,
           contentHash: "first",
           content: "No longer available",
-          metadata: { status: opportunity ? "watch" : "blocked" },
+          metadata: opportunity
+            ? { status: "watch" }
+            : { ...onBoard, status: "blocked" },
         },
       ]);
       expect(await start()).not.toHaveProperty("data.sinceLastReview");

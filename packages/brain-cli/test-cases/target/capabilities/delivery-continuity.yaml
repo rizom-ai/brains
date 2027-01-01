@@ -75,6 +75,8 @@ turns:
           argsContain: { action: start, playbookId: board-review }
           argsMatch: { repeatAfter: "^(playbook_run_|[a-z]+-review$)" }
           resultRefused: false
+          # What changed on the records the last review opened, most changed first.
+          resultContains: { sinceLastReview.records.0.entityId: room-access }
         - toolName: action-board_list
           argsContain: { card: room-access }
           resultContains: { open.status: done, open.dueDate: "2027-01-08" }

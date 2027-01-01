@@ -1,5 +1,10 @@
 import { describe, expect, it, mock } from "bun:test";
 import {
+  actionItemRevision,
+  actionItemSchema,
+  type ActionItemEntity,
+} from "@brains/action-items";
+import {
   agentActionContract,
   agentContextContract,
   type AgentContextItem,
@@ -384,6 +389,60 @@ describe("a guide edited while its run is open", () => {
   });
 });
 
+describe("a card opened on the board", () => {
+  const card = (
+    status: "blocked" | "done",
+    dueDate?: string,
+  ): ActionItemEntity =>
+    actionItemSchema.parse({
+      id: "room",
+      entityType: "action-item",
+      visibility: "restricted",
+      content: "# Action item: Confirm the room\n\nWaiting for the venue.",
+      contentHash: computeContentHash(`${status} ${dueDate}`),
+      created: "2026-12-01T09:00:00.000Z",
+      updated: "2026-12-01T09:00:00.000Z",
+      metadata: {
+        status,
+        origin: "board",
+        capturedAt: "2026-12-01T09:00:00.000Z",
+        ...(dueDate ? { dueDate } : {}),
+      },
+    });
+
+  it("shows in the next review what changed on it since", async () => {
+    const test = await fixture();
+    const read = card("blocked");
+    test.harness.addEntities([read]);
+    await test.start("board-review");
+    await test.reply({
+      retrieved: [
+        {
+          entityType: "action-item",
+          entityId: "room",
+          revision: actionItemRevision(read),
+        },
+      ],
+    });
+    const { id } = await test.runOf("board-review");
+    test.harness.addEntities([card("done", "2027-01-08")]);
+    const again = await test.manage({
+      action: "start",
+      playbookId: "board-review",
+      repeatAfter: id,
+    });
+    expect(data(again).sinceLastReview?.records).toEqual([
+      {
+        entityType: "action-item",
+        entityId: "room",
+        before: { status: "blocked" },
+        now: { status: "done", dueDate: "2027-01-08" },
+        changed: ["status", "dueDate"],
+      },
+    ]);
+  });
+});
+
 describe("a repeat review that was abandoned", () => {
   const retrieved = [
     { entityType: "action-item", entityId: "room", revision: "first" },
@@ -397,7 +456,11 @@ describe("a repeat review that was abandoned", () => {
         entityType: "action-item",
         contentHash: "first",
         content: "Room access",
-        metadata: { status: "blocked" },
+        metadata: {
+          status: "blocked",
+          origin: "board",
+          capturedAt: "2026-12-01T09:00:00.000Z",
+        },
       },
     ]);
     await test.start("board-review");

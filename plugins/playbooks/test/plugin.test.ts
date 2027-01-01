@@ -517,6 +517,8 @@ describe("PlaybooksPlugin", () => {
           content: "Private card text",
           metadata: {
             status: "blocked",
+            origin: "board",
+            capturedAt: "2026-12-01T09:00:00.000Z",
             assignedTo: [{ name: "Private owner" }],
           },
         })),

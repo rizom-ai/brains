@@ -265,7 +265,10 @@ export const chromeStyles: Record<ChromeStyle, stylex.StyleXStyles> =
       textOverflow: "ellipsis",
       whiteSpace: "nowrap",
       fontFamily: "var(--console-display)",
-      fontSize: { default: 20, "@media (max-width: 380px)": 18 },
+      fontSize: {
+        default: 20,
+        "@media (max-width: 380px)": "clamp(16px, 5vw, 18px)",
+      },
       fontWeight: 620,
       lineHeight: 1.25,
       letterSpacing: "-0.025em",

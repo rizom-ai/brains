@@ -27,16 +27,18 @@ export function entry(row: Row): string {
 export function Link({
   to,
   navigate,
+  standalone,
   children,
 }: {
   to: string;
   navigate: Navigate;
+  standalone?: boolean;
   children: ReactNode;
 }): ReactElement {
   return (
     <a
       href={to}
-      className={css("", s.link)}
+      className={css("", s.link, standalone && s.rowLink)}
       onClick={(event) => {
         if (isPlainLinkClick(event)) {
           event.preventDefault();

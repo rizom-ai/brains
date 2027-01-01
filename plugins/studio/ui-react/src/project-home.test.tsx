@@ -7,8 +7,10 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { StudioApi } from "./api";
 import ProjectHome from "./project-home";
+import { ProjectViews } from "./project-views";
 import { createStudioQueryClient } from "./query-client";
 import { StudioApiProvider } from "./studio-api-context";
+import { StudioChrome } from "./studio-chrome";
 import { untilIdle, untilShown } from "../../test/fixtures/settled";
 
 const row = (
@@ -30,6 +32,7 @@ const brief = row("project", "harbor", {
   goal: "Submit",
 });
 
+let windowInstance: Window;
 let restoreGlobals: RestoreGlobals;
 let root: Root;
 let queries: QueryClient;
@@ -51,6 +54,12 @@ const api = new StudioApi({
     if (path.endsWith("/members") && !path.endsWith("/groups/members"))
       return Response.json({ members: [{ id: "u-mara", name: "Mara" }] });
     if (path.endsWith("/types")) return Response.json(navigation);
+    if (path.endsWith("/groups/catalog"))
+      return Response.json({
+        grouping: navigation.groupings[0],
+        values: [],
+        total: 0,
+      });
     if (path.endsWith("/workspace"))
       return Response.json({
         workspace: {
@@ -122,6 +131,7 @@ async function open(
     root.render(
       <QueryClientProvider client={queries}>
         <StudioApiProvider api={api}>
+          <StudioChrome contextLabel="Projects" />
           <ProjectHome
             chat={undefined}
             navigation={loaded}
@@ -137,7 +147,7 @@ async function open(
 }
 
 beforeEach(() => {
-  const windowInstance = new Window({ url: "http://brain.test/studio" });
+  windowInstance = new Window({ url: "http://brain.test/studio" });
   restoreGlobals = installDomGlobals(windowInstance, {
     Event: windowInstance.Event,
     NodeFilter: windowInstance.NodeFilter,
@@ -162,7 +172,31 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   queries.clear();
+  windowInstance.close();
   restoreGlobals();
+});
+
+it("swaps New project for a way back without repeating the phone heading", async () => {
+  windowInstance.happyDOM.setViewport({ width: 390, height: 844 });
+  let target = "";
+  const navigate = (href: string): void => {
+    target = href;
+  };
+  await open("", navigate);
+  expect(document.querySelectorAll("h1")).toHaveLength(1);
+  const action = "[data-studio-phone-action] button";
+  document.querySelector<HTMLButtonElement>(action)?.click();
+  expect(target).toEndWith("/studio%3Aprojects?new=1");
+  for (const query of ["?new=1", "?id=harbor"]) {
+    target = "";
+    await open(query, navigate);
+    expect(document.querySelectorAll("h1")).toHaveLength(1);
+    expect(document.querySelector(action)).toBeNull();
+    document
+      .querySelector<HTMLButtonElement>('button[aria-label="Back to Projects"]')
+      ?.click();
+    expect(target).toEndWith("/studio%3Aprojects");
+  }
 });
 
 it("offers only admitted project perspectives and never opens a global page for a missing slot", async () => {
@@ -189,6 +223,30 @@ it("offers only admitted project perspectives and never opens a global page for 
   expect(target).toContain("projectKey=projects");
   expect(await open("?id=harbor&view=conversation")).toContain(
     "This project view is unavailable",
+  );
+});
+
+it("marks Tasks as the current project view on the board", async () => {
+  const loaded = await api.fetchNavigation();
+  await act(async () =>
+    root.render(
+      <ProjectViews
+        project={{
+          id: "harbor",
+          title: "Harbor",
+          grouping: "projects",
+          value: "Harbor",
+        }}
+        selected="board"
+        chat={false}
+        workspaces={loaded.workspaces}
+        admitted={["action-item", "event"]}
+        select={() => undefined}
+      />,
+    ),
+  );
+  expect(document.querySelector('nav [aria-current="page"]')?.textContent).toBe(
+    "Tasks",
   );
 });
 
