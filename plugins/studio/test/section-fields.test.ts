@@ -76,6 +76,7 @@ const texts: Record<string, string> = {
   "contact:intro": "Write to us\n- Mail\n- Phone",
   "zh-tw:contact:intro": "寫信給我們\n- 郵件",
   "contact:broken": "Just words\nand no points",
+  "contact:longer": "Write to us\n- Mail\n\nA note.\n\nA second note.",
   "old:gone": "A page that is no more",
 };
 
@@ -342,6 +343,13 @@ describe("a site text", () => {
       const context = await studio();
       expect((await read(context, id)).body).toBe(texts[id] ?? "");
     }
+  });
+
+  // A save of the fields writes the text the template lays out from them.
+  it("is edited as its text when its fields do not hold all of it", async () => {
+    const schema = await schemaOf("contact:longer");
+    expect(schema.hasBody).toBe(true);
+    expect(schema.fields.map((field) => field.name)).toEqual(["visibility"]);
   });
 
   it("is presented by the type's fields when no text is named", async () => {

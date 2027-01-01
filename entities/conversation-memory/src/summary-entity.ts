@@ -32,6 +32,10 @@ export const summary: EntityDefinition<
       schema: summaryMetadataSchema,
       people: [{ key: "participants", label: "Participants" }],
       body: (content) => composeSummaryBody(parseSummaryBody(content).entries),
+      accepts: (under) =>
+        under.at(-1) === "Key Points"
+          ? "“Key Points” takes a list, each item on a line that starts with “- ”."
+          : "Write it as the text of an entry, under its ## heading.",
     }),
     config: {
       projectionSource: false,

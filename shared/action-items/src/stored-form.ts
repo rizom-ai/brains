@@ -6,6 +6,7 @@ import {
   peopleIndex,
   peopleSection,
   splitPeopleSection,
+  unreadPeopleLine,
   type StoredPerson,
 } from "./people-section";
 import { actionItemMetadataSchema } from "./schema";
@@ -60,6 +61,11 @@ export const actionItemNextHeaderSchema: z.ZodObject = z.object({
 /** A card's body read past its People section: what every reader reads. */
 export function bodyAbovePeople(body: string): string {
   return splitPeopleSection(body, ACTION_ITEM_PEOPLE).body;
+}
+
+/** The first line of a card's People section that is no person's, if any. */
+export function textAmongPeople(body: string): string | undefined {
+  return unreadPeopleLine(body, ACTION_ITEM_PEOPLE);
 }
 
 const personSchema = z.object({

@@ -3,6 +3,13 @@ import { z, type ZodType } from "@brains/utils/zod";
 import { remark } from "remark";
 import type { Root, RootContent } from "mdast";
 import { getErrorMessage } from "@brains/utils/error";
+import {
+  RefusedTextError,
+  unkeptText,
+  unkeptTextMessage,
+  type BodyShape,
+} from "@brains/utils/unkept-text";
+import { bodyShapeOf } from "./body-shape";
 import { CompactLayout } from "./compact-layout";
 import type { FieldMapping, FormatterConfig } from "./field-mappings";
 import {
@@ -30,6 +37,8 @@ export class StructuredContentFormatter<T> implements ContentFormatter<T> {
    * so a write is validated against the same schema a read is.
    */
   public readonly codec: z.ZodCodec<z.ZodString, StructuredContentSchema<T>>;
+  /** What the body takes at each heading, for a write that would drop text. */
+  public readonly shape: Required<BodyShape>;
   private config: FormatterConfig;
   private processor = remark();
 
@@ -37,6 +46,7 @@ export class StructuredContentFormatter<T> implements ContentFormatter<T> {
 
   constructor(schema: StructuredContentSchema<T>, config: FormatterConfig) {
     this.config = config;
+    this.shape = bodyShapeOf(config.title, config.mappings);
     this.compact = new CompactLayout(config.mappings, this.processor);
     this.codec = z.codec(z.string(), schema, {
       decode: (markdown) => this.readSections(markdown),
@@ -89,9 +99,9 @@ export class StructuredContentFormatter<T> implements ContentFormatter<T> {
   }
 
   /**
-   * A stored document as the type writes it now. A sectioned file with a
-   * heading the type does not name is refused rather than written without
-   * it: it stays as written, for its author to settle.
+   * A stored document as the type writes it now. A file with a heading the
+   * type does not name, or with text no field holds, is refused rather than
+   * written without it: it stays as written, for its author to settle.
    */
   public layOut(content: string): string {
     // A type that writes the sectioned layout restates nothing: its reader
@@ -99,13 +109,21 @@ export class StructuredContentFormatter<T> implements ContentFormatter<T> {
     if (this.config.layout !== "compact") return content;
     try {
       this.compact.readCompact(content, true);
+      const laidOut = this.format(this.parse(content));
+      const unkept = unkeptText(content, laidOut, this.shape.isLayout);
+      if (unkept.length > 0)
+        throw new RefusedTextError(
+          unkept.map((passage) =>
+            unkeptTextMessage(passage, this.shape.accepts(passage.under)),
+          ),
+        );
+      return laidOut;
     } catch (error) {
       throw new Error(
         `Failed to lay out structured content: ${this.describeError(error)}`,
         { cause: error },
       );
     }
-    return this.format(this.parse(content));
   }
 
   /**
@@ -115,11 +133,29 @@ export class StructuredContentFormatter<T> implements ContentFormatter<T> {
     try {
       return z.decode(this.codec, content);
     } catch (error) {
-      throw new Error(
-        `Failed to parse structured content: ${this.describeError(error)}`,
+      // Said for the person who wrote the text, and shown beside it.
+      if (error instanceof RefusedTextError) throw error;
+      const closed = this.closedBy(content);
+      throw new RefusedTextError(
+        [
+          ...(closed === undefined ? [] : [closed]),
+          `Failed to parse structured content: ${this.describeError(error)}`,
+        ],
         { cause: error },
       );
     }
+  }
+
+  /**
+   * Why the sections under a heading with a single # are not read, for a
+   * body that has one: what a person is told whose field is not found.
+   */
+  public closedBy(content: string): string | undefined {
+    if (this.config.layout !== "compact") return undefined;
+    const closing = this.compact.closingHeading(content);
+    return (
+      closing && unkeptTextMessage(closing, this.shape.accepts(closing.under))
+    );
   }
 
   /** Render already-validated data as markdown (the codec's encode side). */

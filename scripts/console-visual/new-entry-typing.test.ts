@@ -14,7 +14,8 @@ import { z } from "@brains/utils/zod";
  * A new entry of every type Studio offers, written with the keyboard on the
  * whole brain: its real types, checks and store. Each key asks the brain to
  * check the entry, and its answer must leave the writing where it is. Every
- * type offered is also made, with the least its form asks for.
+ * type offered is also made, with the least its form asks for, and with a
+ * sentence under the last of its headings.
  */
 
 const chrome = process.env["CONSOLE_CHROMIUM_PATH"];
@@ -312,7 +313,11 @@ const refusedSchema = z.object({
     .default([]),
 });
 const entrySchema = z.object({
-  entity: z.object({ frontmatter: z.record(z.string(), z.unknown()) }),
+  entity: z.object({
+    frontmatter: z.record(z.string(), z.unknown()),
+    body: z.string().default(""),
+    contentHash: z.string(),
+  }),
 });
 
 /** What a new entry holds once its form is filled and saved. */
@@ -336,6 +341,13 @@ const LEAST_NAMES: Record<string, Words> = {
   title: words("Yearly plan"),
   segment: words("yearly-plan"),
 };
+
+/** What the entries with a sentence of their own are called. */
+const SENTENCE_NAMES: Record<string, Words> = {
+  title: words("Monthly plan"),
+  segment: words("monthly-plan"),
+};
+const SENTENCE = "Lanterns lean over the quiet harbor.";
 
 /**
  * What a form asks for that is not a box it marks as required: a title, a
@@ -462,7 +474,10 @@ describe.skipIf(!chrome || !built)("typing in a new entry", () => {
   }
 
   /** Fills what the form marks as required, and what filling that reveals. */
-  async function fillRequired(filled: string[] = []): Promise<void> {
+  async function fillRequired(
+    names: Record<string, Words>,
+    filled: string[] = [],
+  ): Promise<void> {
     await checked();
     const controls = await controlsOf(page);
     const empty = await Promise.all(
@@ -474,16 +489,15 @@ describe.skipIf(!chrome || !built)("typing in a new entry", () => {
       ),
     );
     const asked = controls.filter((_, index) => empty[index]);
-    for (const control of asked)
-      await write(page, control, checked, LEAST_NAMES);
+    for (const control of asked) await write(page, control, checked, names);
     if (asked.length > 0)
-      await fillRequired([...filled, ...asked.map(({ name }) => name)]);
+      await fillRequired(names, [...filled, ...asked.map(({ name }) => name)]);
   }
 
   /** Makes a new entry with the least its form asks for, or says what stopped it. */
   async function make(entityType: string): Promise<string[]> {
     const fields = await open(entityType);
-    await fillRequired();
+    await fillRequired(LEAST_NAMES);
     await ALSO[entityType]?.(page);
     await checked();
     const save = page.getByRole("button", { name: /^(Create|Save changes)$/ });
@@ -518,6 +532,72 @@ describe.skipIf(!chrome || !built)("typing in a new entry", () => {
     return Object.keys(entity.frontmatter).flatMap((name) =>
       shown.includes(name) ? [] : [`${name} was stored and never shown`],
     );
+  }
+
+  /** Deletes an entry, so that the next test can make one of its name. */
+  async function remove(
+    entityType: string,
+    id: string,
+    baseContentHash: string,
+  ): Promise<void> {
+    const answer = await page.evaluate(
+      async ({ url, body }) => {
+        const response = await fetch(url, {
+          method: "DELETE",
+          headers: { "content-type": "application/json" },
+          body,
+        });
+        return response.ok ? undefined : response.text();
+      },
+      {
+        url: `/studio/api/entities?type=${entityType}&id=${encodeURIComponent(id)}`,
+        body: JSON.stringify({ confirmed: true, baseContentHash }),
+      },
+    );
+    if (answer !== undefined) throw new Error(answer);
+  }
+
+  /**
+   * Writes a sentence at the end of a new entry's text and saves it. Says
+   * what the page then shows of the sentence: that it is stored, or why it
+   * is refused. Undefined for a type without a text.
+   */
+  async function saveSentence(entityType: string): Promise<string | undefined> {
+    await open(entityType);
+    const box = page.locator('.cm-content[aria-label="Writing"]');
+    if (!(await box.isVisible())) return undefined;
+    await fillRequired(SENTENCE_NAMES);
+    await ALSO[entityType]?.(page);
+    await box.click();
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.insertText(`\n\n${SENTENCE}`);
+    await checked();
+    const saved = page.waitForResponse(
+      (response) =>
+        ["POST", "PUT"].includes(response.request().method()) &&
+        /\/studio\/api\/entities(?:\?|$)/u.test(response.url()),
+    );
+    await page
+      .getByRole("button", { name: /^(Create|Save changes)$/ })
+      .click({ timeout: 5_000 });
+    const response = await saved;
+    if (!response.ok()) {
+      const bar = page.locator("[data-studio-save-bar]");
+      await bar.getByText(SENTENCE).first().waitFor();
+      return bar.innerText();
+    }
+    const { entityId } = z
+      .object({ entityId: z.string() })
+      .parse(await response.json());
+    const { entity } = entrySchema.parse(
+      await read(
+        `entities?type=${entityType}&id=${encodeURIComponent(entityId)}`,
+      ),
+    );
+    await remove(entityType, entityId, entity.contentHash);
+    return entity.body.includes(SENTENCE)
+      ? "stored"
+      : `saved without it: ${entity.body}`;
   }
 
   /** Fills a new entry of one type, and says what went wrong on the way. */
@@ -556,6 +636,27 @@ describe.skipIf(!chrome || !built)("typing in a new entry", () => {
     }
 
     expect(wrong).toEqual({});
+  }, 300_000);
+
+  // A save never answers as done while it leaves out what was written.
+  test("a sentence under the last heading is stored, or refused beside Save", async () => {
+    const answers: Record<string, string> = {};
+    for (const entityType of await offered()) {
+      const answer = await saveSentence(entityType).catch(String);
+      if (answer !== undefined) answers[entityType] = answer;
+    }
+
+    expect(Object.keys(answers)).toEqual(
+      expect.arrayContaining(["note", "skill", "playbook", "faq", "guide"]),
+    );
+    const { guide, ...others } = answers;
+    expect(
+      Object.entries(others).filter(([, answer]) => answer !== "stored"),
+    ).toEqual([]);
+    // Its last section is a list of entries, and the sentence is in none.
+    expect(guide).toContain(
+      `“${SENTENCE}” has no place under “Material”. “Material” takes entries, each under its own ### heading.`,
+    );
   }, 300_000);
 
   test("every type Studio offers is made with the least its form asks for", async () => {

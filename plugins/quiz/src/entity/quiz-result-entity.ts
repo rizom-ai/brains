@@ -9,6 +9,7 @@ import {
   currentHeaderOf,
   inCurrentShape,
   inNextForm,
+  quizResultBodyShape,
   quizResultNextHeaderSchema,
 } from "./stored-form";
 import {
@@ -78,6 +79,7 @@ export const quizResultEntity: EntityDefinition<
     // What was answered, read in the old form's header, comes before the
     // visibility that closes it.
     places: [["results", "answers", "visibility"]],
+    shape: quizResultBodyShape,
   }),
   config: {
     embeddable: false,

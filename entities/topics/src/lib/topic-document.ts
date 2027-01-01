@@ -3,16 +3,38 @@ import {
   parseMarkdownWithFrontmatter,
   parseTypedFrontmatter,
 } from "@brains/sdk/internal/entity-runtime";
+import type { BodyShape } from "@brains/utils/unkept-text";
 import { z } from "@brains/utils/zod";
 import { topicFrontmatterSchema, type TopicBody } from "../schemas/topic";
 import { TOPIC_ENTITY_TYPE } from "./constants";
 
 const anyFrontmatter = z.record(z.string(), z.unknown());
 
-/** A topic's body without the legacy Sources section old topics kept. */
+/**
+ * One source as old topics listed it, `- Title (slug) [type] <id|hash>` or
+ * `- [Title](type:id)`, or what they said of none.
+ */
+const LEGACY_SOURCE = String.raw`(?:- .+ \([^)\n]+\) \[[^\]\n]+\] <[^|\n]+\|[^>\n]+>|- \[[^\]\n]+\]\((?!https?:|mailto:)[a-z-]+:[^)\s]+\)|_No sources_)`;
+const LEGACY_SOURCES = new RegExp(
+  String.raw`\n*^## Sources\s*(?:${LEGACY_SOURCE}\s*)*$(?![\s\S])`,
+  "mu",
+);
+
+/**
+ * A topic's body without the legacy Sources section old topics closed on. A
+ * section a person titled so, or wrote anything else in, is theirs.
+ */
 export function withoutLegacySources(body: string): string {
-  return body.replace(/\n*## Sources[\s\S]*$/, "").trim();
+  return body.replace(LEGACY_SOURCES, "").trim();
 }
+
+/** What a topic's body holds that a write leaves out: its legacy sources. */
+export const topicBodyShape: BodyShape = {
+  isLayout: ({ under, text }) =>
+    /^## Sources\s*$/u.test(text) ||
+    (under.at(-1) === "Sources" &&
+      new RegExp(`^${LEGACY_SOURCE}$`, "u").test(text)),
+};
 
 /**
  * A topic's document as its readers take it: its title from the header and

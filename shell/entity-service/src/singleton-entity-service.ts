@@ -81,7 +81,7 @@ export abstract class SingletonEntityService<TBody> {
           content,
           metadata: {},
         },
-        options: { carriesNoReadContent: true },
+        options: { carriesNoReadContent: true, bodyWrittenBy: "brain" },
       });
 
       await this.load();

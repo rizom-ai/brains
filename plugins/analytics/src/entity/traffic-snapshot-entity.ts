@@ -4,7 +4,7 @@ import {
   storedFormCodec,
   withFrontmatterSchema,
 } from "@brains/sdk/internal/entity-runtime";
-import { trafficSnapshotAdapter } from "./adapter";
+import { isSnapshotSummary, trafficSnapshotAdapter } from "./adapter";
 import {
   trafficSnapshotFrontmatterSchema,
   trafficSnapshotMetadataSchema,
@@ -27,6 +27,8 @@ const trafficSnapshotMarkdown = storedFormCodec<
     ...(storedSnapshot.encode?.(document) ?? { frontmatter: {} }),
     content: "",
   }),
+  // The days rendered, as the earlier form kept them beside the days.
+  shape: { isLayout: ({ text }) => isSnapshotSummary(text) },
 });
 
 /**

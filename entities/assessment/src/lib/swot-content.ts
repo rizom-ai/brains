@@ -8,6 +8,7 @@ import {
   parseTypedFrontmatter,
 } from "@brains/sdk/internal/entity-runtime";
 import { parseMarkdown } from "@brains/utils/markdown-frontmatter";
+import type { BodyShape } from "@brains/utils/unkept-text";
 import { z } from "@brains/utils/zod";
 import {
   swotFrontmatterSchema,
@@ -49,6 +50,9 @@ const quadrantsFormatter = new StructuredContentFormatter(quadrantsSchema, {
   layout: "compact",
   mappings: fieldMappingsFromSchema(quadrantsSchema),
 });
+
+/** What a SWOT's body takes at each of its headings. */
+export const swotBodyShape: BodyShape = quadrantsFormatter.shape;
 
 /** The next form's header: the time the SWOT was derived. */
 export const swotNextHeaderSchema: z.ZodObject = swotFrontmatterSchema.pick({

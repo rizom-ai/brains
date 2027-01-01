@@ -91,6 +91,15 @@ export interface EntityJobOptions {
    */
   carriesNoReadContent?: true;
   /**
+   * Who wrote the body, when it was not a person. Unset, a person did, or
+   * the writer cannot say: a body with text its type has no place for is
+   * refused, and the refusal names it. `brain` is for a body the brain made
+   * itself, from a model's answer or another system's record: it is fitted to
+   * the type, and the text that has no place is left out and logged. A write
+   * that passes on what a person wrote never says so.
+   */
+  bodyWrittenBy?: "brain" | undefined;
+  /**
    * The fields its type guards (`guardedFields`) that this write may set,
    * its writer having settled who asks: the named ones, or `all` for an
    * import of the record's own file. Any other is left as stored.

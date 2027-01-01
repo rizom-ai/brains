@@ -219,6 +219,7 @@ async function writeClaim(
       : {};
   const options = {
     ...(project && { contentForm: "document" as const }),
+    bodyWrittenBy: "brain" as const,
     eventContext: { actor: speaker?.identity ?? UNKNOWN_SPEAKER },
   };
   const written = await deps.entityService.createEntity(

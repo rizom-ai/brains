@@ -155,7 +155,7 @@ function redoDeps(
       if (!entity) throw new Error(`No seminar ${id}`);
       const { skipReason } = await runtime.entityWrites.updateEntity({
         entity: { ...entity, content, metadata },
-        options: { expectedContentHash: contentHash },
+        options: { expectedContentHash: contentHash, bodyWrittenBy: "brain" },
       });
       return skipReason !== "content-conflict";
     },
@@ -181,7 +181,12 @@ function holdDeps(
           })) !== null,
       ),
     create: async (entity) =>
-      (await runtime.entityWrites.createEntity({ entity })).entityId,
+      (
+        await runtime.entityWrites.createEntity({
+          entity,
+          options: { bodyWrittenBy: "brain" },
+        })
+      ).entityId,
     today: () => new Date().toISOString().slice(0, 10),
   };
 }

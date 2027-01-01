@@ -4,7 +4,7 @@ import type { Logger } from "@brains/utils/logger";
 import { getErrorMessage } from "@brains/utils/error";
 import type { ImportResult, RawEntity } from "../types";
 import type { ImageJobQueueDeps } from "./image-job-queue";
-import type { Quarantine } from "./quarantine";
+import { refusedFileText, type Quarantine } from "./quarantine";
 import { resolveInSyncPath } from "./path-utils";
 
 export interface ImportDeserializationDeps {
@@ -36,25 +36,24 @@ export async function deserializeImportEntity(
       return undefined;
     }
 
-    // Non-validation errors (e.g., "No adapter registered") are transient —
-    // don't quarantine the file, just record the failure
+    // Text that does not read as its type's sections, and errors that are
+    // transient (e.g., "No adapter registered"), leave the file in place:
+    // just record the failure
     result.failed++;
     result.errors.push({
       path: filePath,
       error:
-        error instanceof Error
+        refusedFileText(error) ??
+        (error instanceof Error
           ? `Deserialization error (file not quarantined): ${error.message}`
-          : String(error),
+          : String(error)),
     });
-    deps.logger.warn(
-      "Failed to deserialize entity (transient error, not quarantined)",
-      {
-        path: filePath,
-        entityType: rawEntity.entityType,
-        id: rawEntity.id,
-        error: getErrorMessage(error),
-      },
-    );
+    deps.logger.warn("Failed to deserialize entity (not quarantined)", {
+      path: filePath,
+      entityType: rawEntity.entityType,
+      id: rawEntity.id,
+      error: getErrorMessage(error),
+    });
     return undefined;
   }
 }

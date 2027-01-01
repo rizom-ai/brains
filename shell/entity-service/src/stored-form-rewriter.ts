@@ -63,8 +63,8 @@ export class StoredFormRewriter {
    * change; `updated` and metadata stay, no entity event is sent, so no
    * projection or derived job is queued, and the row is marked for export.
    * Its embedding is kept when only the framing changed, else it is
-   * embedded again. A row that does not decode is logged and left as
-   * stored.
+   * embedded again. A row that does not decode, or holds text the form it
+   * is written in now has no place for, is logged and left as stored.
    */
   public async rewriteStoredForms(
     entityType: string,
@@ -129,6 +129,19 @@ export class StoredFormRewriter {
       return "unchanged";
     }
     if (canonical === row.content) return "unchanged";
+    const unkept = this.entitySerializer.unkeptText(
+      row.content,
+      canonical,
+      row.entityType,
+    );
+    if (unkept.length > 0) {
+      this.logger.warn("Stored entity left in its stored form", {
+        entityType: row.entityType,
+        id: row.id,
+        error: unkept.join(" "),
+      });
+      return "unchanged";
+    }
     const framingOnly = framedDocument(row.content) === canonical;
     return this.storeRestatement(row, canonical, framingOnly);
   }

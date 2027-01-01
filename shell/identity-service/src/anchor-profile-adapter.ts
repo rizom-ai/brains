@@ -1,8 +1,10 @@
 import { parseMarkdownWithFrontmatter } from "@brains/entity-service";
+import type { BodyShape } from "@brains/utils/unkept-text";
 import { z } from "@brains/utils/zod";
 import {
   PROFILE_BODY_FIELDS,
   PROFILE_KEY_ORDER,
+  profileBodyShape,
   profileInCurrentShape,
   profileInNextForm,
 } from "./anchor-profile-stored-form";
@@ -46,6 +48,9 @@ export class AnchorProfileAdapter extends SingletonFrontmatterAdapter<
 
   /** The header keys the new form states in the body. */
   public readonly bodyFieldKeys: readonly string[] = PROFILE_BODY_FIELDS;
+
+  /** What the body takes at each of its headings. */
+  public readonly bodyShape: BodyShape = profileBodyShape;
 
   /** A file read in the old form keeps the profile's key order. */
   public readonly headerKeyPlaces: readonly (readonly string[])[] = [

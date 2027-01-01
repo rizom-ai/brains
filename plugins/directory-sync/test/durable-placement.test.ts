@@ -42,6 +42,7 @@ async function fixture(): Promise<{
     getEntityTypes: (): string[] => [],
     fileExtension: (): ".md" | ".yaml" => ".md",
     deserializeEntity: (): Record<string, never> => ({}),
+    unkeptText: (): string[] => [],
     getEntityTypeConfig: (): { containedIn?: string } => ({}),
   });
   let pending: DurableEntityExportIntent[] = [];

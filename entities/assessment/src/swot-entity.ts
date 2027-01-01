@@ -13,6 +13,7 @@ import {
 import { parseMarkdown } from "@brains/utils/markdown-frontmatter";
 import {
   parseSwotContent,
+  swotBodyShape,
   swotInCurrentShape,
   swotInNextForm,
   swotNextHeaderSchema,
@@ -79,6 +80,7 @@ const swotMarkdown = storedFormCodec<typeof swotMetadataSchema>({
     ["strengths", "weaknesses", "opportunities", "threats", "derivedAt"],
   ],
   readAsWritten: true,
+  shape: swotBodyShape,
 });
 
 /**

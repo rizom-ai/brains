@@ -139,6 +139,7 @@ export async function mergeIntoFaq(
     entity: prepareFaqMerge(faq, "document", merge),
     options: {
       expectedContentHash: faq.contentHash,
+      bodyWrittenBy: "brain",
       // With no other answer to keep, it only counts.
       ...(!merge.alternatives?.length && { carriesNoReadContent: true }),
     },

@@ -280,6 +280,7 @@ export function siteInfoDefinition(): SiteInfoDefinition {
       header: siteInfoHeaderSchema,
       oldHeader: siteInfoBodySchema,
       bodyFieldsSchema: editedBodyFields,
+      shape: body.shape,
     }),
     config: {
       embeddable: false,

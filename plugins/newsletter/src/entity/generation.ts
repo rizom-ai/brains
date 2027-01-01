@@ -234,6 +234,7 @@ export const newsletterGeneration: EntityGenerationDeclaration<
       success: true,
       id: slugify(finalSubject),
       body: content,
+      ...(input.content === content && { bodyWrittenBy: "person" }),
       metadata,
     });
   },

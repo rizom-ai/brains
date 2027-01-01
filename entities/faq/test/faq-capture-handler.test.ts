@@ -7,7 +7,10 @@ import type {
   UserPermissionLevel,
 } from "@brains/plugins";
 import { createPluginHarness } from "@brains/plugins/test";
-import { createMockProgressReporter } from "@brains/test-utils";
+import {
+  createMockProgressReporter,
+  createSilentLogger,
+} from "@brains/test-utils";
 import {
   capturedReplyStore,
   faqDocument,
@@ -83,6 +86,7 @@ describe("FaqCaptureHandler", () => {
         searches.push(request.query);
         return distances;
       },
+      logger: createSilentLogger(),
       conversations: {
         // Honours range and limit the way the conversation store does.
         getMessages: async (_id, options): Promise<Message[]> => {

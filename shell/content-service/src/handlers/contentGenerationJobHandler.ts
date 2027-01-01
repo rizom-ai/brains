@@ -125,6 +125,7 @@ export class ContentGenerationJobHandler implements JobHandler<"content-generati
         },
         ...(signal && { signal }),
         conditionalWrite: { expectedRevision: data.expectedRevision },
+        bodyWrittenBy: "brain" as const,
       };
       if (snapshot) {
         await this.entityService.updateEntity({

@@ -77,6 +77,7 @@ function captureDeps(
     sameQuestionDistance: config.sameQuestionDistance,
     conversations: runtime.conversations,
     ai: runtime.ai,
+    logger: runtime.logger,
   };
 }
 

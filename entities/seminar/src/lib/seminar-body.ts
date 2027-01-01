@@ -6,6 +6,7 @@ import {
   type FieldMapping,
 } from "@brains/content-formatters";
 import { recordFields, type EntityContentForm } from "@brains/contracts";
+import type { BodyShape } from "@brains/utils/unkept-text";
 import { z } from "@brains/utils/zod";
 import {
   seminarBodySchema,
@@ -71,6 +72,9 @@ const seminarBodyFormatter: StructuredContentFormatter<SeminarBody> =
 /** Markdown body ↔ seminar body; a write is validated like a read. */
 export const seminarBodyCodec: typeof seminarBodyFormatter.codec =
   seminarBodyFormatter.codec;
+
+/** What a seminar's body takes at each of its headings. */
+export const seminarBodyShape: BodyShape = seminarBodyFormatter.shape;
 
 /** A seminar's body as stored: each turn under its heading. */
 export function seminarBody(body: SeminarBody): string {

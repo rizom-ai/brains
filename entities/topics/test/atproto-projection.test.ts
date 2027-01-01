@@ -8,7 +8,7 @@ const topic: TopicEntity = {
   id: "topic-1",
   entityType: "topic",
   content:
-    "---\ntitle: Networked Knowledge\n---\nA topic summary.\n\n## Sources\n\nLegacy source details.",
+    "---\ntitle: Networked Knowledge\n---\nA topic summary.\n\n## Sources\n- Team Standup (conv-123) [conversation] <entity-1|hash-1>",
   created: "2026-05-28T09:00:00.000Z",
   updated: "2026-05-28T11:00:00.000Z",
   visibility: "public",

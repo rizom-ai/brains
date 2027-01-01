@@ -2,6 +2,7 @@ import {
   StructuredContentFormatter,
   type FieldMapping,
 } from "@brains/content-formatters";
+import type { BodyShape } from "@brains/utils/unkept-text";
 import { z } from "@brains/utils/zod";
 
 // Legacy: also reads the header form written before 0.2.0-alpha.760; removed with stored-form-old-headers (docs/legacy-code-inventory.json).
@@ -132,6 +133,9 @@ const sections = new StructuredContentFormatter(sectionsSchema, {
     },
   ],
 });
+
+/** What a profile's body takes at each of its headings, its story apart. */
+export const profileBodyShape: BodyShape = sections.shape;
 
 const LABELS: ReadonlySet<string> = new Set([
   "description",

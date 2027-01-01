@@ -9,6 +9,7 @@ import { BaseJobHandler } from "@brains/job-queue";
 import type { JobDataSchema } from "@brains/job-queue";
 import type {
   BaseEntity,
+  EntityJobOptions,
   EntityMutationReceipt,
   EntityMutationReceiptKey,
 } from "@brains/entity-service";
@@ -130,6 +131,8 @@ export interface GeneratedContent {
    * generation states fields there. It is written as a whole document.
    */
   content: string;
+  /** Unset, the generation wrote the body; `person` for one it was handed. */
+  bodyWrittenBy?: "person";
   /** Entity metadata */
   metadata: Record<string, unknown>;
   /** Title for result reporting */
@@ -150,6 +153,12 @@ export interface GeneratedContent {
    */
   visibility?: ContentVisibility;
 }
+
+/** A generation's text is the brain's own, unless it was handed a person's. */
+const generatedBy = ({
+  bodyWrittenBy,
+}: GeneratedContent): EntityJobOptions["bodyWrittenBy"] =>
+  bodyWrittenBy === "person" ? undefined : "brain";
 
 function withoutUndefined(
   input: Record<string, unknown>,
@@ -498,7 +507,11 @@ export abstract class BaseGenerationJobHandler<
           ...(generated.visibility && { visibility: generated.visibility }),
         },
         // What a generation hands back is a whole document.
-        options: { ...generated.createOptions, contentForm: "document" },
+        options: {
+          ...generated.createOptions,
+          contentForm: "document",
+          bodyWrittenBy: generatedBy(generated),
+        },
       },
     });
     return this.recordedEntityId(receipt, jobId);
@@ -649,7 +662,11 @@ export abstract class BaseGenerationJobHandler<
                 entity,
                 // The stub's fields and the generated ones, over the
                 // generated body.
-                options: { contentForm: "document", expectedContentHash },
+                options: {
+                  contentForm: "document",
+                  expectedContentHash,
+                  bodyWrittenBy: generatedBy(generated),
+                },
               },
             });
           this.recordedEntityId(receipt, jobId);

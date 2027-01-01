@@ -219,7 +219,11 @@ describe("the note generation", () => {
             id: "my-fancy-note",
             metadata: expect.objectContaining({ title: "My Fancy Note!" }),
           }),
-          options: { deduplicateId: true, contentForm: "document" },
+          options: {
+            deduplicateId: true,
+            contentForm: "document",
+            bodyWrittenBy: "brain",
+          },
         },
       });
     });
@@ -259,7 +263,11 @@ describe("the note generation", () => {
             id: "fresh-title",
             metadata: expect.objectContaining({ title: "Fresh Title" }),
           }),
-          options: { deduplicateId: true, contentForm: "document" },
+          options: {
+            deduplicateId: true,
+            contentForm: "document",
+            bodyWrittenBy: "brain",
+          },
         },
       });
     });

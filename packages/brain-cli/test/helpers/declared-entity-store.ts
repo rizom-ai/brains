@@ -132,7 +132,11 @@ export async function declaredEntityStore(
     },
   });
   await service.initialize();
-  const shell = createMockShell({ logger, entityService: service });
+  const shell = createMockShell({
+    logger,
+    entityService: service,
+    domain: "brain.test",
+  });
   for (const plugin of plugins) await plugin.register(shell);
   // What a type validates before it is stored, as the shell's one registry
   // holds it for the entity service the plugins write through.

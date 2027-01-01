@@ -515,7 +515,10 @@ export async function createActionItem(
       ...card,
       content: withMembership(card.content, request.membership),
     },
-    options: { eventContext: { actor: request.actor } },
+    options: {
+      eventContext: { actor: request.actor },
+      ...(request.projected && { bodyWrittenBy: "brain" }),
+    },
   });
   return { status: "created", id };
 }
@@ -618,7 +621,10 @@ export async function reviseActionItem(
   }
   const result = await deps.entityService.updateEntity({
     entity: { ...entity, ...revised },
-    options: { expectedContentHash: entity.contentHash },
+    options: {
+      expectedContentHash: entity.contentHash,
+      bodyWrittenBy: "brain",
+    },
   });
   if (result.skipReason !== "content-conflict") return { status: "revised" };
   return attempts > 1

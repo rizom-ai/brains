@@ -1,5 +1,10 @@
 import { z } from "@brains/utils/zod";
 import { fieldMappingsFromSchema, type FieldMapping } from "./field-mappings";
+import {
+  excerpt,
+  RefusedTextError,
+  type BodyShape,
+} from "@brains/utils/unkept-text";
 import { StructuredContentFormatter } from "./structured-content";
 
 // Legacy: also reads the header form written before 0.2.0-alpha.760; removed with stored-form-old-headers (docs/legacy-code-inventory.json).
@@ -23,12 +28,14 @@ const FENCE = /^\s*(```|~~~)/u;
 
 /**
  * A body's leading sections whose headings name a field, and the body
- * after them; a heading inside a code block is not a section.
+ * after them; a heading inside a code block is not a section. `below` is
+ * the first heading of that body that names a field all the same, which its
+ * text above keeps from being read.
  */
 function leadingSections(
   body: string,
   labels: ReadonlySet<string>,
-): { sections: string; rest: string } {
+): { sections: string; rest: string; below?: string | undefined } {
   const lines = body.split("\n");
   const headings = lines.reduce<{ fenced: boolean; at: number[] }>(
     (state, line, index) => {
@@ -40,15 +47,19 @@ function leadingSections(
     { fenced: false, at: [] },
   ).at;
   const opening = lines.findIndex((line) => line.trim() !== "");
-  if (headings[0] === undefined || headings[0] !== opening)
-    return { sections: "", rest: body };
+  const titleAt = (index: number): string =>
+    (lines[index] ?? "").slice(3).trim();
   const named = (index: number): boolean =>
-    labels.has((lines[index] ?? "").slice(3).trim().toLowerCase());
-  const cut = headings.find((index) => !named(index)) ?? lines.length;
-  if (!named(opening)) return { sections: "", rest: body };
+    labels.has(titleAt(index).toLowerCase());
+  const opens = headings[0] === opening && named(opening);
+  const cut = opens
+    ? (headings.find((index) => !named(index)) ?? lines.length)
+    : 0;
+  const below = headings.find((index) => index >= cut && named(index));
   return {
     sections: lines.slice(0, cut).join("\n"),
     rest: lines.slice(cut).join("\n"),
+    ...(below !== undefined && { below: titleAt(below) }),
   };
 }
 
@@ -63,17 +74,24 @@ export interface BodyFields {
   /**
    * A document in either form, its fields in the header as the current
    * form holds them, and the text its author wrote. Sections that do not
-   * read as the fields are the author's text.
+   * read as the fields are the author's text, and `unread` says why they do
+   * not: why a field the type needs is not there.
    */
   read(
     header: Readonly<Record<string, unknown>>,
     body: string,
-  ): { header: Record<string, unknown>; lead: string };
+  ): {
+    header: Record<string, unknown>;
+    lead: string;
+    unread?: RefusedTextError;
+  };
   /** The next form's header and body, from every field and the author's text. */
   write(
     fields: Readonly<Record<string, unknown>>,
     lead: string,
   ): { header: Record<string, unknown>; body: string };
+  /** What the body takes at each heading, for a write that would drop text. */
+  readonly shape: BodyShape;
 }
 
 /**
@@ -133,13 +151,29 @@ export function bodyFields(
     return text.slice(leadHeadingLine.length + 1).replace(/^\n+/u, "");
   }
 
+  /** Why a section that names a field was not read, where a body has one. */
+  function unreadSection(
+    leading: ReturnType<typeof leadingSections> | undefined,
+    sections: string,
+  ): { unread?: RefusedTextError } {
+    const [first = ""] = leading?.rest.trim().split(/\n\s*\n/u) ?? [];
+    const message =
+      leading?.below === undefined
+        ? formatter.closedBy(sections)
+        : `${excerpt(first)} has no place above “${leading.below}”. ${formatter.shape.accepts([])}`;
+    return message === undefined
+      ? {}
+      : { unread: new RefusedTextError([message]) };
+  }
+
   return {
+    shape: formatter.shape,
     nextHeader: z.object(
       Object.fromEntries(
         Object.entries(schema.shape).filter(([key]) => !moved.has(key)),
       ),
     ),
-    read(header, body): { header: Record<string, unknown>; lead: string } {
+    read(header, body): ReturnType<BodyFields["read"]> {
       if (
         options.headerWins !== true &&
         fields.some((key) => Object.hasOwn(header, key))
@@ -152,12 +186,22 @@ export function bodyFields(
             lead: withoutLeadHeading(leading.rest.replace(/^\n+/u, "")),
           }
         : leadAndSections(body);
-      if (sections.length === 0) return { header: { ...header }, lead: body };
+      const unread = unreadSection(leading, sections);
+      if (sections.length === 0)
+        return { header: { ...header }, lead: body, ...unread };
       try {
-        return { header: { ...formatter.parse(sections), ...header }, lead };
-      } catch {
+        return {
+          header: { ...formatter.parse(sections), ...header },
+          lead,
+          ...unread,
+        };
+      } catch (error) {
         // Sections an author wrote that are not the fields are their text.
-        return { header: { ...header }, lead: body };
+        return {
+          header: { ...header },
+          lead: body,
+          ...(error instanceof RefusedTextError && { unread: error }),
+        };
       }
     },
     write(values, lead): { header: Record<string, unknown>; body: string } {

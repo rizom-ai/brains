@@ -265,6 +265,7 @@ const socialPostGenerationDeclaration: EntityGenerationDeclaration<
       success: true,
       id: slug,
       body: content,
+      ...(input.content === content && { bodyWrittenBy: "person" }),
       metadata: {
         title: finalTitle,
         platform,

@@ -1,6 +1,7 @@
 import { bodyFields, type FieldMapping } from "@brains/content-formatters";
 export { leadAndSections } from "@brains/content-formatters";
 import { generateMarkdownWithFrontmatter } from "@brains/entity-service";
+import { UnreadFieldError, type BodyShape } from "@brains/utils/unkept-text";
 import { z } from "@brains/utils/zod";
 import type {
   EncodedEntityMarkdown,
@@ -81,6 +82,8 @@ export function storedDocumentCodec<
   readonly prepare?: ((document: StoredDocument) => StoredDocument) | undefined;
   readonly encode?: EntityMarkdownCodec<TMetadataSchema>["encode"] | undefined;
   readonly bodyFields?: DocumentBodyFields | undefined;
+  /** What the body takes, and what of it is its layout's (storedFormCodec's). */
+  readonly shape?: BodyShape | undefined;
 }): EntityMarkdownCodec<TMetadataSchema> {
   const headerKeys = new Set(Object.keys(options.header.shape));
   const codec: EntityMarkdownCodec<TMetadataSchema> = {
@@ -107,10 +110,11 @@ export function storedDocumentCodec<
         ),
       })),
   };
-  if (options.bodyFields)
+  if (options.bodyFields || options.shape)
     storedForms.set(codec, {
-      bodyFieldsSchema: options.bodyFields.schema,
+      bodyFieldsSchema: options.bodyFields?.schema,
       documentBodyFields: options.bodyFields,
+      shape: options.shape,
     });
   if (options.readAsWritten === true) readAsWrittenCodecs.add(codec);
   if (!options.encode) documentEncodingCodecs.add(codec);
@@ -127,6 +131,7 @@ interface StoredForms {
   readonly bodyFieldsSchema?: z.ZodObject | undefined;
   /** How the body fields are read and written, when they are not metadata. */
   readonly documentBodyFields?: DocumentBodyFields | undefined;
+  readonly shape?: BodyShape | undefined;
 }
 
 const storedForms = new WeakMap<object, StoredForms>();
@@ -168,6 +173,11 @@ export function storedFormCodec<
   readonly bodyFieldsSchema?: z.ZodObject;
   /** A read is the stored document byte for byte (storedDocumentCodec's). */
   readonly readAsWritten?: boolean;
+  /**
+   * What the body takes at each of its headings, for a body read as fields:
+   * what a person is told whose text none of them holds.
+   */
+  readonly shape?: BodyShape;
 }): EntityMarkdownCodec<TMetadataSchema> {
   const codec: EntityMarkdownCodec<TMetadataSchema> = {
     decode: options.decode,
@@ -183,6 +193,7 @@ export function storedFormCodec<
         ? [...new Set([...(options.bodyFields ?? []), ...presented])]
         : undefined,
     bodyFieldsSchema: options.bodyFieldsSchema,
+    shape: options.shape,
   });
   if (options.readAsWritten === true) readAsWrittenCodecs.add(codec);
   return codec;
@@ -294,13 +305,19 @@ export function bodyFieldsCodec<
   return storedFormCodec<TMetadataSchema>({
     decode: ({ content, frontmatter }) => {
       const read = fields.read(frontmatter, content);
-      return {
-        content: authored(read.lead),
-        // A stated old header reads first, its defaults filled.
-        metadata: metadata.parse(
-          options.header ? options.header.parse(read.header) : read.header,
-        ),
-      };
+      try {
+        return {
+          content: authored(read.lead),
+          // A stated old header reads first, its defaults filled.
+          metadata: metadata.parse(
+            options.header ? options.header.parse(read.header) : read.header,
+          ),
+        };
+      } catch (error) {
+        // A field the type needs is missing because its section holds text
+        // that has no place there: that is what its author can mend.
+        throw read.unread ? new UnreadFieldError(read.unread, error) : error;
+      }
     },
     encode: ({ content, metadata: values }) => {
       const written = fields.write(stated(metadata.parse(values)), content);
@@ -318,5 +335,6 @@ export function bodyFieldsCodec<
     oldHeader: options.header ?? metadata,
     places: [Object.keys(metadata.shape)],
     bodyFields: options.bodyFields,
+    shape: fields.shape,
   });
 }

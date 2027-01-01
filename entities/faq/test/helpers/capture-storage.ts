@@ -60,6 +60,7 @@ export async function openCaptureStorage(
   ];
   const deps: Parameters<typeof captureReply>[0] = {
     replies,
+    logger,
     entityService: service,
     sameQuestionDistance: 0.2,
     searchWithDistances: async (): ReturnType<

@@ -13,6 +13,7 @@ import { z } from "@brains/utils/zod";
 import type { Logger } from "@brains/utils/logger";
 import { computeContentHash } from "@brains/utils/hash";
 import type { EntityDB } from "./db";
+import { documentKeepingText } from "./document-keeping-text";
 import {
   brainsBeside,
   followedEntry,
@@ -372,11 +373,16 @@ export class EntityWritePlanner {
     await validatePersist(this.entityRegistry, validatedEntity, "create");
     options?.signal?.throwIfAborted();
 
-    const { markdown, metadata } =
-      this.entitySerializer.prepareEntityForStorage(
-        validatedEntity,
-        validatedEntity.entityType,
-      );
+    const prepared = this.entitySerializer.prepareEntityForStorage(
+      validatedEntity,
+      validatedEntity.entityType,
+    );
+    const { metadata } = prepared;
+    const markdown = documentKeepingText(this.entitySerializer, this.logger, {
+      entity: { ...validatedEntity, content: current.content },
+      markdown: prepared.markdown,
+      bodyWrittenBy: options?.bodyWrittenBy,
+    });
 
     const contentHash = computeContentHash(markdown);
     const stagedUpload = this.resolveStagedUpload(
@@ -560,12 +566,18 @@ export class EntityWritePlanner {
     )
       ? await this.storedContent(validatedEntity)
       : undefined;
-    const { markdown, metadata } =
-      this.entitySerializer.prepareEntityForStorage(
-        validatedEntity,
-        validatedEntity.entityType,
-        stored,
-      );
+    const prepared = this.entitySerializer.prepareEntityForStorage(
+      validatedEntity,
+      validatedEntity.entityType,
+      stored,
+    );
+    const { metadata } = prepared;
+    const markdown = documentKeepingText(this.entitySerializer, this.logger, {
+      entity: current,
+      markdown: prepared.markdown,
+      replaced: stored ?? (await this.storedContent(entity)),
+      bodyWrittenBy: options?.bodyWrittenBy,
+    });
 
     // Checked as it is stored: a body sent back alone keeps the stored
     // header, so what that header states, such as a membership, is there.

@@ -4,6 +4,7 @@ import {
 } from "@brains/contracts";
 import { generateMarkdownWithFrontmatter } from "@brains/sdk/internal/entity-runtime";
 import type { StoredBodyFields } from "@brains/sdk/internal/service-runtime";
+import { unkeptText } from "@brains/utils/unkept-text";
 import { splitEntityContent } from "./editor-content";
 import type { OwnView } from "./group-notes";
 import type { StudioContext } from "./studio-context";
@@ -15,7 +16,8 @@ export const SITE_TEXT_TYPE = "site-content";
  * A site text's fields: those of the section it is the copy of, its text
  * written by the section's template (docs/plans/site-copy-in-the-brain.md).
  * None for a text no page has, and none for one whose text does not fit its
- * section, which is edited as its text until it does.
+ * section, or holds words none of its fields does: it is edited as its text
+ * until it does, so a save of its fields never leaves them out.
  */
 export async function sectionFields(
   context: StudioContext,
@@ -26,14 +28,18 @@ export async function sectionFields(
     id: entity.id,
   });
   if (section.status !== "answered" || !section.data) return undefined;
-  const fields = context.templateFields(section.data.template);
+  const { template } = section.data;
+  const fields = context.templateFields(template);
   if (!fields) return undefined;
   const split = (
     document: string,
   ): { frontmatter: Record<string, unknown>; body: string } =>
     splitEntityContent(SITE_TEXT_TYPE, document, context);
   try {
-    fields.read(split(entity.content).body);
+    const { body } = split(entity.content);
+    const laidOut = context.layOutTemplate(template, body) ?? body;
+    if (unkeptText(laidOut, fields.write(fields.read(laidOut))).length > 0)
+      return undefined;
   } catch {
     return undefined;
   }

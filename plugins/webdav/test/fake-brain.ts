@@ -33,6 +33,9 @@ export const noWrites: DavRoutesOptions["writes"] = {
   deserializeEntity: () => {
     throw new Error("No writes expected");
   },
+  unkeptText: () => {
+    throw new Error("No writes expected");
+  },
   updateEntity: async () => {
     throw new Error("No writes expected");
   },
@@ -334,6 +337,7 @@ export function fakeBrain(
           staged.delete(asset.ref);
           brain.discarded.push(asset.ref);
         },
+        unkeptText: () => [],
         deserializeEntity: (markdown, entityType) => {
           const fields = frontmatter(markdown);
           if (fields["title"] === "UNPARSEABLE") {

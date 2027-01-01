@@ -16,6 +16,7 @@ import { computeContentHash } from "@brains/utils/hash";
 import { documentSidecarHash, isDocumentFile } from "./document-file-utils";
 import type { FileOperations } from "./file-operations";
 import type { SyncConflicts } from "./sync-base";
+import { documentOf, readFileAsStored } from "./unkept-file-text";
 
 /** The visibility a text's frontmatter declares, if it declares one. */
 function declaredVisibility(
@@ -34,7 +35,12 @@ export type RemovedFileOutcome = "deleted" | "kept" | "missing";
 export interface SyncGuardDeps {
   entityService: Pick<
     ServiceEntityMirrorClient,
-    "getEntityRaw" | "deleteEntity" | "getEntityTypeConfig" | "serializeEntity"
+    | "getEntityRaw"
+    | "deleteEntity"
+    | "getEntityTypeConfig"
+    | "serializeEntity"
+    | "deserializeEntity"
+    | "unkeptText"
   >;
   fileOperations: Pick<
     FileOperations,
@@ -66,22 +72,66 @@ export class SyncGuard {
   /**
    * Write an entity's file and record that version. A file edited since the
    * two last agreed is imported first, so its text becomes a conflict before
-   * the export replaces it.
+   * the export replaces it. One that holds text the brain never took from it
+   * is kept the same way, or left as written.
    */
   async writeEntityFile(entity: BaseEntity): Promise<void> {
     const { conflicts, fileOperations } = this.deps;
-    if (!conflicts) {
-      await fileOperations.writeEntity(entity);
+    if (conflicts && (await this.fileHoldsUnkeptEdit(entity, conflicts)))
       return;
-    }
-    if (await this.fileHoldsUnkeptEdit(entity, conflicts)) return;
-    await fileOperations.writeEntity(entity);
-    await conflicts.base.set(
+    const file = await this.fileHoldsMore(entity);
+    if (file === "kept") return;
+    if (file !== "as-the-entity") await fileOperations.writeEntity(entity);
+    await conflicts?.base.set(
       entity.entityType,
       entity.id,
       entity.contentHash,
       await this.fileHash(entity),
     );
+  }
+
+  /**
+   * What an entity's file holds that the brain never took from it: text its
+   * type has no place for. `as-the-entity` when the file says what the entity
+   * does beside that, and stays as its author wrote it. `kept` when the entity
+   * changed since and nothing holds the file's text, so it stays too. Undefined
+   * when the export may replace the file, its text kept as a conflict.
+   */
+  private async fileHoldsMore(
+    entity: BaseEntity,
+  ): Promise<"as-the-entity" | "kept" | undefined> {
+    const { conflicts, entityService, fileOperations } = this.deps;
+    if (
+      entity.entityType === CONFLICT_ENTITY_TYPE ||
+      entityService.getEntityTypeConfig(entity.entityType).binaryStorage ===
+        "asset"
+    )
+      return undefined;
+    const filePath = await fileOperations.resolveEntityFilePath(entity);
+    if (!(await fileOperations.fileExists(filePath))) return undefined;
+    const text = await fileOperations.readStoredText(filePath);
+    const current = documentOf(entityService, entity);
+    if (text === current) return undefined;
+    const { stored, unkept } = readFileAsStored(entityService, entity, text);
+    if (unkept.length === 0) return undefined;
+    if (stored === current) return "as-the-entity";
+    // What the export writes holds the text as well: nothing to keep apart.
+    if (entityService.unkeptText(text, current, entity.entityType).length === 0)
+      return undefined;
+    const declared = declaredVisibility(text);
+    const base = await conflicts?.base.get(entity.entityType, entity.id);
+    const held = await conflicts?.record({
+      entityType: entity.entityType,
+      entityId: entity.id,
+      origin: "file",
+      ...(base !== undefined && { base }),
+      current: entity.contentHash,
+      text,
+      targetVisibility: entity.visibility,
+      ...(declared !== undefined &&
+        declared !== entity.visibility && { declaredVisibility: declared }),
+    });
+    return held === true ? undefined : "kept";
   }
 
   /** The hash of a text entity's file as it is on disk now, or of a document's sidecar. */
@@ -221,7 +271,7 @@ export class SyncGuard {
       (await conflicts.base.fileBytes(entity.entityType, entity.id)) ?? base;
     if (
       fileHash === lastSeen ||
-      fileHash === computeContentHash(entityService.serializeEntity(entity))
+      fileHash === computeContentHash(documentOf(entityService, entity))
     )
       return false;
 

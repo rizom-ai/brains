@@ -64,8 +64,14 @@ export function memoryCodec<TSchema extends z.ZodObject>(options: {
   readonly schema: TSchema;
   readonly people: readonly PeopleList[];
   readonly body: (content: string) => string;
+  /** What the body above the people takes at each of its headings. */
+  readonly accepts?: (under: readonly string[]) => string | undefined;
 }): EntityMarkdownCodec<TSchema> {
   const { schema, people, body } = options;
+  const peopleHeadings = new Set([
+    "People",
+    ...people.map(({ label }) => label),
+  ]);
   const peopleKeys = people.map(({ key }) => key);
   const indexKeys = new Set(
     peopleKeys.flatMap((key) => [key, `${key}Aliases`]),
@@ -145,5 +151,11 @@ export function memoryCodec<TSchema extends z.ZodObject>(options: {
       ["timeRange", "startedAt", "endedAt"],
       ...peopleKeys.map((key) => [key, `${key}Aliases`]),
     ],
+    shape: {
+      accepts: (under) =>
+        peopleHeadings.has(under.at(-1) ?? "")
+          ? "It lists people the brain knows, such as “- user:… — Mira”."
+          : options.accepts?.(under),
+    },
   });
 }

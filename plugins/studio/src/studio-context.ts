@@ -118,6 +118,7 @@ export interface StudioContext {
   readonly hasPlugin: ServiceRuntime["hasPlugin"];
   /** A template's content as fields, for a site text's section. */
   readonly templateFields: ServiceRuntime["templateFields"];
+  readonly layOutTemplate: ServiceRuntime["layOutTemplate"];
   /** This brain's public address, where it has one. */
   readonly siteUrl?: string | undefined;
 }
@@ -191,6 +192,8 @@ export function studioContextOf(
     assignableMembers: () => runtime.assignableMembers(),
     hasPlugin: (pluginId) => runtime.hasPlugin(pluginId),
     templateFields: (templateName) => runtime.templateFields(templateName),
+    layOutTemplate: (templateName, content) =>
+      runtime.layOutTemplate(templateName, content),
     siteUrl: runtime.preferLocalUrls
       ? (runtime.localSiteUrl ?? runtime.siteUrl)
       : runtime.siteUrl,

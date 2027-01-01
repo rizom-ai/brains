@@ -79,6 +79,7 @@ import type { TextSimilarity } from "./text-similarity";
 import type { EntitySerializer } from "./entity-serializer";
 import type { SharingRecord, SharingTarget } from "./entity-sharing";
 import type { EntityMaintenance } from "./entity-maintenance";
+import type { UnkeptTextOptions } from "./unkept-body-text";
 import { storedFileExtension } from "./yaml-storage";
 import type { EntityContentForm } from "./entity-write-contracts";
 import type {
@@ -595,6 +596,20 @@ export abstract class EntityServiceSurface implements IEntityService {
       markdown,
       stored,
       entityType,
+    );
+  }
+
+  public unkeptText(
+    markdown: string,
+    stored: string,
+    entityType: string,
+    options?: UnkeptTextOptions,
+  ): string[] {
+    return this.entitySerializer.unkeptText(
+      markdown,
+      stored,
+      entityType,
+      options,
     );
   }
 

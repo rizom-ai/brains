@@ -70,6 +70,7 @@ import { isPresent, linkOnPath, refuseLinks } from "./content-links";
 import { isErrnoException } from "@brains/utils/predicates";
 import { OversizedFileError } from "./oversized-file-error";
 import type { PendingDeleteTarget } from "./pending-delete-registry";
+import { documentOf } from "./unkept-file-text";
 
 /**
  * A file an export wrote or removed: the SHA-256 of the bytes it left, or
@@ -95,6 +96,7 @@ export type FileOperationsEntityService = Pick<
   | "fileExtension"
   | "openAsset"
   | "deserializeEntity"
+  | "unkeptText"
 >;
 
 const sidecarMetadataSchema = z.record(z.string(), z.unknown());
@@ -241,6 +243,11 @@ export class FileOperations {
       content: read.content ?? old,
     });
     if (computeContentHash(asWritten) !== computeContentHash(serialized))
+      return;
+    // Text under its header the record does not hold is its author's.
+    if (
+      this.entityService.unkeptText(old, serialized, entity.entityType).length
+    )
       return;
     await this.removeOwnFile(oldPath);
   }
@@ -576,7 +583,7 @@ export class FileOperations {
         return;
       }
     } else {
-      const serialized = this.entityService.serializeEntity(entity);
+      const serialized = documentOf(this.entityService, entity);
       // A YAML type's file is its document's header.
       const contentToWrite = filePath.endsWith(".yaml")
         ? yamlFileOf(serialized)

@@ -3,6 +3,7 @@ import {
   type FieldMapping,
 } from "@brains/content-formatters";
 import { parseMarkdown } from "@brains/utils/markdown-frontmatter";
+import type { BodyShape } from "@brains/utils/unkept-text";
 import { z } from "@brains/utils/zod";
 import { quizResultFrontmatterSchema } from "./schema";
 
@@ -302,11 +303,15 @@ const bodyMappings: FieldMapping[] = [
   },
 ];
 
-const bodyFormatter = new StructuredContentFormatter(bodySchema, {
-  title: "Quiz result",
-  layout: "compact",
-  mappings: bodyMappings,
-});
+const bodyFormatter: StructuredContentFormatter<z.output<typeof bodySchema>> =
+  new StructuredContentFormatter(bodySchema, {
+    title: "Quiz result",
+    layout: "compact",
+    mappings: bodyMappings,
+  });
+
+/** What a result's body takes at each of its headings. */
+export const quizResultBodyShape: BodyShape = bodyFormatter.shape;
 
 /** The next form's header: what the result is, without what was answered. */
 export const quizResultNextHeaderSchema: z.ZodObject =
