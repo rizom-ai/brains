@@ -1,5 +1,12 @@
 # @brains/http-signatures
 
+## 0.2.0-alpha.1314
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1314
+
 ## 0.2.0-alpha.1313
 
 ### Patch Changes

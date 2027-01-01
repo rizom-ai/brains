@@ -1,4 +1,5 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, mock, spyOn } from "bun:test";
+import { PublishAttempts } from "../src/publish-attempts";
 import { waitUntil } from "@brains/test-utils";
 import { holdRestoredPublications } from "../src/restore";
 import type { PublishResult } from "@brains/contracts";
@@ -152,6 +153,108 @@ it("keeps an unacknowledged provider call suspended after the copied lease expir
 });
 
 describe("a publish the provider sent but the brain could not record", () => {
+  it("still marks the entry published when the attempt store cannot save the receipt", async () => {
+    const { pipeline, sent } = await pipelineCounting();
+    const receipt = spyOn(
+      PublishAttempts.prototype,
+      "sent",
+    ).mockRejectedValueOnce(new Error("Attempt store locked"));
+    try {
+      const result = await pipeline.executor.publish({
+        entityType: POST_TYPE,
+        id: "first",
+      });
+      expect(result).toMatchObject({ result: { id: "remote-1" } });
+      expect((await pipeline.post("first")).metadata).toMatchObject({
+        status: "published",
+        platformId: "remote-1",
+      });
+      await pipeline
+        .startProcess()
+        .executor.publish({ entityType: POST_TYPE, id: "first" });
+      expect(sent).toHaveLength(1);
+    } finally {
+      receipt.mockRestore();
+    }
+  });
+
+  it("does not promise a safe retry when neither store could record the send", async () => {
+    const { pipeline, sent } = await pipelineCounting();
+    breakWrites(pipeline, () => true);
+    const receipt = spyOn(
+      PublishAttempts.prototype,
+      "sent",
+    ).mockRejectedValueOnce(new Error("Attempt store locked"));
+    try {
+      const result = await pipeline.executor.publish({
+        entityType: POST_TYPE,
+        id: "first",
+      });
+      expect(result).toEqual({
+        error:
+          "It was sent, but the delivery could not be recorded. Check the provider and do not send it again.",
+      });
+      expect(sent).toHaveLength(1);
+    } finally {
+      receipt.mockRestore();
+    }
+  });
+
+  it("keeps a queued send blocked across restarts when both stores refuse the outcome", async () => {
+    const { pipeline, sent } = await pipelineCounting();
+    await pipeline.queue.enqueue(POST_TYPE, "first");
+    const storage = { broken: true };
+    breakWrites(pipeline, () => storage.broken);
+    const receipt = spyOn(
+      PublishAttempts.prototype,
+      "sent",
+    ).mockRejectedValueOnce(new Error("Attempt store locked"));
+    try {
+      await pipeline.boot();
+      await pipeline.backend.tickIntervals();
+      await pipeline.backend.tickIntervals();
+      expect((await pipeline.post("first")).metadata["status"]).toBe("queued");
+      expect(sent).toHaveLength(1);
+    } finally {
+      receipt.mockRestore();
+      await pipeline.scheduler.stop();
+    }
+    // The queue record is still due, but a send was already attempted.
+    storage.broken = false;
+    pipeline.advance(LEASE_MS + 1);
+    const restarted = pipeline.startProcess();
+    try {
+      await restarted.boot();
+      await restarted.backend.tickIntervals();
+      expect(sent).toHaveLength(1);
+      expect((await pipeline.post("first")).metadata["status"]).toBe("failed");
+    } finally {
+      await restarted.scheduler.stop();
+    }
+  });
+
+  it("reports success when only cleanup of the recorded attempt fails", async () => {
+    const { pipeline, sent } = await pipelineCounting();
+    const clear = spyOn(
+      PublishAttempts.prototype,
+      "clear",
+    ).mockRejectedValueOnce(new Error("Attempt store locked"));
+    try {
+      const result = await pipeline.executor.publish({
+        entityType: POST_TYPE,
+        id: "first",
+      });
+      expect(result).toMatchObject({ result: { id: "remote-1" } });
+      const fail = mock(async () => {});
+      await pipeline.executor.settleInterrupted(fail);
+      expect(fail).not.toHaveBeenCalled();
+      expect(await new PublishAttempts(pipeline.context).list()).toEqual([]);
+      expect(sent).toHaveLength(1);
+    } finally {
+      clear.mockRestore();
+    }
+  });
+
   it("is not sent again when the owner retries it, and is recorded then", async () => {
     const { pipeline, sent } = await pipelineCounting();
     const refused = { published: true };

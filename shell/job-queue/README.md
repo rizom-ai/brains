@@ -85,10 +85,28 @@ This includes claims, progress, session/attempt heartbeats, and terminal updates
 which can contend with an enqueue transaction even through the same libSQL
 client. Only statements rejected with SQLite busy/locked codes are retried;
 attempt/session fencing is checked again by each statement. These database
-retries do not invoke handlers or consume job retry counts. Other errors and
-exhausted lock budgets propagate normally; persistent contention is not silently
-ignored or repaired through automatic job replay. No synchronous SQLite busy
-wait, lease relaxation, schema change, or execution-deadline change is introduced.
+retries do not invoke handlers or consume job retry counts.
+
+If a handler succeeds but its completion write fails, the worker checks the
+attempt token before recording a terminal `failed` job with **Reconciliation
+required**. It does not retry the handler or run its failure callbacks. The
+flag settles the batch and is visible in job status and failed jobs under the
+normal retention policy. Verify the external effect before submitting the job
+again. If completion actually committed and only its acknowledgement was lost,
+the matching attempt reports success instead.
+
+Run `brain diagnostics reconciliation` in the brain directory to list retained
+flags, including silent jobs and batch members. Each line identifies a job by
+`id`, `type` and `completedAt` (Unix milliseconds). The command does not boot a
+worker, reveal job contents or change queue state. Match the ID and time against
+the destination's receipts or logs. If the effect occurred, do not resend; if
+it is uncertain, investigate before submitting new work.
+
+While the flag itself cannot be written, the worker logs the job and attempt
+IDs and retries only the flag while the queue is open. A database outage that
+also prevents lease renewal and outlasts the lease or the worker can still
+leave an ordinary expired claim. Handlers with irreversible effects should use
+an idempotency key at the destination.
 
 ## Brain versions
 

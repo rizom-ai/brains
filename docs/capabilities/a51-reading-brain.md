@@ -12,5 +12,6 @@ bundles: [add-on]
 docs: [docs/entity-types-reference]
 maturity: Pilot
 note: importing books needs developer help
-checkedAt: 0.2.0-alpha.1226 # Writes that only set a link, a flag or a status name no other brain; comments, lost edits and answers applied in Studio carry the brains they quote.
+# Faster scan numbering preserves printed pages, plates and section citations.
+checkedAt: 0.2.0-alpha.1313 # Writes that only set a link, a flag or a status name no other brain; comments, lost edits and answers applied in Studio carry the brains they quote.
 ---

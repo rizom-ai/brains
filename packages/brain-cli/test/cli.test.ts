@@ -576,11 +576,12 @@ describe("brain init (end-to-end)", () => {
     expect(result.message).toContain("directory");
   });
 
-  it("lists both runner commands in diagnostics help", async () => {
+  it("lists the runner commands in diagnostics help", async () => {
     writeFileSync(join(testDir, "brain.yaml"), "brain: brain\n");
     const result = await runCommand(parseArgs(["diagnostics"]), testDir);
     expect(result.message).toMatch(/^\s+search\s/m);
     expect(result.message).toMatch(/^\s+usage\s/m);
+    expect(result.message).toMatch(/^\s+reconciliation\s/m);
   });
 
   it("should scaffold files in specified directory", async () => {

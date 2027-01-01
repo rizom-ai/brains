@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1314
+
+### Patch Changes
+
+- [#2162](https://github.com/rizom-ai/brains/pull/2162) [`7bccd03`](https://github.com/rizom-ai/brains/commit/7bccd032e63637990a0ff1cd06c98aa572fb433b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Asking the brain to mark a task done, or to move it to Doing, now does it at once. It often asked for an approval first, and the task stayed where it was if you went on without giving it. A change of date, owner or project still asks.
+
+- [`cbc529d`](https://github.com/rizom-ai/brains/commit/cbc529d4660b98064ccf9c7f5f2993582ded687f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - After a task review, the brain no longer says "I'll check back on Thursday", which it can't do. It gives you the date and leaves the check to you.
+
 ## 0.2.0-alpha.1313
 
 ### Patch Changes

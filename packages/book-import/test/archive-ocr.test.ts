@@ -5,10 +5,12 @@ import {
   pageText,
   parseArchiveOcrWork,
   workPages,
-  printedPageNumbers,
   withVolumeReading,
-  type LeafReading,
 } from "../src/adapters/archive-ocr";
+import {
+  printedPageNumbers,
+  type LeafReading,
+} from "../src/adapters/archive-ocr-numbering";
 
 async function fixture(): Promise<string> {
   return readFile(
@@ -1466,6 +1468,25 @@ describe("printedPageNumbers", () => {
     leaf,
     head: null,
     words: 2,
+  });
+
+  it("requires two matching heads within four scan leaves, not four readings", () => {
+    expect([...printedPageNumbers([text(8, 1), text(12, 5)]).values()]).toEqual(
+      [1, 5],
+    );
+    expect([...printedPageNumbers([text(8, 1), text(13, 6)]).values()]).toEqual(
+      [null, null],
+    );
+  });
+
+  it("keeps the first of equally supported, incompatible page runs", () => {
+    const pages = printedPageNumbers([
+      text(1, 40),
+      text(2, 41),
+      text(3, 142),
+      text(4, 143),
+    ]);
+    expect([...pages.values()]).toEqual([40, 41, 42, 43]);
   });
 
   it("numbers every page from its running heads, also pages that open a chapter", () => {

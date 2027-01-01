@@ -47,13 +47,16 @@ import {
   emailSourceLocatorSchema,
 } from "./source-locator-store";
 import { readEmailSource } from "./source-reader";
+import { sendSmtpOnce } from "./smtp-delivery";
 import {
   createSmtpTransport,
   smtpOptions,
   formatSender,
   senderOf,
-  sendWithSmtp,
+  type SmtpMessage,
+  type SmtpTransport,
   type SmtpTransportFactory,
+  type SmtpSendResult,
 } from "./smtp";
 
 /**
@@ -103,8 +106,7 @@ function expectEmailDeliveryThreadingInput(
 }
 void expectEmailDeliveryThreadingInput;
 
-export type EmailSendResult =
-  { status: "sent"; id?: string } | { status: "failed"; code: string };
+export type EmailSendResult = SmtpSendResult;
 
 /** Resend's error name only: its message can name addresses or domains. */
 const resendErrorSchema = z.object({
@@ -141,7 +143,7 @@ export interface EmailInterfaceDependencies {
   retryDelayMs?: number;
   imapClientFactory?: InboundEmailClientFactory;
   inboundSleep?: InboundEmailSleep;
-  /** The clock health measures a held intake by; defaults to Date.now. */
+  /** Clock for held intake and SMTP receipt expiry; defaults to Date.now. */
   now?: () => number;
 }
 
@@ -304,11 +306,14 @@ export function createEmailInterface(
       manualDelivery: true,
     };
     const runtime = interfaceRuntime(context);
-    const transport = transportOf(config, {
+    const outbound = {
       fetchImpl,
       smtpTransportFactory,
       retryDelayMs,
-    });
+      runtime,
+      now,
+    };
+    const transport = transportOf(config, outbound);
     if (!transport && ownerManagesMail(config)) {
       const connection = mailConnection(
         runtime,
@@ -325,13 +330,7 @@ export function createEmailInterface(
               input: ChannelDeliveryInput,
             ): Promise<ChannelDeliveryResult> => {
               const account = await connection.active();
-              const current =
-                account &&
-                transportOf(
-                  account,
-                  { fetchImpl, smtpTransportFactory, retryDelayMs },
-                  true,
-                );
+              const current = account && transportOf(account, outbound, true);
               if (!current)
                 return {
                   status: "failed" as const,
@@ -472,7 +471,8 @@ interface SmtpTransportConfig {
   readonly kind: "smtp";
   readonly from: string;
   readonly send: (
-    message: Parameters<typeof sendWithSmtp>[1],
+    message: SmtpMessage,
+    idempotencyKey: string,
   ) => Promise<EmailSendResult>;
 }
 
@@ -485,6 +485,8 @@ function transportOf(
     fetchImpl: FetchLike;
     smtpTransportFactory: SmtpTransportFactory;
     retryDelayMs: number;
+    runtime: InterfaceRuntime;
+    now: () => number;
   },
   delegated = false,
 ): OutboundTransport | undefined {
@@ -501,23 +503,14 @@ function transportOf(
   const smtp = config.smtp;
   if (!smtp?.host) return undefined;
   const options = smtpOptions({ ...smtp, host: smtp.host }, delegated);
+  const relay = {
+    ...dependencies,
+    open: (): SmtpTransport => dependencies.smtpTransportFactory(options),
+  };
   return {
     kind: "smtp",
     from: config.from,
-    // One connection per message: the brain sends little, and a held
-    // connection would outlive a relay that dropped it.
-    send: async (message): Promise<EmailSendResult> => {
-      const transport = dependencies.smtpTransportFactory(options);
-      try {
-        return await sendWithSmtp(
-          transport,
-          message,
-          dependencies.retryDelayMs,
-        );
-      } finally {
-        transport.close();
-      }
-    },
+    send: (message, key) => sendSmtpOnce(relay, key, message),
   };
 }
 
@@ -551,22 +544,25 @@ async function deliver(
     const result =
       transport.kind === "resend"
         ? await sendWithResend(transport, formatSender(sender), message)
-        : await transport.send({
-            from: sender,
-            to: message.to,
-            subject: message.subject,
-            text: message.text,
-            ...(message.html ? { html: message.html } : {}),
-            ...(message.replyTo ? { replyTo: message.replyTo } : {}),
-            ...(message.threading
-              ? {
-                  headers: {
-                    "In-Reply-To": message.threading.inReplyTo,
-                    References: message.threading.references.join(" "),
-                  },
-                }
-              : {}),
-          });
+        : await transport.send(
+            {
+              from: sender,
+              to: message.to,
+              subject: message.subject,
+              text: message.text,
+              ...(message.html ? { html: message.html } : {}),
+              ...(message.replyTo ? { replyTo: message.replyTo } : {}),
+              ...(message.threading
+                ? {
+                    headers: {
+                      "In-Reply-To": message.threading.inReplyTo,
+                      References: message.threading.references.join(" "),
+                    },
+                  }
+                : {}),
+            },
+            message.idempotencyKey,
+          );
     if (result.status === "sent")
       return {
         status: "sent" as const,

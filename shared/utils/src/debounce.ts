@@ -11,7 +11,6 @@ export class LeadingTrailingDebounce {
   private readonly fn: () => void;
   private readonly delayMs: number;
   private timeout: Timer | undefined;
-  private pending = false;
 
   constructor(fn: () => void, delayMs: number) {
     this.fn = fn;
@@ -19,38 +18,19 @@ export class LeadingTrailingDebounce {
   }
 
   trigger(): void {
-    if (!this.timeout) {
-      // No active window — fire immediately (leading edge)
-      this.fn();
-      // Start cooldown window
-      this.timeout = setTimeout((): void => {
-        this.timeout = undefined;
-        if (this.pending) {
-          this.pending = false;
-          this.fn();
-        }
-      }, this.delayMs);
-      return;
-    }
-
-    // Within active window — schedule trailing, reset timer
-    this.pending = true;
+    // Open the window before calling user code so a nested trigger joins it.
+    const leading = this.timeout === undefined;
     clearTimeout(this.timeout);
     this.timeout = setTimeout((): void => {
       this.timeout = undefined;
-      if (this.pending) {
-        this.pending = false;
-        this.fn();
-      }
+      if (!leading) this.fn();
     }, this.delayMs);
+    if (leading) this.fn();
   }
 
   dispose(): void {
-    if (this.timeout) {
-      clearTimeout(this.timeout);
-      this.timeout = undefined;
-    }
-    this.pending = false;
+    clearTimeout(this.timeout);
+    this.timeout = undefined;
   }
 }
 

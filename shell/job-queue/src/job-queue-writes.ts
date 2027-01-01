@@ -4,10 +4,7 @@ import { getErrorMessage } from "@brains/utils/error";
 import { KeyedSerialQueue } from "@brains/utils/serial-queue";
 import { appendBatchSlot, type BatchSlot } from "./batch-store";
 import { brainVersionSortKey, type BrainVersion } from "./brain-version";
-import {
-  JobDeduplicator,
-  type DeduplicationCandidate,
-} from "./job-deduplicator";
+import { findDuplicate, type DeduplicationCandidate } from "./job-deduplicator";
 import { publicFailure } from "./job-queue-write-fragments";
 import { jobMachine } from "./job-machine";
 import type { DeduplicationStrategy } from "./schema/types";
@@ -68,6 +65,11 @@ const WRITE_RETRY_MAX_DELAY_MS = 40;
 // still the correctness boundary across processes.
 const writeTransactions = new KeyedSerialQueue();
 
+// Keep the indexed expression and reject JSON arrays/objects: json_extract
+// also returns their serialized form as text.
+const MATCH_KEY = `json_extract(\`metadata\`, '$.deduplicationKey') = ?
+                   AND json_type(\`metadata\`, '$.deduplicationKey') = 'text'`;
+
 /**
  * How the job queue writes under contention: one statement retried on a
  * lock conflict, or an atomic enqueue run as its own write transaction and
@@ -77,7 +79,6 @@ export class JobQueueWrites {
   private readonly transactionClient: JobQueueWriteTransactionClient;
   private readonly databaseUrl: string;
   private readonly logger: Logger;
-  private deduplicator = new JobDeduplicator();
   private readonly writeRetryBudgetMs: number;
 
   constructor(
@@ -221,11 +222,7 @@ export class JobQueueWrites {
       deduplicationKey,
       effectiveStrategy === "replace" ? undefined : jobData.brainVersion,
     );
-    const duplicate = this.deduplicator.findDuplicate(
-      activeJobs,
-      effectiveStrategy,
-      deduplicationKey,
-    );
+    const duplicate = findDuplicate(activeJobs, effectiveStrategy);
 
     if (!duplicate) {
       await insert();
@@ -294,7 +291,7 @@ export class JobQueueWrites {
     const result = await transaction.execute({
       sql: `SELECT \`id\` FROM \`job_queue\`
             WHERE \`type\` = ?
-              AND json_extract(\`metadata\`, '$.deduplicationKey') = ?
+              AND ${MATCH_KEY}
             ORDER BY \`createdAt\` DESC, \`id\` DESC
             LIMIT 1`,
       args: [type, deduplicationKey],
@@ -321,34 +318,20 @@ export class JobQueueWrites {
           args: [brainVersionSortKey(claimableBy)],
         }
       : { sql: "", args: [] };
-    const result = await transaction.execute(
-      deduplicationKey
-        ? {
-            sql: `SELECT \`id\`, \`status\`, \`createdAt\`, \`metadata\`
-                  FROM \`job_queue\`
-                  WHERE \`type\` = ?
-                    AND json_extract(\`metadata\`, '$.deduplicationKey') = ?
-                    AND \`status\` IN (?, ?)${admissible.sql}`,
-            args: [
-              type,
-              deduplicationKey,
-              JOB_STATUS.PENDING,
-              JOB_STATUS.PROCESSING,
-              ...admissible.args,
-            ],
-          }
-        : {
-            sql: `SELECT \`id\`, \`status\`, \`createdAt\`, \`metadata\`
-                  FROM \`job_queue\`
-                  WHERE \`type\` = ? AND \`status\` IN (?, ?)${admissible.sql}`,
-            args: [
-              type,
-              JOB_STATUS.PENDING,
-              JOB_STATUS.PROCESSING,
-              ...admissible.args,
-            ],
-          },
-    );
+    const key = deduplicationKey
+      ? { sql: ` AND ${MATCH_KEY}`, args: [deduplicationKey] }
+      : { sql: "", args: [] };
+    const result = await transaction.execute({
+      sql: `SELECT \`id\`, \`status\`, \`createdAt\` FROM \`job_queue\`
+            WHERE \`type\` = ?${key.sql} AND \`status\` IN (?, ?)${admissible.sql}`,
+      args: [
+        type,
+        ...key.args,
+        JOB_STATUS.PENDING,
+        JOB_STATUS.PROCESSING,
+        ...admissible.args,
+      ],
+    });
     return result.rows.map((row) => this.parseDeduplicationCandidate(row));
   }
 
@@ -356,23 +339,15 @@ export class JobQueueWrites {
     const id = row["id"];
     const status = row["status"];
     const createdAt = row["createdAt"];
-    const rawMetadata = row["metadata"];
     if (
       typeof id !== "string" ||
       (status !== JOB_STATUS.PENDING && status !== JOB_STATUS.PROCESSING) ||
-      (typeof createdAt !== "number" && typeof createdAt !== "bigint") ||
-      typeof rawMetadata !== "string"
+      (typeof createdAt !== "number" && typeof createdAt !== "bigint")
     ) {
       throw new Error("Invalid active job row returned during atomic enqueue");
     }
 
-    const metadata: unknown = JSON.parse(rawMetadata);
-    return {
-      id,
-      status,
-      createdAt: Number(createdAt),
-      metadata,
-    };
+    return { id, status, createdAt: Number(createdAt) };
   }
 
   /**

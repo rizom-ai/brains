@@ -224,8 +224,8 @@ export class PublishAttempts {
     await this.finish(attempt, "abandon");
   }
 
-  /** As soon as the provider has answered. */
-  async sent(attempt: PublishAttempt, result: PublishResult): Promise<void> {
+  /** Whether the provider's answer was saved for this attempt, not a later one. */
+  async sent(attempt: PublishAttempt, result: PublishResult): Promise<boolean> {
     const key = attemptKey(attempt.entityType, attempt.entityId);
     publishAttemptMachine.take(attemptStateOf(attempt), "answer");
     const answered: PublishAttempt = {
@@ -239,7 +239,8 @@ export class PublishAttempts {
     // Another process gave this one up for gone and settled it. The answer
     // is on record again, unless a later attempt is.
     if (written.outcome === "gone")
-      await this.store.setIfNotExists(key, answered);
+      return this.store.setIfNotExists(key, answered);
+    return written.outcome === "written";
   }
 
   /** Once the entity says published, or the provider refused. */

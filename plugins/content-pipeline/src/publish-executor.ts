@@ -243,7 +243,8 @@ export class PublishExecutor implements PublishEntityExecutor {
     return (
       attemptStateOf(attempt) === "sending" &&
       entity !== null &&
-      entity.metadata["status"] !== "published"
+      entity.metadata["status"] !== "published" &&
+      entity.metadata["status"] !== "failed"
     );
   }
 
@@ -288,26 +289,50 @@ export class PublishExecutor implements PublishEntityExecutor {
       await this.attempts.clear(attempt);
       throw error;
     });
+    const delivery = { entityType, entityId: id, resultId: result.id };
+    let receiptSaved = false;
     try {
-      await this.attempts.sent(attempt, result);
-      const updated = await recordSentPublish(
+      receiptSaved = await this.attempts.sent(attempt, result);
+    } catch (error) {
+      // The entity store is independent. Still record the confirmed send there.
+      this.deps.context.logger.warn("Could not save the publish receipt", {
+        ...delivery,
+        error: getErrorMessage(error),
+      });
+    }
+
+    let updated: BaseEntity;
+    try {
+      updated = await recordSentPublish(
         this.deps.context,
         entity,
         attempt,
         result,
       );
-      await this.attempts.clear(attempt);
-      return { updated, result };
     } catch (error) {
-      // Why is for the log: it can name hosts and credentials.
+      // A retry only has the receipt it needs if the first write succeeded.
       this.deps.context.logger.error("A sent publish could not be recorded", {
-        entityType,
-        entityId: id,
-        resultId: result.id,
+        ...delivery,
         error: getErrorMessage(error),
       });
-      return { error: PUBLISH_SENT_UNRECORDED };
+      return {
+        error: receiptSaved
+          ? PUBLISH_SENT_UNRECORDED
+          : "It was sent, but the delivery could not be recorded. Check the provider and do not send it again.",
+      };
     }
+
+    try {
+      await this.attempts.clear(attempt);
+    } catch (error) {
+      // Interrupted-attempt cleanup sees the published entity and removes
+      // the record without contacting the provider again.
+      this.deps.context.logger.warn("Could not clear a published attempt", {
+        ...delivery,
+        error: getErrorMessage(error),
+      });
+    }
+    return { updated, result };
   }
 
   public async publish(

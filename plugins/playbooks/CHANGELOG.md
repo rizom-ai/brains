@@ -1,5 +1,18 @@
 # @brains/playbooks
 
+## 0.2.0-alpha.1314
+
+### Patch Changes
+
+- [`cbc529d`](https://github.com/rizom-ai/brains/commit/cbc529d4660b98064ccf9c7f5f2993582ded687f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - After a task review, the brain no longer says "I'll check back on Thursday", which it can't do. It gives you the date and leaves the check to you.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1314
+  - @brains/action-items@0.2.0-alpha.1314
+  - @brains/content-formatters@0.2.0-alpha.1314
+  - @brains/contracts@0.2.0-alpha.1314
+  - @brains/opportunity-pipeline@0.2.0-alpha.1314
+  - @brains/utils@0.2.0-alpha.1314
+
 ## 0.2.0-alpha.1313
 
 ### Patch Changes
