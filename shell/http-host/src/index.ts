@@ -14,6 +14,7 @@ export type {
   RunningServer,
   ServeFn,
 } from "./server-manager";
+export { ProxyCheck } from "./proxy-check";
 export { DEFAULT_MAX_BODY_BYTES } from "./request-body-limit";
 export { createApiRouteHandler } from "./api-server";
 export {

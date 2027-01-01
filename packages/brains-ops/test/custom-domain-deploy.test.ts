@@ -137,30 +137,30 @@ describe("rover-pilot custom-domain deploy scripts", () => {
   it.each([
     {
       label: "fleet domain",
-      domain: "alice.rizom.ai",
-      expectedPreview: "alice-preview.rizom.ai",
+      domain: "alice.example.com",
+      expectedPreview: "alice-preview.example.com",
       expectedWww: "",
       expectedZoneId: "shared-zone",
     },
     {
       label: "shared-zone subdomain different from the handle",
-      domain: "team.rizom.ai",
-      expectedPreview: "team-preview.rizom.ai",
+      domain: "team.example.com",
+      expectedPreview: "team-preview.example.com",
       expectedWww: "",
       expectedZoneId: "shared-zone",
     },
     {
       label: "pilot-zone apex",
-      domain: "rizom.ai",
-      expectedPreview: "preview.rizom.ai",
-      expectedWww: "www.rizom.ai",
+      domain: "example.com",
+      expectedPreview: "preview.example.com",
+      expectedWww: "www.example.com",
       expectedZoneId: "shared-zone",
     },
     {
       label: "subdomain with its own delegated zone",
-      domain: "project.rizom.ai",
-      expectedPreview: "project-preview.rizom.ai",
-      expectedWww: "www.project.rizom.ai",
+      domain: "project.example.com",
+      expectedPreview: "project-preview.example.com",
+      expectedWww: "www.project.example.com",
       expectedZoneId: "alice-zone",
     },
     {
@@ -181,7 +181,7 @@ describe("rover-pilot custom-domain deploy scripts", () => {
     const output = await resolveAlice({
       user: [
         "handle: alice",
-        ...(testCase.domain === "alice.rizom.ai"
+        ...(testCase.domain === "alice.example.com"
           ? []
           : [`domainOverride: ${testCase.domain}`]),
         ...(testCase.expectedZoneId === "shared-zone"
@@ -209,7 +209,7 @@ describe("rover-pilot custom-domain deploy scripts", () => {
         user: plainUser,
         brain: [
           "brain: brain",
-          "domain: alice.rizom.ai",
+          "domain: alice.example.com",
           "bundles:",
           ...bundles.map((bundle) => `  - ${bundle}`),
           "",

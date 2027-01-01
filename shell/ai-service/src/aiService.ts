@@ -2,6 +2,7 @@ import { generateText, NoObjectGeneratedError, Output } from "ai";
 import { describeModelFailure } from "./failure-log";
 import { ReportedError } from "@brains/utils/error";
 import { AIOutputValidationError } from "./errors";
+import { refusedByProvider } from "./provider-declined";
 import type { GenerationUsageMeter } from "./generation-usage-meter";
 import type { LanguageModel } from "ai";
 import type { Logger } from "@brains/utils/logger";
@@ -159,6 +160,7 @@ export class AIService implements IAIService {
       return { text: result.text, usage };
     } catch (error) {
       signal?.throwIfAborted();
+      if (refusedByProvider(error)) measurement?.finish("refused");
       if (error instanceof ReportedError) throw error;
       this.logger.error("Failed to generate text", describeModelFailure(error));
       throw new Error("AI text generation failed", { cause: error });
@@ -215,6 +217,7 @@ export class AIService implements IAIService {
       return { object: result.output, usage };
     } catch (error) {
       signal?.throwIfAborted();
+      if (refusedByProvider(error)) measurement?.finish("refused");
       if (error instanceof ReportedError) throw error;
       this.logger.error(
         "Failed to generate object",

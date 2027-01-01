@@ -1,6 +1,19 @@
 import { z } from "@brains/utils/zod";
-import { DAY_MS, utcDay, type CalendarEntry, type Occurrence } from "./model";
+import { truncateText } from "@brains/utils/string-utils";
+import {
+  DAY_MS,
+  utcDay,
+  type CalendarEntry,
+  type Occurrence,
+  type UnreadEntry,
+} from "./model";
 import { occurrencesOf } from "./occurrences";
+import {
+  calendarAllowance,
+  followingProblem,
+  seriesProblem,
+  type StepAllowance,
+} from "./recurrence";
 import { instantOf, wallTimeAsUtc, wallTimeOf } from "./zone";
 
 type CalendarKindSchema = z.ZodEnum<{
@@ -23,6 +36,8 @@ export interface CalendarSource {
   readonly kind: CalendarKind;
   readonly entries: readonly CalendarEntry[];
   readonly incomplete?: boolean;
+  /** The events it holds that could not be read, so are not in its entries. */
+  readonly unread?: readonly UnreadEntry[] | undefined;
   /** Why its last read failed, when it did; its entries are the last good ones. */
   readonly error?: string | undefined;
   readonly checkedAt?: string | undefined;
@@ -74,7 +89,28 @@ export const agendaItemSchema: AgendaItemSchema = z.object({
 });
 export type AgendaItem = z.output<typeof agendaItemSchema>;
 
+type SkippedEventSchema = z.ZodObject<{
+  calendar: z.ZodString;
+  kind: CalendarKindSchema;
+  event: z.ZodOptional<z.ZodString>;
+  title: z.ZodString;
+  problem: z.ZodString;
+}>;
+/** An event whose times could not be worked out, as a reader is told of it. */
+export const skippedEventSchema: SkippedEventSchema = z.object({
+  calendar: z.string().describe("The calendar it is in, by name"),
+  kind: calendarKindSchema,
+  event: z
+    .string()
+    .optional()
+    .describe('The id of its "event" record, for one the brain keeps'),
+  title: z.string(),
+  problem: z.string().describe("What is wrong with it"),
+});
+export type SkippedEvent = z.output<typeof skippedEventSchema>;
+
 const NOTES_LIMIT = 500;
+const SKIPPED_TITLE_LENGTH = 120;
 
 function clock(instant: Date, timezone: string): string {
   const { hour, minute } = wallTimeOf(instant, timezone);
@@ -134,6 +170,93 @@ export interface AgendaWindow {
   readonly timezone: string;
 }
 
+/** What the calendars hold in a window, and what could not be worked out. */
+export interface Agenda {
+  readonly items: AgendaItem[];
+  readonly skipped: SkippedEvent[];
+}
+
+interface Window {
+  readonly from: Date;
+  readonly to: Date;
+}
+
+/**
+ * When one event happens within a window, or why that cannot be worked out.
+ * One the brain keeps is then still there on its first day, to be corrected.
+ */
+function timesOf(
+  entry: CalendarEntry,
+  own: boolean,
+  window: Window,
+  shared: StepAllowance,
+): { occurrences: Occurrence[]; problem?: string } {
+  const failed = (
+    problem: string,
+  ): { occurrences: Occurrence[]; problem: string } => ({
+    occurrences: own
+      ? occurrencesOf({ ...entry, recurrence: undefined }, window).map(
+          (once) => ({ ...once, entry }),
+        )
+      : [],
+    problem,
+  });
+  try {
+    // A calendar kept elsewhere holds series that ended before they began: all
+    // of one was deleted. In the brain that is a mistake.
+    const problem = own ? seriesProblem(entry, shared) : undefined;
+    return problem
+      ? failed(problem)
+      : { occurrences: occurrencesOf(entry, window, shared) };
+  } catch (error) {
+    // That a rule has no dates says more than that it was given up on.
+    return failed(
+      seriesProblem(entry, shared) ?? followingProblem(entry, error),
+    );
+  }
+}
+
+/**
+ * When the events of one calendar happen within a window. One that cannot be
+ * worked out is named and never keeps the others out.
+ */
+function calendarTimes(
+  source: CalendarSource,
+  window: Window,
+): { occurrences: Occurrence[]; skipped: SkippedEvent[] } {
+  const own = source.kind === "brain";
+  const shared = calendarAllowance();
+  const skip = (title: string, problem: string): SkippedEvent => ({
+    calendar: source.name,
+    kind: source.kind,
+    title: truncateText(title, SKIPPED_TITLE_LENGTH),
+    problem,
+  });
+  const read = source.entries.map((entry) => ({
+    entry,
+    ...timesOf(entry, own, window, shared),
+  }));
+  return {
+    occurrences: read.flatMap(({ occurrences }) => occurrences),
+    skipped: [
+      // One that was called off does not happen, whatever its rule says.
+      ...read.flatMap(({ entry, problem }) =>
+        problem === undefined || entry.cancelled
+          ? []
+          : [
+              {
+                ...skip(entry.title, problem),
+                ...(own ? { event: entry.uid } : {}),
+              },
+            ],
+      ),
+      ...(source.unread ?? []).map(({ title, problem }) =>
+        skip(title, problem),
+      ),
+    ],
+  };
+}
+
 /**
  * Every time an event of these calendars happens within a window, in the
  * order they happen. An all-day event is placed by its day in the
@@ -142,7 +265,7 @@ export interface AgendaWindow {
 export function agendaOf(
   sources: readonly CalendarSource[],
   window: AgendaWindow,
-): AgendaItem[] {
+): Agenda {
   const { timezone } = window;
   // All-day events sit at UTC midnights: widen the search by a day each
   // way, then keep those whose days meet the window as the zone has it.
@@ -167,13 +290,13 @@ export function agendaOf(
     entry.allDay
       ? startOfDay(utcDay(start), timezone).getTime()
       : start.getTime();
-  return sources
-    .flatMap((source) =>
-      source.entries.flatMap((entry) =>
-        occurrencesOf(entry, wide)
-          .filter(within)
-          .map((occurrence) => ({ source, occurrence })),
-      ),
+  const read = sources.map((source) => ({
+    source,
+    ...calendarTimes(source, wide),
+  }));
+  const items = read
+    .flatMap(({ source, occurrences }) =>
+      occurrences.filter(within).map((occurrence) => ({ source, occurrence })),
     )
     .sort(
       (a, b) =>
@@ -182,4 +305,5 @@ export function agendaOf(
         a.occurrence.entry.title.localeCompare(b.occurrence.entry.title),
     )
     .map(({ source, occurrence }) => itemOf(source, occurrence, timezone));
+  return { items, skipped: read.flatMap(({ skipped }) => skipped) };
 }

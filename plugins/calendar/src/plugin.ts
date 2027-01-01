@@ -452,6 +452,7 @@ export function createCalendarPackage(
               dates: listing.dates,
               ...(asked.show ? { show: asked.show } : {}),
               more: listing.more,
+              ...(listing.skipped ? { skipped: listing.skipped } : {}),
               calendars: admin ? listing.calendars : [],
               links: admin ? (await feed.read()).links : [],
               ...(admin ? { google: await google.status() } : {}),

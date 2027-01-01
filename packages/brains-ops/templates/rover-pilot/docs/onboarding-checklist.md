@@ -3,7 +3,9 @@
 1. Run `bun install` so the repo uses its pinned `@rizom/ops` version.
 2. Run `bunx brains-ops age-key:bootstrap <repo> --push-to gh`.
 3. Fill in `pilot.yaml`.
-   - keep your pinned `brainVersion`
+   - set `githubOrg` to your GitHub organization
+   - set `domainSuffix` to your own domain with a dot in front: `.example.com` gives each user `<handle>.example.com`. Wherever these docs say `example.com`, read your own domain. Use the Cloudflare zone's own name: its free certificate covers `<handle>.example.com`, but not `<handle>.brains.example.com`
+   - keep `brainVersion`: `init` wrote the Brain version released together with your `@rizom/ops`. A fleet upgrade changes it later
    - confirm shared selectors for `openaiApiKey`, `gitSyncToken`, and `contentRepoAdminToken`
    - use different tokens for `contentRepoAdminToken` and `gitSyncToken`: admin creates/checks content repos; sync is used by runtime directory-sync
    - confirm `agePublicKey`
@@ -26,18 +28,18 @@
 11. Commit and push `users/<handle>.secrets.yaml.age`.
 12. Run `bunx brains-ops onboard <repo> <handle>`.
 13. Verify the deployed canonical contract:
-    - `https://<handle>.rizom.ai/health/operate` returns `200`
-    - `https://<handle>.rizom.ai/chat` loads the web chat and accepts passkey sign-in
-    - unauthenticated `POST https://<handle>.rizom.ai/mcp` returns the expected auth failure
+    - `https://<handle>.example.com/health/operate` returns `200`
+    - `https://<handle>.example.com/chat` loads the web chat and accepts passkey sign-in
+    - unauthenticated `POST https://<handle>.example.com/mcp` returns the expected auth failure
     - an off-server backup is stored, or the user's content repo exists and runtime sync is healthy
     - background jobs are not repeatedly failing, except for expected missing optional integrations
     - when `site` is selected, the browser/Studio surfaces load and the initial app-managed site build completes
 14. For fleet upgrades, edit `pilot.yaml.brainVersion` and push once; CI rebuilds the required default/site image tags, refreshes generated user env files, and redeploys affected users. Every external site and theme package keeps its own required exact version pin and never follows the brain version implicitly.
-15. Confirm the user received the setup email, registered their passkey, and can sign in to web chat at `https://<handle>.rizom.ai/chat`. That completes the default onboarding; everything below is per-cohort extras.
+15. Confirm the user received the setup email, registered their passkey, and can sign in to web chat at `https://<handle>.example.com/chat`. That completes the default onboarding; everything below is per-cohort extras.
 16. Hand over the browser surfaces:
-    - Chat (primary): `https://<handle>.rizom.ai/chat`
-    - Dashboard: `https://<handle>.rizom.ai/`
-    - Studio: `https://<handle>.rizom.ai/studio`, plus GitHub token guidance if Studio editing is part of their cohort
+    - Chat (primary): `https://<handle>.example.com/chat`
+    - Dashboard: `https://<handle>.example.com/`
+    - Studio: `https://<handle>.example.com/studio`, plus GitHub token guidance if Studio editing is part of their cohort
 17. For Discord-enabled cohorts, hand the Discord setup details to the user as a secondary chat surface.
 18. If they need direct client access (MCP), use OAuth/passkey-capable clients where possible.
 19. If you are also giving them a content repo workflow, describe it as optional and frame git/Obsidian as an advanced file-based path, not the default.

@@ -165,6 +165,33 @@ export class ChatApiError extends Error {
   }
 }
 
+/** The error for a request the brain refused, with why where it told a guest. */
+async function refusedRequest(
+  operation: string,
+  response: Response,
+): Promise<ChatApiError> {
+  let submission: GuestChatSubmissionStatus | undefined;
+  let refusal: GuestChatRefusal | undefined;
+  if ([409, 429, 503].includes(response.status)) {
+    try {
+      const body: unknown = await response.json();
+      const status = guestChatSubmissionStatusSchema.safeParse(body);
+      const refused = guestChatRefusalSchema.safeParse(body);
+      if (response.status === 409 && status.success) submission = status.data;
+      if (response.status !== 409 && refused.success) refusal = refused.data;
+    } catch {
+      // Non-JSON refusals remain ordinary HTTP errors; never expose raw bodies.
+    }
+  }
+  return new ChatApiError(
+    operation,
+    response.status,
+    "http",
+    submission,
+    refusal,
+  );
+}
+
 function parseChatProtocolLine(line: string): ChatProtocolEvent | undefined {
   const normalized = line.endsWith("\r") ? line.slice(0, -1) : line;
   if (!normalized.startsWith("data:")) return undefined;
@@ -239,9 +266,7 @@ export function createChatClient(options: ChatClientOptions = {}): ChatClient {
       ...init,
       credentials,
     });
-    if (!response.ok) {
-      throw new ChatApiError(operation, response.status);
-    }
+    if (!response.ok) throw await refusedRequest(operation, response);
 
     let body: unknown;
     try {
@@ -303,30 +328,7 @@ export function createChatClient(options: ChatClientOptions = {}): ChatClient {
         body: JSON.stringify(body),
         ...(streamOptions.signal ? { signal: streamOptions.signal } : {}),
       });
-      if (!response.ok) {
-        let submission: GuestChatSubmissionStatus | undefined;
-        let refusal: GuestChatRefusal | undefined;
-        if ([409, 429, 503].includes(response.status)) {
-          try {
-            const body: unknown = await response.json();
-            const status = guestChatSubmissionStatusSchema.safeParse(body);
-            const refused = guestChatRefusalSchema.safeParse(body);
-            if (response.status === 409 && status.success)
-              submission = status.data;
-            if (response.status !== 409 && refused.success)
-              refusal = refused.data;
-          } catch {
-            // Non-JSON refusals remain ordinary HTTP errors; never expose raw bodies.
-          }
-        }
-        throw new ChatApiError(
-          "send messages",
-          response.status,
-          "http",
-          submission,
-          refusal,
-        );
-      }
+      if (!response.ok) throw await refusedRequest("send messages", response);
       return response;
     },
     async listSessions(
