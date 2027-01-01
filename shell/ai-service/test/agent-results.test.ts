@@ -73,6 +73,22 @@ describe("buildRetrievedEntityRefs", () => {
     ]);
   });
 
+  it("pins a record opened from the agenda, not the rows beside it", () => {
+    expect(
+      buildRetrievedEntityRefs([
+        {
+          toolName: "opportunity-agenda_list",
+          data: {
+            decide: { rows: [{ id: "other" }] },
+            open: { id: "grant", revision: "version", text: "private" },
+          },
+        },
+      ]),
+    ).toEqual([
+      { entityType: "opportunity", entityId: "grant", revision: "version" },
+    ]);
+  });
+
   it("ignores failed reads and non-read tools", () => {
     expect(
       buildRetrievedEntityRefs([

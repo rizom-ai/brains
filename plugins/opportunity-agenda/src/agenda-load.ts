@@ -263,6 +263,7 @@ export function agendaLoaderOf(
       title: metadata.title,
       status: metadata.status,
       text: opportunityBody(record.content, form),
+      revision: record.contentHash,
       wordsRevision: opportunityWordsHash(record, form),
       // A call is only for what is still to decide.
       ...(suggestion && metadata.status === "watch" ? { suggestion } : {}),

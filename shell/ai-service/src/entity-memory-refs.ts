@@ -231,7 +231,12 @@ const readEntitySchema = z.object({
 const getReadSchema = z.object({
   entity: readEntitySchema.extend({ contentHash: z.string().optional() }),
 });
-const openCardReadSchema = z.object({
+/** Lists that also open one record whole, and the type they open. */
+const OPENED_BY_LIST: ReadonlyMap<string, string> = new Map([
+  ["action-board_list", "action-item"],
+  ["opportunity-agenda_list", "opportunity"],
+]);
+const openedReadSchema = z.object({
   open: z.object({ id: z.string().min(1), revision: z.string().min(1) }),
 });
 const searchReadSchema = z.object({
@@ -258,12 +263,13 @@ export function buildRetrievedEntityRefs(
   };
   for (const result of toolResults) {
     if (result.error) continue;
-    if (result.toolName === "system_get") {
+    const openedType = OPENED_BY_LIST.get(result.toolName);
+    if (openedType) {
+      const open = openedReadSchema.safeParse(result.data).data?.open;
+      if (open) remember(openedType, open.id, open.revision);
+    } else if (result.toolName === "system_get") {
       const entity = getReadSchema.safeParse(result.data).data?.entity;
       if (entity) remember(entity.entityType, entity.id, entity.contentHash);
-    } else if (result.toolName === "action-board_list") {
-      const card = openCardReadSchema.safeParse(result.data).data?.open;
-      if (card) remember("action-item", card.id, card.revision);
     } else if (result.toolName === "system_search") {
       const hits = searchReadSchema.safeParse(result.data).data?.results;
       for (const { entity } of hits ?? [])
