@@ -16,7 +16,7 @@ import {
 } from "@brains/utils/entry-address";
 import { sha256Hex } from "@brains/utils/hash";
 import { getErrorMessage } from "@brains/utils/error";
-import { slugify } from "@brains/utils/string-utils";
+import { fitSlug, slugify } from "@brains/utils/string-utils";
 import {
   sharedCopyMetadataSchema,
   type SharedCopyMetadata,
@@ -114,19 +114,22 @@ export async function askPeer(
   return { kind: "no-answer", code: answer.code, error: answer.error };
 }
 
+/** The longest readable part of a copy's id, in bytes of UTF-8. */
+const MAX_COPY_NAME_BYTES = 180;
+
 /**
  * A new copy's id: the peer, the entity's type and its id there, readable,
  * and a hash of its address, which tells apart what reads the same: an
- * owner's `a.b` and `a-b` are two entities. A copy is found by its address,
- * so one taken under an earlier form of id is found and keeps it.
+ * owner's `a.b` and `a-b` are two entities. The readable part is cut to leave
+ * the hash room in a file name. A copy is found by its address, so one taken
+ * under an earlier form of id is found and keeps it.
  */
 export function sharedCopyId(source: SharedCopySource): string {
   const part = (value: string): string =>
     slugify(value.replace(/[.:~_/]+/g, "-"));
-  return [
-    ...[source.brain, source.type, source.id].map(part),
-    sha256Hex(formatEntryAddress(source)).slice(0, 16),
-  ].join("--");
+  const name = [source.brain, source.type, source.id].map(part).join("--");
+  const hash = sha256Hex(formatEntryAddress(source)).slice(0, 16);
+  return `${fitSlug(name, MAX_COPY_NAME_BYTES)}--${hash}`;
 }
 
 /** An owner's document as its header, as written, and its body. */

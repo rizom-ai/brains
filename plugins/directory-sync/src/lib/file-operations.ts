@@ -417,6 +417,7 @@ export class FileOperations {
         entityId,
         placement.relativePath,
         placement.owner,
+        placement.nameTooLong,
       );
     }
   }
@@ -451,15 +452,20 @@ export class FileOperations {
   }
 
   /**
-   * Remove a file an export no longer keeps; one already gone is no removal.
-   * A link is no file of the brain's, and stays with what is behind it.
+   * Remove a file an export no longer keeps; one already gone is no removal,
+   * and neither is one whose name no disk takes, which was never there. A link
+   * is no file of the brain's, and stays with what is behind it.
    */
   private async removeOwnFile(filePath: string): Promise<void> {
     if (await linkOnPath(this.syncPath, filePath)) return;
     try {
       await unlink(filePath);
     } catch (error) {
-      if (isErrnoException(error) && error.code === "ENOENT") return;
+      if (
+        isErrnoException(error) &&
+        (error.code === "ENOENT" || error.code === "ENAMETOOLONG")
+      )
+        return;
       throw error;
     }
     this.reportOwnWrite(filePath, null);
