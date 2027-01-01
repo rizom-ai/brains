@@ -49,6 +49,7 @@ const starterFilePaths = [
   "deploy/scripts/hetzner-api.ts",
   "deploy/scripts/install-health-watchdog.ts",
   "deploy/scripts/install-nightly-backup.ts",
+  "deploy/scripts/keep-brain-config.ts",
   "deploy/scripts/origin-firewall.ts",
   "deploy/scripts/provision-server.ts",
   "deploy/scripts/verify-host.ts",

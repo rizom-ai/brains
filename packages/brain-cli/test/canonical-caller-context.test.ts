@@ -101,7 +101,6 @@ function createMemoryConversationService(): IConversationService {
 async function sendChat(
   plugin: WebChatPlugin,
   sessionCookie: string,
-  conversationId: string,
 ): Promise<void> {
   const route = plugin
     .getWebRoutes()
@@ -121,7 +120,7 @@ async function sendChat(
         cookie: sessionCookie,
       },
       body: JSON.stringify({
-        id: conversationId,
+        id: `web-${crypto.randomUUID()}`,
         messages: [
           {
             role: "user",
@@ -343,13 +342,9 @@ describe("canonical authenticated caller context", () => {
     });
     await harness.installPlugin(plugin);
 
-    await sendChat(plugin, anchorSession.cookie, "anchor-conversation");
-    await sendChat(plugin, trustedSession.cookie, "trusted-conversation");
-    await sendChat(
-      plugin,
-      additionalAdminSession.cookie,
-      "additional-admin-conversation",
-    );
+    await sendChat(plugin, anchorSession.cookie);
+    await sendChat(plugin, trustedSession.cookie);
+    await sendChat(plugin, additionalAdminSession.cookie);
 
     expect(
       callOptions.map((options) => ({
