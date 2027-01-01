@@ -165,12 +165,15 @@ export const headStyles: Record<
     gap: 12,
     minWidth: 0,
   },
-  // The title wraps like a heading: a hidden copy of its text sizes the
-  // field, so a long title grows onto more lines instead of scrolling.
+  // A hidden copy sizes the heading. Let long titles scroll within the
+  // field before they push the writing and its tools out of the viewport.
   titleGrow: {
     display: "grid",
+    gridTemplateRows: "minmax(0, 1fr)",
+    maxHeight: { default: "3lh", "@media (max-height: 520px)": "2lh" },
     "::after": {
       content: "attr(data-value) ' '",
+      overflow: "hidden",
       gridArea: "1 / 1 / 2 / 2",
       visibility: "hidden",
       whiteSpace: "pre-wrap",
@@ -183,7 +186,10 @@ export const headStyles: Record<
     gridArea: "1 / 1 / 2 / 2",
     width: "100%",
     minWidth: 0,
-    overflow: "hidden",
+    minHeight: 0,
+    overflowY: "auto",
+    // A scrollbar would narrow the field but not the copy that wraps it.
+    scrollbarWidth: "none",
     resize: "none",
     overflowWrap: "anywhere",
     margin: 0,
@@ -247,7 +253,8 @@ export const headStyles: Record<
       display: "-webkit-box",
       WebkitBoxOrient: "vertical",
       WebkitLineClamp: 3,
-      overflow: "hidden",
+      // The editable title has its own scrollport and an outside focus ring.
+      overflow: { default: "hidden", ":has(textarea)": "visible" },
     },
   },
   documentAudience: {

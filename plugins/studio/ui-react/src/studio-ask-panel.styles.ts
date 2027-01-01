@@ -2,6 +2,14 @@ import * as stylex from "@stylexjs/stylex";
 
 const UI = "var(--console-ui)";
 const DISPLAY = "var(--console-display)";
+const closeControl = {
+  flexShrink: 0,
+  minWidth: 44,
+  minHeight: 44,
+  padding: 0,
+  fontSize: 20,
+  lineHeight: 1,
+} as const;
 
 /** Ask, docked beside the editor: the same Chat, about the open entry. */
 export const askStyles: Record<
@@ -135,8 +143,16 @@ export const askStyles: Record<
     borderLeftWidth: { default: 1, "@media (max-width: 900px)": 0 },
     borderLeftStyle: "solid",
     borderLeftColor: "var(--console-rule)",
-    backgroundColor: "var(--console-card-soft)",
+    backgroundColor: "var(--console-bg)",
+    backgroundImage:
+      "linear-gradient(var(--console-card-soft), var(--console-card-soft))",
     color: "var(--console-text)",
+    "@media (max-width: 900px)": {
+      paddingTop: "env(safe-area-inset-top)",
+      paddingBottom: "env(safe-area-inset-bottom)",
+      paddingLeft: "env(safe-area-inset-left)",
+      paddingRight: "env(safe-area-inset-right)",
+    },
     fontFamily: UI,
     position: { default: "relative", "@media (max-width: 900px)": "fixed" },
     insetBlock: { default: null, "@media (max-width: 900px)": 0 },
@@ -149,8 +165,8 @@ export const askStyles: Record<
     display: "flex",
     alignItems: "center",
     gap: 10,
-    paddingBlock: 12,
-    paddingInline: 16,
+    paddingBlock: 6,
+    paddingInline: "16px 8px",
     borderBottomWidth: 1,
     borderBottomStyle: "solid",
     borderBottomColor: "var(--console-rule)",
@@ -182,9 +198,9 @@ export const askStyles: Record<
     fontSize: 13,
     lineHeight: 1,
   },
-  close: { marginInlineStart: "auto" },
+  close: { ...closeControl, marginInlineStart: "auto" },
   // The button beside it is at the end already.
-  closeBeside: { marginInlineStart: 0 },
+  closeBeside: { ...closeControl, marginInlineStart: 0 },
   who: {
     display: "flex",
     alignItems: "center",
@@ -222,6 +238,7 @@ export const askStyles: Record<
     paddingBlockStart: 8,
   },
   starter: {
+    minHeight: { default: 32, "@media (max-width: 900px)": 44 },
     paddingBlock: 3,
     paddingInline: 10,
     borderWidth: 1,

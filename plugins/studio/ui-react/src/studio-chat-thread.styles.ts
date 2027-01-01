@@ -211,7 +211,7 @@ export const chatThreadStyles: Record<
   },
   disclosure: {
     cursor: "pointer",
-    paddingBlock: 6,
+    paddingBlock: { default: 6, "@media (pointer: coarse)": 11 },
     fontSize: 14,
     color: "var(--console-text-muted)",
     ":hover": { color: "var(--console-text)" },
