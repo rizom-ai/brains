@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import {
+  asidesOf,
   RefusedTextError,
   unkeptText,
   unkeptTextMessage,
+  withoutComments,
 } from "../src/unkept-text";
 
 describe("unkeptText", () => {
@@ -58,8 +60,40 @@ describe("unkeptText", () => {
     ).toEqual([{ under: ["Code"], text: "```sh\n# install\n\nrun\n```" }]);
   });
 
+  test("reads a comment as one passage, whatever it holds", () => {
+    const comment = "<!--\nAsk Mira.\n\n## Later\n-->";
+    expect(unkeptText(`## A\n\n${comment}\n\nText.`, "## A\n\nText.")).toEqual([
+      { under: ["A"], text: comment },
+    ]);
+  });
+
   test("misses no sign that is no letter", () => {
     expect(unkeptText("Party 🎉", "Party")).toHaveLength(1);
+  });
+});
+
+test("a text is left without its comments, and with those in its code", () => {
+  expect(
+    withoutComments(
+      "<!-- made by a model -->\nFirst `<!-- a -->`.\n\n```html\n<!-- code -->\n```\n\n<!--\nno\n\n# title\n-->",
+    ),
+  ).toBe("First `<!-- a -->`.\n\n```html\n<!-- code -->\n```");
+});
+
+describe("asidesOf", () => {
+  const file =
+    "<!-- mine -->\n\n# Our plan\n\nLoose.\n\n## A\n\n<!-- todo -->\n\n# Another\n";
+
+  test("names a file's comments and the title above its text", () => {
+    expect(unkeptText(file, "## A", asidesOf(file))).toEqual([
+      { under: ["Our plan"], text: "Loose." },
+      { under: [], text: "# Another" },
+    ]);
+  });
+
+  test("names no heading that text stands above", () => {
+    const text = "Loose.\n\n# Our plan";
+    expect(unkeptText(text, "", asidesOf(text))).toHaveLength(2);
   });
 });
 

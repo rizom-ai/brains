@@ -28,6 +28,7 @@ import {
 } from "@brains/image";
 import type { ImportResult, RawEntity } from "../types";
 import { documentSidecarHash } from "./document-file-utils";
+import { refusedFileText } from "./quarantine";
 import { resolveInSyncPath } from "./path-utils";
 import {
   recordedStatus,
@@ -319,11 +320,20 @@ export async function persistImportEntity(
     );
     if (unkeptText.length > 0) {
       entity.content = stored;
-      recordImportIssue(
-        result,
-        filePath,
-        `The brain does not hold all of this file's text. The file is left as written. ${unkeptText.join(" ")}`,
+      // A comment, or a title above the text, is its author's own and no
+      // problem to tell them of. It stays in the file all the same.
+      const missed = deps.entityService.unkeptText(
+        rawEntity.content,
+        stored,
+        rawEntity.entityType,
+        { withoutAsides: true },
       );
+      if (missed.length > 0)
+        recordImportIssue(
+          result,
+          filePath,
+          `The brain does not hold all of this file's text. The file is left as written. ${missed.join(" ")}`,
+        );
     }
     // The brain keeps none of a field the type has retired or now states
     // elsewhere. Such a file is written back in its stored form, so it stops
@@ -468,9 +478,10 @@ export async function persistImportEntity(
     result.errors.push({
       path: filePath,
       error:
-        error instanceof Error
+        refusedFileText(error) ??
+        (error instanceof Error
           ? `Transient error (file not quarantined): ${error.message}`
-          : String(error),
+          : String(error)),
     });
     deps.logger.warn(
       "Failed to import entity (transient error, not quarantined)",

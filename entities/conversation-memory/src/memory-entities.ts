@@ -27,7 +27,11 @@ import { DECISION_ENTITY_TYPE, INSIGHT_ENTITY_TYPE } from "./lib/constants";
 import { decisionCreateRoutes, insightCreateRoutes } from "./lib/memory-create";
 import { memoryCodec } from "./lib/memory-codec";
 import { plainMarkdownLine } from "@brains/utils/markdown";
-import { RefusedTextError, unkeptTextMessage } from "@brains/utils/unkept-text";
+import {
+  RefusedTextError,
+  UnreadFieldError,
+  unkeptTextMessage,
+} from "@brains/utils/unkept-text";
 import { headingAndText } from "./lib/channel-pickup/own-claims";
 
 /** An entry is named by its body heading, without marks; its id is a reference. */
@@ -136,17 +140,14 @@ function cardInCurrentShape(
 ): ReturnType<typeof inCurrentShape> {
   const card = inCurrentShape(document);
   const text = textAmongPeople(document.content);
-  if (
-    text !== undefined &&
-    !actionItemStoredMetadataSchema.safeParse(card.frontmatter).success
-  )
-    throw new RefusedTextError([
-      unkeptTextMessage(
-        { under: ["People"], text },
-        "It lists people under “### Assigned to” and “### Requested by”, each on a line such as “- Mira”.",
-      ),
-    ]);
-  return card;
+  if (text === undefined) return card;
+  const { error } = actionItemStoredMetadataSchema.safeParse(card.frontmatter);
+  if (error === undefined) return card;
+  const message = unkeptTextMessage(
+    { under: ["People"], text },
+    "It lists people under “### Assigned to” and “### Requested by”, each on a line such as “- Mira”.",
+  );
+  throw new UnreadFieldError(new RefusedTextError([message]), error);
 }
 
 const storedActionItem = storedDocumentCodec<

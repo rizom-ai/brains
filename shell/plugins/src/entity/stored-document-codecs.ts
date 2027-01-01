@@ -1,7 +1,7 @@
 import { bodyFields, type FieldMapping } from "@brains/content-formatters";
 export { leadAndSections } from "@brains/content-formatters";
 import { generateMarkdownWithFrontmatter } from "@brains/entity-service";
-import type { BodyShape } from "@brains/utils/unkept-text";
+import { UnreadFieldError, type BodyShape } from "@brains/utils/unkept-text";
 import { z } from "@brains/utils/zod";
 import type {
   EncodedEntityMarkdown,
@@ -316,7 +316,7 @@ export function bodyFieldsCodec<
       } catch (error) {
         // A field the type needs is missing because its section holds text
         // that has no place there: that is what its author can mend.
-        throw read.unread ?? error;
+        throw read.unread ? new UnreadFieldError(read.unread, error) : error;
       }
     },
     encode: ({ content, metadata: values }) => {

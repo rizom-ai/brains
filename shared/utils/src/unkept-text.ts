@@ -28,6 +28,8 @@ const PLAIN_NUMBER = /^\d+(?:\.\d+)?$/u;
 const HEADING = /^ {0,3}(#{1,6})[ \t]+(.*?)[ \t]*#*[ \t]*$/u;
 const FENCE = /^\s*(?:```|~~~)/u;
 const LIST_ITEM = /^\s*(?:[-*+]|\d{1,9}[.)])(?:[ \t]|$)/u;
+const COMMENT = /^\s*<!--/u;
+const COMMENT_END = "-->";
 /** What stands before an ordered list's number, and the number. */
 const LIST_NUMBER = /^((?:[ \t>]|[-*+](?=[ \t]))*)(\d{1,9})[.)](?=[ \t]|$)/u;
 
@@ -68,14 +70,30 @@ const timesOf = (words: readonly string[]): Map<string, number> =>
     new Map<string, number>(),
   );
 
-/** A text's headings, paragraphs and list items, each where it stands. */
+/** A text's headings, paragraphs, list items and comments, each where it stands. */
 function passagesOf(text: string): UnkeptText[] {
   const passages: { under: string[]; lines: string[] }[] = [];
   let headings: { depth: number; text: string }[] = [];
   let fenced = false;
+  /** Whether the line is in a comment an earlier one opened. */
+  let commented = false;
   /** Whether the next line goes on with the last passage. */
   let open = false;
   text.split("\n").forEach((line) => {
+    if (commented) {
+      passages.at(-1)?.lines.push(line);
+      commented = !line.includes(COMMENT_END);
+      return;
+    }
+    if (!fenced && COMMENT.test(line)) {
+      passages.push({
+        under: headings.map((above) => above.text),
+        lines: [line],
+      });
+      commented = !line.includes(COMMENT_END);
+      open = false;
+      return;
+    }
     const fence = FENCE.test(line);
     const heading = fenced || fence ? null : HEADING.exec(line);
     if (heading) {
@@ -150,6 +168,32 @@ export function unkeptText(
   return whole.length > 0 ? whole : found;
 }
 
+const isComment = ({ text }: UnkeptText): boolean =>
+  text.replace(/<!--[\s\S]*?-->/gu, "").trim() === "";
+
+/** A text without the comments on lines of their own. */
+export function withoutComments(text: string): string {
+  return passagesOf(text)
+    .filter(isComment)
+    .reduce((rest, comment) => rest.replace(comment.text, ""), text)
+    .trim();
+}
+
+/**
+ * What a file holds beside its text, for whoever keeps it: its comments, and
+ * a title above everything else. Editors and people put them there, and no
+ * type of fixed sections has a place for them.
+ */
+export function asidesOf(text: string): (passage: UnkeptText) => boolean {
+  const opening = passagesOf(text).find((passage) => !isComment(passage));
+  const title = /^ {0,3}#[ \t]/u.test(opening?.text ?? "")
+    ? opening?.text
+    : undefined;
+  return (passage) =>
+    isComment(passage) ||
+    (passage.under.length === 0 && passage.text === title);
+}
+
 const MAX_EXCERPT = 60;
 
 /** A passage in quotes, short enough to find it by. */
@@ -200,5 +244,19 @@ export class RefusedTextError extends Error {
       message,
       input: undefined,
     }));
+  }
+}
+
+/**
+ * A record without a field its type needs, because of a text that keeps the
+ * field from being read: an invalid record, and what its author can mend.
+ */
+export class UnreadFieldError extends RefusedTextError {
+  constructor(unread: RefusedTextError, missing: unknown) {
+    super(
+      unread.issues.map(({ message }) => message),
+      { cause: missing },
+    );
+    this.name = "UnreadFieldError";
   }
 }

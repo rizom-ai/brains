@@ -263,6 +263,30 @@ describe("a file with text its type has no place for", () => {
     expect((await entry("guide", "hosting")).content).toContain("Four courses");
   });
 
+  test("is exported with the text of an entry an earlier release stored with it", async () => {
+    await imported(path, withLoose);
+    await store.storeAsBefore("guide", "hosting", withLoose);
+
+    const held = await entry("guide", "hosting");
+    await saved({ ...held, metadata: { ...held.metadata, order: 2 } });
+
+    expect(fileOf(path)).toBe(withLoose.replace("order: 1", "order: 2"));
+    expect(conflicts).toEqual([]);
+  });
+
+  test("is exported as private as the entry, whatever its older text says", async () => {
+    await imported(path, withLoose);
+    await saved({
+      ...(await entry("guide", "hosting")),
+      visibility: "restricted",
+    });
+    await store.storeAsBefore("guide", "hosting", withLoose);
+    await sync.writeEntityFile(await entry("guide", "hosting"));
+
+    expect(fileOf(path)).toContain("visibility: restricted");
+    expect(fileOf(path)).toContain(LOOSE);
+  });
+
   test("is an ordinary file once its author gives the text a place", async () => {
     await imported(path, withLoose);
     const settled = guide("").replace("host.", `host. ${LOOSE}`);
@@ -274,3 +298,91 @@ describe("a file with text its type has no place for", () => {
     expect(conflicts).toEqual([]);
   });
 });
+
+/** A type's golden file: its path, and its text with `change` made. */
+function goldenFile(
+  type: string,
+  change: (golden: string) => string,
+): { path: string; id: string; text: string } {
+  const at = (name: string): string =>
+    readFileSync(
+      join(import.meta.dir, "fixtures", "stored-form", type, name),
+      "utf8",
+    );
+  const id = at("id.txt").trim();
+  return { path: `${type}/${id}.md`, id, text: change(at("current.md")) };
+}
+
+// People write comments and a title in files of their own, and the brain has
+// always read past them. They are no problem to list on a brain that has
+// such files, and the file is as safe as one with any other text.
+describe.each([
+  "brain-character",
+  "faq",
+  "quiz-result",
+  "seminar",
+  "site-info",
+])("a %s file with comments and a title of its author's own", (type) => {
+  const { path, id, text } = goldenFile(type, (golden) =>
+    golden
+      .replace(
+        /^(---\n[\s\S]*?\n---\n)?/u,
+        "$1<!-- From my vault -->\n\n# My own title\n\n<!--\nTwo lines,\n\nand a third.\n-->\n\n",
+      )
+      .trimEnd()
+      .concat("\n\n<!-- Ask Mira. -->\n"),
+  );
+
+  test("is no problem to list, however often it is read", async () => {
+    const looks = [
+      await imported(path, text),
+      await sync.importEntities([path]),
+    ];
+    await sync.exportEntities([type]);
+
+    expect(
+      looks.map(({ issues, failed, quarantined }) => ({
+        issues: issues ?? [],
+        failed,
+        quarantined,
+      })),
+    ).toEqual([
+      { issues: [], failed: 0, quarantined: 0 },
+      { issues: [], failed: 0, quarantined: 0 },
+    ]);
+    expect(fileOf(path)).toBe(text);
+    expect(conflicts).toEqual([]);
+  });
+
+  test("keeps them as a conflict when the brain's newer version replaces it", async () => {
+    await imported(path, text);
+
+    const held = await entry(type, id);
+    const visibility =
+      held.visibility === "restricted" ? "shared" : "restricted";
+    await saved({ ...held, visibility });
+
+    expect(conflicts).toMatchObject([{ entityType: type, text }]);
+    // The file always says who may read the entry.
+    expect(fileOf(path)).toContain(`visibility: ${visibility}\n`);
+  });
+});
+
+// These types have always left a file whose text does not read as their
+// sections where it is. Others set such a file aside; see Quarantine.
+test.each(["faq", "quiz-result", "seminar", "site-info", "swot"])(
+  "a %s file whose text does not read as its sections stays where it is, and is listed",
+  async (type) => {
+    const { path, text } = goldenFile(type, (golden) =>
+      golden.trimEnd().concat("\n\n## My own notes\n\nCall Mira.\n"),
+    );
+
+    const result = await imported(path, text);
+
+    expect(result).toMatchObject({ imported: 0, quarantined: 0, failed: 1 });
+    expect(result.errors).toEqual([
+      { path, error: expect.stringMatching(/left as written.*My own notes/u) },
+    ]);
+    expect(fileOf(path)).toBe(text);
+  },
+);

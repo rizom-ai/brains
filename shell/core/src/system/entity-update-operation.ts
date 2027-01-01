@@ -25,6 +25,7 @@ import { entityGroupsSchema } from "@brains/contracts";
 import { setCoverImageId, setOgImageId } from "@brains/image";
 import { z } from "@brains/utils/zod";
 import { getErrorMessage } from "@brains/utils/error";
+import { RefusedTextError } from "@brains/utils/unkept-text";
 import type { SystemServices } from "./types";
 import type { ContentEdit, UpdateOperationInput } from "./schemas";
 import { applyContentEdits } from "./content-edits";
@@ -690,7 +691,10 @@ function validateContentReplacement(
   try {
     if (decoded) adapter.fromMarkdown(operation.content);
     else adapter.parseFrontMatter(operation.content, frontmatterSchema);
-  } catch {
+  } catch (error) {
+    // Text with no place in the type says where it stands and what goes there.
+    if (error instanceof RefusedTextError)
+      return { success: false, error: error.message };
     // Only the replacement's own frontmatter is parsed here: a failure is
     // the caller's text not decoding, answered with what to send instead.
     return {

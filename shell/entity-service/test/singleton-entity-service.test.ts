@@ -133,7 +133,7 @@ describe("SingletonEntityService", () => {
           entityType,
           content: "Default Title\nDefault description",
         }),
-        options: { carriesNoReadContent: true },
+        options: { carriesNoReadContent: true, bodyWrittenBy: "brain" },
       });
     });
 
@@ -341,7 +341,7 @@ describe("SingletonEntityService", () => {
         entity: expect.objectContaining({
           content: "Custom\nCustom desc",
         }),
-        options: { carriesNoReadContent: true },
+        options: { carriesNoReadContent: true, bodyWrittenBy: "brain" },
       });
     });
   });

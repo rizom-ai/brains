@@ -76,6 +76,7 @@ import type {
   SettleDurableBulkMutationChildInput,
 } from "./projection-batch-contracts";
 import type { ProjectionStore } from "./projection-store";
+import type { UnkeptTextOptions } from "./unkept-body-text";
 import type { ProjectionChangedTarget } from "./schema/projection-state";
 
 export interface ICoreEntityService extends EntityGetter {
@@ -454,10 +455,15 @@ export interface EntityServiceClient extends ICoreEntityService, EntityUpdater {
   ): string[];
   /**
    * Why text a document holds under its header is not in its stored form, a
-   * message for each passage that names its heading. A write of such a
-   * document is refused.
+   * message for each passage that names its heading. A person's write of such
+   * a document is refused.
    */
-  unkeptText(markdown: string, stored: string, entityType: string): string[];
+  unkeptText(
+    markdown: string,
+    stored: string,
+    entityType: string,
+    options?: UnkeptTextOptions,
+  ): string[];
 
   // Counts
   countEmbeddings(): Promise<number>;

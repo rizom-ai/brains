@@ -70,6 +70,7 @@ import { isPresent, linkOnPath, refuseLinks } from "./content-links";
 import { isErrnoException } from "@brains/utils/predicates";
 import { OversizedFileError } from "./oversized-file-error";
 import type { PendingDeleteTarget } from "./pending-delete-registry";
+import { documentOf } from "./unkept-file-text";
 
 /**
  * A file an export wrote or removed: the SHA-256 of the bytes it left, or
@@ -582,7 +583,7 @@ export class FileOperations {
         return;
       }
     } else {
-      const serialized = this.entityService.serializeEntity(entity);
+      const serialized = documentOf(this.entityService, entity);
       // A YAML type's file is its document's header.
       const contentToWrite = filePath.endsWith(".yaml")
         ? yamlFileOf(serialized)

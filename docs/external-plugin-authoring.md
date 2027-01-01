@@ -326,6 +326,14 @@ message quotes the text and names the heading it stands under, so a codec that
 reads past a text needs no check of its own. Words a codec moves to the header
 count as kept.
 
+That holds for words a person wrote. A model adds remarks, titles and comments
+nobody asked for, so text the brain wrote itself is fitted to the type: what has
+no place is left out and logged. A generation's result counts as the brain's
+own, unless it says `bodyWrittenBy: "person"` because it was handed the text. A
+job that writes with `entities.create` or `entities.update` says
+`bodyWrittenBy: "brain"` when a model or another system wrote the content.
+Without it the write is held to what a person's is.
+
 The body is written under the header exactly as the codec's `encode` returns
 it and is never read for a header of its own, so a body may open with a
 horizontal rule (`---`). `encode` receives the body `decode` returned and

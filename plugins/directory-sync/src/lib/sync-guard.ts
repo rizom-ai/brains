@@ -16,7 +16,7 @@ import { computeContentHash } from "@brains/utils/hash";
 import { documentSidecarHash, isDocumentFile } from "./document-file-utils";
 import type { FileOperations } from "./file-operations";
 import type { SyncConflicts } from "./sync-base";
-import { readFileAsStored } from "./unkept-file-text";
+import { documentOf, readFileAsStored } from "./unkept-file-text";
 
 /** The visibility a text's frontmatter declares, if it declares one. */
 function declaredVisibility(
@@ -110,11 +110,14 @@ export class SyncGuard {
     const filePath = await fileOperations.resolveEntityFilePath(entity);
     if (!(await fileOperations.fileExists(filePath))) return undefined;
     const text = await fileOperations.readStoredText(filePath);
-    const current = entityService.serializeEntity(entity);
+    const current = documentOf(entityService, entity);
     if (text === current) return undefined;
     const { stored, unkept } = readFileAsStored(entityService, entity, text);
     if (unkept.length === 0) return undefined;
     if (stored === current) return "as-the-entity";
+    // What the export writes holds the text as well: nothing to keep apart.
+    if (entityService.unkeptText(text, current, entity.entityType).length === 0)
+      return undefined;
     const declared = declaredVisibility(text);
     const base = await conflicts?.base.get(entity.entityType, entity.id);
     const held = await conflicts?.record({
@@ -268,7 +271,7 @@ export class SyncGuard {
       (await conflicts.base.fileBytes(entity.entityType, entity.id)) ?? base;
     if (
       fileHash === lastSeen ||
-      fileHash === computeContentHash(entityService.serializeEntity(entity))
+      fileHash === computeContentHash(documentOf(entityService, entity))
     )
       return false;
 

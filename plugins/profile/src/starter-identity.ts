@@ -349,7 +349,10 @@ async function persistIdentityEntity(
     try {
       await entityService.createEntity({
         entity: { id: entityType, entityType, content, metadata: {} },
-        options: { conditionalWrite: { expectedRevision: null } },
+        options: {
+          conditionalWrite: { expectedRevision: null },
+          bodyWrittenBy: "brain",
+        },
       });
       return "created";
     } catch (error) {
@@ -362,7 +365,10 @@ async function persistIdentityEntity(
     change: (current) =>
       isPlaceholder(current.content) ? { ...current, content } : undefined,
     write: (entity, expectedContentHash) =>
-      entityService.updateEntity({ entity, options: { expectedContentHash } }),
+      entityService.updateEntity({
+        entity,
+        options: { expectedContentHash, bodyWrittenBy: "brain" },
+      }),
   });
   return outcome === "written" ? "migrated" : "unchanged";
 }

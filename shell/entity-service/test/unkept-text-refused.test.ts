@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { createClient } from "@libsql/client";
+import { createMockLogger, createSilentLogger } from "@brains/test-utils";
+import type { Logger } from "@brains/utils/logger";
 import type { BodyShape } from "@brains/utils/unkept-text";
 import { z } from "@brains/utils/zod";
 import { BaseEntityAdapter } from "../src/adapters/base-entity-adapter";
@@ -8,7 +10,11 @@ import {
   generateMarkdownWithFrontmatter,
   parseMarkdownWithFrontmatter,
 } from "../src/frontmatter";
-import { baseEntitySchema, type EntityTypeConfig } from "../src/types";
+import {
+  baseEntitySchema,
+  type EntityJobOptions,
+  type EntityTypeConfig,
+} from "../src/types";
 import {
   setupEntityService,
   type EntityServiceTestContext,
@@ -71,10 +77,12 @@ afterEach(async () => {
 
 async function opened(
   config: EntityTypeConfig = {},
+  logger: Logger = createSilentLogger(),
 ): Promise<EntityServiceTestContext> {
-  context = await setupEntityService([
-    { name: "line", schema: lineSchema, adapter: new LineAdapter(), config },
-  ]);
+  context = await setupEntityService(
+    [{ name: "line", schema: lineSchema, adapter: new LineAdapter(), config }],
+    { logger },
+  );
   return context;
 }
 
@@ -83,6 +91,7 @@ const document = (body: string): string => `---\ntitle: One\n---\n${body}`;
 function create(
   { entityService }: EntityServiceTestContext,
   content: string,
+  options: Pick<EntityJobOptions, "bodyWrittenBy"> = {},
 ): Promise<unknown> {
   return entityService.createEntity({
     entity: {
@@ -92,7 +101,7 @@ function create(
       metadata: { title: "One" },
       visibility: "public",
     },
-    options: { contentForm: "document" },
+    options: { contentForm: "document", ...options },
   });
 }
 
@@ -166,22 +175,107 @@ describe("a write whose text its type has no place for", () => {
   });
 });
 
-describe("a stored row with text its form has no place for", () => {
-  it("is left as it is when rows are brought to their form", async () => {
+/** A model's answer: what was asked for, and what it adds of its own. */
+const STRAY =
+  "# A title of its own\n\nThe first line.\n\nA closing remark.\n\n<!-- made by a model -->\n";
+
+describe("a body the brain wrote itself", () => {
+  const written = { bodyWrittenBy: "brain" } as const;
+
+  it("is fitted to its type on create, and what is left out is logged", async () => {
+    const logger = createMockLogger();
+    const brain = await opened({}, logger);
+    await create(brain, document(`The first line.\n\n${STRAY}`), written);
+
+    expect((await stored(brain))?.content.trim()).toBe("The first line.");
+    expect(logger.debug).toHaveBeenCalledWith(
+      expect.stringContaining("Left out text"),
+      {
+        entityType: "line",
+        id: "one",
+        leftOut: expect.arrayContaining([
+          expect.stringContaining(
+            "“A closing remark.” has no place under “A title of its own”",
+          ),
+        ]),
+      },
+    );
+  });
+
+  it("is fitted to its type on update", async () => {
     const brain = await opened();
     await create(brain, document("The first line.\n"));
-    const older = document("The first line.\n\nLoose words.\n");
+    const before = await stored(brain);
+    if (!before) throw new Error("Nothing was stored");
+
+    await brain.entityService.updateEntity({
+      entity: { ...before, content: document(`Another line.\n\n${STRAY}`) },
+      options: { contentForm: "document", ...written },
+    });
+    expect((await stored(brain))?.content.trim()).toBe("Another line.");
+  });
+
+  it("is a person's, and refused, unless its writer says so", async () => {
+    const brain = await opened();
+    await expect(create(brain, document(STRAY))).rejects.toThrow(
+      "has no place",
+    );
+  });
+});
+
+describe("a stored row with text its form has no place for", () => {
+  const older = document("The first line.\n\nLoose words.\n");
+
+  /** A brain with a row as an earlier release stored it. */
+  async function withOlderRow(): Promise<{
+    brain: EntityServiceTestContext;
+    row(): Promise<string>;
+  }> {
+    const brain = await opened();
+    await create(brain, document("The first line.\n"));
     const db = createClient({ url: brain.dbConfig.url });
     await db.execute({
       sql: "UPDATE entities SET content = ? WHERE id = 'one'",
       args: [older],
     });
+    db.close();
+    return {
+      brain,
+      row: async (): Promise<string> => {
+        const reading = createClient({ url: brain.dbConfig.url });
+        const { rows } = await reading.execute("SELECT content FROM entities");
+        reading.close();
+        return String(rows[0]?.["content"]);
+      },
+    };
+  }
+
+  it("is left as it is when rows are brought to their form", async () => {
+    const { brain, row } = await withOlderRow();
 
     expect(await brain.entityService.rewriteStoredForms()).toMatchObject({
       rewritten: 0,
     });
-    const rows = await db.execute("SELECT content FROM entities");
-    db.close();
-    expect(rows.rows[0]?.["content"]).toBe(older);
+    expect(await row()).toBe(older);
+  });
+
+  it.each([
+    ["as it is stored", true],
+    ["as an ordinary read hands it back", false],
+  ])("keeps its text when a field is changed over it %s", async (_, source) => {
+    const { brain, row } = await withOlderRow();
+    const read = await brain.entityService.getEntity(
+      { entityType: "line", id: "one", source },
+      lineSchema,
+    );
+    if (!read) throw new Error("Nothing was stored");
+
+    await brain.entityService.updateEntity({
+      entity: { ...read, metadata: { title: "Two" } },
+      ...(source && { options: { contentForm: "document" } }),
+    });
+
+    expect(await row()).toBe(older.replace("One", "Two"));
+    expect((await stored(brain))?.metadata.title).toBe("Two");
   });
 });

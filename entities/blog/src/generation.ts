@@ -273,6 +273,7 @@ export const postGeneration: EntityGenerationDeclaration<
       success: true,
       id: finalTitle,
       body: content,
+      ...(input.content === content && { bodyWrittenBy: "person" }),
       metadata: {
         title: finalTitle,
         slug,

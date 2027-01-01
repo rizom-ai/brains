@@ -34,7 +34,7 @@ import type { EntityData } from "./entity-data";
 import type { EntityContentForm } from "./entity-write-contracts";
 import { toEntityValidationError } from "./errors";
 import { stableJson } from "./entity-revision";
-import { unkeptBodyText } from "./unkept-body-text";
+import { unkeptBodyText, type UnkeptTextOptions } from "./unkept-body-text";
 import {
   dropFields,
   isEmptyProperty,
@@ -89,7 +89,7 @@ function isSameDate(stated: unknown, written: unknown): boolean {
 }
 
 /** The header block of a document as written, or none. */
-function headerText(markdown: string): string | undefined {
+export function headerText(markdown: string): string | undefined {
   return HEADER.exec(markdown)?.[0].replace(/\n$/u, "");
 }
 
@@ -415,14 +415,15 @@ export class EntitySerializer {
     markdown: string,
     stored: string,
     entityType: string,
+    options?: UnkeptTextOptions,
   ): string[] {
     const config = this.entityRegistry.getEntityTypeConfig(entityType);
-    return config.binaryStorage === undefined
-      ? unkeptBodyText(markdown, stored, {
-          shape: this.entityRegistry.getAdapter(entityType).bodyShape,
-          fieldsOnly: storedFileExtension(config.storage) === ".yaml",
-        })
-      : [];
+    if (config.binaryStorage !== undefined) return [];
+    const type = {
+      shape: this.entityRegistry.getAdapter(entityType).bodyShape,
+      fieldsOnly: storedFileExtension(config.storage) === ".yaml",
+    };
+    return unkeptBodyText(markdown, stored, type, options);
   }
 
   /**

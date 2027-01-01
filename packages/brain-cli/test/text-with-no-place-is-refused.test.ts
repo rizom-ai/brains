@@ -1,10 +1,12 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { createClient } from "@libsql/client";
 import type { App } from "@brains/app";
 import { authServiceOf } from "@brains/auth-service";
 import type { BaseEntity } from "@brains/entity-service";
 import type { ToolContext } from "@brains/plugins";
 import { createTestDirectory } from "@brains/test-utils";
 import { isRecord } from "@brains/utils/is-record";
+import { computeContentHash } from "@brains/utils/hash";
 import { z } from "@brains/utils/zod";
 import { createFullPresetApp } from "./helpers/full-preset-app";
 
@@ -270,5 +272,99 @@ describe("by an assistant", () => {
     expect((await stored("guide", "rewritten"))?.content).toContain(
       "People who host.",
     );
+  });
+});
+
+// What a model adds to an answer, and the brain leaves out of what it writes
+// itself, a person means: their text is refused where it has no place.
+describe.each([
+  ["closing-remark", "A closing remark."],
+  ["title", "# My own title"],
+  ["comment", "<!-- Ask Mira. -->"],
+])("a %s under the last entry", (kind, text) => {
+  const body = `${KEPT}\n${text}\n`;
+  const named = `“${text}” has no place`;
+
+  test("is refused in Studio", async () => {
+    const refused = await studio("POST", {
+      entityType: "guide",
+      idPath: [`${kind}-by-studio`],
+      frontmatter: GUIDE,
+      body,
+    });
+
+    expect(refused.status).toBe(400);
+    expect(JSON.stringify(await refused.json())).toContain(named);
+  });
+
+  test("is refused over the drive", async () => {
+    await guideCalled(`${kind}-by-drive`);
+    const refused = await http("PUT", `/dav/guide/${kind}-by-drive.md`, {
+      headers: { authorization: drive },
+      body: guide(body),
+    });
+
+    expect(refused.status).toBe(422);
+    expect(await refused.text()).toContain(named);
+  });
+
+  test("is refused by an assistant's update", async () => {
+    await guideCalled(`${kind}-by-assistant`);
+
+    expect(
+      await agreed("system_update", {
+        entityType: "guide",
+        id: `${kind}-by-assistant`,
+        operation: { document: guide(body) },
+      }),
+    ).toMatchObject({ success: false, error: expect.stringContaining(named) });
+  });
+});
+
+describe("a guide an earlier release stored with such a sentence", () => {
+  const change = { ...GUIDE, order: 2 };
+  const older = async (id: string): Promise<string> => {
+    await guideCalled(id);
+    const document = guide(WITH_LOOSE);
+    const contentHash = computeContentHash(document);
+    const db = createClient({ url: `file:${directory.dir}/entities.db` });
+    await db.execute({
+      sql: "UPDATE entities SET content = ?, contentHash = ? WHERE entityType = 'guide' AND id = ?",
+      args: [document, contentHash, id],
+    });
+    db.close();
+    return contentHash;
+  };
+
+  test("keeps it when Studio changes a field", async () => {
+    const baseContentHash = await older("older-studio");
+
+    const saved = await studio("PUT", {
+      entityType: "guide",
+      id: "older-studio",
+      frontmatter: change,
+      body: WITH_LOOSE,
+      baseContentHash,
+    });
+
+    expect(saved.status).toBe(200);
+    const content = (await stored("guide", "older-studio"))?.content;
+    expect(content).toContain("order: 2");
+    expect(content).toContain(WITH_LOOSE);
+  });
+
+  test("keeps it when an assistant changes a field", async () => {
+    await older("older-assistant");
+
+    expect(
+      await agreed("system_update", {
+        entityType: "guide",
+        id: "older-assistant",
+        operation: { fields: { order: 2 } },
+      }),
+    ).toMatchObject({ success: true });
+    const content = (await stored("guide", "older-assistant"))?.content;
+    expect(content).toContain("order: 2");
+    expect(content).toContain(WITH_LOOSE);
   });
 });

@@ -17,7 +17,9 @@ import {
   type ServiceEntityReads,
 } from "@brains/sdk/internal/service-runtime";
 import { slugify, truncateSlug } from "@brains/utils/string-utils";
+import { withoutComments } from "@brains/utils/unkept-text";
 import { getGuestSourceCards } from "@brains/contracts/chat";
+import type { Logger } from "@brains/utils/logger";
 import { z } from "@brains/utils/zod";
 import { faqDocument, faqRecord } from "../lib/faq-body";
 import type { FaqFrontmatter, FaqSource } from "../schemas/faq";
@@ -97,6 +99,7 @@ export interface FaqCaptureDeps extends FaqStoreDeps {
     >;
   conversations: Pick<ServiceConversations, "getMessages">;
   ai: Pick<ServiceAI, "generateObject">;
+  logger: Pick<Logger, "debug">;
 }
 
 /** Longest question slug kept in an id, so ids stay readable. */
@@ -266,7 +269,16 @@ async function capture(
     answer.content,
     signal,
   );
-  if (!classification.reusable) {
+  // A comment beside the model's answer is no part of it, and no FAQ holds
+  // one.
+  const reusable = withoutComments(classification.answer);
+  if (reusable !== classification.answer.trim())
+    deps.logger.debug("Left out comments the model wrote in an answer", {
+      entityType: "faq",
+      under: "Answer",
+      messageId: data.messageId,
+    });
+  if (!classification.reusable || reusable === "") {
     return { captured: false, reason: "not-reusable" };
   }
 
@@ -278,7 +290,7 @@ async function capture(
     asked: 1,
   };
   // Searched and checked as the document it would be stored as.
-  const content = faqDocument(frontmatter, classification.answer, [], sources);
+  const content = faqDocument(frontmatter, reusable, [], sources);
 
   const mergeDeps: FaqStoreDeps = {
     ...deps,
@@ -316,7 +328,7 @@ async function capture(
     content,
     visibility,
     signal,
-    answer: classification.answer,
+    answer: reusable,
   });
   if (merged !== undefined)
     return { captured: true, entityId: merged, merged: true };
@@ -329,9 +341,10 @@ async function capture(
       entity: {
         id: entityId,
         entityType: "faq",
-        ...faqRecord(frontmatter, classification.answer, [], sources),
+        ...faqRecord(frontmatter, reusable, [], sources),
         visibility,
       },
+      options: { bodyWrittenBy: "brain" },
     },
   });
   return { captured: true, entityId, merged: false };

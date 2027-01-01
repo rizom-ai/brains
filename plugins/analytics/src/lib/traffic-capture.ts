@@ -72,7 +72,10 @@ export function entitySnapshotStore(
         trafficSnapshotSchema,
       ),
     save: async (snapshot): Promise<void> => {
-      await writes.upsertEntity({ entity: snapshot });
+      await writes.upsertEntity({
+        entity: snapshot,
+        options: { bodyWrittenBy: "brain" },
+      });
     },
   };
 }

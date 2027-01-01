@@ -7,7 +7,7 @@ import {
 import { SingletonFrontmatterAdapter } from "./singleton-frontmatter-adapter";
 import { bodyFields } from "@brains/content-formatters";
 import { parseMarkdownWithFrontmatter } from "@brains/entity-service";
-import type { BodyShape } from "@brains/utils/unkept-text";
+import { UnreadFieldError, type BodyShape } from "@brains/utils/unkept-text";
 import { z } from "@brains/utils/zod";
 
 // Legacy: also reads the header form written before 0.2.0-alpha.760; removed with stored-form-old-headers (docs/legacy-code-inventory.json).
@@ -99,7 +99,7 @@ export class BrainCharacterAdapter extends SingletonFrontmatterAdapter<
     } catch (error) {
       // Its purpose is missing because the sections hold text that has no
       // place there: that is what its author can mend.
-      throw read.unread ?? error;
+      throw read.unread ? new UnreadFieldError(read.unread, error) : error;
     }
   }
 

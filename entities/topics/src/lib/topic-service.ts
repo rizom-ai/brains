@@ -119,6 +119,7 @@ export class TopicService {
         visibility: params.visibility ?? "public",
         metadata,
       },
+      options: { bodyWrittenBy: "brain" },
     });
 
     const topic: TopicEntity = {
@@ -176,9 +177,10 @@ export class TopicService {
         content: newBody,
         metadata,
       },
-      ...(expectedContentHash !== undefined && {
-        options: { expectedContentHash },
-      }),
+      options: {
+        bodyWrittenBy: "brain",
+        ...(expectedContentHash !== undefined && { expectedContentHash }),
+      },
     });
     if (skipReason === "content-conflict") return null;
 

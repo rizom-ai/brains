@@ -400,6 +400,7 @@ export class DeclarativeGenerationHandler extends BaseGenerationJobHandler<unkno
       ...definedFields({
         title,
         resultExtras: result.resultExtras && { ...result.resultExtras },
+        bodyWrittenBy: result.bodyWrittenBy,
       }),
       ...((link ?? inputs.followUps) && {
         followUps: {

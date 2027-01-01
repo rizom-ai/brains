@@ -238,6 +238,7 @@ export function createOwnedEntityWriter<TCall extends OwnedWriteCall>(
           ...(input.contentForm !== undefined && {
             contentForm: input.contentForm,
           }),
+          bodyWrittenBy: input.bodyWrittenBy,
         },
       });
       return { id: written.entityId };
@@ -281,6 +282,9 @@ export function createOwnedEntityWriter<TCall extends OwnedWriteCall>(
             change.contentForm !== undefined && {
               contentForm: change.contentForm,
             }),
+          ...(change.content !== undefined && {
+            bodyWrittenBy: change.bodyWrittenBy,
+          }),
         },
       });
       if (written.skipReason === "content-conflict") {

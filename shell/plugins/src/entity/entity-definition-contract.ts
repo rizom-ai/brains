@@ -489,6 +489,12 @@ export interface OwnedEntityWriter<TOwned extends AnyEntityDefinition> {
        * frontmatter is stored as written.
        */
       readonly contentForm?: EntityContentForm | undefined;
+      /**
+       * `brain` for content no person wrote, such as a model's answer: text
+       * the type has no place for is left out and logged. Unset, such text
+       * is a person's and refuses the write.
+       */
+      readonly bodyWrittenBy?: "brain" | undefined;
       readonly metadata: EntityMetadataInput<TDefinition["metadata"]>;
       readonly visibility?: EntityVisibility | undefined;
     }>,
@@ -501,6 +507,8 @@ export interface OwnedEntityWriter<TOwned extends AnyEntityDefinition> {
       readonly content?: string | undefined;
       /** The body unless this says `content` is the whole `document`. */
       readonly contentForm?: EntityContentForm | undefined;
+      /** `brain` for content no person wrote, as for `create`. */
+      readonly bodyWrittenBy?: "brain" | undefined;
       readonly metadata?:
         EntityMetadataInput<TDefinition["metadata"]> | undefined;
     }>,
@@ -836,6 +844,12 @@ export type EntityGenerationResult<
 > =
   | (EntityGenerationText & {
       readonly success: true;
+      /**
+       * `person` when the text was handed to the generation as it stands:
+       * text the type has no place for then refuses the write. Unset, the
+       * generation wrote it, and such text is left out and logged.
+       */
+      readonly bodyWrittenBy?: "person" | undefined;
       readonly metadata: EntityMetadataInput<TMetadataSchema>;
       /** The id when nothing was allocated; defaults to the slugified title. */
       readonly id?: string | undefined;

@@ -516,6 +516,7 @@ describe("ContentGenerationJobHandler", () => {
       options: {
         beforeWrite: expect.any(Function),
         conditionalWrite: { expectedRevision: null },
+        bodyWrittenBy: "brain",
       },
     });
   });
@@ -543,6 +544,7 @@ describe("ContentGenerationJobHandler", () => {
       options: {
         beforeWrite: expect.any(Function),
         conditionalWrite: { expectedRevision: "observed" },
+        bodyWrittenBy: "brain",
       },
     });
   });

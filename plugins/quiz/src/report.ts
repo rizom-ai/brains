@@ -309,7 +309,9 @@ export function quizReports(
         expectedContentHash: result.contentHash,
         signal,
         // Where the report stands; its text is written by a model.
-        ...(patch.reportText === undefined && { carriesNoReadContent: true }),
+        ...(patch.reportText === undefined
+          ? { carriesNoReadContent: true }
+          : { bodyWrittenBy: "brain" }),
       },
     });
     if (updated.skipped) await amend(id, change, signal, attempts - 1);

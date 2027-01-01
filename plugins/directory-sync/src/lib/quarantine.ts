@@ -3,12 +3,38 @@ import { isEntityValidationError } from "@brains/sdk/internal/entity-runtime";
 import { getErrorMessage } from "@brains/utils/error";
 import type { Logger } from "@brains/utils/logger";
 import { isNotFoundError } from "@brains/utils/predicates";
+import { z } from "@brains/utils/zod";
 import { appendFile, readFile, rename, rm } from "fs/promises";
 import { join } from "path";
 import { linkOnPath, refuseLinks } from "./content-links";
 import { resolveInSyncPath } from "./path-utils";
 
 const ERROR_LOG = ".import-errors.log";
+
+// Read by shape, as an error can come from another class copy; on its own,
+// or as what a validation error found.
+const refusedTextSchema = z.object({
+  name: z.literal("RefusedTextError"),
+  message: z.string(),
+});
+const refusalSchema = z.union([
+  refusedTextSchema,
+  z
+    .object({ originalError: refusedTextSchema })
+    .transform(({ originalError }) => originalError),
+]);
+
+/**
+ * Why a file's text does not read as its type's sections, when that is all
+ * that is wrong with the file. It stays where its author keeps it, and the
+ * sync lists it, until they give the text a place.
+ */
+export function refusedFileText(error: unknown): string | undefined {
+  const refused = refusalSchema.safeParse(error);
+  return refused.success
+    ? `The file is left as written, and the brain has not read it. ${refused.data.message}`
+    : undefined;
+}
 
 export class Quarantine {
   private logger: Logger;
@@ -38,7 +64,9 @@ export class Quarantine {
       error.phase === "persist"
     )
       return false;
-    return isEntityValidationError(error);
+    return (
+      refusedFileText(error) === undefined && isEntityValidationError(error)
+    );
   }
 
   async quarantineInvalidFile(

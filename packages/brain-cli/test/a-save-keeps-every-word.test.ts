@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  type BaseEntity,
   contentOfYamlFile,
   isEntityValidationError,
 } from "@brains/entity-service";
@@ -251,4 +252,94 @@ describe.each(types)("%s", (type) => {
 
     expect(answered.filter(({ lost }) => lost.length > 0)).toEqual([]);
   }, 60_000);
+
+  /**
+   * A document as its type reads it; none for one it cannot read, or write
+   * again: that is no entry, whoever wrote it.
+   */
+  const readAs = (markdown: string): Partial<BaseEntity> | undefined => {
+    try {
+      const read = store.service.deserializeEntity(markdown, type);
+      const at = "2026-01-01T00:00:00.000Z";
+      store.service.serializeEntity({
+        contentHash: "",
+        metadata: {},
+        visibility: "restricted",
+        created: at,
+        updated: at,
+        ...read,
+        id,
+        entityType: type,
+        content: markdown,
+      });
+      return read;
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("a document the brain wrote itself is stored, fitted to the type", async () => {
+    const answered = await outcomes(written(content), async (markdown) => {
+      await remove();
+      await store.service.createEntityFromMarkdown({
+        input: { entityType: type, id, markdown },
+        options: { bodyWrittenBy: "brain" },
+      });
+    });
+    const bodies = written(content);
+
+    expect(
+      answered.filter(
+        ({ refused }, index) =>
+          refused !== undefined &&
+          readAs(document(bodies[index]?.body ?? "")) !== undefined,
+      ),
+    ).toEqual([]);
+  }, 60_000);
+
+  test.each([
+    ["as it is stored", true],
+    ["as an ordinary read hands it back", false],
+  ])(
+    "an older one keeps its text when only its readers change, %s",
+    async (_, source) => {
+      await create(golden);
+      const older = written(content).filter(
+        ({ body }) => readAs(document(body)) !== undefined,
+      );
+
+      const answered = await outcomes(older, async (markdown) => {
+        await store.storeAsBefore(
+          type,
+          id,
+          markdown,
+          readAs(markdown)?.metadata,
+        );
+        const entity = await store.service.getEntity({
+          entityType: type,
+          id,
+          visibilityScope: "restricted",
+          source,
+        });
+        if (!entity) throw new Error(`No ${type} ${id}`);
+        await store.service.updateEntity({
+          entity: {
+            ...entity,
+            visibility:
+              entity.visibility === "restricted" ? "shared" : "restricted",
+          },
+          ...(source && { options: { contentForm: "document" as const } }),
+        });
+      });
+
+      expect(
+        answered.filter(
+          ({ lost, refused }) =>
+            lost.length > 0 ||
+            (refused !== undefined && !refused.includes("is always")),
+        ),
+      ).toEqual([]);
+    },
+    60_000,
+  );
 });

@@ -58,6 +58,7 @@ async function plantSeed(
       options: {
         conditionalWrite: { expectedRevision: null },
         carriesNoReadContent: true,
+        bodyWrittenBy: "brain",
       },
     });
   } catch (error) {

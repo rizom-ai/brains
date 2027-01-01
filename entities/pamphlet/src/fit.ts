@@ -258,6 +258,7 @@ export function pamphletGeneration(
         success: true,
         id: slug,
         body: result.content,
+        ...(result.content === input.content && { bodyWrittenBy: "person" }),
         metadata: {
           title: input.title,
           slug,

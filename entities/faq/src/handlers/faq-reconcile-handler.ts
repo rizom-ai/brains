@@ -137,6 +137,7 @@ export async function reconcileFaq(
             asks: frontmatter.asked,
             alternatives: [{ answer }, ...alternatives],
           }),
+          options: { bodyWrittenBy: "brain" },
         });
       } catch (error) {
         // Another that asks the same can still take it.

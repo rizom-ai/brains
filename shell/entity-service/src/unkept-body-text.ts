@@ -1,4 +1,5 @@
 import {
+  asidesOf,
   unkeptText,
   unkeptTextMessage,
   type BodyShape,
@@ -57,6 +58,15 @@ function isTitleLine(title: unknown, { under, text }: UnkeptText): boolean {
   );
 }
 
+/** What of a document's text is asked about. */
+export interface UnkeptTextOptions {
+  /**
+   * Leave out what a file holds beside its text, for whoever keeps it: its
+   * comments, and a title above everything else.
+   */
+  readonly withoutAsides?: boolean | undefined;
+}
+
 /**
  * Why the text under a document's header would not be stored, a message for
  * each passage its stored form does not hold. What the type moves from the
@@ -70,6 +80,7 @@ export function unkeptBodyText(
     /** Set for a type whose record is its fields alone. */
     readonly fieldsOnly: boolean;
   },
+  { withoutAsides = false }: UnkeptTextOptions = {},
 ): string[] {
   const written = partsOf(markdown);
   const kept = partsOf(stored);
@@ -80,12 +91,14 @@ export function unkeptBodyText(
       : textOfValue(value),
   );
   const { shape } = type;
+  const isAside = withoutAsides ? asidesOf(written.body) : undefined;
   const unkept = unkeptText(
     written.body,
     [...moved, kept.body].join("\n\n"),
     (passage) =>
       isTitleLine(kept.header["title"], passage) ||
-      shape?.isLayout?.(passage) === true,
+      shape?.isLayout?.(passage) === true ||
+      isAside?.(passage) === true,
   );
   const named = unkept
     .slice(0, MAX_NAMED)
