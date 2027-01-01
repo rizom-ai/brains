@@ -1,4 +1,5 @@
 import type { EntityMarkdownCodec } from "@brains/sdk/entities";
+import { plainMarkdownLine } from "@brains/utils/markdown";
 import {
   noteFrontmatterSchema,
   type NoteFrontmatter,
@@ -6,8 +7,7 @@ import {
 } from "../schemas/note";
 
 /** Reserve one character for the ellipsis; split long tokens only when necessary. */
-function limitFallbackTitle(title: string | undefined): string | undefined {
-  if (title === undefined) return undefined;
+function limitFallbackTitle(title: string): string {
   const characters = Array.from(title);
   if (characters.length <= 80) return title;
   const prefix = characters.slice(0, 79).join("");
@@ -23,25 +23,38 @@ function extractH1(markdown: string): string | null {
 }
 
 /**
- * A note's title: the one its frontmatter states, else its body's H1, else
- * its first nonblank body line (bounded), else Untitled. A heading that only
- * says "Untitled" counts as none.
+ * The title a body gives: its H1, else its first nonblank line (bounded),
+ * else Untitled. A heading that only says "Untitled" counts as none.
  */
-export function noteTitle(stated: string | undefined, body: string): string {
+function bodyTitle(body: string, read: (line: string) => string): string {
   // A heading that only says "Untitled" is a placeholder, not a title.
   const placeholder = /^#{1,6}\s+untitled\s*$/i;
   const named = body
     .split(/\r?\n/)
     .filter((line) => !placeholder.test(line.trim()))
     .join("\n");
-  const firstLine = named.split(/\r?\n/).find((line) => line.trim());
-  return (
-    [
-      stated?.trim(),
-      extractH1(named),
-      limitFallbackTitle(firstLine?.trim().replace(/^#{1,6}\s+/, "")),
-    ].find((candidate) => (candidate?.length ?? 0) > 0) ?? "Untitled"
-  );
+  const heading = extractH1(named);
+  if (heading) return read(heading);
+  const firstLine = named
+    .split(/\r?\n/)
+    .find((line) => line.trim())
+    ?.trim()
+    .replace(/^#{1,6}\s+/, "");
+  return firstLine ? limitFallbackTitle(read(firstLine)) : "Untitled";
+}
+
+/**
+ * A note's title: the one its frontmatter states, else the one its body
+ * gives, without Markdown marks.
+ */
+export function noteTitle(stated: string | undefined, body: string): string {
+  const own = stated?.trim() ?? "";
+  return own.length > 0 ? own : bodyTitle(body, plainMarkdownLine);
+}
+
+/** Whether a stored title is the body's own, with the marks written there. */
+export function isWrittenBodyTitle(title: string, body: string): boolean {
+  return title === bodyTitle(body, (line) => line);
 }
 
 /** The note fields a document's frontmatter states. */

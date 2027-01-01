@@ -5,8 +5,40 @@ import {
   markdownSections,
   markdownLinks,
   generateMarkdown,
+  plainMarkdownLine,
   updateFrontmatterField,
 } from "../src/markdown";
+
+describe("plainMarkdownLine", () => {
+  it.each([
+    ["This is your new *vault*.", "This is your new vault."],
+    ["**Bold** and _quiet_ words", "Bold and quiet words"],
+    ["Run `bun test` first", "Run bun test first"],
+    ["~~Old~~ New plan", "Old New plan"],
+    ["Read [the plan](https://example.org/plan)", "Read the plan"],
+    ["See [[note/harbor|Harbor]] and [[pier]]", "See Harbor and pier"],
+    ["A \\*starred\\* word", "A *starred* word"],
+  ])("leaves out the marks of %s", (line, plain) => {
+    expect(plainMarkdownLine(line)).toBe(plain);
+  });
+
+  it.each([
+    "2 * 3",
+    "2 * 3 * 4",
+    "snake_case_name",
+    "~5 to ~6 people",
+    "1. First things",
+    "- Buy milk",
+    "Learn C #",
+    "# Not a heading here",
+    "---",
+    "[x] is not a link",
+    "![](harbor.png)",
+    "",
+  ])("keeps what is no mark: %s", (line) => {
+    expect(plainMarkdownLine(line)).toBe(line);
+  });
+});
 
 describe("Markdown Utilities", () => {
   it("rewrites literal link destinations without editing examples, labels or titles", () => {

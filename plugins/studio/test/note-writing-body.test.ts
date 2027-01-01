@@ -58,6 +58,9 @@ describe("noteWritingBody", () => {
     expect(
       noteWritingBody("\n\n# Harbor\r\n\r\nNoon.", "Harbor", "document"),
     ).toBe("Noon.");
+    expect(
+      noteWritingBody("# The *old* harbor\n\nNoon.", "The old harbor", "body"),
+    ).toBe("Noon.");
     expect(noteWritingBody("# Harbor", "Harbor", "document")).toBe("");
     expect(noteWritingBody("# Other\n\nText", "Harbor", "document")).toBe(
       "# Other\n\nText",

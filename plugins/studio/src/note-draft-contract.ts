@@ -6,6 +6,7 @@ import {
 import { readMarkdownFrontmatter } from "@brains/utils/markdown-frontmatter";
 import { z } from "@brains/utils/zod";
 import { isVisibleWithinScope } from "@brains/sdk/internal/entity-runtime";
+import { repeatsTitle } from "./repeated-title";
 
 export interface SourceNote {
   id: string;
@@ -72,7 +73,7 @@ export function noteWritingBody(
 function writingOf(read: string, title: string): string {
   const body = read.replace(SOURCE_LINK, "").trim();
   const heading = /^#[ \t]+([^\r\n]+)/.exec(body);
-  return heading?.[1]?.trim() === title.trim()
+  return heading && repeatsTitle(heading[1], title)
     ? body.slice(heading[0].length).trim()
     : body;
 }
