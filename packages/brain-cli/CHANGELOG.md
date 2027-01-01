@@ -1,5 +1,17 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1336
+
+### Patch Changes
+
+- [#2210](https://github.com/rizom-ai/brains/pull/2210) [`6525dd8`](https://github.com/rizom-ai/brains/commit/6525dd8f0a23f0b4168a8b6d1903b2363380a389) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When you tab through Properties during a save conflict, Studio scrolls the focused field above the notice. The space adjusts when you expand or collapse the notice.
+
+- [#2209](https://github.com/rizom-ai/brains/pull/2209) [`e13a65a`](https://github.com/rizom-ai/brains/commit/e13a65ae1254aa60c979e487f1d70441d8a47d17) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When Ask or Comments covers the editor, Tab and Shift+Tab stay inside the panel. Escape takes you back. On wider screens you can still move between the panel and the entry.
+
+- [#2208](https://github.com/rizom-ai/brains/pull/2208) [`9532416`](https://github.com/rizom-ai/brains/commit/95324165fc74374596d0bab7b2ac4655e202273d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The number of items waiting in a selected Studio section stays readable in both themes. The arrow beside it has its own space, so the button no longer overlaps the number.
+
+- [#2206](https://github.com/rizom-ai/brains/pull/2206) [`32b058a`](https://github.com/rizom-ai/brains/commit/32b058adc8a0d4488d9a3bb8586a428c9df89c28) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In Studio, Undo and Redo now leave another writer’s revised sentence alone even if the same wording appears elsewhere in the entry. You can still undo an edit to one copy when someone changes a different passage.
+
 ## 0.2.0-alpha.1335
 
 ### Patch Changes
