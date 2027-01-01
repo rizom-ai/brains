@@ -274,6 +274,20 @@ function evaluateExpectedTools(
       );
     }
 
+    if (expected.resultNotContains) {
+      results.push(
+        ...evaluateResultNotContains(
+          expected.toolName,
+          expected.resultNotContains,
+          expected.argsContain
+            ? matchingCalls.filter((toolCall) =>
+                argsContainMatches(toolCall.args, expected.argsContain ?? {}),
+              )
+            : matchingCalls,
+        ),
+      );
+    }
+
     if (expected.resultErrorContains !== undefined) {
       results.push(
         evaluateResultErrorContains(
@@ -481,6 +495,12 @@ function evaluateArgsMatch(
   });
 }
 
+/** What a call returned at a dotted path, if anything. */
+function resultValue(result: unknown, path: string): unknown {
+  const parsed = recordSchema.safeParse(result);
+  return parsed.success ? resolveDottedPath(parsed.data, path) : undefined;
+}
+
 function evaluateResultContains(
   toolName: string,
   expectedValues: Record<string, unknown>,
@@ -492,10 +512,7 @@ function evaluateResultContains(
     (call) => refusalErrorText(call.result) === undefined,
   );
   return Object.entries(expectedValues).map(([path, expected]) => {
-    const actual = effectiveCalls.map((call) => {
-      const parsed = recordSchema.safeParse(call.result);
-      return parsed.success ? resolveDottedPath(parsed.data, path) : undefined;
-    });
+    const actual = effectiveCalls.map((call) => resultValue(call.result, path));
     const passed =
       actual.length > 0 &&
       actual.every((value) => Bun.deepEquals(value, expected));
@@ -507,6 +524,26 @@ function evaluateResultContains(
       ...(passed
         ? {}
         : { message: `Tool result mismatch for ${toolName}.${path}` }),
+    };
+  });
+}
+
+function evaluateResultNotContains(
+  toolName: string,
+  unwantedValues: Record<string, unknown>,
+  matchingCalls: ToolCallRecord[],
+): CriteriaEvaluationResult[] {
+  return Object.entries(unwantedValues).map(([path, unwanted]) => {
+    const actual = matchingCalls.map((call) => resultValue(call.result, path));
+    const passed = !actual.some((value) => Bun.deepEquals(value, unwanted));
+    return {
+      criterion: "toolResultNotContains",
+      expected: { toolName, path, value: unwanted },
+      actual,
+      passed,
+      ...(passed
+        ? {}
+        : { message: `${toolName}.${path} returned what it must not` }),
     };
   });
 }
