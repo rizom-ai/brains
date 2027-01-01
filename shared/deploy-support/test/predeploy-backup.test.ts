@@ -20,7 +20,10 @@ import {
   capturePredeployBackup,
   type PredeployCaptureConfig,
 } from "../src/deploy-scripts/predeploy-backup-capture";
-import { renderPredeployReadinessProgram } from "../src/deploy-scripts/predeploy-backup-remote-steps";
+import {
+  PREDEPLOY_NOT_READY_EXIT,
+  renderPredeployReadinessProgram,
+} from "../src/deploy-scripts/predeploy-backup-remote-steps";
 import {
   parsePredeployBackupOutput,
   predeployBackupFailureLines,
@@ -159,9 +162,7 @@ VERIFICATION=passed
     const script = renderPredeployBackupRemoteScript();
 
     expect(script).toContain("set -euo pipefail");
-    expect(script).toContain(
-      "persistent state exists without an identifiable runtime",
-    );
+    expect(script).toContain("a brain started while its files were copied");
     expect(script).toContain("sha256sum --check");
     expect(script).toContain('mv "$incomplete" "$final"');
     expect(script).toContain("DEFAULT_RETENTION_COUNT");
@@ -592,7 +593,7 @@ describe("predeploy readiness gate", () => {
         ),
       ]);
 
-      expect(result.exitCode).toBe(1);
+      expect(result.exitCode).toBe(PREDEPLOY_NOT_READY_EXIT);
       expect(result.stderr).toContain(
         "pre-deploy snapshot: current runtime did not answer its readiness check",
       );
@@ -607,7 +608,7 @@ describe("predeploy readiness gate", () => {
     );
   });
 
-  it("refuses a runtime that is not ready", async () => {
+  it("tells a runtime that is not ready from one that is busy", async () => {
     const result = await gate(503, {
       status: "not_ready",
       operationalStatus: "degraded",
@@ -615,7 +616,7 @@ describe("predeploy readiness gate", () => {
       resources: { queue: idleQueue },
     });
 
-    expect(result.exitCode).toBe(1);
+    expect(result.exitCode).toBe(PREDEPLOY_NOT_READY_EXIT);
     expect(result.stderr).toContain(
       "pre-deploy snapshot: current runtime is not ready",
     );

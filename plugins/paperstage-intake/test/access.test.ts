@@ -128,6 +128,28 @@ const requestLink = (
     body: JSON.stringify(body),
   });
 
+/** Has `networks` networks, from the `first` on, ask for `each` links, every one for another address; how many were mailed. */
+async function mailsFrom(
+  s: Setup,
+  networks: number,
+  each: number,
+  first = 0,
+): Promise<number> {
+  const before = s.mails.length;
+  for (const network of Array(networks).keys())
+    for (const ask of Array(each).keys())
+      await s.access.requestLink(
+        requestLink({
+          email: `r${first + network}-${ask}@example.com`,
+          news: true,
+        }),
+        {
+          remoteAddress: `198.${18 + Math.floor((first + network) / 250)}.${(first + network) % 250}.4`,
+        },
+      );
+  return s.mails.length - before;
+}
+
 describe("the address a mailed link leads to", () => {
   const EVIL = "https://evil.test";
   const asks = {
@@ -288,18 +310,15 @@ describe("drawing behind an email", () => {
 
   it("holds the brain to its links an hour, however many networks ask", async () => {
     const s = setup();
-    const statuses: number[] = [];
-    for (let i = 0; i <= LINK_LIMITS.brainPerHour; i++)
-      statuses.push(
-        (
-          await s.access.requestLink(
-            requestLink({ email: `r${i}@example.com`, news: true }),
-            { remoteAddress: `198.${i}.100.4` },
-          )
-        ).status,
-      );
-    expect(statuses.slice(0, -1).every((status) => status === 202)).toBe(true);
-    expect(statuses.at(-1)).toBe(429);
+    expect(await mailsFrom(s, 300, 1)).toBe(LINK_LIMITS.brainPerHour);
+    expect(
+      (
+        await s.access.requestLink(
+          requestLink({ email: "late@example.com", news: true }),
+          { remoteAddress: PEER },
+        )
+      ).status,
+    ).toBe(429);
     s.clock.now += 3_600_000;
     expect(
       (
@@ -309,6 +328,35 @@ describe("drawing behind an email", () => {
         )
       ).status,
     ).toBe(202);
+  });
+
+  it("leaves everyone else a link to draw and to sign in with after twelve networks used up theirs", async () => {
+    const s = setup();
+    expect(await mailsFrom(s, 12, LINK_LIMITS.perAskerPerHour)).toBe(60);
+
+    expect(
+      (
+        await s.access.requestLink(
+          requestLink({ email: "reader@example.com", news: true }),
+          { remoteAddress: PEER },
+        )
+      ).status,
+    ).toBe(202);
+    const signIn = await s.access.requestSignIn(
+      signInAsk({ email: "maker@example.com" }),
+      { remoteAddress: "192.0.2.9" },
+    );
+    expect(signIn.headers.get("location")).toBe("/paperstage/mine?sent=1");
+  });
+
+  it("takes 240 networks, each asking for all it can, to use up the brain's hour", async () => {
+    const s = setup();
+    expect(await mailsFrom(s, 239, LINK_LIMITS.perAskerPerHour)).toBe(
+      239 + LINK_LIMITS.againPerHour,
+    );
+    expect(await mailsFrom(s, 1, 1, 239)).toBe(1);
+    expect(s.mails).toHaveLength(LINK_LIMITS.brainPerHour);
+    expect(await mailsFrom(s, 1, 1, 240)).toBe(0);
   });
 
   it("says drawing by email is unavailable when the brain cannot send mail", async () => {

@@ -1,5 +1,45 @@
 # @brains/linkedin-publishing
 
+## 0.2.0-alpha.1333
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1333
+  - @brains/linkedin-oauth@0.2.0-alpha.1333
+  - @brains/contracts@0.2.0-alpha.1333
+  - @brains/utils@0.2.0-alpha.1333
+
+## 0.2.0-alpha.1332
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1332
+  - @brains/contracts@0.2.0-alpha.1332
+  - @brains/linkedin-oauth@0.2.0-alpha.1332
+  - @brains/utils@0.2.0-alpha.1332
+
+## 0.2.0-alpha.1331
+
+### Patch Changes
+
+- Updated dependencies [[`3d0feee`](https://github.com/rizom-ai/brains/commit/3d0feee3ccbf26c2e31f19a5a67a9159676bf253)]:
+  - @brains/utils@0.2.0-alpha.1331
+  - @brains/sdk@0.2.0-alpha.1331
+  - @brains/contracts@0.2.0-alpha.1331
+  - @brains/linkedin-oauth@0.2.0-alpha.1331
+
+## 0.2.0-alpha.1330
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1330
+  - @brains/contracts@0.2.0-alpha.1330
+  - @brains/linkedin-oauth@0.2.0-alpha.1330
+  - @brains/utils@0.2.0-alpha.1330
+
 ## 0.2.0-alpha.1329
 
 ### Patch Changes

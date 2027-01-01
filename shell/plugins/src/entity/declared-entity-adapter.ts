@@ -175,6 +175,7 @@ function markdownStorage(
   DeclaredAdapter,
   | "frontmatterSchema"
   | "writtenFrontmatterSchema"
+  | "earlierFrontmatterSchema"
   | "toMarkdown"
   | "fromMarkdown"
   | "parseFrontMatter"
@@ -214,6 +215,10 @@ function markdownStorage(
             ...definition.metadata.shape,
             ...oldHeader?.shape,
             ...header?.shape,
+          }),
+          earlierFrontmatterSchema: z.object({
+            ...definition.metadata.shape,
+            ...oldHeader?.shape,
           }),
         }
       : frontmatterSchemaOf(definition) && {
