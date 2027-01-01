@@ -1,4 +1,5 @@
 import {
+  internalFullScope,
   scopedDerivedId,
   type ContentVisibility,
   type SearchResult,
@@ -230,6 +231,21 @@ export class TopicService {
     return params?.visibility === undefined
       ? topics
       : topics.filter((topic) => topic.visibility === params.visibility);
+  }
+
+  /** The ids topics have, whoever may read them: no other can take one. */
+  public async listTopicIds(): Promise<string[]> {
+    const topics = await this.entityService.listEntities({
+      entityType: TOPIC_ENTITY_TYPE,
+      options: {
+        filter: {
+          visibilityScope: internalFullScope(
+            "a topic made private keeps its name",
+          ),
+        },
+      },
+    });
+    return topics.map(({ id }) => id);
   }
 
   public async searchTopics(

@@ -8,10 +8,12 @@ import {
   appInfoSchema,
   type BaseEntity,
   type EntitySchema,
+  type GetEntityRequest,
   type ListEntitiesRequest,
   type ProjectionExecutionContext,
   type ProjectionInputContext,
 } from "@brains/plugins";
+import { isVisibleWithinScope } from "@brains/contracts";
 import { createSilentLogger } from "@brains/test-utils";
 import { parseSwotContent } from "../src";
 import {
@@ -170,6 +172,7 @@ interface Run {
 async function runRule(
   entities: readonly BaseEntity[],
   prompts: Readonly<Record<string, string>> = {},
+  storedSwot?: { entity: BaseEntity; projectionOwned: boolean },
 ): Promise<Run> {
   const rule = createSwotProjectionRule();
   const resolved: string[] = [];
@@ -187,15 +190,36 @@ async function runRule(
     );
     return schema ? found.map((entity) => schema.parse(entity)) : found;
   }
+  // Hidden from a reader who does not ask for every visibility.
+  function getEntity(request: GetEntityRequest): Promise<BaseEntity | null>;
+  function getEntity<T extends BaseEntity>(
+    request: GetEntityRequest,
+    schema: EntitySchema<T>,
+  ): Promise<T | null>;
+  async function getEntity(
+    { entityType, id, visibilityScope }: GetEntityRequest,
+    schema?: EntitySchema<BaseEntity>,
+  ): Promise<BaseEntity | null> {
+    const found =
+      storedSwot?.entity.entityType === entityType &&
+      storedSwot.entity.id === id &&
+      isVisibleWithinScope(
+        storedSwot.entity.visibility,
+        visibilityScope ?? "public",
+      )
+        ? storedSwot.entity
+        : null;
+    return found && schema ? schema.parse(found) : found;
+  }
   const input: ProjectionInputContext = {
     entities: {
-      getEntity: async () => null,
+      getEntity,
       listEntities,
       getEntityTypes: () => ["agent", "skill", "swot"],
       hasEntityType: () => true,
       getEntityTypeConfig: () => ({}),
       getEntityReadForm: () => "body",
-      isProjectionOwnedEntity: async () => false,
+      isProjectionOwnedEntity: async () => storedSwot?.projectionOwned ?? false,
     },
     resolvePrompt: async (reference, fallback) => {
       resolved.push(reference);
@@ -376,6 +400,39 @@ describe("the swot-derivation rule", () => {
       threats: [],
     });
   });
+
+  it("derives the SWOT it wrote itself anew", async () => {
+    const { written } = await runRule(
+      [researchSkill],
+      {},
+      {
+        entity: stored("swot", "swot", "Derived before.", {}),
+        projectionOwned: true,
+      },
+    );
+
+    expect(written).toHaveLength(1);
+  });
+
+  it.each(["public", "restricted"] as const)(
+    "writes nothing and asks the AI nothing where somebody set a %s SWOT",
+    async (visibility) => {
+      const { written, prompts } = await runRule(
+        [researchSkill, signalForge],
+        {},
+        {
+          entity: {
+            ...stored("swot", "swot", "Their own words.", {}),
+            visibility,
+          },
+          projectionOwned: false,
+        },
+      );
+
+      expect(written).toEqual([]);
+      expect(prompts).toEqual([]);
+    },
+  );
 
   it("includes evidence cards with candidate matches and external skills in the draft prompt", async () => {
     const { prompts } = await runRule([researchSkill, signalForge]);
