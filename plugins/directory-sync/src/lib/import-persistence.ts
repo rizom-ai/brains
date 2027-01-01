@@ -18,7 +18,10 @@ import {
 import type { Logger } from "@brains/utils/logger";
 import { getErrorMessage } from "@brains/utils/error";
 import { computeContentHash } from "@brains/utils/hash";
-import { readMarkdownFrontmatter } from "@brains/utils/markdown-frontmatter";
+import {
+  addFrontmatterLine,
+  readMarkdownFrontmatter,
+} from "@brains/utils/markdown-frontmatter";
 import { z } from "@brains/utils/zod";
 import { createHash } from "node:crypto";
 import {
@@ -36,7 +39,11 @@ import {
   recordLegacyPlaceholderSkip,
   recordSkippedImport,
 } from "./import-result";
-import { isRecord } from "@brains/utils/is-record";
+import {
+  dropsFrontmatterFields,
+  isOpened,
+  withoutAudience,
+} from "./unkept-file-text";
 
 export interface ImportPersistenceDeps {
   entityService: Pick<
@@ -56,6 +63,8 @@ export interface ImportPersistenceDeps {
   conflicts?: SyncConflicts | undefined;
   /** Write an entity's file as export does, where a file must not win. */
   restoreEntityFile?: ((entity: BaseEntity) => Promise<void>) | undefined;
+  /** Export an entity to its file, which keeps what only the file holds. */
+  exportEntityFile?: ((entity: BaseEntity) => Promise<void>) | undefined;
   quarantine: {
     isValidationError(error: unknown): boolean;
     quarantineInvalidFile(
@@ -161,29 +170,52 @@ function resolveImportFromBrains(
     : extractFromBrainsFromMarkdown(rawEntity.content);
 }
 
-function frontmatterRecord(markdown: string): Record<string, unknown> {
-  const { data } = readMarkdownFrontmatter(markdown);
-  return isRecord(data) ? data : {};
+/**
+ * Whether a row serializes now to what its file does. A row an earlier
+ * release stored may be silent about being public where the file says so, and
+ * gains the line in a place of its own: until the file is edited, where its
+ * author wrote that line, and what they noted above it, is no difference.
+ */
+async function sameDocument(
+  { entityService, conflicts }: ImportPersistenceDeps,
+  row: BaseEntity,
+  stored: string,
+  file: string,
+): Promise<boolean> {
+  const written = entityService.serializeEntity(row);
+  if (written === stored) return true;
+  if (
+    !isOpened(entityService, row) ||
+    withoutAudience(written) !== withoutAudience(stored)
+  )
+    return false;
+  if (withoutAudience(row.content) === row.content) return true;
+  const { entityType, id } = row;
+  return (
+    (await conflicts?.base.get(entityType, id)) === row.contentHash &&
+    (await conflicts?.base.fileBytes(entityType, id)) ===
+      computeContentHash(file)
+  );
 }
 
 /**
- * Whether the stored form drops a frontmatter field the file holds, at the
- * top level or one level inside an object. Visibility, groups and the brains
- * it was written from are policy:
- * a file may declare the ordinary case, while its stored form omits it.
+ * Whether the quiet rewrite on start brings a row to the form its record is
+ * written in now, and exports it. A row that holds text with no place in
+ * that form is left as an earlier release stored it.
  */
-function dropsFrontmatterFields(file: string, stored: string): boolean {
-  const kept = frontmatterRecord(stored);
-  return Object.entries(frontmatterRecord(file)).some(([key, value]) => {
-    if (["visibility", "groups", "fromBrains"].includes(key)) return false;
-    if (!Object.hasOwn(kept, key)) return true;
-    const keptValue = kept[key];
-    return (
-      isRecord(value) &&
-      isRecord(keptValue) &&
-      Object.keys(value).some((nested) => !Object.hasOwn(keptValue, nested))
-    );
-  });
+function rewrittenOnStart(
+  { entityService }: Pick<ImportPersistenceDeps, "entityService">,
+  row: BaseEntity,
+  record: BaseEntity,
+): boolean {
+  return (
+    row.contentHash !== record.contentHash &&
+    entityService.unkeptText(
+      row.content,
+      entityService.serializeEntity(row),
+      row.entityType,
+    ).length === 0
+  );
 }
 
 export async function persistImportEntity(
@@ -340,13 +372,27 @@ export async function persistImportEntity(
     // showing what the brain no longer holds.
     // Write back an undeclared audience or group only when the file can
     // retain all the fields its author supplied.
-    const writeBack =
+    const restates =
       binary.writeBack === true ||
       (unkeptKeys.length === 0 &&
         unkeptText.length === 0 &&
-        (undeclared !== undefined ||
+        ((undeclared !== undefined && undeclared !== "public") ||
           retainedGroups ||
           dropsFrontmatterFields(rawEntity.content, stored)));
+    // That an entry is public is said in one line, which the export adds to
+    // the file as it is. A header that takes no line is left as written.
+    const unstated = undeclared === "public";
+    const writeBack = restates || unstated;
+    if (
+      unstated &&
+      addFrontmatterLine(rawEntity.content, "visibility", "public") ===
+        undefined
+    )
+      recordImportIssue(
+        result,
+        filePath,
+        "This entry is public but its file does not say so, and its header takes no added line. The entry stays public and the file is left as written. Add “visibility: public” to its header: a brain restored from its files would not make it public without that.",
+      );
 
     if (
       entity.entityType !== rawEntity.entityType ||
@@ -364,13 +410,12 @@ export async function persistImportEntity(
     // record when it serializes now to what the file does, and the quiet
     // rewrite on start brings the row to that form.
     if (
-      !writeBack &&
+      !restates &&
       existing &&
       (existing.contentHash === entity.contentHash ||
         (deps.entityService.getEntityTypeConfig(entity.entityType)
           .binaryStorage === undefined &&
-          computeContentHash(deps.entityService.serializeEntity(existing)) ===
-            entity.contentHash)) &&
+          (await sameDocument(deps, existing, stored, rawEntity.content)))) &&
       existing.visibility === entity.visibility &&
       sameGroups(existing.groups, entity.groups) &&
       sameBrains(existing.fromBrains, entity.fromBrains) &&
@@ -383,6 +428,8 @@ export async function persistImportEntity(
         existing.contentHash,
         fileHash(existing),
       );
+      if (unstated && !rewrittenOnStart(deps, existing, entity))
+        await deps.exportEntityFile?.(existing);
       recordSkippedImport(result);
       return;
     }
@@ -403,7 +450,7 @@ export async function persistImportEntity(
           existing,
           filePath,
           imageFile,
-          holdsMore: unkeptText.length > 0,
+          holdsMore: unkeptKeys.length > 0 || unkeptText.length > 0,
         },
         result,
       );
@@ -517,7 +564,7 @@ async function settleAgainstBase(
     existing: BaseEntity;
     filePath: string;
     imageFile: boolean;
-    /** The file holds text the brain never took from it. */
+    /** The file holds a field or text the brain never took from it. */
     holdsMore: boolean;
   },
   result: ImportResult,

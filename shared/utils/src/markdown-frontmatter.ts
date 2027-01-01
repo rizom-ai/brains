@@ -367,3 +367,68 @@ export function updateFrontmatterField(
     document: markdown,
   });
 }
+
+/** A document as it reads, or none when its header does not. */
+function readingOf(markdown: string): MarkdownFrontmatter | undefined {
+  try {
+    return readMarkdownFrontmatter(markdown);
+  } catch {
+    return undefined;
+  }
+}
+
+/** A document down to the end of the rule that opens its header. */
+const HEADER_OPENING = /^\uFEFF?(?:[ \t]*\r?\n)*---[^\r\n]*\r?\n/u;
+
+/** A document with a line under the last field of its header. */
+function withHeaderLine(markdown: string, line: string): string | undefined {
+  const [opening] = HEADER_OPENING.exec(markdown) ?? [];
+  if (opening === undefined) return undefined;
+  const lines =
+    markdown.slice(opening.length).match(/[^\n]*\n|[^\n]+$/gu) ?? [];
+  const close = lines.findIndex((text) => text.startsWith("---"));
+  const at = lines
+    .slice(0, close)
+    .reduce(
+      (under, text, index) =>
+        text.trim() === "" || text.startsWith("#") ? under : index + 1,
+      0,
+    );
+  const above = [opening, ...lines.slice(0, at)];
+  const ending = above.at(-1)?.endsWith("\r\n") ? "\r\n" : "\n";
+  return [...above, `${line}${ending}`, ...lines.slice(at)].join("");
+}
+
+/** A document without a header, under one that holds a line. */
+function underHeaderLine(markdown: string, line: string): string {
+  const mark = markdown.startsWith("\uFEFF") ? "\uFEFF" : "";
+  const ending = /\r?\n/u.exec(markdown)?.[0] ?? "\n";
+  return `${mark}---${ending}${line}${ending}---${ending}${markdown.slice(mark.length)}`;
+}
+
+/**
+ * A document with one more field in its header, added as a line: every other
+ * byte stays as its author wrote it. It goes under the last field, above the
+ * comments that close the header; a document without a header gets one. None
+ * when the header takes no such line: it is written in braces or as JSON, it
+ * states the field already, or with the line it would say anything else new.
+ */
+export function addFrontmatterLine(
+  markdown: string,
+  field: string,
+  value: string,
+): string | undefined {
+  const line = fieldText(field, value);
+  const before = readingOf(markdown);
+  if (line === undefined || !before) return undefined;
+  const headed = before.content !== markdown.replace(/^\uFEFF/u, "");
+  const added = headed
+    ? withHeaderLine(markdown, line)
+    : underHeaderLine(markdown, line);
+  const after = added === undefined ? undefined : readingOf(added);
+  return after?.content === before.content &&
+    yamlText(fieldRecord(after.data)) ===
+      yamlText({ ...fieldRecord(before.data), [field]: value })
+    ? added
+    : undefined;
+}

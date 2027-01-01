@@ -438,30 +438,44 @@ describe("the quiet rewrite of stored rows", () => {
     );
   });
 
-  it("keeps the embedding when only the framing changed", async () => {
-    const context = await opened({ embeddable: true });
-    await storedAsBefore(context, before);
-    await context.entityService.storeEmbedding({
-      entityId: "one",
-      entityType: "card",
-      embedding: new Float32Array(1536),
-      contentHash: computeContentHash(before),
-    });
-    const enqueue = spyOn(context.jobQueueService, "enqueue");
-    enqueue.mockClear();
+  it.each([
+    ["the framing changed", undefined, before, canonical],
+    [
+      "the row now says it is public",
+      "restricted" as const,
+      before,
+      canonical.replace("\n---\nBody", "\nvisibility: public\n---\nBody"),
+    ],
+  ])(
+    "keeps the embedding when only %s",
+    async (_, defaultVisibility, before, canonical) => {
+      const context = await opened({
+        embeddable: true,
+        ...(defaultVisibility && { defaultVisibility }),
+      });
+      await storedAsBefore(context, before);
+      await context.entityService.storeEmbedding({
+        entityId: "one",
+        entityType: "card",
+        embedding: new Float32Array(1536),
+        contentHash: computeContentHash(before),
+      });
+      const enqueue = spyOn(context.jobQueueService, "enqueue");
+      enqueue.mockClear();
 
-    await context.entityService.rewriteStoredForms();
+      await context.entityService.rewriteStoredForms();
 
-    expect(enqueue).not.toHaveBeenCalled();
-    const embeddings = createClient({ url: context.embeddingDbConfig.url });
-    const embedded = await embeddings.execute(
-      "SELECT content_hash FROM embeddings WHERE entity_type = 'card' AND entity_id = 'one'",
-    );
-    embeddings.close();
-    expect(embedded.rows.map((found) => found["content_hash"])).toEqual([
-      computeContentHash(canonical),
-    ]);
-  });
+      expect(enqueue).not.toHaveBeenCalled();
+      const embeddings = createClient({ url: context.embeddingDbConfig.url });
+      const embedded = await embeddings.execute(
+        "SELECT content_hash FROM embeddings WHERE entity_type = 'card' AND entity_id = 'one'",
+      );
+      embeddings.close();
+      expect(embedded.rows.map((found) => found["content_hash"])).toEqual([
+        computeContentHash(canonical),
+      ]);
+    },
+  );
 
   it("re-embeds when the text it embeds changed", async () => {
     const context = await opened({

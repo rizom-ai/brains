@@ -92,6 +92,7 @@ describe("injective entity placement", () => {
         getEntityTypes: (): string[] => [],
         fileExtension: (): ".md" | ".yaml" => ".md",
         deserializeEntity: (): Record<string, never> => ({}),
+        unkeptFrontmatterKeys: (): string[] => [],
         unkeptText: (): string[] => [],
         getEntityTypeConfig: (): { containedIn?: string } => ({}),
       });
@@ -154,6 +155,7 @@ describe("injective entity placement", () => {
           getEntityTypes: (): string[] => [],
           fileExtension: (): ".md" | ".yaml" => ".md",
           deserializeEntity: (): Record<string, never> => ({}),
+          unkeptFrontmatterKeys: (): string[] => [],
           unkeptText: (): string[] => [],
           getEntityTypeConfig: (): { containedIn?: string } => ({}),
         });

@@ -38,6 +38,7 @@ describe("a YAML type's files", () => {
       fileExtension: (type): ".md" | ".yaml" =>
         type === "form" ? writes : ".md",
       deserializeEntity: (): Record<string, never> => ({}),
+      unkeptFrontmatterKeys: (): string[] => [],
       unkeptText: (): string[] => [],
       getEntityTypeConfig: (type): { storage?: "markdown" | "yaml" } =>
         type === "form" ? { storage: "yaml" } : {},
@@ -81,6 +82,7 @@ describe("a YAML type's files", () => {
       fileExtension: (type): ".md" | ".yaml" =>
         type === "translation" ? ".yaml" : ".md",
       deserializeEntity: (): Record<string, never> => ({}),
+      unkeptFrontmatterKeys: (): string[] => [],
       unkeptText: (): string[] => [],
       getEntityTypeConfig: (
         type,
@@ -149,14 +151,17 @@ describe("a YAML type's record moving from .md to .yaml", () => {
   let dir: string;
   const OLD = "---\nsubmitLabel: Send\nvisibility: shared\n---\n\n";
 
-  const operations = (unkept: string[] = []): FileOperations =>
+  const operations = (
+    unkept: { fields?: string[]; text?: string[] } = {},
+  ): FileOperations =>
     new FileOperations(dir, {
       serializeEntity: (entity): string => entity.content,
       deserializeEntity: (markdown): { content: string } => ({
         // The old form reads as the record: header-only, no blank body line.
         content: markdown.replace(/\n---\n\n$/u, "\n---\n"),
       }),
-      unkeptText: (): string[] => unkept,
+      unkeptFrontmatterKeys: (): string[] => unkept.fields ?? [],
+      unkeptText: (): string[] => unkept.text ?? [],
       hasEntityType: (): boolean => true,
       openAsset: createMockAssetStore().openAsset,
       getEntityTypes: (): string[] => ["form"],
@@ -183,12 +188,21 @@ describe("a YAML type's record moving from .md to .yaml", () => {
     expect(existsSync(join(dir, "form", "contact.md"))).toBe(false);
   });
 
-  it("keeps an .md with text under its header that the record does not hold", async () => {
-    writeFileSync(join(dir, "form", "contact.md"), OLD);
-    const entity = createTestEntity("form", { id: "contact", content: STORED });
-    await operations(["“Ask Mira.” has no place."]).writeEntity(entity);
-    expect(readFileSync(join(dir, "form", "contact.md"), "utf8")).toBe(OLD);
-  });
+  it.each([
+    ["text under its header", { text: ["“Ask Mira.” has no place."] }],
+    ["a field in its header", { fields: ["status"] }],
+  ])(
+    "keeps an .md with %s that the record does not hold",
+    async (_, unkept) => {
+      writeFileSync(join(dir, "form", "contact.md"), OLD);
+      const entity = createTestEntity("form", {
+        id: "contact",
+        content: STORED,
+      });
+      await operations(unkept).writeEntity(entity);
+      expect(readFileSync(join(dir, "form", "contact.md"), "utf8")).toBe(OLD);
+    },
+  );
 
   it("keeps an .md that reads as something else", async () => {
     writeFileSync(

@@ -6,6 +6,7 @@ import type { EntityDB } from "./db";
 import { normalizeEntityRow, type EntityData } from "./entity-data";
 import type { EntityExportStore } from "./entity-export-store";
 import { syncEntityFts } from "./entity-search-text";
+import { applyVisibilityToMarkdown } from "./frontmatter";
 import { framedDocument, type EntitySerializer } from "./entity-serializer";
 import type { EmbeddingIndexCoordinator } from "./embedding-index-coordinator";
 import type { ProjectionStore } from "./projection-store";
@@ -62,8 +63,8 @@ export class StoredFormRewriter {
    * would store is rewritten quietly. Only its content and content hash
    * change; `updated` and metadata stay, no entity event is sent, so no
    * projection or derived job is queued, and the row is marked for export.
-   * Its embedding is kept when only the framing changed, else it is
-   * embedded again. A row that does not decode, or holds text the form it
+   * Its embedding is kept when only the framing changed, or it only gained
+   * the line that it is public, else it is embedded again. A row that does not decode, or holds text the form it
    * is written in now has no place for, is logged and left as stored.
    */
   public async rewriteStoredForms(
@@ -142,8 +143,13 @@ export class StoredFormRewriter {
       });
       return "unchanged";
     }
-    const framingOnly = framedDocument(row.content) === canonical;
-    return this.storeRestatement(row, canonical, framingOnly);
+    // Who reads an entry is no part of what it means: a row that only gains
+    // the line that it is public keeps its embedding too.
+    const framed = framedDocument(row.content);
+    const sameMeaning =
+      framed === canonical ||
+      framed === applyVisibilityToMarkdown(canonical, "public");
+    return this.storeRestatement(row, canonical, sameMeaning);
   }
 
   /**
@@ -185,7 +191,7 @@ export class StoredFormRewriter {
   private async storeRestatement(
     row: EntityData,
     canonical: string,
-    framingOnly: boolean,
+    sameMeaning: boolean,
   ): Promise<RestatedEntity | "unchanged"> {
     const contentHash = computeContentHash(canonical);
     // A write since the row was read wins: the rewrite only replaces the
@@ -220,7 +226,7 @@ export class StoredFormRewriter {
       },
     );
     if (!committed) return "unchanged";
-    if (framingOnly) {
+    if (sameMeaning) {
       await this.embeddingIndex.retag(
         row.entityType,
         row.id,

@@ -30,6 +30,7 @@ import { importImageFile } from "./image-file-import";
 import { isImageFile } from "./image-file-utils";
 import { persistImportEntity } from "./import-persistence";
 import { OversizedFileError } from "./oversized-file-error";
+import { declaredVisibility, isOpened } from "./unkept-file-text";
 import {
   createImportResult,
   logImportSummary,
@@ -47,6 +48,7 @@ export interface ImportPipelineDeps extends ImportLimits {
   entityTypes?: string[] | undefined;
   conflicts?: SyncConflicts | undefined;
   restoreEntityFile?: ((entity: BaseEntity) => Promise<void>) | undefined;
+  exportEntityFile?: ((entity: BaseEntity) => Promise<void>) | undefined;
 }
 
 export async function importEntities(
@@ -107,6 +109,8 @@ async function importFile(
       visibilityScope: internalFullScope(
         "check directory import write preconditions",
       ),
+      // The file is compared with the whole stored document.
+      source: true,
     });
     // With a recorded base, the base decides what a file over a changed
     // entity is: stale, or a conflict. Without one, a change since the sync
@@ -300,6 +304,12 @@ function canSkipBeforeDeserialization(
   if (deps.fileOperations.shouldUpdateEntity(existing, rawEntity)) {
     return false;
   }
+  // The two agree, and may both leave unsaid that the entry is public.
+  if (
+    isOpened(deps.entityService, existing) &&
+    declaredVisibility(rawEntity.content) === undefined
+  )
+    return false;
 
   return (
     rawEntity.entityType !== "document" ||
