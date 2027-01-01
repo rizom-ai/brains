@@ -448,6 +448,54 @@ describe("the phone's menu", () => {
     expect(drawer()).toBeNull();
   });
 
+  it("starts with what waits elsewhere, and opens it with one tap", async () => {
+    const available = workspaces.map((workspace) => {
+      const badge = {
+        "studio:overview": 1,
+        "unified-inbox:inbox": 13,
+        "linkedin-publishing:linkedin": 2,
+      }[workspace.id];
+      return badge === undefined ? workspace : { ...workspace, badge };
+    });
+    const waiting = (): string[] =>
+      [...document.querySelectorAll("[data-studio-waiting] a")].map(
+        (link) => link.getAttribute("aria-label") ?? "",
+      );
+    await renderChrome({ label: "Notes", available });
+    await open();
+    expect(
+      document.querySelector("[data-studio-waiting] h3")?.textContent,
+    ).toBe("Waiting for you");
+    expect(waiting()).toEqual([
+      "Inbox, Home, 13 need you",
+      "LinkedIn, Settings, 2 need you",
+    ]);
+    // It comes before the sections; focus is on the open page, as ever.
+    const [first] = document.querySelectorAll("[data-studio-drawer] nav a");
+    expect(first?.closest("[data-studio-waiting]")).not.toBeNull();
+    expect(document.activeElement?.getAttribute("data-studio-page")).toBe(
+      "type:note",
+    );
+    await click(first);
+    expect(selected).toEqual(["unified-inbox:inbox"]);
+    expect(drawer()).toBeNull();
+    // The open page says itself what it needs.
+    await renderChrome({
+      label: "Inbox",
+      workspace: "unified-inbox:inbox",
+      available,
+    });
+    await open();
+    expect(waiting()).toEqual(["LinkedIn, Settings, 2 need you"]);
+  });
+
+  it("has no such list while nothing waits", async () => {
+    await renderChrome({ label: "Notes" });
+    await open();
+    expect(drawer()).not.toBeNull();
+    expect(document.querySelector("[data-studio-waiting]")).toBeNull();
+  });
+
   it("says that something elsewhere waits, not what this section says", async () => {
     const available = workspaces.map((workspace) =>
       workspace.id === "admin:administration"
