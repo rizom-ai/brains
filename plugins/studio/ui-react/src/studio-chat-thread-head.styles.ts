@@ -12,6 +12,7 @@ export const chatThreadHeadStyles: Record<
   | "keyboardTitle"
   | "threadHead"
   | "title"
+  | "subject"
   | "headCopy"
   | "actions"
   | "context"
@@ -35,16 +36,24 @@ export const chatThreadHeadStyles: Record<
     minHeight: 44,
     minWidth: 44,
   },
-  // It gives way before the title does, and opens the entry it names.
-  about: {
-    flexShrink: 3,
+  // Wrap the entry link below the title and audience before either is
+  // squeezed away. The action buttons keep their own column.
+  subject: {
+    display: "flex",
+    flex: 1,
     minWidth: 0,
-    maxWidth: "45%",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: "2px 8px",
+  },
+  about: {
+    minWidth: 0,
+    maxWidth: "100%",
     textDecoration: { default: "none", ":hover": "underline" },
     overflow: "hidden",
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
-    paddingBlock: 2,
+    paddingBlock: 3,
     paddingInline: 10,
     borderRadius: 999,
     fontFamily: "var(--console-ui)",
@@ -112,7 +121,7 @@ export const chatThreadHeadStyles: Record<
     lineHeight: 1.5,
     color: "var(--console-text)",
   },
-  headCopy: { minWidth: 0, flex: 1 },
+  headCopy: { minWidth: 0, flex: "1 1 170px" },
   actions: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 },
   context: {
     minWidth: 0,

@@ -51,7 +51,14 @@ export const homeStyles: Record<
   page: {
     boxSizing: "border-box",
     width: "100%",
-    maxWidth: 1040,
+    // Above phone width the shell is viewport-high. Scroll the page, not
+    // the sidebar, and keep the scrollbar at the edge on a wide display.
+    "@media (min-width: 641px)": {
+      overflowY: "auto",
+      display: "grid",
+      gridTemplateColumns: "minmax(0, 936px)",
+      alignContent: "start",
+    },
     paddingBlock: {
       default: 40,
       "@media (max-width: 640px)": {
@@ -348,6 +355,7 @@ export const homeStyles: Record<
     minWidth: 0,
     fontFamily: DISPLAY,
     fontSize: 15,
+    overflowWrap: "anywhere",
   },
   publishedDate: {
     flex: "0 0 auto",

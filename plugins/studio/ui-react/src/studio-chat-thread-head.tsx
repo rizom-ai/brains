@@ -163,45 +163,47 @@ export function StudioChatThreadHead(props: {
         >
           ←
         </Button>
-        <div className={chatClass("", chatLayout.headCopy)}>
-          <h1
-            className={chatClass(
-              "studio-chat-session-heading",
-              chatLayout.title,
-            )}
-            title={currentSession?.title}
-          >
-            {title}
-          </h1>
-          <ChatWho state={props.readers} />
-        </div>
-        {/* What the conversation is about, and the way to it: one link, so the
+        <div className={chatClass("", chatLayout.subject)}>
+          <div className={chatClass("", chatLayout.headCopy)}>
+            <h1
+              className={chatClass(
+                "studio-chat-session-heading",
+                chatLayout.title,
+              )}
+              title={currentSession?.title}
+            >
+              {title}
+            </h1>
+            <ChatWho state={props.readers} />
+          </div>
+          {/* What the conversation is about, and the way to it: one link, so the
             title keeps its room. */}
-        {about && entryHref !== undefined ? (
-          <a
-            href={entryHref}
-            className={chatClass(
-              "studio-chat-about studio-chat-open-entry",
-              chatLayout.about,
-            )}
-            data-studio-chat-about=""
-            title={`Open ${about}`}
-            onClick={(event) => {
-              if (!isPlainLinkClick(event)) return;
-              event.preventDefault();
-              props.onOpenEntry(entryHref);
-            }}
-          >
-            About: {about}
-          </a>
-        ) : about ? (
-          <span
-            className={chatClass("studio-chat-about", chatLayout.about)}
-            data-studio-chat-about=""
-          >
-            About: {about}
-          </span>
-        ) : null}
+          {about && entryHref !== undefined ? (
+            <a
+              href={entryHref}
+              className={chatClass(
+                "studio-chat-about studio-chat-open-entry",
+                chatLayout.about,
+              )}
+              data-studio-chat-about=""
+              title={`Open ${about}`}
+              onClick={(event) => {
+                if (!isPlainLinkClick(event)) return;
+                event.preventDefault();
+                props.onOpenEntry(entryHref);
+              }}
+            >
+              About: {about}
+            </a>
+          ) : about ? (
+            <span
+              className={chatClass("studio-chat-about", chatLayout.about)}
+              data-studio-chat-about=""
+            >
+              About: {about}
+            </span>
+          ) : null}
+        </div>
         <div
           className={chatClass("studio-chat-head-actions", chatLayout.toolbar)}
         >

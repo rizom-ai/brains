@@ -7,6 +7,7 @@ export const chatRailStyles: Record<
   | "pin"
   | "sessionControls"
   | "sessionFilterSelect"
+  | "sessionShortcuts"
   | "conversations"
   | "conversationsHidden"
   | "railHead"
@@ -22,6 +23,7 @@ export const chatRailStyles: Record<
   stylex.StyleXStyles
 > = stylex.create({
   newChat: {
+    "@media (pointer: coarse)": { minHeight: 44 },
     backgroundColor: "var(--studio-selected, var(--console-card))",
     color: "var(--studio-on-selected, var(--console-text))",
     borderRadius: 9,
@@ -46,6 +48,7 @@ export const chatRailStyles: Record<
   },
   sessionControls: {
     display: "grid",
+    gridTemplateColumns: "minmax(0, 1fr)",
     gap: 8,
     minWidth: 0,
     padding: "12px 16px 4px",
@@ -57,12 +60,35 @@ export const chatRailStyles: Record<
   sessionFilterSelect: {
     width: "100%",
     minWidth: 0,
-    minHeight: { default: 38, "@media (max-width: 640px)": 44 },
-    fontSize: { default: 13, "@media (max-width: 640px)": 16 },
+    minHeight: {
+      default: 38,
+      "@media (max-width: 640px)": 44,
+      "@media (pointer: coarse)": 44,
+    },
+    fontSize: {
+      default: 13,
+      "@media (max-width: 640px)": 16,
+      "@media (pointer: coarse)": 16,
+    },
+  },
+  sessionShortcuts: {
+    gridColumn: "1 / -1",
+    display: {
+      default: "block",
+      "@media (max-width: 640px)": "none",
+      "@media (pointer: coarse)": "none",
+    },
   },
   conversations: {
     display: "grid",
     gridTemplateRows: "auto minmax(0,1fr)",
+    // In landscape, expanded filters can fill the whole rail. Scroll them
+    // with the results rather than leaving a zero-height list.
+    "@media (max-height: 520px)": {
+      gridTemplateRows: "auto max-content",
+      alignContent: "start",
+      overflowY: "auto",
+    },
     minHeight: 0,
     minWidth: 0,
     overflow: "hidden",
@@ -130,7 +156,7 @@ export const chatRailStyles: Record<
     alignContent: "start",
     minHeight: 0,
     minWidth: 0,
-    overflowY: "auto",
+    overflowY: { default: "auto", "@media (max-height: 520px)": "visible" },
   },
   session: {
     display: "grid",
