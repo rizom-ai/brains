@@ -15,6 +15,7 @@ import type { GroupingNavigation, MediaNavigation } from "./grouping-url-query";
 import type {
   AgentTarget,
   StudioWorkspaceInfo,
+  EntityDetail,
   EntitySummary,
   LibraryProject,
   EntityFolder,
@@ -138,7 +139,8 @@ export interface StudioAppViewProps {
   startCreate: (starter?: string) => void;
   /** Open a listed entry; a collection can list its contents' type too. */
   openEntity: (entityId: string, entityType: string) => void;
-  save: (acknowledgement?: string) => void;
+  /** over: a version the person compared the draft with and chose to replace. */
+  save: (acknowledgement?: string, over?: EntityDetail) => void;
   remove: () => void;
   onNavigationReset: () => void;
   onNavigationProceed: () => void;

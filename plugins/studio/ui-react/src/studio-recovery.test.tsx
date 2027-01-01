@@ -155,6 +155,8 @@ it("preserves the draft after a failed comparison and replaces it only after exp
           entity: original,
           draft: { visibility: "restricted" },
           body: "My unsaved changes",
+          refusedSaves: [],
+          keepCopy: () => true,
           onUseLatest: (entity) => replacements.push(entity),
         }),
       ),
@@ -205,7 +207,7 @@ it("preserves the draft after a failed comparison and replaces it only after exp
   expect(reads).toBe(4);
 }, 30_000);
 
-it("resolves the conflict that holds a refused save, from the comparison", async () => {
+it("hands over the version compared with to keep mine, and drops the refused save to take the latest", async () => {
   // Runs with the interaction above, in its child process.
   if (process.env["STUDIO_RECOVERY_TEST_CHILD"] !== "1") return;
   const original: EntityDetail = {
@@ -217,73 +219,68 @@ it("resolves the conflict that holds a refused save, from the comparison", async
     created: "2026-09-11T00:00:00Z",
     updated: "2026-09-11T00:00:00Z",
   };
-  const stored = { current: { ...original, body: "Remote changes" } };
-  let leaves = false;
-  const resolved: unknown[] = [];
+  const remote = { ...original, body: "Remote changes", contentHash: "new" };
+  const stored = { current: remote };
+  const settled: unknown[] = [];
+  const kept: EntityDetail[] = [];
   const replacements: EntityDetail[] = [];
+  let canKeepCopy = true;
   const api = new StudioApi({
     basePath: "/studio",
     fetch: watch(async (input, init) => {
       if (String(input).endsWith("/api/conflicts")) {
-        const request: unknown = JSON.parse(String(init?.body));
-        resolved.push(request);
-        if (leaves && !String(init?.body).includes("keepHere"))
-          return Response.json(
-            {
-              error: "The site leaves it out. Save anyway?",
-              code: "kept-here",
-              acknowledgement: "kept-here",
-            },
-            { status: 412 },
-          );
-        // Applying makes the kept version the current one.
-        if (JSON.stringify(request).includes('"apply"')) {
-          stored.current = { ...original, body: "My unsaved changes" };
-        } else {
-          stored.current = { ...original, body: "Saved during dismissal" };
-        }
+        settled.push(JSON.parse(String(init?.body)));
+        stored.current = { ...remote, body: "Saved during dismissal" };
         return Response.json({ resolved: true });
       }
       return Response.json({ entity: stored.current });
     }),
   });
-  const render = async (): Promise<void> =>
-    act(async () =>
-      root.render(
-        createElement(
-          StudioApiProvider,
-          { api },
-          createElement(StudioConflictRecovery, {
-            entity: original,
-            draft: { visibility: "public" },
-            body: "My unsaved changes",
-            conflictId: "note:note-1:20261118T102030Z",
-            onUseLatest: (entity) => replacements.push(entity),
-          }),
-        ),
+  await act(async () =>
+    root.render(
+      createElement(
+        StudioApiProvider,
+        { api },
+        createElement(StudioConflictRecovery, {
+          entity: original,
+          draft: { visibility: "public" },
+          body: "My unsaved changes",
+          refusedSaves: ["note:note-1:20261118T102030Z"],
+          onKeepMine: (latest) => kept.push(latest),
+          keepCopy: () => canKeepCopy,
+          onUseLatest: (entity) => replacements.push(entity),
+        }),
       ),
-    );
-
-  await render();
+    ),
+  );
   await click("Compare changes");
   expect(document.body.textContent).toContain(
     "Admins can also review this conflict in their Inbox.",
   );
   await click("Save my version");
-  expect(resolved).toHaveLength(0);
+  expect(kept).toHaveLength(0);
   await click("Save over latest");
-  expect(resolved).toEqual([
-    { conflictId: "note:note-1:20261118T102030Z", action: "apply" },
-  ]);
-  // The editor reopens on what is stored now: the version that was kept.
-  expect(replacements.map((entity) => entity.body)).toEqual([
-    "My unsaved changes",
-  ]);
+  expect(kept).toEqual([remote]);
 
-  // Taking the latest instead dismisses the kept version.
-  stored.current = { ...original, body: "Remote changes" };
-  await render();
-  await click("Compare changes");
+  // The card offers both ways out itself, each confirmed first.
+  await click("Keep mine");
+  expect(kept).toHaveLength(1);
+  await click("Save over latest");
+  expect(kept).toEqual([remote, remote]);
+  // The editor saves its draft itself: nothing is applied or dropped here.
+  expect(settled).toEqual([]);
+
+  // Without a copy in this browser, taking the latest asks once more.
+  canKeepCopy = false;
+  await click("Replace my draft with latest…");
+  expect(document.body.textContent).toContain("is kept in this browser");
+  await click("Replace with latest");
+  expect(document.body.textContent).toContain("your edits would be lost");
+  await click("Keep my draft");
+  expect(settled).toEqual([]);
+  expect(replacements).toEqual([]);
+
+  canKeepCopy = true;
   await click("Replace my draft with latest…");
   expect(document.body.textContent).toContain(
     "This also dismisses the conflict",
@@ -292,41 +289,15 @@ it("resolves the conflict that holds a refused save, from the comparison", async
     "Nothing is written to the server",
   );
   await click("Replace with latest");
-  expect(resolved[1]).toEqual({
-    conflictId: "note:note-1:20261118T102030Z",
-    action: "keep-current",
-  });
-  expect(replacements[1]?.body).toBe("Saved during dismissal");
-
-  // The card offers both ways out itself, each confirmed first.
-  stored.current = { ...original, body: "Remote changes" };
-  await render();
-  await click("Keep mine");
-  expect(resolved).toHaveLength(2);
-  await click("Save over latest");
-  expect(resolved[2]).toEqual({
-    conflictId: "note:note-1:20261118T102030Z",
-    action: "apply",
-  });
-
-  // A version that takes a public entry off the site says so first.
-  leaves = true;
-  stored.current = { ...original, body: "Remote changes" };
-  await render();
-  await click("Keep mine");
-  await click("Save over latest");
-  expect(document.body.textContent).toContain("The site leaves it out.");
-  expect(replacements).toHaveLength(3);
-  await click("Save anyway");
-  expect(resolved[4]).toEqual({
-    conflictId: "note:note-1:20261118T102030Z",
-    action: "apply",
-    keepHere: true,
-  });
-  expect(replacements).toHaveLength(4);
+  expect(settled).toEqual([
+    { conflictId: "note:note-1:20261118T102030Z", action: "keep-current" },
+  ]);
+  expect(replacements.map(({ body }) => body)).toEqual([
+    "Saved during dismissal",
+  ]);
 }, 30_000);
 
-it("settles a conflict once, and says when the server refuses to", async () => {
+it("drops each refused save once, and says when the server refuses to", async () => {
   // Runs with the interaction above, in its child process.
   if (process.env["STUDIO_RECOVERY_TEST_CHILD"] !== "1") return;
   const original: EntityDetail = {
@@ -338,19 +309,23 @@ it("settles a conflict once, and says when the server refuses to", async () => {
     created: "2026-09-11T00:00:00Z",
     updated: "2026-09-11T00:00:00Z",
   };
-  let refuses = false;
-  let settles = 0;
+  let refuses = true;
+  const asked: string[] = [];
   let answer: (() => void) | undefined;
   const replacements: EntityDetail[] = [];
   const api = new StudioApi({
     basePath: "/studio",
-    fetch: async (input): Promise<Response> => {
+    fetch: async (input, init): Promise<Response> => {
       if (!String(input).endsWith("/api/conflicts"))
         return Response.json({ entity: original });
-      settles += 1;
+      const conflictId = String(init?.body).includes("first")
+        ? "first"
+        : "second";
+      asked.push(conflictId);
+      if (conflictId === "first") return Response.json({ resolved: true });
       if (refuses)
         return Response.json(
-          { error: "The entry was deleted" },
+          { error: "Not allowed right now" },
           { status: 409 },
         );
       await new Promise<void>((resolve) => {
@@ -368,7 +343,8 @@ it("settles a conflict once, and says when the server refuses to", async () => {
           entity: original,
           draft: { visibility: "public" },
           body: "Mine",
-          conflictId: "note:note-1:20261118T102030Z",
+          refusedSaves: ["first", "second"],
+          keepCopy: () => true,
           onUseLatest: (entity) => replacements.push(entity),
         }),
       ),
@@ -379,19 +355,20 @@ it("settles a conflict once, and says when the server refuses to", async () => {
     await act(async () => Bun.sleep(5));
   };
 
+  await press("Replace my draft with latest…");
+  await press("Replace with latest");
+  expect(document.body.textContent).toContain("Not allowed right now");
+  expect(replacements).toHaveLength(0);
+
+  refuses = false;
+  await press("Retry latest");
+  await press("Replace my draft with latest…");
   // The button waits for the answer: a second press sends nothing.
-  await press("Keep mine");
-  await press("Save over latest");
-  await press("Save over latest");
-  expect(settles).toBe(1);
+  await press("Replace with latest");
+  await press("Replace with latest");
+  expect(asked).toEqual(["first", "second", "second"]);
   answer?.();
   await act(async () => Bun.sleep(5));
-  expect(replacements).toHaveLength(1);
-
-  refuses = true;
-  await press("Keep mine");
-  await press("Save over latest");
-  expect(document.body.textContent).toContain("The entry was deleted");
   expect(replacements).toHaveLength(1);
 }, 30_000);
 
@@ -426,7 +403,9 @@ it("asks nothing later when the latest version could not be loaded", async () =>
           entity,
           draft: {},
           body: "Mine",
-          conflictId: "note:note-1:20261118T102030Z",
+          refusedSaves: ["note:note-1:20261118T102030Z"],
+          onKeepMine: () => undefined,
+          keepCopy: () => true,
           onUseLatest: () => undefined,
         }),
       ),

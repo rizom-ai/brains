@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   changedVersions,
+  draftOver,
   entryChanged,
   hasInvalidEditorFields,
   hasUnsavedEditorChanges,
@@ -25,7 +26,12 @@ import type { Dispatch, SetStateAction } from "react";
 import type { QueryClient, UseMutationResult } from "@tanstack/react-query";
 import type { RouterHistory } from "@tanstack/react-router";
 import type { EntityIdPath } from "@brains/sdk/internal/entity-runtime";
-import type { StudioTypeCapabilities, SyncStatus, TypeSchema } from "./api";
+import type {
+  EntityDetail,
+  StudioTypeCapabilities,
+  SyncStatus,
+  TypeSchema,
+} from "./api";
 import type {
   DeleteEntityInput,
   SaveEntityInput,
@@ -37,7 +43,8 @@ import type {
   SaveOutcome,
   SaveState,
 } from "./editor-workflow";
-import { saveUnderWay } from "./editor-save-machine";
+import { saveMachine, saveUnderWay } from "./editor-save-machine";
+import { useStudioNotice } from "./studio-notices";
 
 export interface EditorActionsInput {
   queryClient: QueryClient;
@@ -73,7 +80,9 @@ export interface EditorActionsInput {
 }
 
 export interface EditorActions {
-  save: (acknowledgement?: string) => void;
+  /** over: the version the person compared the draft with and chose to
+   * replace. The draft is saved as it is when this is called. */
+  save: (acknowledgement?: string, over?: EntityDetail) => void;
   remove: () => void;
   /** The git commit the pipeline strip measures a save against. */
   baselineCommit: string | null;
@@ -103,6 +112,7 @@ export function useEditorActions(input: EditorActionsInput): EditorActions {
     setMobilePane,
   } = input;
   const { mode, draft, body, save: saveState } = editor;
+  const say = useStudioNotice();
   const [baselineCommit, setBaselineCommit] = useState<string | null>(null);
   const saveStartedAt = useRef(0);
 
@@ -126,11 +136,14 @@ export function useEditorActions(input: EditorActionsInput): EditorActions {
     return (): void => window.clearTimeout(timer);
   }, [saveState, syncStatus, baselineCommit, queryClient]);
 
-  function saveDocument(ack?: string): void {
+  function saveDocument(ack?: string, over?: EntityDetail): void {
+    const from = over ? draftOver(editor, over) : editor;
+    const { mode } = from;
     if (
       !entityType ||
       mode.kind === "browse" ||
       saveUnderWay(saveState.kind) ||
+      (over && !saveMachine.can(saveState.kind, "keepMine")) ||
       !schema ||
       (entityType === GROUPING_DEFINITIONS_TYPE &&
         !schema.groupingDefinitions) ||
@@ -154,18 +167,18 @@ export function useEditorActions(input: EditorActionsInput): EditorActions {
     }
     saveStartedAt.current = Date.now();
     setBaselineCommit(syncStatus?.git?.lastCommit ?? null);
-    dispatchEditor({ type: "saveStarted" });
+    dispatchEditor({ type: "saveStarted", ...(over && { over }) });
     const bodyPayload = schema.hasBody ? { body } : {};
     // The language versions that changed are written after their entry.
     const versions =
       mode.kind === "edit"
-        ? changedVersions(editor).map((language) => {
+        ? changedVersions(from).map((language) => {
             const stored = mode.entity.versions?.find(
               (version) => version.language === language,
             );
             return {
               language,
-              texts: editor.versions?.[language] ?? {},
+              texts: from.versions?.[language] ?? {},
               baseContentHash: stored?.contentHash ?? null,
             };
           })
@@ -175,7 +188,7 @@ export function useEditorActions(input: EditorActionsInput): EditorActions {
         ? {
             versions,
             // Only the versions changed: the entry is not written again.
-            ...(!entryChanged(editor) &&
+            ...(!entryChanged(from) &&
               !Object.values(editor.compoundFields ?? {}).some(
                 (field) => field.pendingChanges,
               ) && { entryUnchanged: true }),
@@ -199,6 +212,7 @@ export function useEditorActions(input: EditorActionsInput): EditorActions {
             baseContentHash: mode.entity.contentHash,
             ...audienceField(ack, mode.entity.audience),
             ...(editor.writtenFrom && { writtenFrom: editor.writtenFrom }),
+            ...(editor.refusedSaves && { refusedSaves: editor.refusedSaves }),
             ...bodyPayload,
             ...versionsToSave,
           };
@@ -217,6 +231,11 @@ export function useEditorActions(input: EditorActionsInput): EditorActions {
               noop: result.skipped === true && !result.versionsWritten,
             };
         const { entityId } = result;
+        if (result.refusedSavesLeft)
+          say({
+            message:
+              "Your text is saved. An older version of it is still in the brain's Inbox, where an Admin can dismiss it.",
+          });
         if (requestId === currentOpenRequest())
           dispatchEditor({ type: "saveLanded", entityId, outcome });
         await Promise.all([
@@ -319,13 +338,7 @@ export function useEditorActions(input: EditorActionsInput): EditorActions {
             error instanceof ApiError &&
             error.status === 409 &&
             mode.kind === "edit"
-              ? {
-                  kind: "conflict",
-                  message: errorMessage(error),
-                  ...(error.conflictId !== undefined && {
-                    conflictId: error.conflictId,
-                  }),
-                }
+              ? { kind: "conflict", message: errorMessage(error) }
               : {
                   kind: "error",
                   message:
@@ -337,6 +350,8 @@ export function useEditorActions(input: EditorActionsInput): EditorActions {
                     ? { issues: error.issues }
                     : {}),
                 },
+          ...(error instanceof ApiError &&
+            error.conflictId !== undefined && { conflictId: error.conflictId }),
         });
       },
     });

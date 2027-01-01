@@ -207,7 +207,7 @@ describe("JSON writes", () => {
           description: "",
           baseVersion: hash,
         }),
-      (): Promise<unknown> => api.resolveConflict("c", "apply"),
+      (): Promise<unknown> => api.dismissConflict("c"),
       (): Promise<unknown> =>
         api.sharing.manageRecordSharing({
           ...entry,

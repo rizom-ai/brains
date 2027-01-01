@@ -19,6 +19,7 @@ import {
 import { usePublishPhoneBar } from "./phone-bar";
 import { usePhoneLayout } from "./use-phone-layout";
 import { STUDIO_ACCOUNT_WORKSPACE_ID } from "../../src/account-workspace";
+import type { EntityDetail } from "./api";
 import type { StudioAppViewProps } from "./app-view-props";
 import {
   BodyEditor,
@@ -299,6 +300,17 @@ export function StudioEditorPane(
       saveBlockReason={saveBlockReason}
     />
   );
+  // Autosave waits for a change after this one try, as after any other.
+  const saveReviewed = (over?: EntityDetail): void => {
+    setReviewing(null);
+    if (saveBlocked) return;
+    lastTried.current = {
+      draft: editor.draft,
+      body,
+      versions: editor.versions,
+    };
+    save(undefined, over);
+  };
   const api = useStudioApi();
   const openEntity = props.openEntity;
   const bodyLinks = useBodyLinks(openEntity);
@@ -599,16 +611,7 @@ export function StudioEditorPane(
             cancelLabel="Keep editing"
             confirmLabel="Save my version"
             onCancel={() => setReviewing(null)}
-            onConfirm={() => {
-              setReviewing(null);
-              if (saveBlocked) return;
-              lastTried.current = {
-                draft: editor.draft,
-                body,
-                versions: editor.versions,
-              };
-              save();
-            }}
+            onConfirm={() => saveReviewed()}
           >
             <p>
               Saving your draft may overwrite newer edits. Choose Keep editing
@@ -845,6 +848,8 @@ export function StudioEditorPane(
               if (inspecting && docked) setMobilePane("details");
             } else if (docked) setMobilePane("write");
           }}
+          saveOver={saveReviewed}
+          saveBlocked={saveBlocked}
           draftOffer={docked && draftOffer}
         >
           {docked && (

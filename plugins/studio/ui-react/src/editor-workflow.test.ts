@@ -5,6 +5,7 @@ import {
   applyFieldChange,
   changedVersions,
   creationIdPath,
+  draftOver,
   editorWorkflowReducer,
   hasUnsavedEditorChanges,
   initialEditorWorkflowState,
@@ -522,6 +523,72 @@ describe("editorWorkflowReducer", () => {
     expect(conflicted.mode).toEqual(dirty.mode);
   });
 
+  it("saves a refused draft as it is now, over the version it was compared with", () => {
+    const refused = [
+      { type: "bodyChanged", body: "Mine" } as const,
+      { type: "saveStarted" } as const,
+      {
+        type: "saveFailed",
+        save: { kind: "conflict", message: "Content changed" },
+        conflictId: "first",
+      } as const,
+    ].reduce(editorWorkflowReducer, editingState());
+    const latest = { ...entity("hash-2"), body: "Theirs" };
+    const later = editorWorkflowReducer(refused, {
+      type: "bodyChanged",
+      body: "Mine, and what came after",
+    });
+    const saving = editorWorkflowReducer(later, {
+      type: "saveStarted",
+      over: latest,
+    });
+    expect(saving.mode).toEqual({ kind: "edit", entity: latest });
+    expect(saving.body).toBe("Mine, and what came after");
+    expect(saving.save).toMatchObject({
+      kind: "saving",
+      submitted: { body: "Mine, and what came after" },
+    });
+
+    // Overtaken once more: both texts the brain kept are older than the draft.
+    const again = editorWorkflowReducer(saving, {
+      type: "saveFailed",
+      save: { kind: "conflict", message: "Content changed" },
+      conflictId: "second",
+    });
+    expect(again.body).toBe("Mine, and what came after");
+    expect(again.refusedSaves).toEqual(["first", "second"]);
+
+    const taken = editorWorkflowReducer(again, {
+      type: "latestTaken",
+      document: createEditorDocument(latest),
+    });
+    expect(taken.body).toBe("Theirs");
+    expect(taken.refusedSaves).toBeUndefined();
+    expect(hasUnsavedEditorChanges(taken)).toBe(false);
+  });
+
+  it("settles a conflict only while there is one", () => {
+    const latest = { ...entity("hash-2"), body: "Theirs" };
+    const dirty = editorWorkflowReducer(editingState(), {
+      type: "bodyChanged",
+      body: "Mine",
+    });
+    for (const state of [
+      dirty,
+      editorWorkflowReducer(dirty, { type: "saveStarted" }),
+    ]) {
+      expect(
+        editorWorkflowReducer(state, { type: "saveStarted", over: latest }),
+      ).toBe(state);
+      expect(
+        editorWorkflowReducer(state, {
+          type: "latestTaken",
+          document: createEditorDocument(latest),
+        }),
+      ).toBe(state);
+    }
+  });
+
   it("starts a prefilled create draft without persisting it", () => {
     const created = editorWorkflowReducer(initialEditorWorkflowState, {
       type: "creationStarted",
@@ -755,6 +822,66 @@ describe("an entry's language versions", () => {
       texts: {},
     });
     expect(changedVersions(added)).toEqual([]);
+  });
+
+  it("follow the latest when mine is kept, except those changed here", () => {
+    const version = (
+      language: string,
+      title: string,
+      contentHash: string,
+    ): NonNullable<EntityDetail["versions"]>[number] => ({
+      language,
+      texts: { title },
+      contentHash,
+    });
+    const opened = {
+      ...entity(),
+      versions: [
+        version("de", "Notizen", "de-1"),
+        version("fr", "Notes", "fr-1"),
+        version("nl", "Notities", "nl-1"),
+      ],
+    };
+    const latest = {
+      ...entity("hash-2"),
+      versions: [
+        version("de", "Feldnotizen", "de-2"),
+        version("fr", "Carnet", "fr-2"),
+        version("nl", "Notities", "nl-1"),
+      ],
+    };
+    const draft = [
+      {
+        type: "documentOpened",
+        document: createEditorDocument(opened),
+      } as const,
+      ...["fr", "nl"].map(
+        (language) =>
+          ({
+            type: "versionChanged",
+            language,
+            texts: { title: "Mine" },
+          }) as const,
+      ),
+    ].reduce(editorWorkflowReducer, initialEditorWorkflowState);
+    const kept = draftOver(draft, latest);
+    expect(kept.versions).toEqual({
+      de: { title: "Feldnotizen" },
+      fr: { title: "Mine" },
+      nl: { title: "Mine" },
+    });
+    expect(changedVersions(kept).sort()).toEqual(["fr", "nl"]);
+    // The comparison shows no translations: one changed on both sides names
+    // the version opened here, and is refused instead of overwritten.
+    const hashes =
+      kept.mode.kind === "edit" &&
+      Object.fromEntries(
+        (kept.mode.entity.versions ?? []).map((v) => [
+          v.language,
+          v.contentHash,
+        ]),
+      );
+    expect(hashes).toEqual({ de: "de-2", fr: "fr-1", nl: "nl-1" });
   });
 
   it("are not kept for an entry whose type has none", () => {

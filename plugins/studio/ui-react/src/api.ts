@@ -421,21 +421,14 @@ export class StudioApi {
   }
 
   /**
-   * Settle the conflict that holds a save of one's own: apply the kept
-   * version over the current one, or keep the current one.
+   * Drop the conflict that holds a refused save of one's own; the entry stays
+   * as it is stored. A draft is kept by saving it, never by applying the
+   * conflict: that holds the text of the refused save, not what came after.
    */
-  async resolveConflict(
-    conflictId: string,
-    action: "apply" | "keep-current",
-    keepHere = false,
-  ): Promise<void> {
+  async dismissConflict(conflictId: string): Promise<void> {
     await this.requests.sendJson<{ resolved: boolean }>(
       this.requests.path("conflicts"),
-      {
-        conflictId,
-        action,
-        ...(keepHere && { keepHere }),
-      },
+      { conflictId, action: "keep-current" },
     );
   }
 
