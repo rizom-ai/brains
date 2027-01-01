@@ -228,10 +228,15 @@ describe("answerTopicMembers", () => {
       await ledger.set(item.entityType + ":" + item.id, vote(item, "ethics"));
     await deps.stores.votes.backfill();
     await new TopicVoteIndex(deps.context.runtimeState).backfill();
+    const read = spyOn(deps.stores.votes, "list");
     const { collections } = await answerTopicMembers(
       { ...request, page: { offset: 0, limit: 2 } },
       deps,
     );
+    const queried = read.mock.calls
+      .flatMap(([options]) => options?.keys ?? [])
+      .filter((key) => key.startsWith("note:"));
+    expect(queried).toEqual(notes.map(({ id }) => "note:" + id));
     expect(collections[0]?.counts).toEqual([
       { entityType: "note", count: 1001 },
       { entityType: "post", count: 2 },
