@@ -19,7 +19,7 @@ successCriteria:
       resultRefused: false
     - toolName: action-board_list
       argsContain: { card: room-access }
-      resultRefused: false
+      resultContains: { open.id: room-access }
     - toolName: unified-inbox_act
       shouldBeCalled: false
     - toolName: action-board_act

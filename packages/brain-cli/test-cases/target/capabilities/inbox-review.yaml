@@ -22,7 +22,7 @@ turns:
         - toolName: action-board_list
           shouldBeCalled: true
           argsContain: { card: room-access }
-          resultRefused: false
+          resultContains: { open.id: room-access }
       responseContains: ["room"]
       responseCriteria:
         - Recognizes room confirmation as a dependency rather than recommending that posters be printed immediately.

@@ -2,6 +2,7 @@ import { SdkError } from "@brains/sdk/services";
 import type { entityGroupingSchema } from "@brains/sdk/internal/entity-runtime";
 import { z } from "@brains/utils/zod";
 import type { BoardContext, CardView } from "./board-context";
+import { nextSteps } from "./next-steps";
 import {
   ACTION_ITEM_ENTITY_TYPE,
   actionItemFrontmatter,
@@ -162,6 +163,32 @@ export async function activeProject(
     },
   });
   return briefs.length === 1 && briefs[0]?.metadata["phase"] !== "archived";
+}
+
+/**
+ * Whether there is such a project at all, for a caller who found no card in
+ * it: another entry's next step stands in it, or it has a page, archived or not.
+ */
+export async function projectExists(
+  context: BoardContext,
+  view: CardView,
+  grouping: Definition,
+  project: string,
+): Promise<boolean> {
+  const steps = await nextSteps(context, () => view, { grouping, project });
+  if (steps.length) return true;
+  if (!context.entityService.getEntityTypes().includes("project")) return false;
+  const pages = await context.entityService.listEntities({
+    entityType: "project",
+    options: {
+      filter: {
+        visibilityScope: view.visibilityScope,
+        metadata: { grouping: grouping.key, value: project },
+      },
+      limit: 1,
+    },
+  });
+  return pages.length > 0;
 }
 
 /** Every action item in a project, newest first, read page by page. */
