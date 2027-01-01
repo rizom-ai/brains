@@ -4,6 +4,8 @@
   "version": "0.2.0-alpha.1315",
   "description": "Embedded OAuth/OIDC authentication service for brain users",
   "dependencies": {
+    "@brains/brand-rizom": "workspace:*",
+    "@brains/console-theme": "workspace:*",
     "@brains/contracts": "workspace:*",
     "@brains/db": "workspace:*",
     "@brains/notifications": "workspace:*",
