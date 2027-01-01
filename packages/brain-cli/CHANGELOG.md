@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1313
+
+### Patch Changes
+
+- [#2164](https://github.com/rizom-ai/brains/pull/2164) [`6d7061f`](https://github.com/rizom-ai/brains/commit/6d7061f8be7c784564d94672f662d7e24dd60f9b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's Brain page shows what the brain learned lately and the gaps its assessment sees. Settings shows what needs attention: waiting invitations, pages that report a problem and connections that stopped working. Where nothing is due or waiting to go out, the page offers a way to start. On a phone or tablet the menu opens with what waits for you, and one tap goes there.
+
+  An open note has one name instead of two, titles taken from a text no longer show its Markdown marks, Home's number is the sum of its pages', and Connections, Models and Capabilities start at the left like every other page. Sync says on its page how it stands.
+
 ## 0.2.0-alpha.1312
 
 No changes in this release.
