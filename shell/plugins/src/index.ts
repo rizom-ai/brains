@@ -1063,6 +1063,11 @@ export {
 
 export { ensureUniqueTitle } from "./service/create-entity-with-unique-title";
 export {
+  readSourceMaterial,
+  type SourceMaterial,
+  type SourceMaterialRequest,
+} from "./entity/source-material";
+export {
   checkEntityText,
   continueWithEntityText,
   entityTextError,

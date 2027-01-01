@@ -79,6 +79,48 @@ describe("the note generation", () => {
     });
   });
 
+  describe("from a source entity", () => {
+    it("writes the note from the source's text", async () => {
+      harness.getMockShell().addEntities([
+        createTestEntity("post", {
+          id: "on-slowness",
+          content: "Slowness is a craft, not a delay.",
+          metadata: { title: "On slowness" },
+        }),
+        createTestEntity("post", {
+          id: "on-haste",
+          content: "Haste costs twice.",
+          metadata: { title: "On haste" },
+        }),
+      ]);
+      await run(
+        asPackage({
+          prompt: "Write one note from these posts",
+          sourceEntityType: "post",
+          sourceEntityIds: ["on-slowness", "on-haste"],
+        }),
+      );
+      expect(configs[0]?.prompt).toBe(
+        "Write one note from these posts\n\nWrite the note from this source material:\n\n## On slowness\n\nSlowness is a craft, not a delay.\n\n---\n\n## On haste\n\nHaste costs twice.",
+      );
+    });
+
+    it("fails when the source is gone, before asking the AI", async () => {
+      const result = await run(
+        asPackage({
+          prompt: "Write one note from these posts",
+          sourceEntityType: "post",
+          sourceEntityIds: ["missing"],
+        }),
+      );
+      expect(result).toMatchObject({
+        success: false,
+        error: "Source not found: post/missing",
+      });
+      expect(configs).toEqual([]);
+    });
+  });
+
   describe("process - entity creation", () => {
     it("classifies internal note generation as neutral", async () => {
       await run(asPackage({ prompt: "Write a note" }));
