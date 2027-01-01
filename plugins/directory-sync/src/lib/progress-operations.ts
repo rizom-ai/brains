@@ -46,7 +46,7 @@ export class ProgressOperations {
 
     // Get all files to process
     const filesToProcess =
-      paths ?? (await this.fileOperations.getAllSyncFiles());
+      paths ?? (await this.fileOperations.getImportPaths());
     const totalFiles = filesToProcess.length;
 
     // Report initial progress

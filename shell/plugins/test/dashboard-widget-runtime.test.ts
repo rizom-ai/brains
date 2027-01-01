@@ -624,7 +624,7 @@ describe("declarative dashboard widget runtime", () => {
     expect(parsed).toMatchObject({ success: true });
   });
 
-  it("keeps complete list facets bounded by the list membership space", () => {
+  it("offers every facet of a list, however many there are", () => {
     const parsed = safeParseRuntimeDashboardOperatorView({
       blocks: [
         {
@@ -644,7 +644,8 @@ describe("declarative dashboard widget runtime", () => {
       ],
     });
 
-    expect(parsed).toMatchObject({ success: false });
+    expect(parsed).toMatchObject({ success: true });
+    expect(JSON.stringify(parsed)).toContain("tag-10001");
   });
 
   it("rejects duplicate local widget IDs before host registration", async () => {

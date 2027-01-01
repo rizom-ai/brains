@@ -34,7 +34,7 @@ The read-only `sync:path:request` message previews placement from an entity type
 
 Before writes or deletion, a pure guard checks strict ID segments, flat-only notes, identity round-trip, and that no file or folder name is longer than the 255 bytes a disk takes. IDs made from a title are cut to 200 bytes, so only a typed or older ID can be too long. Historical invalid IDs raise `EntityPlacementError`; manual export reports failure and orphan cleanup keeps their database rows. Durable refusals are recorded as standing `placement` issues before acknowledgement. These issues clear when the entity exports or its delete intent is processed, not on unrelated successful exports.
 
-An entity whose file cannot be written or removed for another reason does not stop the others. Its change stays pending and is retried, and an `export` issue names it until it succeeds.
+A change waiting to be exported leaves the queue when its file is written or removed, or when it is refused: for its ID, a name too long, or a symbolic link in front of its file. One that fails for another reason stays in the queue and is retried, and an `export` issue names it until it succeeds. Neither holds up the other changes, and an entity has one of the two issues, whichever holds now.
 
 Virtual-collection membership does not affect placement. A grouping field such
 as `clients` is ordinary frontmatter: adding or removing a value never renames

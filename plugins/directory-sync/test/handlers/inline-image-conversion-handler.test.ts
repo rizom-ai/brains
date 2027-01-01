@@ -10,14 +10,18 @@ import {
 } from "bun:test";
 import {
   chmodSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 import { InlineImageConversionJobHandler } from "../../src/handlers/inline-image-conversion-handler";
+import { refuseLinks } from "../../src/lib/content-links";
 import { createSilentLogger } from "@brains/test-utils";
 import type { ServicePluginContext } from "@brains/plugins";
 import type { Logger } from "@brains/utils/logger";
@@ -73,7 +77,12 @@ describe("InlineImageConversionJobHandler", () => {
     });
 
     mockFetcher = mock(() => Promise.resolve(VALID_PNG_DATA_URL));
-    handler = new InlineImageConversionJobHandler(context, logger, mockFetcher);
+    handler = new InlineImageConversionJobHandler(
+      context,
+      logger,
+      { refuseLinks: (path): Promise<void> => refuseLinks(dir, path) },
+      mockFetcher,
+    );
     progressReporter = createProgressReporter();
 
     dir = mkdtempSync(join(tmpdir(), "inline-image-conversion-"));
@@ -189,6 +198,28 @@ A paragraph typed while the image was on its way.
           "entity://image/test-image-id",
         ),
       );
+    });
+
+    it("writes to no file whose folder became a link while its image was fetched", async () => {
+      const folder = join(dir, "content/post");
+      const filePath = join(folder, "post.md");
+      const text = "An image: ![Alt text](https://example.com/image.png)\n";
+      mkdirSync(folder, { recursive: true });
+      writeFileSync(filePath, text);
+      mockFetcher.mockImplementation(async () => {
+        renameSync(folder, join(dir, "server"));
+        symlinkSync(join(dir, "server"), folder);
+        return VALID_PNG_DATA_URL;
+      });
+
+      const result = await handler.process(
+        { filePath, postSlug: "test-post" },
+        "job-123",
+        progressReporter,
+      );
+
+      expect(result.error).toContain("content/post is a symbolic link");
+      expect(readFileSync(join(dir, "server/post.md"), "utf-8")).toBe(text);
     });
 
     it("leaves a file alone once the image was taken out of it", async () => {

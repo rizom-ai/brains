@@ -4,11 +4,24 @@ import {
 } from "@brains/sdk/internal/service-runtime";
 import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
 
+import { LinkedPathError } from "./content-links";
 import { EntityPlacementError } from "./entity-placement-error";
 import type {
   PendingDelete,
   PendingDeleteTarget,
 } from "./pending-delete-registry";
+
+/**
+ * Whether an export was refused for where its file would go: an ID with no
+ * place of its own, or a place a symbolic link stands in front of.
+ */
+export function isRefusedExport(
+  error: unknown,
+): error is EntityPlacementError | LinkedPathError {
+  return (
+    error instanceof EntityPlacementError || error instanceof LinkedPathError
+  );
+}
 
 export interface DurableEntityExportIntent {
   entityType: string;
@@ -82,9 +95,10 @@ export async function drainDurableEntityExports<TCheckpoint = unknown>(
       processed.push(intent);
       return true;
     } catch (error) {
-      // Refused IDs cannot become exportable by retrying; other failures stay
-      // pending.
-      if (error instanceof EntityPlacementError) processed.push(intent);
+      // A refusal settles the intent: retrying cannot make an ID exportable,
+      // and a link someone pushed must not hold up cleanup. Other failures
+      // stay pending.
+      if (isRefusedExport(error)) processed.push(intent);
       else failures.push({ intent, error });
       return false;
     }

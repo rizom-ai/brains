@@ -705,9 +705,7 @@ export const calendarWorkspace: ReturnType<
         items: [
           ...data.dates.map(onItsDay),
           ...data.events.flatMap((event) => onItsDays(event, data)),
-        ]
-          .filter(({ day }) => day >= grid.from && day < grid.until)
-          .slice(0, 500),
+        ].filter(({ day }) => day >= grid.from && day < grid.until),
       },
     ];
     const listed: readonly CalendarBlock[] =

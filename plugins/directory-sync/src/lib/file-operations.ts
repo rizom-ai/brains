@@ -60,11 +60,13 @@ import {
 import type { RawEntity, DirectorySyncStatus } from "../types";
 import {
   ensureDirectoryStructure as ensureSyncDirectoryStructure,
+  findLinks,
   gatherFileStatus as gatherSyncFileStatus,
   getAllMarkdownFiles as findMarkdownFiles,
   getAllSyncFiles as findSyncFiles,
 } from "./file-discovery";
 import { fileDigest, pathExists } from "./fs-utils";
+import { isPresent, linkOnPath, refuseLinks } from "./content-links";
 import { isErrnoException } from "@brains/utils/predicates";
 import { OversizedFileError } from "./oversized-file-error";
 import type { PendingDeleteTarget } from "./pending-delete-registry";
@@ -142,6 +144,7 @@ export class FileOperations {
    * empty. False, with nothing moved, when that path already holds a file.
    */
   async moveEntityFile(filePath: string, targetPath: string): Promise<boolean> {
+    await refuseLinks(this.syncPath, filePath, targetPath);
     const source = resolveInSyncPath(this.syncPath, filePath);
     const moved = await moveFileWithoutReplacing(
       source,
@@ -196,6 +199,7 @@ export class FileOperations {
   ): Promise<EntityFileStat> {
     const fullPath = resolveInSyncPath(this.syncPath, filePath);
 
+    await refuseLinks(this.syncPath, filePath);
     const stats = await stat(fullPath);
     if (maxBytes !== undefined && stats.size > maxBytes) {
       throw new OversizedFileError(filePath, stats.size, maxBytes);
@@ -224,6 +228,7 @@ export class FileOperations {
     serialized: string,
   ): Promise<void> {
     const oldPath = this.getFilePath(entity.id, entity.entityType, ".md");
+    if (await linkOnPath(this.syncPath, oldPath)) return;
     if (!(await pathExists(oldPath))) return;
     const old = await readFile(oldPath, "utf-8");
     const read = this.entityService.deserializeEntity(old, entity.entityType);
@@ -268,6 +273,7 @@ export class FileOperations {
    * of the document it holds (docs/external-plugin-authoring.md, The stored format).
    */
   async readStoredText(filePath: string): Promise<string> {
+    await refuseLinks(this.syncPath, filePath);
     const text = await readFile(filePath, "utf-8");
     return filePath.endsWith(".yaml") ? contentOfYamlFile(text) : text;
   }
@@ -345,6 +351,7 @@ export class FileOperations {
       filename: basename(relativePath),
     };
     const sidecarPath = getDocumentSidecarPath(fullPdfPath);
+    await refuseLinks(this.syncPath, sidecarPath);
 
     // A file in the folder with no source entry is one a person put there;
     // a sidecar written before origins were declared reads as its fields imply.
@@ -369,18 +376,18 @@ export class FileOperations {
 
   /**
    * Take a document's sidecar along to the name its file now has. False where
-   * the old name left none, or the new one has its own.
+   * the old name left none, the new one has its own, or a link is either.
    */
   async moveDocumentSidecar(from: string, to: string): Promise<boolean> {
     const source = getDocumentSidecarPath(
       resolveInSyncPath(this.syncPath, from),
     );
+    const target = getDocumentSidecarPath(resolveInSyncPath(this.syncPath, to));
+    if (await linkOnPath(this.syncPath, source)) return false;
     return (
       (await pathExists(source)) &&
-      moveFileWithoutReplacing(
-        source,
-        getDocumentSidecarPath(resolveInSyncPath(this.syncPath, to)),
-      )
+      !(await this.fileExists(target)) &&
+      moveFileWithoutReplacing(source, target)
     );
   }
 
@@ -436,6 +443,7 @@ export class FileOperations {
     filePath: string,
     data: string | Uint8Array,
   ): Promise<void> {
+    await refuseLinks(this.syncPath, filePath);
     await writeFileAtomic(filePath, data);
     this.reportOwnWrite(
       filePath,
@@ -445,9 +453,11 @@ export class FileOperations {
 
   /**
    * Remove a file an export no longer keeps; one already gone is no removal,
-   * and neither is one whose name no disk takes, which was never there.
+   * and neither is one whose name no disk takes, which was never there. A link
+   * is no file of the brain's, and stays with what is behind it.
    */
   private async removeOwnFile(filePath: string): Promise<void> {
+    if (await linkOnPath(this.syncPath, filePath)) return;
     try {
       await unlink(filePath);
     } catch (error) {
@@ -482,6 +492,7 @@ export class FileOperations {
     // Its current file, if any, stays until the bytes it is waiting for
     // replace it.
     if (this.hasNoFileToWrite(entity)) return;
+    await refuseLinks(this.syncPath, filePath);
 
     // The durable outbox keeps only the latest mutation per (type, id).
     // Image extensions are content-derived, so converge that stable namespace
@@ -517,10 +528,9 @@ export class FileOperations {
         return;
       }
       await this.ensureEntityDirectory(filePath);
-      await writeChunks(
-        filePath,
-        await this.entityService.openAsset(assetRef.data),
-      );
+      const chunks = await this.entityService.openAsset(assetRef.data);
+      await refuseLinks(this.syncPath, filePath);
+      await writeChunks(filePath, chunks);
       this.reportOwnWrite(filePath, getAssetDigest(assetRef.data));
       if (isDocument && !protectedDocument) {
         await this.writeDocumentSidecar(entity, filePath);
@@ -640,6 +650,7 @@ export class FileOperations {
   }
 
   private async ensureEntityDirectory(filePath: string): Promise<void> {
+    await refuseLinks(this.syncPath, filePath);
     await mkdir(dirname(filePath), { recursive: true });
   }
 
@@ -676,6 +687,7 @@ export class FileOperations {
     }
 
     const sidecarPath = getDocumentSidecarPath(pdfPath);
+    await refuseLinks(this.syncPath, sidecarPath);
     const serialized = `${JSON.stringify(persistable, null, 2)}\n`;
 
     if (await pathExists(sidecarPath)) {
@@ -739,7 +751,9 @@ export class FileOperations {
   /** The entity's file: the first candidate on disk, else the one its content names. */
   async resolveEntityFilePath(entity: BaseEntity): Promise<string> {
     const candidates = this.getEntityFileCandidates(entity);
-    const present = await Promise.all(candidates.map(pathExists));
+    const present = await Promise.all(
+      candidates.map((path) => this.fileExists(path)),
+    );
     return (
       candidates.find((_, index) => present[index]) ??
       this.getEntityFilePath(entity)
@@ -801,6 +815,24 @@ export class FileOperations {
   }
 
   /**
+   * What an import of everything looks at: every syncable file, and the links
+   * that stand where one could be, for the import to refuse by name.
+   */
+  async getImportPaths(): Promise<string[]> {
+    return [
+      ...(await this.getAllSyncFiles()),
+      ...(await findLinks(this.syncPath, this.entityService)),
+    ];
+  }
+
+  /** Whether a path is a type's whole folder: listed only where it is a link. */
+  isTypeFolder(filePath: string): boolean {
+    return this.entityService.hasEntityType(
+      toSyncRelativePath(this.syncPath, filePath),
+    );
+  }
+
+  /**
    * Ensure directory structure exists
    */
   async ensureDirectoryStructure(entityTypes: string[]): Promise<void> {
@@ -851,8 +883,14 @@ export class FileOperations {
     return pathExists(this.syncPath);
   }
 
+  /** Whether a file is at a path; a link there, or on the way, counts as one. */
   async fileExists(filePath: string): Promise<boolean> {
-    return pathExists(filePath);
+    return isPresent(this.syncPath, filePath);
+  }
+
+  /** Stop where a link is at a path or on the way to it. */
+  async refuseLinks(filePath: string): Promise<void> {
+    await refuseLinks(this.syncPath, filePath);
   }
 }
 

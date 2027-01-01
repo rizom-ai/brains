@@ -347,6 +347,19 @@ a file is gone and a new one of the same type is there
 
 The rule is the same for a Git pull and for the synced directory. To rename and edit a file without losing its comments and translations, sync the rename first and the edit after it. The watcher waits three seconds after a file is removed, so that a file that turns up under a new name is recognized as a rename. Links to the old name are not rewritten. With `deleteOnFileRemoval` off, the old entity stays and the renamed file is imported as a new one.
 
+### Symbolic links
+
+Symbolic links in the sync directory are not followed, whether a pull brought them or someone made them there. The brain reads, writes, renames and deletes nothing through one, and the link itself stays as it is. The sync directory itself may be a link.
+
+```text
+a link is where a file or a type's folder would be
+  -> nothing behind it is imported, and an issue under **Sync** and in directory-sync_status names the link
+  -> an entity whose file is behind it stays in the brain, and its file is not written
+       -> an issue names the link; once the link is gone, save the entity again
+```
+
+Put the file or folder itself in the place of the link. Removing a link deletes no entity.
+
 ## Manual sync
 
 Directory sync gives the agent three tools, Admin only:

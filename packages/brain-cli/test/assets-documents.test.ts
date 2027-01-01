@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, symlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import {
   computeAssetDigest,
@@ -194,6 +194,34 @@ describe("assets:reconcile with documents", () => {
         sizeBytes: PDF.byteLength,
       },
     });
+  });
+
+  it("creates no document whose PDF or sidecar is a symbolic link, and names both", async () => {
+    const path = await fixture([]);
+    const from = join(dirname(path), "brain-data");
+    const folder = join(from, "document");
+    await mkdir(folder, { recursive: true });
+    await writeFile(join(folder, "deck.pdf"), PDF);
+    await writeFile(join(dirname(path), "private.json"), '{"key":"secret"}');
+    await writeFile(join(dirname(path), "private.pdf"), PDF);
+    await symlink(
+      join(dirname(path), "private.json"),
+      join(folder, "deck.pdf.meta.json"),
+    );
+    await symlink(join(dirname(path), "private.pdf"), join(folder, "leak.pdf"));
+
+    const result = await runAssetsReconcile(
+      "/",
+      { database: path, from },
+      stopped,
+    );
+
+    expect(result.success).toBe(false);
+    expect(result.message).toContain(
+      "symbolic link(s), not followed: document/deck.pdf.meta.json, document/leak.pdf",
+    );
+    expect(await row(path, "deck")).toBeUndefined();
+    expect(await row(path, "leak")).toBeUndefined();
   });
 
   it("reports a document whose reference disagrees with its file and changes nothing", async () => {

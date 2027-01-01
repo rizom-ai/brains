@@ -227,8 +227,9 @@ export class SyncEngine {
           // The person chooses between the two when they have a moment.
           await this.transfer.setAside(context, path, file, undefined);
         }
-        await this.together(plan.download, (path) =>
-          this.transfer.download(context, path, undefined),
+        await this.downloadEach(
+          context,
+          plan.download.map((path) => ({ path, file: undefined })),
         );
         for (const path of plan.upload) {
           const file = local.get(path);
@@ -825,13 +826,7 @@ export class SyncEngine {
       }
     }
 
-    await this.together(downloads, async ({ path, file }) => {
-      try {
-        await this.transfer.download(context, path, file);
-      } catch (error) {
-        this.fileFailed(context, path, error);
-      }
-    });
+    await this.downloadEach(context, downloads);
 
     const decision: DeleteDecision = { localMissing, remoteGone: [] };
     if (seenDeletes.length > DELETE_LIMIT) {
@@ -885,6 +880,20 @@ export class SyncEngine {
     if (file?.hash !== known?.hash || etag !== known?.etag) {
       downloads.push({ path, file });
     }
+  }
+
+  /** Fetch files, several at once; one that fails is listed. */
+  private downloadEach(
+    context: Context,
+    downloads: readonly { path: string; file: LocalFile | undefined }[],
+  ): Promise<void> {
+    return this.together(downloads, async ({ path, file }) => {
+      try {
+        await this.transfer.download(context, path, file);
+      } catch (error) {
+        this.fileFailed(context, path, error);
+      }
+    });
   }
 
   /**

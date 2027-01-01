@@ -18,6 +18,7 @@ import {
   type AuthInvitationSummary,
   type AuthPasskeySummary,
   type AuthSetupDeliveryInput,
+  personDisplayNameSchema,
 } from "@brains/contracts";
 import type { AuthIdentityType } from "./identity-store";
 import { AuthRouteTable, type AuthRoute } from "./route-table";
@@ -184,7 +185,7 @@ const adminMutationSchema = z.union([
       action: z.literal(AUTH_ADMIN_MUTATION_ACTIONS.createInvitation),
       confirmation: z.literal(AUTH_ADMIN_MUTATION_ACTIONS.createInvitation),
       idempotencyKey: z.string().trim().min(1).max(200),
-      displayName: z.string().trim().min(1).max(200),
+      displayName: personDisplayNameSchema,
       role: roleSchema,
       delivery: setupDeliverySchema,
       peerId: z.string().trim().min(1).max(2_000).optional(),
@@ -193,7 +194,7 @@ const adminMutationSchema = z.union([
   z.strictObject({
     action: z.literal(AUTH_ADMIN_MUTATION_ACTIONS.createUser),
     confirmation: z.literal(AUTH_ADMIN_MUTATION_ACTIONS.createUser),
-    displayName: z.string().trim().min(1).max(200),
+    displayName: personDisplayNameSchema,
     role: roleSchema,
     status: statusSchema.default("active"),
   }),

@@ -8,8 +8,8 @@ import {
 import { createId } from "@brains/utils/id";
 import type { Logger } from "@brains/utils/logger";
 import { z } from "@brains/utils/zod";
-import { access } from "fs/promises";
-import { isAbsolute, join, relative } from "path";
+import { isAbsolute, relative } from "path";
+import { isPresent } from "./content-links";
 import type { ExportResult, ImportResult } from "../types";
 import { DEFAULT_GIT_TIMEOUT_MS } from "./git-options";
 import {
@@ -429,9 +429,11 @@ export class DirectorySyncOperationStatusService {
       .flatMap(({ path }) => (path === undefined ? [] : [path]));
     const present = await Promise.all(
       paths.map(async (path) => {
-        const file = join(this.syncPath, path);
         // One held aside carries its file's name with a suffix.
-        return (await exists(file)) || exists(`${file}.invalid`);
+        return (
+          (await isPresent(this.syncPath, path)) ||
+          isPresent(this.syncPath, `${path}.invalid`)
+        );
       }),
     );
     return new Set(paths.filter((_, index) => !present[index]));
@@ -504,7 +506,7 @@ export class DirectorySyncOperationStatusService {
     entityId: string;
   }): Promise<void> {
     const settled = [
-      `placement:${entity.entityType}/${entity.entityId}`,
+      placementIssueId(entity),
       `export:${this.exportPath(entity)}`,
     ];
     return this.mutate((status) => {
@@ -512,11 +514,16 @@ export class DirectorySyncOperationStatusService {
     });
   }
 
-  /** Entities whose files could not be changed: each a problem until it is. */
+  /**
+   * Entities whose files could not be changed: each a problem until it is, in
+   * place of an earlier refusal of its name or place, which no longer holds.
+   */
   recordExportFailures(
     failures: Array<{ entityType: string; entityId: string; message: string }>,
   ): Promise<void> {
+    const refusals = failures.map(placementIssueId);
     return this.mutate((status) => {
+      status.issues = status.issues.filter(({ id }) => !refusals.includes(id));
       for (const failure of failures) {
         this.prependIssue(status, {
           kind: "export",
@@ -939,11 +946,12 @@ function isPartOf(
   return active.batchId === undefined || active.batchId === job.batchId;
 }
 
-function exists(file: string): Promise<boolean> {
-  return access(file).then(
-    () => true,
-    () => false,
-  );
+/** The id of the issue an entity's refused export leaves. */
+function placementIssueId(entity: {
+  entityType: string;
+  entityId: string;
+}): string {
+  return `placement:${entity.entityType}/${entity.entityId}`;
 }
 
 function healthyGitProgress(): Omit<RuntimeHealthCheck, "name"> {

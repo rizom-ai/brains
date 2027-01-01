@@ -153,6 +153,7 @@ export function safeParseRuntimeStudioOperatorView(
   if (issues.length > 0) return { success: false, issues };
   return {
     success: true,
+    ...(parsed.shortened && { shortened: parsed.shortened }),
     data: Object.freeze({
       ...(parsed.data.kicker ? { kicker: parsed.data.kicker } : {}),
       ...(parsed.data.title ? { title: parsed.data.title } : {}),

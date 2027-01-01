@@ -8,7 +8,7 @@ import {
   createMockServicePluginContext,
   createMockShell,
 } from "@brains/plugins/test";
-import { mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { FileOperations } from "../src/lib/file-operations";
@@ -114,6 +114,37 @@ describe("durable placement refusals", () => {
       expect((await f.status.getSnapshot()).issues).toEqual([]);
     } finally {
       await f.close();
+    }
+  });
+
+  test("settles an export a link stands in front of, names the link and exports the next", async () => {
+    const f = await fixture();
+    const server = await mkdtemp(join(tmpdir(), "durable-placement-server-"));
+    try {
+      await symlink(join(server, "motd"), join(f.dir, "motd.md"));
+      f.queue("motd");
+      f.queue("valid");
+
+      await f.dispatcher.settleBeforeCleanup();
+
+      expect(f.pending()).toEqual([]);
+      expect(await readdir(server)).toEqual([]);
+      expect((await readdir(f.dir)).sort()).toEqual(["motd.md", "valid.md"]);
+      expect((await f.status.getSnapshot()).issues).toEqual([
+        expect.objectContaining({
+          kind: "placement",
+          path: "note/motd",
+          message: expect.stringContaining("motd.md is a symbolic link"),
+        }),
+      ]);
+
+      await rm(join(f.dir, "motd.md"));
+      f.queue("motd");
+      await f.dispatcher.settleBeforeCleanup();
+      expect((await f.status.getSnapshot()).issues).toEqual([]);
+    } finally {
+      await f.close();
+      await rm(server, { recursive: true, force: true });
     }
   });
 
@@ -225,6 +256,63 @@ describe("durable placement refusals", () => {
       await f.dispatcher.settleBeforeCleanup();
       expect(f.pending()).toEqual([]);
       expect((await f.status.getSnapshot()).issues).toEqual([]);
+    } finally {
+      await f.close();
+    }
+  });
+
+  test("a link, a name too long and a failed write each leave one issue, and none holds up the rest", async () => {
+    const f = await fixture();
+    const tooLong = "長".repeat(90);
+    const issues = async (): Promise<(string | undefined)[][]> =>
+      (await f.status.getSnapshot()).issues
+        .map(({ kind, path }) => [kind, path])
+        .sort();
+    try {
+      await symlink(join(f.dir, "nowhere"), join(f.dir, "linked.md"));
+      await mkdir(join(f.dir, "blocked.md", "inside"), { recursive: true });
+      for (const id of ["linked", tooLong, "blocked", "later"]) f.queue(id);
+      await expect(f.dispatcher.settleBeforeCleanup()).rejects.toThrow(
+        "note/blocked",
+      );
+
+      // Refused ones have left the queue; the failed one is tried again.
+      expect(f.pending().map((intent) => intent.entityId)).toEqual(["blocked"]);
+      expect(await Bun.file(join(f.dir, "later.md")).exists()).toBe(true);
+      expect(await issues()).toEqual([
+        ["export", "note/blocked.md"],
+        ["placement", "note/linked"],
+        ["placement", `note/${tooLong}`],
+      ]);
+
+      // Each now meets the other's problem: the old issue makes way.
+      await rm(join(f.dir, "linked.md"));
+      await mkdir(join(f.dir, "linked.md", "inside"), { recursive: true });
+      await rm(join(f.dir, "blocked.md"), { recursive: true });
+      await symlink(join(f.dir, "nowhere"), join(f.dir, "blocked.md"));
+      f.queue("linked");
+      await expect(f.dispatcher.settleBeforeCleanup()).rejects.toThrow(
+        "note/linked",
+      );
+      expect(f.pending().map((intent) => intent.entityId)).toEqual(["linked"]);
+      expect(await issues()).toEqual([
+        ["export", "note/linked.md"],
+        ["placement", "note/blocked"],
+        ["placement", `note/${tooLong}`],
+      ]);
+
+      await rm(join(f.dir, "linked.md"), { recursive: true });
+      await rm(join(f.dir, "blocked.md"));
+      f.queue("blocked");
+      f.queue(tooLong, "delete");
+      await f.dispatcher.settleBeforeCleanup();
+      expect(f.pending()).toEqual([]);
+      expect(await issues()).toEqual([]);
+      expect((await readdir(f.dir)).sort()).toEqual([
+        "blocked.md",
+        "later.md",
+        "linked.md",
+      ]);
     } finally {
       await f.close();
     }
