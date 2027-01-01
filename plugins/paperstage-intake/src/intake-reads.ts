@@ -1,5 +1,6 @@
 import {
   internalFullScope,
+  type ContentVisibility,
   type ServiceRuntime,
 } from "@brains/sdk/internal/service-runtime";
 import { pastedPaperstageSchema, type PastedPaperstage } from "./paste";
@@ -40,6 +41,23 @@ export async function readPasted(
   });
   const parsed = pastedPaperstageSchema.safeParse(entity);
   return parsed.success ? parsed.data : null;
+}
+
+/** The paperstage its page names by its slug, as a reader may see it: the published one, where a draft shares the slug. */
+export async function talkNamed(
+  runtime: IntakeReads,
+  slug: string,
+  visibilityScope: ContentVisibility,
+): Promise<PastedPaperstage | undefined> {
+  const entities = await runtime.entityReads.listEntities({
+    entityType: "paperstage",
+    options: { limit: 100, filter: { visibilityScope, metadata: { slug } } },
+  });
+  const named = entities.flatMap((entity) => {
+    const parsed = pastedPaperstageSchema.safeParse(entity);
+    return parsed.success ? [parsed.data] : [];
+  });
+  return named.find((talk) => talk.metadata.status === "published") ?? named[0];
 }
 
 /** Whether a paperstage's time ran out; a kept one has none. */

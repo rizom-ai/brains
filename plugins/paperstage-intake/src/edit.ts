@@ -33,10 +33,10 @@ export interface EditRuntime {
   reviewAgain(id: string, at: string): Promise<boolean>;
   /** Its open to-do told that what it asks to show changed, if it asks. */
   askEdited(id: string, at: string): Promise<void>;
-  /** The ids of the paperstages claimed with an address, by its person key. */
-  claimedBy(person: string): Promise<string[]>;
-  /** Who claimed a paperstage, by their addresses' person keys. */
-  claimantsOf(id: string): Promise<string[]>;
+  /** The ids of the paperstages an address owns, by its person key. */
+  ownedBy(person: string): Promise<string[]>;
+  /** Who owns a paperstage, by their addresses' person keys: who claimed it from the browser that made it. */
+  ownersOf(id: string): Promise<string[]>;
   /** Claim a paperstage for an address, as the claim form does, without alerting the owner: it no longer expires. */
   keep(id: string, email: string, receivedAt: string): Promise<void>;
   readonly state: Pick<IRuntimeStateNamespace, "scoped">;
@@ -132,7 +132,7 @@ function withdrawn(paperstage: PastedPaperstage): PastedPaperstage {
 /**
  * Editing a made paperstage, over the same link. The browser that made it
  * proves it with the form token it made it with; anyone else signs in with
- * the email it was claimed with. A save carries the version it started from
+ * an email that browser claimed it with. A save carries the version it started from
  * and is refused when the paperstage changed since.
  */
 export class PaperstageEditing {
@@ -262,8 +262,8 @@ export class PaperstageEditing {
         if (!id || !paperstage) return { key, kept: false, settled: false };
         if (expired(paperstage, this.now()))
           return { key, kept: false, settled: true };
-        const claimants = await this.runtime.claimantsOf(id);
-        if (claimants.length > 0) return { key, kept: false, settled: true };
+        const owners = await this.runtime.ownersOf(id);
+        if (owners.length > 0) return { key, kept: false, settled: true };
         await this.runtime.keep(id, email, new Date(this.now()).toISOString());
         return { key, kept: true, settled: true };
       }),
@@ -276,10 +276,10 @@ export class PaperstageEditing {
     });
   }
 
-  /** Whether this browser is signed in with the email a paperstage is claimed with. */
+  /** Whether this browser is signed in with an email that owns a paperstage. */
   async owns(request: Request, id: string): Promise<boolean> {
     const person = await this.sessions.personOf(request);
-    return person ? (await this.runtime.claimedBy(person)).includes(id) : false;
+    return person ? (await this.runtime.ownersOf(id)).includes(person) : false;
   }
 
   /** Whether this browser is signed in. */
@@ -287,13 +287,13 @@ export class PaperstageEditing {
     return (await this.sessions.personOf(request)) !== undefined;
   }
 
-  /** The paperstages claimed with the signed-in email; undefined when no one is signed in. */
+  /** The paperstages the signed-in email owns; undefined when no one is signed in. */
   async mine(
     request: Request,
   ): Promise<{ key: string; title: string }[] | undefined> {
     const person = await this.sessions.personOf(request);
     if (!person) return undefined;
-    const ids = [...new Set(await this.runtime.claimedBy(person))];
+    const ids = await this.runtime.ownedBy(person);
     const found = await Promise.all(
       ids.map(async (id) => {
         const paperstage = await this.runtime.read(id);
