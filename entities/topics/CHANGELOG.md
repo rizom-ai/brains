@@ -1,5 +1,18 @@
 # @brains/topics
 
+## 0.2.0-alpha.1336
+
+### Patch Changes
+
+- [#2207](https://github.com/rizom-ai/brains/pull/2207) [`31a0a43`](https://github.com/rizom-ai/brains/commit/31a0a43361aac79b65427aa4a3a8bc87c3cd6216) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Large topic pages now look up nearby entry IDs together. Studio continues to check each entry’s current visibility and votes before counting members and showing the most recently updated ones first.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1336
+  - @rizom/brain-ui@0.2.0-alpha.1336
+  - @brains/atproto-contracts@0.2.0-alpha.1336
+  - @brains/content-formatters@0.2.0-alpha.1336
+  - @brains/contracts@0.2.0-alpha.1336
+  - @brains/utils@0.2.0-alpha.1336
+
 ## 0.2.0-alpha.1335
 
 ### Patch Changes
