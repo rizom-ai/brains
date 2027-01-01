@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { deferred } from "../src/deferred";
 import { Effect } from "../src/effect";
 import { TestClock } from "../src/effect-test";
 import {
@@ -20,8 +21,8 @@ function withTestClock(
 
 async function advance(clock: TestClock.TestClock, ms: number): Promise<void> {
   await Effect.runPromise(clock.adjust(ms));
-  // Let the woken retry run its attempt before the next assertion.
-  await Bun.sleep(5);
+  // Yield to Effect's scheduler without waiting for wall time.
+  await new Promise<void>((resolve) => setImmediate(resolve));
 }
 
 const quiet = { warn: (): void => {}, error: (): void => {} };
@@ -216,6 +217,38 @@ describe("RetryScope", () => {
 
       expect(ranAt).toEqual([0, 1_000]);
       await scope.dispose();
+    });
+  });
+
+  it("retires a pending retry when newer work succeeds on its first try", async () => {
+    await withTestClock(async (clock) => {
+      const scope = new RetryScope({ clock, logger: quiet });
+      const older = refusing(clock, 1);
+      const newer = refusing(clock, 0);
+
+      await scope.run(older.attempt, "queue a job", "job");
+      await scope.run(newer.attempt, "queue a job", "job");
+      await advance(clock, 1_000);
+      await scope.dispose();
+
+      expect(newer.ranAt).toEqual([0]);
+      expect(older.ranAt).toEqual([0]);
+    });
+  });
+
+  it("does not let a late first refusal replace a newer retry", async () => {
+    await withTestClock(async (clock) => {
+      const scope = new RetryScope({ clock, logger: quiet });
+      const first = deferred();
+      const older = scope.run(() => first.promise, "queue a job", "job");
+      const newer = refusing(clock, 1);
+      await scope.run(newer.attempt, "queue a job", "job");
+      first.reject(new Error("late refusal"));
+      await older;
+      await advance(clock, 1_000);
+      await scope.dispose();
+
+      expect(newer.ranAt).toEqual([0, 1_000]);
     });
   });
 
