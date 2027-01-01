@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, rmdir, symlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import {
   computeAssetDigest,
@@ -294,6 +294,46 @@ describe("assets:reconcile", () => {
     expect(result.message).toContain("created: cover");
     expect(result.message).toContain("ignored unreadable file(s): cover.png");
     expect(await content(path, "cover")).toBe(pngRef);
+  });
+
+  it("restores nothing from a symbolic link, names it, and restores the rest", async () => {
+    const { path, from } = await withFiles([], [["cover.png", PNG]]);
+    const elsewhere = join(dirname(path), "private.png");
+    await writeFile(elsewhere, GIF);
+    await symlink(elsewhere, join(from, "image", "leak.gif"));
+
+    const result = await runAssetsReconcile(
+      "/",
+      { database: path, from },
+      stopped,
+    );
+
+    expect(result.success).toBe(false);
+    expect(result.message).toContain("created: cover");
+    expect(result.message).toContain(
+      "symbolic link(s), not followed: image/leak.gif",
+    );
+    expect(await content(path, "cover")).toBe(pngRef);
+    expect(await content(path, "leak")).toBeUndefined();
+  });
+
+  it("restores nothing from a folder that is a symbolic link", async () => {
+    const { path, from } = await withFiles([], []);
+    const elsewhere = join(dirname(path), "private");
+    await mkdir(elsewhere);
+    await writeFile(join(elsewhere, "leak.png"), PNG);
+    await rmdir(join(from, "image"));
+    await symlink(elsewhere, join(from, "image"));
+
+    const result = await runAssetsReconcile(
+      "/",
+      { database: path, from },
+      stopped,
+    );
+
+    expect(result.success).toBe(false);
+    expect(result.message).toContain("symbolic link(s), not followed: image");
+    expect(await content(path, "leak")).toBeUndefined();
   });
 
   it("leaves an image awaiting its bytes alone, even with a file beside it", async () => {

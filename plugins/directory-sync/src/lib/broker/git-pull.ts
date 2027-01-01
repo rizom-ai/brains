@@ -330,25 +330,27 @@ export async function getRenamedPaths(
   });
 }
 
+/** How a raw diff line tells of a symbolic link that is removed. */
+const REMOVED_LINK = /^:120000 000000 /;
+
+/**
+ * The paths that differ between two commits. A removed symbolic link is left
+ * out: links are never followed, so no file went with it.
+ */
 export async function getChangedPaths(
   git: SimpleGit,
   from: string,
   to: string,
 ): Promise<ChangedPaths> {
   // Without `-z`, git quotes and escapes a name with an accent or a quote.
-  const diff = await git.raw([
-    "diff",
-    "--name-status",
-    "-z",
-    "--no-renames",
-    from,
-    to,
-  ]);
-  // A status and a name, for each.
+  const diff = await git.raw(["diff", "--raw", "-z", "--no-renames", from, to]);
+  // The modes, the objects and a status, then a name, for each.
   const fields = diff.split("\0");
-  const changed = fields.flatMap((status, index) => {
+  const changed = fields.flatMap((entry, index) => {
     const path = fields[index + 1];
-    return index % 2 === 0 && status && path ? [{ status, path }] : [];
+    return index % 2 === 0 && entry && path && !REMOVED_LINK.test(entry)
+      ? [{ status: entry.split(" ").at(-1) ?? "", path }]
+      : [];
   });
   return {
     files: changed.map(({ path }) => path),

@@ -1,5 +1,6 @@
 import type { Logger } from "@brains/utils/logger";
 import { unlink } from "fs/promises";
+import { linkOnPath } from "./content-links";
 import { pathExists } from "./fs-utils";
 import { resolveInSyncPath } from "./path-utils";
 
@@ -32,6 +33,8 @@ export async function reconcileRemoteDeletedFiles(
 
   for (const filePath of options.deletedFiles) {
     const fullPath = resolveInSyncPath(options.syncPath, filePath);
+    // What a link leads to is no file the remote deleted.
+    if (await linkOnPath(options.syncPath, filePath)) continue;
     if (!(await pathExists(fullPath))) continue;
 
     await unlink(fullPath);

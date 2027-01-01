@@ -64,7 +64,7 @@ export class DirectoryBatchQueue {
     paths?: string[],
     deletedPaths?: string[],
   ): Promise<BatchResult | null> {
-    const allFiles = await this.fileOperations.getAllSyncFiles();
+    const allFiles = await this.fileOperations.getImportPaths();
     const selection = paths
       ? await this.selectChangedFiles(allFiles, paths, deletedPaths ?? [])
       : { files: allFiles, includeCleanup: true, deletions: [] };
