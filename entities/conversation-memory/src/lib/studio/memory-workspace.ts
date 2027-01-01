@@ -21,6 +21,7 @@ import type {
   ServiceRuntime,
 } from "@brains/sdk/internal/service-runtime";
 import { pageVisit, pageVisitSchema } from "@brains/utils/page-visit";
+import { queryOffsetSchema } from "@brains/utils/query";
 import { firstSentence } from "@brains/utils/string-utils";
 import { z } from "@brains/utils/zod";
 import { actionItem, decision, insight } from "../../memory-entities";
@@ -39,6 +40,8 @@ import { headingAndText } from "../channel-pickup/own-claims";
 
 /** How many entries of each kind the page reads, newest first. */
 const KIND_LIMIT = 200;
+/** How many entries the page lists at once. */
+const PAGE_LIMIT = 100;
 /** How many entries a search answers with. */
 const SEARCH_LIMIT = 50;
 
@@ -68,6 +71,11 @@ const memoryQuerySchema: z.ZodObject<{
 });
 
 export type MemoryQuery = z.output<typeof memoryQuerySchema>;
+
+/** The page lists entries a page at a time; the agent reads them all. */
+const memoryPageQuerySchema = memoryQuerySchema.extend({
+  offset: queryOffsetSchema,
+});
 
 const entryShape = {
   id: z.string(),
@@ -111,6 +119,8 @@ const dataSchema = z.object({
     z.object({ value: z.string(), label: z.string(), count: z.number() }),
   ),
   entries: z.array(entrySchema),
+  /** Whether older ones were left unread, which only a search finds. */
+  older: z.boolean(),
   selected: z
     .object({
       ...entryShape,
@@ -305,12 +315,12 @@ async function loadMemory(
     ...(grouping && { source: true }),
     filter: { visibilityScope },
     sortFields: [{ field: "created" as const, direction: "desc" as const }],
-    limit: KIND_LIMIT,
+    // One more than the page reads says whether there are older ones.
+    limit: KIND_LIMIT + 1,
   };
-  const originals: Claim[] =
-    projects.members ??
-    (
-      await Promise.all([
+  const kept: Claim[][] = projects.members
+    ? [projects.members]
+    : await Promise.all([
         deps.entityService.listEntities(
           { entityType: DECISION_ENTITY_TYPE, options },
           decisionSchema,
@@ -319,8 +329,9 @@ async function loadMemory(
           { entityType: INSIGHT_ENTITY_TYPE, options },
           insightSchema,
         ),
-      ])
-    ).flat();
+      ]);
+  const originals =
+    projects.members ?? kept.flatMap((claims) => claims.slice(0, KIND_LIMIT));
   // Only the membership lookup needs frontmatter. Never render it as an excerpt.
   const original = originals.find((claim) => claim.id === query.selected);
   const claims = grouping
@@ -429,6 +440,10 @@ async function loadMemory(
     channels,
     ...(projects.options.length && { projects: projects.options }),
     entries: shown,
+    older:
+      !projects.members &&
+      !matches &&
+      kept.some((claims) => claims.length > KIND_LIMIT),
     ...(opened
       ? {
           selected: {
@@ -483,12 +498,13 @@ const memoryWorkspace = defineStudioWorkspace({
   // The agent reads Memory through conversation-memory_list.
   agent: false,
   entities: [decision, insight],
-  query: memoryQuerySchema,
-  data: dataSchema,
+  query: memoryPageQuerySchema,
+  data: dataSchema.extend({ query: memoryPageQuerySchema }),
   actions: [],
   badge: ({ data }) => data.fresh,
   view: ({ data }) => {
-    const { selected } = data;
+    const { selected, entries } = data;
+    const { offset } = data.query;
     return {
       title: "Memory",
       description: "What your channels decided and found out.",
@@ -581,7 +597,25 @@ const memoryWorkspace = defineStudioWorkspace({
                   },
                 ]),
           ],
+          ...(entries.length > PAGE_LIMIT || offset > 0
+            ? {
+                pagination: {
+                  offset,
+                  limit: PAGE_LIMIT,
+                  total: entries.length,
+                },
+              }
+            : {}),
         },
+        ...(data.older
+          ? [
+              {
+                type: "notice" as const,
+                id: "memory-older",
+                text: `Only the newest ${KIND_LIMIT} of each kind are listed. Search finds older ones.`,
+              },
+            ]
+          : []),
         {
           type: "detail",
           id: "memory-entries",
@@ -594,7 +628,7 @@ const memoryWorkspace = defineStudioWorkspace({
             empty: data.query.q?.trim()
               ? `Nothing was decided or found about “${data.query.q.trim()}”.`
               : "Nothing here yet. Decisions and insights appear as your channels reach them.",
-            items: data.entries.map((entry) => {
+            items: entries.slice(offset, offset + PAGE_LIMIT).map((entry) => {
               const description = firstSentence(entry.text);
               return {
                 id: entry.id,
@@ -888,13 +922,15 @@ export async function registerMemoryWorkspace(
                 ? pageVisit(previous, options.now?.() ?? new Date())
                 : undefined;
             if (visit) await visits.set(caller.actor.id, visit);
-            return loadMemory(
+            const asked = query.get(memoryPageQuerySchema);
+            const memory = await loadMemory(
               context,
               permissionToVisibilityScope(caller.permission),
-              query.get(memoryQuerySchema),
+              asked,
               // The navigation counts what the reader has not seen at all.
               visit ? visit.since : previous?.visitedAt,
             );
+            return { ...memory, query: asked };
           },
           actions: [],
         }),

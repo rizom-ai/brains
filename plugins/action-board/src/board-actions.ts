@@ -18,9 +18,6 @@ import {
   type ActionItemStatus,
 } from "@brains/action-items";
 
-/** Catalog links accept entity ids up to this length. */
-export const LINKABLE_ID_LENGTH: number = 120;
-
 /**
  * Where an action item stands, and the steps between. The board's card moves
  * follow it, the shell refuses a step the card's state does not allow, and
@@ -399,9 +396,9 @@ export const createInput: z.ZodObject<{
   dueDate: z.ZodOptional<z.ZodISODate>;
 }> = z.object({
   project: projectValue.optional(),
-  sourceNoteId: z.string().max(LINKABLE_ID_LENGTH).optional(),
+  sourceNoteId: z.string().optional(),
   sourceNoteHash: z.string().max(256).optional(),
-  sourceDecisionId: z.string().max(LINKABLE_ID_LENGTH).optional(),
+  sourceDecisionId: z.string().optional(),
   sourceDecisionHash: z.string().max(256).optional(),
   expectedVisibility: contentVisibilitySchema.optional(),
   title: z.string().trim().min(1).max(500),

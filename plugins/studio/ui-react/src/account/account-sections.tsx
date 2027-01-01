@@ -3,11 +3,12 @@ import { AccountAssistance } from "./account-assistance";
 import { Button, Input, Switch } from "@brains/app-ui-react";
 import { applyClimateChoice, type ClimateChoice } from "../studio-climate";
 import { StudioPhoneIcon } from "../studio-phone-icon";
-import type {
-  AuthAccountPasskey,
-  AuthAccountPluginSettingsField,
-  AuthAccountPluginSettingsForm,
-  AuthAccountSnapshot,
+import {
+  personDisplayNameSchema,
+  type AuthAccountPasskey,
+  type AuthAccountPluginSettingsField,
+  type AuthAccountPluginSettingsForm,
+  type AuthAccountSnapshot,
 } from "@brains/contracts";
 import { useEffect, useRef, useState, type ReactElement } from "react";
 import { studioWorkspacePath } from "../../../src/studio-paths";
@@ -87,7 +88,7 @@ export function AccountProfileSection(
             <Input
               id="display-name"
               xstyle={accountLayout.textInput}
-              maxLength={200}
+              maxLength={personDisplayNameSchema.maxLength ?? undefined}
               autoComplete="name"
               required
               value={actions.displayName}

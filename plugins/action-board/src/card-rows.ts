@@ -13,7 +13,6 @@ import {
 } from "@brains/action-items";
 import {
   ACTION_ITEM_LIFECYCLE,
-  LINKABLE_ID_LENGTH,
   blockAction,
   dropAction,
   finishAction,
@@ -60,26 +59,22 @@ export type CardMove =
 /** Where an open card leads: its editor, and the entity it came from. */
 export function cardLinks(id: string, source: BoardCard["source"]): CardLink[] {
   return [
-    ...(id.length <= LINKABLE_ID_LENGTH
-      ? [
-          {
-            label: "Open in editor",
-            target: {
-              catalog: boardSources,
-              entityType: ACTION_ITEM_ENTITY_TYPE,
-              id,
-            },
-          },
-        ]
-      : []),
+    {
+      label: "Open in editor",
+      target: {
+        catalog: boardSources,
+        entityType: ACTION_ITEM_ENTITY_TYPE,
+        id,
+      },
+    },
     ...sourceLinks(source),
   ];
 }
 
-/** The entity a card came from, where it can be linked to. */
+/** The entity a card came from. */
 function sourceLinks(source: BoardCard["source"]): CardLink[] {
   return [
-    ...(source && source.id.length <= LINKABLE_ID_LENGTH
+    ...(source
       ? [
           {
             label: source.label,
@@ -161,15 +156,11 @@ export function stepItem(
     title,
     metadata: [`${entry.kind}: ${truncateText(entry.title, 160)}`],
     ...(badges.length > 0 ? { badges } : {}),
-    ...(entry.id.length <= LINKABLE_ID_LENGTH
-      ? {
-          link: {
-            catalog: boardSources,
-            entityType: entry.entityType,
-            id: entry.id,
-          },
-        }
-      : {}),
+    link: {
+      catalog: boardSources,
+      entityType: entry.entityType,
+      id: entry.id,
+    },
   };
 }
 

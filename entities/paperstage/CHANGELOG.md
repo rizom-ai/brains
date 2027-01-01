@@ -1,5 +1,26 @@
 # @brains/storyfold
 
+## 0.2.0-alpha.1321
+
+### Patch Changes
+
+- [#2178](https://github.com/rizom-ai/brains/pull/2178) [`e505712`](https://github.com/rizom-ai/brains/commit/e505712a77cfd9c01b50b3aea299253a2eaddfb1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A Paperstage talk can only be claimed from the browser it was made in. Before, anyone who had its link could claim it with their own email, rewrite it and take it out of the gallery, and a talk's page in the gallery carried the key of that link.
+
+  - The claim form refuses any other browser and says where to claim instead.
+  - A talk that was claimed before this version stays with the first email it was claimed with. Later claims on it no longer give access, until the browser it was made in claims it again.
+  - That browser edits it as before, without signing in.
+  - A talk's page on the site names it by its slug. The site is built again when the brain starts, which takes the keys off pages built before.
+
+  A claim form kept in content needs the optional text field `made`, which the page fills in itself. Without it the form is left out, and the built-in one is served.
+
+- Updated dependencies [[`90d4ede`](https://github.com/rizom-ai/brains/commit/90d4edecb7a182e9be7ef035bf4c5ef682275c58)]:
+  - @rizom/brain-ui@0.2.0-alpha.1321
+  - @brains/paperstage-format@0.2.0-alpha.1321
+  - @brains/media-page-composer@0.2.0-alpha.1321
+  - @brains/sdk@0.2.0-alpha.1321
+  - @brains/contracts@0.2.0-alpha.1321
+  - @brains/image@0.2.0-alpha.1321
+
 ## 0.2.0-alpha.1320
 
 ### Patch Changes
