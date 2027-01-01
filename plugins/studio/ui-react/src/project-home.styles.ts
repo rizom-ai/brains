@@ -5,7 +5,8 @@ const phone = "@media (max-width: 640px)";
 export const home: Record<
   | "page"
   | "talking"
-  | "beside"
+  | "frame"
+  | "view"
   | "heading"
   | "headline"
   | "views"
@@ -13,10 +14,12 @@ export const home: Record<
   | "small"
   | "intro"
   | "section"
+  | "summary"
   | "row"
   | "columns"
   | "rowTitle"
   | "link"
+  | "rowLink"
   | "stack"
   | "line"
   | "proposal"
@@ -64,17 +67,25 @@ export const home: Record<
     borderRadius: 8,
     backgroundColor: "var(--console-card)",
   },
-  talking: { marginRight: { default: 400, [narrow]: 0 } },
-  beside: {
-    position: "fixed",
-    right: 0,
-    top: 0,
-    bottom: 0,
-    zIndex: 60,
-    display: "flex",
+  // Dock Ask in the available workspace, below the Studio header. The
+  // panel supplies its own width and becomes a full-screen sheet on mobile.
+  frame: {
+    display: { default: "flex", "@media (max-width: 640px)": "block" },
+    height: { default: "100%", "@media (max-width: 640px)": "auto" },
+  },
+  talking: {
+    containerType: {
+      default: "inline-size",
+      "@media (max-width: 900px)": "normal",
+    },
+    "@media (min-width: 901px)": {
+      paddingInline: "clamp(16px, 10vw - 90px, 44px)",
+    },
   },
   page: {
     boxSizing: "border-box",
+    minWidth: 0,
+    "@media (min-width: 641px)": { flex: 1, overflowY: "auto" },
     maxWidth: 1260,
     marginInline: "auto",
     paddingBlock: 38,
@@ -85,7 +96,7 @@ export const home: Record<
     lineHeight: 1.45,
     overflowWrap: "anywhere",
     [narrow]: { paddingInline: 24 },
-    [phone]: { paddingInline: 17, paddingTop: 22, paddingBottom: 80 },
+    [phone]: { paddingInline: 16, paddingTop: 22 },
   },
   heading: {
     fontFamily: "var(--console-display)",
@@ -120,7 +131,15 @@ export const home: Record<
     marginBottom: 16,
     maxWidth: 720,
   },
-  section: { marginTop: 36 },
+  section: {
+    marginTop: 36,
+    [phone]: { ":is(details)": { marginTop: 14 } },
+  },
+  summary: {
+    cursor: "pointer",
+    paddingBlock: { default: 0, [phone]: 11, "@media (pointer: coarse)": 11 },
+    color: { default: "inherit", ":hover": "var(--console-accent-text)" },
+  },
   row: {
     display: "grid",
     gridTemplateColumns:
@@ -144,8 +163,22 @@ export const home: Record<
   },
   link: {
     color: { default: "inherit", ":hover": "var(--console-accent-text)" },
-    textDecoration: { default: "none", ":hover": "underline" },
+    textDecoration: {
+      default: "none",
+      ":hover": "underline",
+      "@media (pointer: coarse)": "underline",
+    },
     textUnderlineOffset: 3,
+  },
+  // Only standalone links can borrow space from the row's padding. Inline
+  // links inside sentences must not cover the text on adjacent lines.
+  rowLink: {
+    display: { default: null, "@media (pointer: coarse)": "block" },
+    "@media (pointer: coarse)": {
+      minHeight: 44,
+      paddingBlock: 11,
+      marginBlock: -5,
+    },
   },
   stack: { display: "grid", gridTemplateColumns: "minmax(0,1fr)", gap: 7 },
   views: {
@@ -154,7 +187,14 @@ export const home: Record<
     borderBlockEndWidth: 1,
     borderBlockEndStyle: "solid",
     borderBlockEndColor: "var(--console-rule)",
-    gap: "2px 6px",
+    gap: { default: "2px 6px", "@media (max-width: 640px)": 2 },
+  },
+  view: {
+    paddingInline: {
+      default: 14,
+      "@media (max-width: 640px)": 8,
+      "@media (max-width: 380px)": 5,
+    },
   },
   line: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" },
   proposal: {
@@ -169,7 +209,7 @@ export const home: Record<
     margin: 0,
     accentColor: "var(--console-accent)",
   },
-  assign: { width: "auto", maxWidth: "100%" },
+  assign: { width: "auto", maxWidth: "100%", [phone]: { minHeight: 44 } },
   person: {
     display: "inline-flex",
     alignItems: "center",
@@ -200,6 +240,10 @@ export const home: Record<
     marginTop: 28,
     [narrow]: { gap: 28 },
     [phone]: { gridTemplateColumns: "minmax(0,1fr)" },
+    "@container (max-width: 720px)": {
+      gridTemplateColumns: "minmax(0,1fr)",
+      gap: 28,
+    },
   },
   task: {
     borderBottomWidth: 1,
@@ -235,7 +279,7 @@ export const home: Record<
   },
   sidebar: { display: "flex", flexDirection: "column", gap: 26 },
   empty: { fontSize: 16, color: "var(--console-text-muted)", paddingBlock: 20 },
-  form: { maxWidth: 560, marginTop: 24 },
+  form: { maxWidth: 560, marginTop: { default: 24, [phone]: 0 } },
   subheading: { margin: 0, fontWeight: 500, fontSize: 14 },
   wrap: { minWidth: 0 },
 });

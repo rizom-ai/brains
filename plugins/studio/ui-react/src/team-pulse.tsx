@@ -28,7 +28,7 @@ export function TeamPulse({
   const pulse = teamPulse(projects, today);
   return (
     <details className={css("", s.section)}>
-      <summary>
+      <summary className={css("", s.summary)}>
         Team pulse · {overview.open} distinct open tasks across{" "}
         {projects.length} projects
       </summary>

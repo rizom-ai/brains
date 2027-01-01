@@ -61,6 +61,7 @@ export function ProjectSidebar({
                 className={css("", s.task)}
               >
                 <Link
+                  standalone
                   navigate={navigate}
                   to={
                     memory && ["decision", "insight"].includes(item.entityType)

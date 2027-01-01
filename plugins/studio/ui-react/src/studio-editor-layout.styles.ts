@@ -87,6 +87,12 @@ export const editorLayoutStyles: Record<LayoutStyle, stylex.StyleXStyles> =
     },
     // On a phone, Details pulled up over the writing as a sheet.
     detailsSheet: {
+      // The inspector tint can be translucent; a sheet must hide the writing.
+      "@media (max-width: 640px)": {
+        backgroundColor: "var(--console-bg)",
+        backgroundImage:
+          "linear-gradient(var(--console-card-soft), var(--console-card-soft))",
+      },
       position: { default: null, "@media (max-width: 640px)": "fixed" },
       left: { default: null, "@media (max-width: 640px)": 0 },
       right: { default: null, "@media (max-width: 640px)": 0 },

@@ -206,8 +206,9 @@ async function verifyWritingTools(
   const lines = (): Promise<number> =>
     evaluatePage(page, () => document.querySelectorAll(".cm-line").length);
   const before = await lines();
+  const phone = await evaluatePage(page, () => innerWidth <= 640);
   if (
-    (await evaluatePage(page, () => innerWidth > 640)) &&
+    !phone &&
     !(await elementBounds(page, '[role="toolbar"][aria-label="Formatting"]'))
   )
     throw new Error("The formatting bar must sit beside the writing");
@@ -236,20 +237,7 @@ async function verifyWritingTools(
   });
   await waitForText(page, "Heading");
   await waitForSelector(page, ".cm-tooltip-autocomplete");
-  await evaluatePage(page, () => {
-    if (innerWidth > 640) return;
-    const bar = document.querySelector("[data-format-bar]");
-    if (
-      !bar?.querySelector('[aria-label="Show Markdown"]') ||
-      bar.scrollWidth > bar.clientWidth + 1
-    )
-      throw Error("Phone formatting tools must fit alongside the mode switch");
-    for (const button of bar.querySelectorAll("button")) {
-      const { width, height } = button.getBoundingClientRect();
-      if (width && (width < 44 || height < 44))
-        throw Error("Phone formatting controls need 44px targets");
-    }
-  });
+  if (phone) await evaluatePage(page, touchFormattingTargets);
   await waitForVisualStability(page);
   await recordVisualCapture(
     `studio-editor-slash-${capture}.png`,
@@ -406,6 +394,51 @@ export async function captureEditorProperties({
   const propertiesName = `studio-editor-properties-${viewport.width}x${viewport.height}-${climate}`;
   await auditAccessibility(page, propertiesName);
   await recordVisualCapture(`${propertiesName}.png`, await screenshot(page));
+  if (viewport.width === 768) await verifyCompactWriting(page);
+}
+
+/** The first split layout and a phone turned sideways still need writing space. */
+async function verifyCompactWriting(page: Bun.WebView): Promise<void> {
+  await page.cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
+  for (const [width, height] of [
+    [641, 521],
+    [667, 375],
+  ] as const) {
+    await page.cdp("Emulation.setDeviceMetricsOverride", {
+      mobile: true,
+      width,
+      height,
+      deviceScaleFactor: 1,
+    });
+    await waitForVisualStability(page);
+    await evaluatePage(page, () => {
+      const writing = document.querySelector(".cm-scroller");
+      if (!writing || writing.clientHeight < 100)
+        throw Error(`No room to write at ${innerWidth}×${innerHeight}`);
+    });
+    await evaluatePage(page, touchFormattingTargets);
+  }
+}
+
+function touchFormattingTargets(): void {
+  const bar = document.querySelector("[data-format-bar]");
+  if (!bar?.clientWidth) throw Error("Missing touch formatting tools");
+  if (
+    innerWidth <= 640 &&
+    (!bar.querySelector('[aria-label="Show Markdown"]') ||
+      bar.scrollWidth > bar.clientWidth + 1)
+  )
+    throw Error("Phone formatting tools must fit alongside the mode switch");
+  if (
+    bar.scrollWidth > bar.clientWidth + 1 &&
+    getComputedStyle(bar).overflowX !== "auto"
+  )
+    throw Error("Formatting controls are unreachable");
+  for (const button of bar.querySelectorAll("button")) {
+    const { width, height } = button.getBoundingClientRect();
+    if (width && (width < 44 || height < 44))
+      throw Error("Touch formatting controls need 44px targets");
+  }
 }
 
 /** The writing, or its Markdown, by the quiet toggle at the body's head. */
