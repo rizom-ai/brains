@@ -22,6 +22,7 @@ packages:
   - "@brains/studio"
 bundles: [core, web]
 docs: [docs/interface-setup]
+# Scrolling a field above the conflict notice does not change how another client updates an entry.
 maturity: Production
 # Browser navigation state is not shared with connected assistants.
 # Cleanup retry preconditions are internal; no new tool arguments or assistant access.

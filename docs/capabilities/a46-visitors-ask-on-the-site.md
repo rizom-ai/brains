@@ -23,6 +23,7 @@ packages:
   - "@brains/studio"
 bundles: [chat, web]
 docs: [docs/studio]
+# The visitor question form has no editor conflict notice.
 maturity: Shipped
 note: Optional consultation is off by default. An existing account can review the exact message and recipients before sending once. Peer replies stay outside guest history and FAQ capture. Related reading is separate from evidence. The task center, memory review and draft playbooks are only in signed-in Studio Chat.
 # Ask reads an unambiguously named public section and uses verified evidence cards instead of duplicate source lists.

@@ -24,6 +24,7 @@ packages:
   - "@brains/studio"
 bundles: [core, chat, web]
 docs: [docs/content-management]
+# The conflict notice changes scrolling only in the entry editor. Conversation capture is unchanged.
 maturity:
   - part: one person capturing
     tag: Production

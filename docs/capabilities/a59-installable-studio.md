@@ -18,6 +18,7 @@ packages:
   - "@brains/studio"
 bundles: [web]
 docs: [docs/studio]
+# Installed Studio also makes room for the conflict notice in the Properties pane.
 maturity: Shipped
 note: See Account → Apps & devices for installation and Account → Notifications to enable and test reminders on this device. Inbox reminders are grouped for ten minutes per device. The app icon shows a reminder badge where supported, not an unread count. Requires a connection and a supported browser.
 # The new Cleanup workspace checks the server on each action; no new device permissions.

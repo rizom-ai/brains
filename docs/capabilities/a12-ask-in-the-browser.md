@@ -19,6 +19,7 @@ packages:
   - "@brains/web-chat"
 bundles: [web, chat]
 docs: [docs/studio]
+# Only the editor’s Properties pane makes room for the conflict notice. Chat keeps its own scrolling.
 maturity: Production
 # Ask preserves local evidence alongside replies to an account-approved question.
 # Chat retrieval omits superseded and frozen entries unless history is requested.

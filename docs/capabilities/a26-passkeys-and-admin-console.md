@@ -22,6 +22,7 @@ packages:
   - "@brains/studio"
 bundles: [web]
 docs: [docs/studio]
+# Admins see the same conflicts in the Inbox. The editor keeps focused fields clear of the notice.
 maturity: Shipped
 note: A Public invitation sets up an account, not access to an item. Keep the delivery channel, such as Matrix, connected until the recipient registers. For manual delivery, copy the single-use setup link before closing and send it privately. The recipient can register only after you confirm delivery.
 # Signing out clears tab navigation hints without changing authentication.
