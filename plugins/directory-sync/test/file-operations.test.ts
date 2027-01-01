@@ -48,6 +48,7 @@ describe("FileOperations", () => {
       getEntityTypes: (): string[] => [],
       fileExtension: (): ".md" | ".yaml" => ".md",
       deserializeEntity: (): Record<string, never> => ({}),
+      unkeptFrontmatterKeys: (): string[] => [],
       unkeptText: (): string[] => [],
       getEntityTypeConfig: (): { containedIn?: string } => ({}),
     };
@@ -449,6 +450,7 @@ describe("FileOperations", () => {
           getEntityTypes: () => ["post", "link"],
           fileExtension: (): ".md" | ".yaml" => ".md",
           deserializeEntity: (): Record<string, never> => ({}),
+          unkeptFrontmatterKeys: (): string[] => [],
           unkeptText: (): string[] => [],
           getEntityTypeConfig: (): { containedIn?: string } => ({}),
         };
@@ -481,6 +483,7 @@ describe("FileOperations", () => {
       getEntityTypes: () => ["book", "book-section"],
       fileExtension: (): ".md" | ".yaml" => ".md",
       deserializeEntity: (): Record<string, never> => ({}),
+      unkeptFrontmatterKeys: (): string[] => [],
       unkeptText: (): string[] => [],
       getEntityTypeConfig: (type: string) =>
         type === "book-section" ? { containedIn: "book" } : {},
@@ -1227,6 +1230,7 @@ describe("an asset-backed type's file read back", () => {
       getEntityTypes: (): string[] => [],
       fileExtension: (): ".md" | ".yaml" => ".md",
       deserializeEntity: (): Record<string, never> => ({}),
+      unkeptFrontmatterKeys: (): string[] => [],
       unkeptText: (): string[] => [],
       getEntityTypeConfig: (type: string): { binaryStorage?: "asset" } =>
         type === "piece" ? { binaryStorage: "asset" } : {},

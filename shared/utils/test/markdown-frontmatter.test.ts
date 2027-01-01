@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   FRONTMATTER_BLOCK,
+  addFrontmatterLine,
   generateMarkdown,
   markdownBody,
   mergeMarkdownFrontmatter,
@@ -315,5 +316,65 @@ describe("markdownBody", () => {
       "title: A",
     );
     expect(FRONTMATTER_BLOCK.exec("---\n---\n")?.[1]).toBeUndefined();
+  });
+});
+
+describe("a field added as one line", () => {
+  const add = (markdown: string): string | undefined =>
+    addFrontmatterLine(markdown, "visibility", "public");
+
+  test.each([
+    [
+      "under the last field, every other byte as written",
+      '---\ntitle: "Walk"\n\n# when\nstart: 2030-05-07T14:00:00+02:00\n---\n\nBody.',
+      '---\ntitle: "Walk"\n\n# when\nstart: 2030-05-07T14:00:00+02:00\nvisibility: public\n---\n\nBody.',
+    ],
+    [
+      "above the comments and blank lines that close the header",
+      "---\ntags:\n  - a\n  - b\n\n# the end\n---\nBody.\n",
+      "---\ntags:\n  - a\n  - b\nvisibility: public\n\n# the end\n---\nBody.\n",
+    ],
+    [
+      "with the line ending the header has",
+      "---\r\ntitle: Walk\r\n---\r\nBody.\n",
+      "---\r\ntitle: Walk\r\nvisibility: public\r\n---\r\nBody.\n",
+    ],
+    [
+      "under a byte order mark and blank lines",
+      "\uFEFF\n---\ntitle: Walk\n---\nBody.\n",
+      "\uFEFF\n---\ntitle: Walk\nvisibility: public\n---\nBody.\n",
+    ],
+    [
+      "in a header that states nothing",
+      "---\n---\nBody.\n",
+      "---\nvisibility: public\n---\nBody.\n",
+    ],
+    [
+      "under text that only looks like a comment or a rule",
+      "---\ntext: |\n  # one\n  ---\n---\nBody.\n",
+      "---\ntext: |\n  # one\n  ---\nvisibility: public\n---\nBody.\n",
+    ],
+    [
+      "in a header of its own, for a document without one",
+      "\uFEFF# Walk\r\n\r\nBody.",
+      "\uFEFF---\r\nvisibility: public\r\n---\r\n# Walk\r\n\r\nBody.",
+    ],
+    [
+      "above a document that opens with a rule",
+      "---\nBody.\n---\nMore.\n",
+      "---\nvisibility: public\n---\n---\nBody.\n---\nMore.\n",
+    ],
+  ])("goes %s", (_, before, after) => {
+    expect(add(before)).toBe(after);
+  });
+
+  test.each([
+    ["in braces", "---\n{ title: Walk }\n---\nBody.\n"],
+    ["in JSON", '---json\n{ "title": "Walk" }\n---\nBody.\n'],
+    ["that states the field", "---\nvisibility:\n---\nBody.\n"],
+    ["that ends in kept blank lines", "---\ntext: |+\n  one\n\n\n---\nBody.\n"],
+    ["that does not read", "---\ntitle: [\n---\nBody.\n"],
+  ])("is refused by a header %s", (_, before) => {
+    expect(add(before)).toBeUndefined();
   });
 });

@@ -536,6 +536,39 @@ describe("persistImportEntity with a retained visibility", () => {
     expect(origin(f)).toBe("ordinary");
   });
 
+  describe("whose file only leaves unsaid that it is public", () => {
+    const content = "# Note\n\nUpdated body.";
+    const silent = (contentHash: string): ReturnType<typeof setup> =>
+      setup(
+        {
+          ...makeExistingEntity("public"),
+          content,
+          metadata: { title: "Note" },
+          contentHash,
+        },
+        { defaultVisibility: "restricted" },
+      );
+
+    it("is not written: the file is exported to say so", async () => {
+      const f = silent(computeContentHash(`canonical:public:${content}`));
+      const exported = mock(async (_entity: BaseEntity): Promise<void> => {});
+      f.deps.exportEntityFile = exported;
+      await f.importFile(undefined, content);
+      expect(f.upsert).not.toHaveBeenCalled();
+      expect(f.result).toMatchObject({ imported: 0, skipped: 1 });
+      expect(exported.mock.calls.map(([{ id }]) => id)).toEqual(["note-1"]);
+    });
+
+    it("is left to the rewrite on start, which exports a row that is silent too", async () => {
+      const f = silent("the-form-before");
+      const exported = mock(async (_entity: BaseEntity): Promise<void> => {});
+      f.deps.exportEntityFile = exported;
+      await f.importFile(undefined, content);
+      expect(f.upsert).not.toHaveBeenCalled();
+      expect(exported).not.toHaveBeenCalled();
+    });
+  });
+
   it("imports as directory sync when the file and stored tier agree", async () => {
     const f = setup(makeExistingEntity("public"));
     await f.importFile();

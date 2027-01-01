@@ -86,6 +86,8 @@ export class DirectoryOperationDeps {
       conflicts: this.options.conflicts,
       restoreEntityFile: (entity) =>
         this.options.fileOperations.writeEntity(entity),
+      exportEntityFile: async (entity) =>
+        this.options.guard?.writeEntityFile(entity),
     };
   }
 

@@ -70,7 +70,7 @@ import { isPresent, linkOnPath, refuseLinks } from "./content-links";
 import { isErrnoException } from "@brains/utils/predicates";
 import { OversizedFileError } from "./oversized-file-error";
 import type { PendingDeleteTarget } from "./pending-delete-registry";
-import { documentOf } from "./unkept-file-text";
+import { documentOf, unkeptOf } from "./unkept-file-text";
 
 /**
  * A file an export wrote or removed: the SHA-256 of the bytes it left, or
@@ -96,6 +96,7 @@ export type FileOperationsEntityService = Pick<
   | "fileExtension"
   | "openAsset"
   | "deserializeEntity"
+  | "unkeptFrontmatterKeys"
   | "unkeptText"
 >;
 
@@ -244,10 +245,8 @@ export class FileOperations {
     });
     if (computeContentHash(asWritten) !== computeContentHash(serialized))
       return;
-    // Text under its header the record does not hold is its author's.
-    if (
-      this.entityService.unkeptText(old, serialized, entity.entityType).length
-    )
+    // What it says that the record does not hold is its author's.
+    if (unkeptOf(this.entityService, old, serialized, entity.entityType).length)
       return;
     await this.removeOwnFile(oldPath);
   }
@@ -606,6 +605,14 @@ export class FileOperations {
     }
 
     // Preserve entity timestamps on the file to prevent unnecessary re-syncs
+    const updatedTime = new Date(entity.updated);
+    await utimes(filePath, updatedTime, updatedTime);
+  }
+
+  /** Replace a markdown entity's file with its own text, edited. */
+  async writeEntityText(entity: BaseEntity, text: string): Promise<void> {
+    const filePath = await this.resolveEntityFilePath(entity);
+    await this.writeOwnFile(filePath, text);
     const updatedTime = new Date(entity.updated);
     await utimes(filePath, updatedTime, updatedTime);
   }

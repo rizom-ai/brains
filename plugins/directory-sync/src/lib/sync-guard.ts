@@ -1,11 +1,6 @@
 import { relative } from "node:path";
-import {
-  CONFLICT_ENTITY_TYPE,
-  recordConflictRequestSchema,
-  type RecordConflictRequest,
-} from "@brains/contracts";
-import { isRecord } from "@brains/utils/is-record";
-import { readMarkdownFrontmatter } from "@brains/utils/markdown-frontmatter";
+import { CONFLICT_ENTITY_TYPE } from "@brains/contracts";
+import { addFrontmatterLine } from "@brains/utils/markdown-frontmatter";
 import type { PullConflict } from "../types/results";
 import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
 import {
@@ -16,18 +11,15 @@ import { computeContentHash } from "@brains/utils/hash";
 import { documentSidecarHash, isDocumentFile } from "./document-file-utils";
 import type { FileOperations } from "./file-operations";
 import type { SyncConflicts } from "./sync-base";
-import { documentOf, readFileAsStored } from "./unkept-file-text";
-
-/** The visibility a text's frontmatter declares, if it declares one. */
-function declaredVisibility(
-  text: string,
-): RecordConflictRequest["targetVisibility"] | undefined {
-  const { data } = readMarkdownFrontmatter(text);
-  const declared = recordConflictRequestSchema.shape.targetVisibility.safeParse(
-    isRecord(data) ? data["visibility"] : undefined,
-  );
-  return declared.success ? declared.data : undefined;
-}
+import {
+  declaredVisibility,
+  documentOf,
+  dropsFrontmatterFields,
+  isOpened,
+  readFileAsStored,
+  unkeptOf,
+  withoutAudience,
+} from "./unkept-file-text";
 
 /** What became of an entity whose file was removed. */
 export type RemovedFileOutcome = "deleted" | "kept" | "missing";
@@ -40,12 +32,14 @@ export interface SyncGuardDeps {
     | "getEntityTypeConfig"
     | "serializeEntity"
     | "deserializeEntity"
+    | "unkeptFrontmatterKeys"
     | "unkeptText"
   >;
   fileOperations: Pick<
     FileOperations,
     | "deleteEntityFiles"
     | "writeEntity"
+    | "writeEntityText"
     | "resolveEntityFilePath"
     | "fileExists"
     | "readStoredText"
@@ -72,14 +66,19 @@ export class SyncGuard {
   /**
    * Write an entity's file and record that version. A file edited since the
    * two last agreed is imported first, so its text becomes a conflict before
-   * the export replaces it. One that holds text the brain never took from it
-   * is kept the same way, or left as written.
+   * the export replaces it. One that holds a field or text the brain never
+   * took from it is kept the same way, or left as written.
    */
   async writeEntityFile(entity: BaseEntity): Promise<void> {
     const { conflicts, fileOperations } = this.deps;
     if (conflicts && (await this.fileHoldsUnkeptEdit(entity, conflicts)))
       return;
-    const file = await this.fileHoldsMore(entity);
+    const text = await this.textFile(entity);
+    const file =
+      text === undefined
+        ? undefined
+        : ((await this.fileStatesPublic(entity, text)) ??
+          (await this.fileHoldsMore(entity, text)));
     if (file === "kept") return;
     if (file !== "as-the-entity") await fileOperations.writeEntity(entity);
     await conflicts?.base.set(
@@ -90,17 +89,9 @@ export class SyncGuard {
     );
   }
 
-  /**
-   * What an entity's file holds that the brain never took from it: text its
-   * type has no place for. `as-the-entity` when the file says what the entity
-   * does beside that, and stays as its author wrote it. `kept` when the entity
-   * changed since and nothing holds the file's text, so it stays too. Undefined
-   * when the export may replace the file, its text kept as a conflict.
-   */
-  private async fileHoldsMore(
-    entity: BaseEntity,
-  ): Promise<"as-the-entity" | "kept" | undefined> {
-    const { conflicts, entityService, fileOperations } = this.deps;
+  /** What a text entity's file says now; none when it has no such file. */
+  private async textFile(entity: BaseEntity): Promise<string | undefined> {
+    const { entityService, fileOperations } = this.deps;
     if (
       entity.entityType === CONFLICT_ENTITY_TYPE ||
       entityService.getEntityTypeConfig(entity.entityType).binaryStorage ===
@@ -108,15 +99,80 @@ export class SyncGuard {
     )
       return undefined;
     const filePath = await fileOperations.resolveEntityFilePath(entity);
-    if (!(await fileOperations.fileExists(filePath))) return undefined;
-    const text = await fileOperations.readStoredText(filePath);
+    return (await fileOperations.fileExists(filePath))
+      ? fileOperations.readStoredText(filePath)
+      : undefined;
+  }
+
+  /**
+   * See that the file of a public entry whose type starts narrower says it is
+   * public. Files were silent about it once, and a row that gains the line on
+   * start is no other version of its entry: the file gains that line, or
+   * nothing when it has it, and is otherwise left as its author wrote it. So
+   * is a header that takes no line; the import tells its author. Undefined
+   * when the file and the entity differ in more than that.
+   */
+  private async fileStatesPublic(
+    entity: BaseEntity,
+    text: string,
+  ): Promise<"as-the-entity" | undefined> {
+    const { conflicts, entityService, fileOperations } = this.deps;
+    const { entityType, id } = entity;
+    if (
+      !isOpened(entityService, entity) ||
+      entityService.getEntityTypeConfig(entityType).storage === "yaml"
+    )
+      return undefined;
+    const written = entityService.serializeEntity(entity);
+    const { stored, unkept } = readFileAsStored(
+      entityService,
+      entity,
+      text,
+      "public",
+    );
+    if (stored === undefined) return undefined;
+    if (declaredVisibility(text) !== undefined) {
+      const agreed = await conflicts?.base.get(entityType, id);
+      const seen = await conflicts?.base.fileBytes(entityType, id);
+      return seen === computeContentHash(text) &&
+        [withoutAudience(written), written]
+          .map(computeContentHash)
+          .some((version) => version === agreed)
+        ? "as-the-entity"
+        : undefined;
+    }
+    if (
+      stored !== written ||
+      // A field the type has retired goes with a whole export.
+      (unkept.length === 0 && dropsFrontmatterFields(text, written))
+    )
+      return undefined;
+    const stating = addFrontmatterLine(text, "visibility", "public");
+    if (stating !== undefined)
+      await fileOperations.writeEntityText(entity, stating);
+    return "as-the-entity";
+  }
+
+  /**
+   * What an entity's file holds that the brain never took from it: a field
+   * its type does not keep, or text it has no place for. `as-the-entity` when
+   * the file says what the entity does beside that, and stays as its author
+   * wrote it. `kept` when the entity changed since and nothing holds what the
+   * file says, so it stays too. Undefined when the export may replace the
+   * file, its text kept as a conflict.
+   */
+  private async fileHoldsMore(
+    entity: BaseEntity,
+    text: string,
+  ): Promise<"as-the-entity" | "kept" | undefined> {
+    const { conflicts, entityService } = this.deps;
     const current = documentOf(entityService, entity);
     if (text === current) return undefined;
     const { stored, unkept } = readFileAsStored(entityService, entity, text);
     if (unkept.length === 0) return undefined;
     if (stored === current) return "as-the-entity";
-    // What the export writes holds the text as well: nothing to keep apart.
-    if (entityService.unkeptText(text, current, entity.entityType).length === 0)
+    // What the export writes holds it as well: nothing to keep apart.
+    if (unkeptOf(entityService, text, current, entity.entityType).length === 0)
       return undefined;
     const declared = declaredVisibility(text);
     const base = await conflicts?.base.get(entity.entityType, entity.id);

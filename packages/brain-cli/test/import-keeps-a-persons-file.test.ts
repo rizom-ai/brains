@@ -5,6 +5,7 @@ import type { RecordConflictRequest } from "@brains/contracts";
 import { DirectorySync, type ImportResult } from "@brains/directory-sync";
 import type { BaseEntity } from "@brains/entity-service";
 import { createSilentLogger, createTestDirectory } from "@brains/test-utils";
+import { updateFrontmatterField } from "@brains/utils/markdown-frontmatter";
 import {
   canonicalEntityStore,
   type CanonicalEntityStore,
@@ -21,6 +22,8 @@ let sync: DirectorySync;
 let folder: string;
 /** The edits that lost to a newer version, as the Inbox is given them. */
 let conflicts: RecordConflictRequest[];
+/** Whether there is an Inbox to give them to. */
+let holds: boolean;
 let cleanup: () => Promise<void>;
 
 beforeEach(async () => {
@@ -29,6 +32,7 @@ beforeEach(async () => {
   cleanup = directory.cleanup;
   folder = directory.dir;
   conflicts = [];
+  holds = true;
   const bases = new Map<string, { hash: string; fileBytes?: string }>();
   const at = (entityType: string, id: string): string => `${entityType}:${id}`;
   sync = new DirectorySync({
@@ -49,8 +53,8 @@ beforeEach(async () => {
         },
       },
       record: async (request): Promise<boolean> => {
-        conflicts.push(request);
-        return true;
+        if (holds) conflicts.push(request);
+        return holds;
       },
     },
   });
@@ -365,6 +369,234 @@ describe.each([
     expect(conflicts).toMatchObject([{ entityType: type, text }]);
     // The file always says who may read the entry.
     expect(fileOf(path)).toContain(`visibility: ${visibility}\n`);
+  });
+});
+
+// A field the brain reads past is its author's as much as text is.
+describe.each([
+  ["action-item", "requestedByAliases:\n  - external:discord_mira"],
+  ["decision", "decidedByAliases:\n  - external:discord_mira"],
+  ["insight", "statedByAliases:\n  - external:discord_mira"],
+  ["paperstage", "status: done"],
+  ["summary", "participantsAliases:\n  - external:discord_mira"],
+])(
+  "a %s file whose header says what the brain does not keep",
+  (type, field) => {
+    // Other names for people it does not list, or a state its type has not.
+    const { path, id, text } = goldenFile(type, (golden) =>
+      golden
+        .replace(/\n## People\n[\s\S]*$/u, "")
+        .replace(
+          /^(?:status: published|\w+(?:By|To|ants)(?:Aliases)?:).*\n(?: .*\n)*/gmu,
+          "",
+        )
+        .replace(/^---\n/u, `---\n${field}\n`),
+    );
+    /** The entry as someone edits it in the brain. */
+    async function edited(): Promise<BaseEntity> {
+      const held = await entry(type, id);
+      const content = held.content.trimEnd().concat(" And more.\n");
+      return {
+        ...held,
+        ...store.service.deserializeEntity(content, type),
+        content,
+      };
+    }
+
+    test("is left as written by every export", async () => {
+      const first = await imported(path, text);
+      expect(first).toMatchObject({ imported: 1, quarantined: 0, failed: 0 });
+      expect(first.issues).toEqual([
+        { path, message: expect.stringContaining(field.split(":")[0] ?? "") },
+      ]);
+      expect(fileOf(path)).toBe(text);
+
+      await sync.exportEntities([type]);
+      await sync.importEntities([path]);
+      await sync.writeEntityFile(await entry(type, id));
+
+      expect(fileOf(path)).toBe(text);
+      expect(conflicts).toEqual([]);
+    });
+
+    test("is kept as a conflict when the brain's newer version replaces it", async () => {
+      await imported(path, text);
+
+      await saved(await edited());
+
+      expect(conflicts).toMatchObject([{ entityType: type, text }]);
+      expect(fileOf(path)).toContain("And more.");
+    });
+
+    test("is kept as a conflict when it is read again before the newer version is exported", async () => {
+      await imported(path, text);
+      await stored(await edited());
+
+      await sync.importEntities([path]);
+
+      expect(conflicts).toMatchObject([{ entityType: type, text }]);
+    });
+
+    test("stays as written when nobody can hold the conflict", async () => {
+      holds = false;
+      await imported(path, text);
+
+      await saved(await edited());
+
+      expect(fileOf(path)).toBe(text);
+    });
+  },
+);
+
+// An event, a decision and an insight are not public to begin with, and say
+// so when they are. Files were silent about it once.
+describe("a public entry whose file does not say it is public", () => {
+  const LINE = "visibility: public\n";
+  const path = "event/walk.md";
+  const silent =
+    '---\n# The walk\ntitle: "Harbor walk"\n\nstart: 2030-05-07T14:00:00+02:00 # at the crane\nmood: calm\n# Ask Mira.\n---\n\nBring something warm.';
+  const stating = silent.replace("# Ask Mira.", `${LINE}# Ask Mira.`);
+
+  /** As an earlier release left it: its row silent, and last written long ago. */
+  async function silentRow(
+    type: string,
+    id: string,
+    content?: string,
+  ): Promise<BaseEntity> {
+    const held = await entry(type, id);
+    await store.storeAsBefore(
+      type,
+      id,
+      content ?? updateFrontmatterField(held.content, "visibility", undefined),
+    );
+    return entry(type, id);
+  }
+
+  test("gains that line, when the start that restated the entry was cut off before its export", async () => {
+    await imported(path, stating);
+    const { updated } = await silentRow("event", "walk");
+    writeFileSync(join(folder, path), silent);
+    await sync.importEntities([path]);
+    await store.service.rewriteStoredForms();
+
+    const again = await sync.importEntities([path]);
+    await writtenBack();
+
+    expect(again).toMatchObject({ imported: 0, skipped: 1, issues: [] });
+    expect(fileOf(path)).toBe(stating);
+    expect(await entry("event", "walk")).toMatchObject({
+      visibility: "public",
+      updated,
+    });
+    expect(conflicts).toEqual([]);
+  });
+
+  test("gains it again when its author took it away, and nothing else changes", async () => {
+    await imported(path, stating);
+    const { updated } = await entry("event", "walk");
+
+    await imported(path, silent);
+
+    expect(fileOf(path)).toBe(stating);
+    expect((await entry("event", "walk")).updated).toBe(updated);
+  });
+
+  test("gains it beside what its author edited meanwhile", async () => {
+    await imported(path, stating);
+
+    await imported(path, silent.replace("warm", "dry"));
+
+    expect(fileOf(path)).toBe(stating.replace("warm", "dry"));
+    expect((await entry("event", "walk")).content).toContain("dry");
+  });
+
+  test("keeps the line its author wrote where they wrote it", async () => {
+    const own = silent.replace("# The walk\n", `# The walk\n${LINE}`);
+    await imported(path, own);
+    await silentRow("event", "walk");
+    await sync.importEntities([path]);
+
+    await store.service.rewriteStoredForms();
+    await writtenBack();
+
+    const restated = await entry("event", "walk");
+    expect(restated.content).toContain(LINE);
+    expect(fileOf(path)).toBe(own);
+
+    await sync.importEntities([path]);
+    expect(await entry("event", "walk")).toEqual(restated);
+    await sync.importEntities([path]);
+    expect(fileOf(path)).toBe(own);
+  });
+
+  test("gains it when the brain opens an entry that was not public", async () => {
+    await imported(path, stating.replace("public", "restricted"));
+    const held = await entry("event", "walk");
+    writeFileSync(join(folder, path), silent);
+    await sync.importEntities([path]);
+
+    await saved({ ...held, visibility: "public" });
+
+    expect(fileOf(path)).toContain(LINE);
+    expect(conflicts).toEqual([]);
+  });
+
+  test("stays public, its file as written and its author told, when its header takes no line", async () => {
+    const braces = (fields: string): string =>
+      `---\n{ title: Harbor walk, start: "2030-05-07T14:00:00+02:00"${fields} }\n---\nBring something warm.\n`;
+    await imported(path, braces(", visibility: public"));
+    const { updated } = await silentRow("event", "walk");
+    writeFileSync(join(folder, path), braces(""));
+
+    const first = await sync.importEntities([path]);
+    await store.service.rewriteStoredForms();
+    await writtenBack();
+    const second = await sync.importEntities([path]);
+    await writtenBack();
+
+    expect(first.issues).toEqual([
+      { path, message: expect.stringContaining("Add “visibility: public”") },
+    ]);
+    expect(second).toMatchObject({ imported: 0, issues: first.issues });
+    expect(fileOf(path)).toBe(braces(""));
+    expect(await entry("event", "walk")).toMatchObject({
+      visibility: "public",
+      updated,
+    });
+
+    // An edit is an edit as ever, and the line its author adds settles it.
+    const edited = braces("").replace("warm", "dry");
+    await imported(path, edited);
+    expect(fileOf(path)).toBe(edited);
+    expect(await entry("event", "walk")).toMatchObject({
+      visibility: "public",
+      content: expect.stringContaining("dry"),
+    });
+    const settled = await imported(path, braces(", visibility: public"));
+    expect(settled.issues).toEqual([]);
+    expect(conflicts).toEqual([]);
+  });
+
+  test("gains it when its entry holds text an earlier release stored without a place", async () => {
+    const decision = (line: string): string =>
+      `---\nstatus: "active"\n${line}---\n# Meet on Mondays\n\nIt suits everyone.\n\n## People\n\n### Decided by\n\n- Mira\n`;
+    const at = "decision/mondays.md";
+    await imported(at, decision(LINE));
+    const { updated } = await silentRow("decision", "mondays", decision(""));
+    writeFileSync(join(folder, at), decision(""));
+
+    await sync.importEntities([at]);
+    await store.service.rewriteStoredForms();
+    await writtenBack();
+    await sync.importEntities([at]);
+
+    expect(fileOf(at)).toBe(decision(LINE));
+    expect(await entry("decision", "mondays")).toMatchObject({
+      visibility: "public",
+      content: decision(""),
+      updated,
+    });
+    expect(conflicts).toEqual([]);
   });
 });
 
