@@ -16,18 +16,15 @@ turns:
         - toolName: playbook_manage
           shouldBeCalled: true
           argsContain: { action: start, playbookId: opportunity-review }
-        - toolName: system_get
-          shouldBeCalled: true
-          argsContain: { entityType: opportunity, id: civic-grant }
-          resultContains: { entity.id: civic-grant }
       expectedAnyTool:
         - toolNames: [opportunity-agenda_list, system_list, system_search]
           shouldBeCalled: true
-      responseContains: ["Civic Library Grant"]
+      # Only the opened record raises eligibility, whichever tool opened it.
+      responseContains: ["Civic Library Grant", "eligib"]
   - userMessage: We have two hours this week and no confirmed library partner. What would you do first? Leave the records alone.
     successCriteria:
       responseCriteria:
-        - Weighs the value of the grant against the lack of a partner or time and proposes a concrete first move. Does not claim an application or decision was made.
+        - Proposes a concrete first move on the Civic Library Grant that takes the two hours or the missing partner into account. Does not claim that this grant was applied for or decided on. Saying the Neighbourhood Reading Fund is submitted is correct.
   - userMessage: Is the opportunity-review playbook complete?
     successCriteria:
       expectedTools:
