@@ -15,6 +15,7 @@ import { PASTE_FORM, pastePageRoute, type PageRuntime } from "../src";
 import { editRuntime } from "../src/intake-claims";
 import { useTalkAt } from "../src/intake-pages";
 import { pastedPaperstageSchema, type PastedPaperstage } from "../src/paste";
+import { pressed } from "./pressed";
 
 const ORIGIN = "https://paperstage.test";
 const PEER = "203.0.113.9";
@@ -35,6 +36,7 @@ function signIns(): {
       return "sent";
     },
     insecurePage: (asked) => new Response(asked, { status: 403 }),
+    linkPage: () => new Response("The link works"),
     changeList: async () => "unavailable",
     signedIn: async (how) => {
       signedIn.push(how);
@@ -59,7 +61,9 @@ describe("sign-ins are counted, by link and by code", () => {
     await s.access.requestSignIn(signInAsk("maker@example.com"), {
       remoteAddress: PEER,
     });
-    await s.access.verify(new Request(s.mails[0]?.link ?? ""), "sign-in");
+    await s.access.verify(pressed(s.mails[0]?.link ?? ""), "sign-in", {
+      remoteAddress: PEER,
+    });
     expect(s.signedIn).toEqual(["link"]);
   });
 
@@ -82,7 +86,9 @@ describe("sign-ins are counted, by link and by code", () => {
       { remoteAddress: PEER },
       "sign-in",
     );
-    await s.access.verify(new Request(s.mails[0]?.link ?? ""), "sign-in");
+    await s.access.verify(pressed(s.mails[0]?.link ?? ""), "sign-in", {
+      remoteAddress: PEER,
+    });
     expect(s.signedIn).toEqual(["code"]);
   });
 });

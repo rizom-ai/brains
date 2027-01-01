@@ -15,7 +15,8 @@ import { DRAWING_LOGIC, DRAW_FIELDS } from "../src/editor-drawing";
 import { PaperstageEditing } from "../src/edit";
 import { pastePageRoute } from "../src";
 import { editRuntime } from "../src/intake-claims";
-import { insecurePage } from "../src/page";
+import { insecurePage, linkPage } from "../src/page";
+import { pressed } from "./pressed";
 import { brain } from "./brain";
 
 const SITE = "https://paperstage.test";
@@ -38,6 +39,8 @@ function setup(): {
     changeList: async () => "unavailable",
     insecurePage: (asked) =>
       insecurePage({ themeCSS: "", asked, secure: SITE }),
+    linkPage: (purpose, path, token) =>
+      linkPage({ themeCSS: "", purpose, path, token }),
   };
   return { access: new DrawAccess(runtime), mails };
 }
@@ -169,15 +172,15 @@ describe("signing in over plain http, away from this machine", () => {
           ));
       const link = s.mails[0]?.link ?? "";
       expect(new URL(link).pathname).toBe(path);
+      const plain = link.replace(SITE, LAN);
       await expectRefused(
-        await s.access.verify(
-          new Request(link.replace(SITE, LAN)),
-          purpose,
-          VISITOR,
-        ),
+        await s.access.openLink(new Request(plain), purpose, VISITOR),
       );
-      const opened = await s.access.verify(new Request(link), purpose, VISITOR);
-      expect(opened.headers.get("set-cookie")).toMatch(/^__Host-ps_drawer=/);
+      await expectRefused(
+        await s.access.verify(pressed(plain), purpose, VISITOR),
+      );
+      const used = await s.access.verify(pressed(link), purpose, VISITOR);
+      expect(used.headers.get("set-cookie")).toMatch(/^__Host-ps_drawer=/);
     },
   );
 
@@ -221,7 +224,7 @@ describe("signing in where the address is secure", () => {
     const s = setup();
     const link = `${LAN}${SIGN_IN_VERIFY_PATH}?t=x`;
     await expectRefused(
-      await s.access.verify(
+      await s.access.openLink(
         new Request(link, { headers: { "x-forwarded-proto": "https" } }),
         "sign-in",
         { remoteAddress: "203.0.113.9" },

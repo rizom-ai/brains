@@ -119,6 +119,7 @@ function paperstage(budgetUsd = 1_000): Paperstage {
       sendLink: async (): Promise<"sent"> => "sent",
       changeList,
       insecurePage: (asked): Response => new Response(asked, { status: 403 }),
+      linkPage: (): Response => new Response("The link works"),
     },
     now,
   );

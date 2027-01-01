@@ -30,7 +30,7 @@ import type { PastedPaperstage } from "./paste";
 import { endOf } from "./pasted-machine";
 import { GALLERY_PATH, PAPER_CSS, PRIVACY_LINK, paperBar } from "./paper";
 import { scriptResponse, scriptSrc } from "./scripts";
-import { SIGN_IN_CODE_PATH } from "./access";
+import { SIGN_IN_CODE_PATH, type LinkPurpose } from "./access";
 import {
   EDITOR_PAGE_PATH,
   MADE_PATH,
@@ -609,6 +609,39 @@ export function insecurePage(options: {
   return new Response(page, { status: 403, headers: PAGE_HEADERS });
 }
 
+/** What the page of a mailed link says. */
+const LINK_SAYS: Readonly<
+  Record<LinkPurpose, { title: string; text: string; button: string }>
+> = {
+  draw: {
+    title: "Your link works",
+    text: "One click, and this browser can draw.",
+    button: "Start drawing",
+  },
+  "sign-in": {
+    title: "Your link works",
+    text: "One click, and this browser is signed in.",
+    button: "Sign in",
+  },
+};
+
+/** A mailed link, opened: one button, which uses it. */
+export function linkPage(options: {
+  themeCSS: string;
+  purpose: LinkPurpose;
+  /** Where the button posts the link's `token`. */
+  path: string;
+  token: string;
+}): Response {
+  const { title, text, button } = LINK_SAYS[options.purpose];
+  const page = document(
+    title,
+    options.themeCSS,
+    `<style>${PAPER_CSS}${MINE_CSS}</style><div class="ps-paper ps-mine">${paperBar()}<main class="ps-mine__body"><h1>${title}</h1><p>${text}</p><form method="post" action="${options.path}"><input type="hidden" name="t" value="${escape(options.token)}"><button class="ps-btn ps-btn--primary" type="submit">${button}</button></form></main></div>`,
+  );
+  return new Response(page, { headers: LINK_PAGE_HEADERS });
+}
+
 /** A link that names no paperstage, or one whose time ran out: on the paper, under the site's bar. */
 export function missingPage(themeCSS: string, expired: boolean): string {
   const [title, text] = expired
@@ -635,6 +668,14 @@ export const PAGE_HEADERS: Record<string, string> = {
   "X-Robots-Tag": "noindex, nofollow",
   // The site's analytics count these pages, as they count its own.
   "Content-Security-Policy": `default-src 'self'; script-src 'self' ${ANALYTICS_SCRIPT_SRC}; connect-src 'self' ${ANALYTICS_CONNECT_SRC}; style-src 'self' 'unsafe-inline' https:; font-src 'self' https: data:; img-src 'self' https: data:; object-src 'none'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`,
+};
+
+/** A mailed link's page: its address signs its reader in, so the analytics are not told it. */
+const LINK_PAGE_HEADERS: Record<string, string> = {
+  ...PAGE_HEADERS,
+  "Content-Security-Policy": (PAGE_HEADERS["Content-Security-Policy"] ?? "")
+    .replace(` ${ANALYTICS_SCRIPT_SRC}`, "")
+    .replace(` ${ANALYTICS_CONNECT_SRC}`, ""),
 };
 
 /** A sample's opening: a page as any other, but pictured inside this site's own editor. */

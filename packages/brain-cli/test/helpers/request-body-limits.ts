@@ -157,6 +157,7 @@ export const REQUEST_BODY_LIMITS: Record<string, BodyLimit> = {
   "POST /paperstage/draw": drawing,
   "POST /paperstage/draw/access": drawing,
   "POST /paperstage/draw/code": drawing,
+  "POST /paperstage/draw/verify": drawing,
   "POST /paperstage/edit": ids,
   "POST /paperstage/events": byDefault("one event; the route allows less"),
   // 100 x 64 x 6 = 38 KB
@@ -169,6 +170,7 @@ export const REQUEST_BODY_LIMITS: Record<string, BodyLimit> = {
   ),
   "POST /paperstage/signin": signIn,
   "POST /paperstage/signin/code": signIn,
+  "POST /paperstage/signin/verify": signIn,
   "POST /paperstage/signout": signIn,
   "POST /paperstage/tidy": characters(
     60_000,
