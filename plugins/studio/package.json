@@ -57,6 +57,7 @@
   },
   "exports": {
     ".": "./src/index.ts",
+    "./ui-assets": "./src/ui-assets.ts",
     "./test": "./test/index.ts",
     "./test/ui": "./test/ui.ts",
     "./test/preload": "./test/ui-dom-preload.ts"

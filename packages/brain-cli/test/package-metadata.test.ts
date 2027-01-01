@@ -6,15 +6,9 @@ import {
   deployScriptNames,
   resolveDeployScriptPath,
 } from "@brains/deploy-support";
-import { z } from "@brains/utils/zod";
+import { studioAssetManifestSchema } from "@brains/studio/ui-assets";
 
 import packageJson from "../package.json";
-
-const studioAssetManifestSchema = z.object({
-  version: z.literal(2),
-  entrypoints: z.object({ script: z.string(), stylesheet: z.string() }),
-  assets: z.record(z.string(), z.string()),
-});
 
 const packageDir = dirname(
   fileURLToPath(new URL("../package.json", import.meta.url)),
@@ -167,9 +161,6 @@ describe("@rizom/brain package metadata", () => {
       "dashboard.css",
     ])
       expect(buildScript).toContain(`"${asset}"`);
-    expect(buildScript).toContain(
-      "cpSync(studioUiDirectory, bundledWebChatUiDir",
-    );
     expect(buildScript).toContain("studio-asset-manifest.json");
     expect(buildScript).not.toContain("Building bundled Admin console UI");
     expect(buildScript).not.toContain("adminUiAssetPath");
@@ -200,7 +191,7 @@ describe("@rizom/brain package metadata", () => {
       );
   });
 
-  it("copies every generated Studio entry and lazy chunk into packaged dist", () => {
+  it("ships exactly the current Studio entrypoints and lazy chunks", () => {
     const manifest = studioAssetManifestSchema.parse(
       JSON.parse(readPackageFile("dist/ui/studio-asset-manifest.json")),
     );
@@ -223,9 +214,15 @@ describe("@rizom/brain package metadata", () => {
         /^studio-chunks\/account-view-[A-Za-z0-9]+\.js$/.test(asset),
       ),
     ).toBe(true);
-    for (const file of Object.values(manifest.assets)) {
-      expect(existsSync(join(packageDir, "dist", "ui", file)), file).toBe(true);
-    }
+    const shipped = [
+      ...new Bun.Glob("**/*").scanSync(join(packageDir, "dist", "ui")),
+    ]
+      .map((path) => path.replaceAll("\\", "/"))
+      .filter(
+        (path) =>
+          path.startsWith("studio-") && path !== "studio-asset-manifest.json",
+      );
+    expect(shipped.sort()).toEqual(Object.values(manifest.assets).sort());
   });
 
   it("bundles package-owned onboarding markdown in dist", () => {
