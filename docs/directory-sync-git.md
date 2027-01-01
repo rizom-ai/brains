@@ -158,6 +158,9 @@ remote has no branches
 ls-remote fails (network down, wrong token, repository not created yet)
   -> not connected yet: git init in the directory, its files stay;
      the first sync that reaches the repository decides as below
+remote has branches, but not the one in git.branch
+  -> refused: nothing is checked out or changed; the brain starts and runs
+     without Git, and the refusal names the branches the remote has
 remote has history, directory holds no files
   -> the remote is checked out in place
 remote has history, directory holds files
@@ -195,6 +198,10 @@ git config pull.rebase false
 ```
 
 The remote URL is stored without credentials; the token is supplied to each git command and never written to `.git/config`. Git hooks and automatic maintenance never run in the checkout.
+
+### When the repository lacks the branch
+
+`git.branch` is `main` unless you set it, and older repositories often use `master`. A repository that has branches, but not the configured one, is not connected. The brain runs on its own content, and its changes are not in the repository. The refusal is logged at startup, shown under **Sync** in Studio, reported by `directory-sync_status` (`git.refused`) and degrades the `directory-sync:git-connection` check of `/health/operate`. Set `git.branch` to the branch that holds the content, or make the missing branch in the repository, then restart.
 
 ### When the brain and the repository both have content
 
