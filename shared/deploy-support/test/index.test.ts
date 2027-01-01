@@ -278,6 +278,7 @@ echo "$ALIAS_CODE"
             concurrency: z.unknown().optional(),
             steps: z.array(
               z.looseObject({
+                id: z.string().optional(),
                 name: z.string().optional(),
                 if: z.string().optional(),
                 run: z.string().optional(),
@@ -322,9 +323,19 @@ echo "$ALIAS_CODE"
       const install = at("install-nightly-backup.ts");
       expect(install).toBeGreaterThan(at("kamal setup"));
       expect(install).toBeGreaterThan(at("/health/live"));
-      expect(deploy.steps[install]?.if).toBe(
+      expect(deploy.steps[install]?.if).toContain(
         "vars.BRAIN_NIGHTLY_BACKUP == 'true'",
       );
+    });
+
+    it("installs the nightly backup also when a public address fails its check", () => {
+      const condition = deploy.steps[at("install-nightly-backup.ts")]?.if;
+      // GitHub skips a step after any failed one, unless its condition calls
+      // a status function. What the backup needs is a deployed brain.
+      expect(condition).toContain("!cancelled()");
+      const kamal = deploy.steps[at("kamal setup")]?.id;
+      expect(kamal).toBeDefined();
+      expect(condition).toContain(`steps.${kamal}.outcome == 'success'`);
     });
 
     it("queues a second deploy instead of running it beside the first", () => {
