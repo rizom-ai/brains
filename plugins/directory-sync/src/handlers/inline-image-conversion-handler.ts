@@ -8,7 +8,7 @@ import { fetchImageAsBase64 } from "@brains/image";
 import { getErrorMessage } from "@brains/utils/error";
 import { PROGRESS_STEPS } from "@brains/contracts";
 import { inlineImageConversionJobSchema } from "../types";
-import type { InlineImageConversionJobData } from "../types";
+import type { IFileOperations, InlineImageConversionJobData } from "../types";
 import {
   applyImageReplacements,
   MarkdownImageConverter,
@@ -39,14 +39,17 @@ export class InlineImageConversionJobHandler {
   readonly schema: typeof inlineImageConversionJobSchema =
     inlineImageConversionJobSchema;
   private readonly logger: Logger;
+  private readonly files: Pick<IFileOperations, "refuseLinks">;
   private readonly converter: MarkdownImageConverter;
 
   constructor(
     context: DirectorySyncCore,
     logger: Logger,
+    files: Pick<IFileOperations, "refuseLinks">,
     fetcher: ImageFetcher = fetchImageAsBase64,
   ) {
     this.logger = logger;
+    this.files = files;
     this.converter = new MarkdownImageConverter(
       context.entityService,
       logger,
@@ -76,6 +79,7 @@ export class InlineImageConversionJobHandler {
       // Step 1: Re-read the file (may have changed since job was queued)
       let fileContent: string;
       try {
+        await this.files.refuseLinks(filePath);
         fileContent = await readFile(filePath, "utf-8");
       } catch (error) {
         const message = getErrorMessage(error);
@@ -143,6 +147,7 @@ export class InlineImageConversionJobHandler {
       // the rename that puts the new file in place.
       let updated: { content: string; applied: number };
       try {
+        await this.files.refuseLinks(filePath);
         const current = await readFile(filePath, "utf-8");
         updated = applyImageReplacements(current, result.replacements);
         if (updated.applied > 0) {

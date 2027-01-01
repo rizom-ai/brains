@@ -141,6 +141,7 @@ export function createMockDirectorySync(
       })),
       parseEntityFromPath: mock(() => ({ entityType: "topic", id: "test" })),
       fileExists: mock(async () => false),
+      refuseLinks: mock(async () => {}),
       getEntityDeletePaths: mock((): string[] => []),
     },
     shouldDeleteOnFileRemoval: true,

@@ -63,7 +63,11 @@ export async function importImageFile(
     }
     // Export writes one file per image; a sibling holding the stored bytes
     // makes this one a stale copy, which must not replace the image.
-    const holder = await siblingHolding(file.fullPath, storedDigest);
+    const holder = await siblingHolding(
+      deps.fileOperations,
+      file.fullPath,
+      storedDigest,
+    );
     if (holder) {
       recordSkippedImport(result);
       recordImportIssue(
@@ -148,6 +152,7 @@ function storedImageDigest(content: string | undefined): string | undefined {
 
 /** Another image file of the same id whose bytes have this digest. */
 async function siblingHolding(
+  fileOperations: ImageFileImportDeps["fileOperations"],
   fullPath: string,
   digest: string,
 ): Promise<string | undefined> {
@@ -156,8 +161,12 @@ async function siblingHolding(
     (extension) => `${stem}${extension}`,
   ).filter((path) => path !== fullPath);
   const digests = await Promise.all(
-    siblings.map(async (path) =>
-      (await Bun.file(path).exists()) ? fileDigest(path) : undefined,
+    siblings.map((path) =>
+      // One that is not there, or is a link, holds nothing.
+      fileOperations.statEntityFile(path).then(
+        () => fileDigest(path),
+        () => undefined,
+      ),
     ),
   );
   return siblings.find((_, index) => digests[index] === digest);

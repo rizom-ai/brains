@@ -470,6 +470,11 @@ describe("auth admin API", () => {
           ...body,
         }),
       );
+    const named = { ...invite, displayName: "R".repeat(161) };
+    expect(
+      (await mutate("createInvitation", { ...named, idempotencyKey: "long" }))
+        .status,
+    ).toBe(400);
     const peer = { ...invite, peerId: "peer:reader" };
     expect(
       (await mutate("createInvitation", { ...peer, idempotencyKey: "peer" }))

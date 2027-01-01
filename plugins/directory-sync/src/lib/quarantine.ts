@@ -5,7 +5,10 @@ import type { Logger } from "@brains/utils/logger";
 import { isNotFoundError } from "@brains/utils/predicates";
 import { appendFile, readFile, rename, rm } from "fs/promises";
 import { join } from "path";
+import { linkOnPath, refuseLinks } from "./content-links";
 import { resolveInSyncPath } from "./path-utils";
+
+const ERROR_LOG = ".import-errors.log";
 
 export class Quarantine {
   private logger: Logger;
@@ -13,6 +16,16 @@ export class Quarantine {
   constructor(logger: Logger, syncPath: string) {
     this.logger = logger;
     this.syncPath = syncPath;
+  }
+
+  /** Where quarantined files are logged, unless a link stands there. */
+  private async errorLogPath(): Promise<string | undefined> {
+    const link = await linkOnPath(this.syncPath, ERROR_LOG);
+    if (link === undefined) return join(this.syncPath, ERROR_LOG);
+    this.logger.warn("The import error log is a symbolic link, not written", {
+      path: link,
+    });
+    return undefined;
   }
 
   isValidationError(error: unknown): boolean {
@@ -38,16 +51,17 @@ export class Quarantine {
     const quarantinePath = `${fullPath}.invalid`;
 
     try {
+      await refuseLinks(this.syncPath, fullPath, quarantinePath);
       await rename(fullPath, quarantinePath);
       result.quarantined++;
       result.quarantinedFiles.push(filePath);
 
-      const errorLogPath = join(this.syncPath, ".import-errors.log");
+      const errorLogPath = await this.errorLogPath();
       const timestamp = new Date().toISOString();
       const errorMessage = getErrorMessage(error);
       const logEntry = `${timestamp} - ${filePath}: ${errorMessage}\n\u2192 ${filePath}.invalid\n\n`;
 
-      await appendFile(errorLogPath, logEntry);
+      if (errorLogPath) await appendFile(errorLogPath, logEntry);
 
       this.logger.warn("Quarantined invalid entity file", {
         originalPath: filePath,
@@ -70,6 +84,7 @@ export class Quarantine {
   async markAsRecoveredIfNeeded(filePath: string): Promise<void> {
     try {
       const quarantinePath = `${resolveInSyncPath(this.syncPath, filePath)}.invalid`;
+      await refuseLinks(this.syncPath, quarantinePath);
       await rm(quarantinePath, { force: true });
     } catch (error) {
       this.logger.debug("Could not retire recovered quarantine artifact", {
@@ -78,7 +93,8 @@ export class Quarantine {
       });
     }
 
-    const errorLogPath = join(this.syncPath, ".import-errors.log");
+    const errorLogPath = await this.errorLogPath();
+    if (!errorLogPath) return;
     try {
       const logContent = await readFile(errorLogPath, "utf-8");
       const failureToken = ` - ${filePath}:`;

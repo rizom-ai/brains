@@ -3,7 +3,14 @@ import { createMockEntityService } from "@brains/entity-service/test";
 import { describe, it, expect, beforeEach, afterEach, spyOn } from "bun:test";
 import { DirectorySync } from "../src/lib/directory-sync";
 import { z } from "@brains/utils/zod";
-import { mkdirSync, rmSync, writeFileSync, existsSync, mkdtempSync } from "fs";
+import {
+  mkdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+  existsSync,
+  mkdtempSync,
+} from "fs";
 import { join } from "path";
 import { tmpdir } from "os";
 import { createSilentLogger } from "@brains/test-utils";
@@ -83,6 +90,46 @@ describe("queueSyncBatch should include images (regression)", () => {
       importOperationsCount: 1,
       totalFiles: 1,
     });
+  });
+
+  it("queues the links where content could be, for the import to refuse", async () => {
+    mkdirSync(join(testDir, "post/2026"), { recursive: true });
+    mkdirSync(join(testDir, "scripts"));
+    writeFileSync(join(testDir, "post/real.md"), "# Real");
+    for (const path of [
+      "image",
+      "leak.md",
+      "post/2026/linked",
+      "post/2026/.hidden",
+      "README",
+      "scripts/run.md",
+    ])
+      symlinkSync(join(testDir, "nowhere"), join(testDir, path));
+    const context = createMockServicePluginContext({
+      entityTypes: ["post", "image"],
+    });
+    const queued = (): string[] =>
+      spyOn(context.jobs, "enqueueBatch")
+        .mock.calls.flatMap(([operations]) => operations)
+        .flatMap(
+          ({ data }) =>
+            z.object({ paths: z.array(z.string()).default([]) }).parse(data)
+              .paths,
+        );
+
+    await dirSync.queueSyncBatch(context, "test", undefined, [
+      "post/2026/linked",
+      "scripts/run.md",
+    ]);
+    expect(queued()).toEqual(["post/2026/linked"]);
+
+    await dirSync.queueSyncBatch(context, "test");
+    expect(queued().slice(1).sort()).toEqual([
+      "image",
+      "leak.md",
+      "post/2026/linked",
+      "post/real.md",
+    ]);
   });
 
   it("imports a document whose metadata sidecar alone was deleted", async () => {

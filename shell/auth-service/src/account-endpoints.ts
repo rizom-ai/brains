@@ -4,6 +4,7 @@ import { z } from "@brains/utils/zod";
 import {
   AUTH_ACCOUNT_MUTATION_ACTIONS,
   type AuthAccountSnapshot,
+  personDisplayNameSchema,
 } from "@brains/contracts";
 import type { AuthAccountContext, AuthAccountService } from "./account-service";
 import { getErrorMessage } from "@brains/utils/error";
@@ -33,7 +34,7 @@ const accountMutationSchema = z.union([
   z.strictObject({
     action: z.literal(AUTH_ACCOUNT_MUTATION_ACTIONS.updateDisplayName),
     confirmation: z.literal(AUTH_ACCOUNT_MUTATION_ACTIONS.updateDisplayName),
-    displayName: z.string().trim().min(1).max(200),
+    displayName: personDisplayNameSchema,
   }),
   z.strictObject({
     action: z.literal(AUTH_ACCOUNT_MUTATION_ACTIONS.renamePasskey),

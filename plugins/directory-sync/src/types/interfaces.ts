@@ -33,7 +33,10 @@ import type {
 export interface IFileOperations {
   readEntity(filePath: string): Promise<RawEntity>;
   parseEntityFromPath(filePath: string): { entityType: string; id: string };
+  /** Whether a file is at a path; a link there, or on the way, counts as one. */
   fileExists(filePath: string): Promise<boolean>;
+  /** Stop where a symbolic link is at a path or on the way to it. */
+  refuseLinks(filePath: string): Promise<void>;
   /** Every file an entity can be written to, in preference order. */
   getEntityDeletePaths(entityType: string, entityId: string): string[];
   /** Whether a file is an entity's, a YAML file only under a YAML type's folder. */

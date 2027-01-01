@@ -1,7 +1,6 @@
 import { z } from "@brains/utils/zod";
 import {
   operatorIdentifierSchema,
-  operatorRowIdentifierSchema,
   operatorLabelSchema,
   operatorShortTextSchema,
   operatorTextSchema,
@@ -107,17 +106,14 @@ export const operatorNoticeBlockSchema: z.ZodObject<
 export type OperatorNoticeBlock = z.output<typeof operatorNoticeBlockSchema>;
 
 /** A web address a page may show: http or https, nothing a browser would run. */
-const operatorWebAddressSchema = z
-  .string()
-  .max(2_048)
-  .refine((value) => {
-    try {
-      const url = new URL(value);
-      return url.protocol === "https:" || url.protocol === "http:";
-    } catch {
-      return false;
-    }
-  }, "Expected an http or https address");
+const operatorWebAddressSchema = z.string().refine((value) => {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" || url.protocol === "http:";
+  } catch {
+    return false;
+  }
+}, "Expected an http or https address");
 
 /**
  * A web page shown as it renders, such as a site's preview beside its status.
@@ -332,11 +328,11 @@ export const operatorTimelineItemSchema: z.ZodObject<
   z.core.$strict
 > = z
   .object({
-    id: operatorRowIdentifierSchema,
+    id: operatorIdentifierSchema,
     at: z.iso.datetime({ offset: true }),
     title: operatorLabelSchema,
     tone: operatorToneSchema.optional(),
-    target: operatorRowIdentifierSchema.optional(),
+    target: operatorIdentifierSchema.optional(),
   })
   .strict();
 export type OperatorTimelineItem = z.output<typeof operatorTimelineItemSchema>;

@@ -234,7 +234,7 @@ export class DirectorySync implements IDirectorySync {
       "import",
       async () => {
         const selectedPaths =
-          paths ?? (await this.fileOperations.getAllSyncFiles());
+          paths ?? (await this.fileOperations.getImportPaths());
         const admitted =
           plan ??
           (await captureImportPlan(

@@ -15,7 +15,7 @@ import {
 } from "../src";
 import { recordStudioWorkspaces } from "../src/test/record-studio-workspaces";
 
-it("retains full diagnostic source text beyond the prose limit while enforcing the source-text bound", () => {
+it("retains full diagnostic source text beyond the prose limit", () => {
   const detail = "retained diagnostic\n".repeat(5000);
   const view = {
     blocks: [
@@ -33,18 +33,6 @@ it("retains full diagnostic source text beyond the prose limit while enforcing t
       permission: "trusted",
     }),
   ).toMatchObject({ success: true, data: view });
-  expect(
-    safeParseRuntimeStudioOperatorView(
-      { blocks: [{ ...view.blocks[0], details: [detail + "!"] }] },
-      { actions: [], permission: "trusted" },
-    ).success,
-  ).toBe(false);
-  expect(
-    safeParseRuntimeStudioOperatorView(
-      { blocks: [{ ...view.blocks[0], text: "x".repeat(4001) }] },
-      { actions: [], permission: "trusted" },
-    ).success,
-  ).toBe(false);
 });
 
 it("lets a card carry up to four summary figures", () => {
@@ -67,12 +55,6 @@ it("lets a card carry up to four summary figures", () => {
       permission: "trusted",
     }),
   ).toMatchObject({ success: true, data: { blocks: [{ summary: [figure] }] } });
-  expect(
-    safeParseRuntimeStudioOperatorView(card(Array(5).fill(figure)), {
-      actions: [],
-      permission: "trusted",
-    }).success,
-  ).toBe(false);
 });
 
 it("accepts a timeline of dated events within a forward window", () => {
@@ -108,28 +90,17 @@ it("accepts a timeline of dated events within a forward window", () => {
   expect(
     parse(timeline({ items: [{ id: "event", at: "yesterday", title: "x" }] })),
   ).toBe(false);
-  expect(
-    parse(
-      timeline({
-        items: Array.from({ length: 501 }, (_, index) => ({
-          id: `event-${index}`,
-          at: "2026-07-11T16:28:00.000Z",
-          title: "x",
-        })),
-      }),
-    ),
-  ).toBe(false);
 });
 
 it("accepts a heading and a list for every day of a month", () => {
-  const days = (count: number): boolean =>
+  expect(
     safeParseRuntimeStudioOperatorView(
       {
         blocks: [
           {
             type: "columns",
             id: "days",
-            primary: Array.from({ length: count }, (_, index) => ({
+            primary: Array.from({ length: 31 }, (_, index) => ({
               type: "text",
               id: `day-${index}`,
               text: "x",
@@ -139,9 +110,8 @@ it("accepts a heading and a list for every day of a month", () => {
         ],
       },
       { actions: [], permission: "trusted" },
-    ).success;
-  expect(days(31)).toBe(true);
-  expect(days(51)).toBe(false);
+    ),
+  ).toMatchObject({ success: true });
 });
 
 it("accepts a month of events placed on their days", () => {
@@ -225,17 +195,6 @@ it("accepts a month of events placed on their days", () => {
   expect(
     parse(month({ items: [{ id: "event", day: "tomorrow", title: "x" }] })),
   ).toBe(false);
-  expect(
-    parse(
-      month({
-        items: Array.from({ length: 501 }, (_, index) => ({
-          id: `event-${index}`,
-          day: "2027-03-11",
-          title: "x",
-        })),
-      }),
-    ),
-  ).toBe(false);
 });
 
 it("lets list items carry the time they happened, read as a log", () => {
@@ -267,7 +226,7 @@ it("lets list items carry the time they happened, read as a log", () => {
   ).toBe(false);
 });
 
-it("keeps a view's status facts and bounds how many it may carry", () => {
+it("keeps a view's status facts", () => {
   const facts = [
     { label: "Brain running", tone: "good" },
     { label: "Queue idle" },
@@ -278,17 +237,6 @@ it("keeps a view's status facts and bounds how many it may carry", () => {
       { actions: [], permission: "trusted" },
     ),
   ).toMatchObject({ success: true, data: { facts } });
-  expect(
-    safeParseRuntimeStudioOperatorView(
-      {
-        facts: Array.from({ length: 7 }, (_, index) => ({
-          label: `Fact ${index}`,
-        })),
-        blocks: [],
-      },
-      { actions: [], permission: "trusted" },
-    ).success,
-  ).toBe(false);
 });
 
 function instantiate(
@@ -1164,12 +1112,6 @@ describe("Studio interface semantics", () => {
       success: true,
       data: { blocks: [{ details }] },
     });
-    expect(
-      safeParseRuntimeStudioOperatorView(
-        { blocks: [{ ...notice, details: ["x".repeat(100_001)] }] },
-        { actions: [], permission: "trusted" },
-      ),
-    ).toMatchObject({ success: false });
   });
   it("normalizes record roles without workspace-specific rendering instructions", () => {
     for (const presentation of [
@@ -2106,8 +2048,8 @@ describe("provider-authored trigger labels", () => {
     expect(JSON.stringify(result.data)).not.toContain("Exact options α");
     expect(JSON.stringify(result.data)).toContain("Review failure α");
   });
-  it("rejects empty, oversized and non-string labels and non-disclosure trigger metadata", () => {
-    for (const label of ["", "x".repeat(10000), false, null]) {
+  it("rejects empty and non-string labels and non-disclosure trigger metadata", () => {
+    for (const label of ["", false, null]) {
       expect(
         safeParseRuntimeStudioOperatorView(source(label), {
           actions: [refresh],
@@ -2198,13 +2140,8 @@ describe("query links", () => {
     });
   });
 
-  it("rejects a query link that changes nothing, or names a key or value out of bounds", () => {
-    for (const query of [
-      {},
-      { "": "x" },
-      { triage: "x".repeat(401) },
-      { triage: 3 },
-    ]) {
+  it("rejects a query link that changes nothing, or names no key or no text", () => {
+    for (const query of [{}, { "": "x" }, { triage: 3 }]) {
       expect(
         safeParseRuntimeStudioOperatorView(
           {

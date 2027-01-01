@@ -49,7 +49,7 @@ function listedItem(row: ListedRow): Pick<
       .filter((segment) => segment.length > 0)
       .map((segment) => short(segment, LINE_LENGTH)),
     ...(says ? { description: short(says, DESCRIPTION_LENGTH) } : {}),
-    links: [...projectLinks(row), ...(row.from ? catalogLink(row.from) : [])],
+    links: [...projectLinks(row), ...(row.from ? [catalogLink(row.from)] : [])],
   };
 }
 
