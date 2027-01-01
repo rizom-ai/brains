@@ -1,3 +1,6 @@
+/** The readiness program's exit code for a brain that cannot answer for itself. */
+export const PREDEPLOY_NOT_READY_EXIT = 3;
+
 /**
  * Run inside the current runtime before capture. The snapshot proves itself
  * (transactional copies, quick_check, checksums), so it needs a serving
@@ -8,7 +11,9 @@
  * pending job this version never claims (a newer version queued it, or its
  * plugin is gone): it cannot drain, and waits for a version that runs it.
  * A runtime from before the count was reported has none to name. A runtime
- * that does not answer within `timeoutMs` is refused rather than waited on.
+ * that does not answer within `timeoutMs` is not waited on: it ends with
+ * `PREDEPLOY_NOT_READY_EXIT`, as one that is not ready does, and the snapshot
+ * is then made without it.
  */
 export function renderPredeployReadinessProgram(
   healthUrl: string = "http://127.0.0.1:8080/health/ready",
@@ -17,13 +22,13 @@ export function renderPredeployReadinessProgram(
   return `const signal = AbortSignal.timeout(${timeoutMs});
 const answer = await fetch(${JSON.stringify(healthUrl)}, { signal }).then(async (response) => ({ response, health: await response.json() })).catch((error) => {
   console.error("pre-deploy snapshot: current runtime did not answer its readiness check (" + (error?.name ?? "error") + ")");
-  process.exit(1);
+  process.exit(${PREDEPLOY_NOT_READY_EXIT});
 });
 const { response, health } = answer;
 const queue = health.resources?.queue;
 if (response.status !== 200 || health.status !== "ready") {
   console.error("pre-deploy snapshot: current runtime is not ready");
-  process.exit(1);
+  process.exit(${PREDEPLOY_NOT_READY_EXIT});
 }
 const abandoned = queue?.staleLeaseCount ?? 0;
 const unclaimable = queue?.unclaimablePending ?? 0;
@@ -70,6 +75,118 @@ export function renderRestoredPointFunction(): string {
   sha256sum --check --status --strict "$record" || exit 1
   echo "$point"
 )`;
+}
+
+/**
+ * Bash functions that copy the files of a brain that cannot make its own
+ * snapshot: one that is stopped, unhealthy, restarting or not ready.
+ *
+ * - `state.tar` holds every durable directory as it is, so a database comes
+ *   with its `-wal` file. It needs no image and no working database.
+ * - Nothing writes meanwhile: what runs is stopped, and started again before
+ *   the run ends, however it ends. The health watchdog waits.
+ * - The copy is compared with the files, and refused when a brain started.
+ *
+ * The directories are `BRAIN_VOLUME_DIRECTORIES` and the lock is the
+ * watchdog's own; they are repeated because those scripts need `./helpers`,
+ * and this one is used without.
+ */
+export function renderColdCaptureFunctions(): string {
+  return `directories=(brain-data brain-runtime brain-state brain-config brain-matrix)
+watchdog_lock="\${BRAIN_WATCHDOG_LOCK_PATH:-/run/brains-health-watchdog.lock}"
+# What the homeserver keeps beside its database is a copy of it.
+not_copied=(brain-state/backups brain-matrix/backup brain-matrix/backup-media)
+copies_homeserver=false
+stopped=()
+
+web_containers() {
+  docker ps "$@" --filter "label=service=\${SERVICE_NAME}" --filter label=role=web --format '{{.ID}}'
+}
+# The brain whose files these are: the one that stopped last. A newer container
+# can be of a version that never started.
+last_stopped() {
+  local ids
+  command -v docker >/dev/null 2>&1 || return 0
+  ids="$(web_containers --all)"
+  [ -z "$ids" ] || docker inspect $ids --format '{{.State.FinishedAt}} {{.Id}}' | sort | awk 'END { print $2 }'
+}
+# A homeserver without a database waits for the brain to configure it.
+homeserver_answers() {
+  [ -d "$host_root/brain-matrix/db" ] \\
+    && [ "$(docker inspect "\${SERVICE_NAME}-matrix" --format '{{.State.Status}}' 2>/dev/null)" = running ]
+}
+running_here() {
+  command -v docker >/dev/null 2>&1 || return 0
+  web_containers || return 1
+  [ "$copies_homeserver" = false ] || docker ps --filter "name=^\${SERVICE_NAME}-matrix$" --format '{{.ID}}'
+}
+copied_directories() {
+  local name
+  for name in "\${directories[@]}"; do
+    [ "$name" != brain-matrix ] || [ "$copies_homeserver" = true ] || continue
+    [ ! -d "$host_root/$name" ] || echo "$name"
+  done
+}
+# A brain that still runs can remove a file while this counts.
+cold_bytes() {
+  copied_directories \\
+    | (cd "$host_root" && xargs du -sbc "\${not_copied[@]/#/--exclude=}" 2>/dev/null || true) \\
+    | awk 'END { print $1 }'
+}
+stopped_version() {
+  local version
+  version="$(docker cp "$1:/app/node_modules/@rizom/brain/package.json" - 2>/dev/null \\
+    | tar -xO 2>/dev/null | sed -n 's/.*"version": *"\\([^"]*\\)".*/\\1/p' | awk 'NR == 1' || true)"
+  echo "\${version:-unknown}"
+}
+start_again() {
+  local id
+  for id in "\${stopped[@]}"; do
+    docker start "$id" >/dev/null || echo "pre-deploy snapshot: container $id was stopped for the copy and does not start again" >&2
+  done
+  stopped=()
+}
+copy_stopped_brain() {
+  local copied up id archive="$incomplete/state.tar"
+  mapfile -t copied < <(copied_directories)
+  up="$(running_here)" || fail "Docker does not say what runs here"
+  if [ -n "$up" ]; then
+    exec 8>"$watchdog_lock"
+    flock -w 120 8 || fail "the health watchdog does not finish"
+  fi
+  for id in $up; do
+    stopped+=("$id")
+    docker stop --time 30 "$id" >/dev/null
+  done
+  tar -C "$host_root" --anchored --no-wildcards "\${not_copied[@]/#/--exclude=}" -cf "$archive" "\${copied[@]}" 2>/dev/null \\
+    || fail "the brain's files could not be copied"
+  tar -C "$host_root" --compare --file="$archive" >/dev/null 2>&1 \\
+    || fail "the copy differs from the brain's files"
+  up="$(running_here)" || fail "Docker does not say what runs here"
+  [ -z "$up" ] || fail "a brain started while its files were copied"
+  start_again
+  exec 8>&-
+  cat >"$incomplete/manifest.json" <<MANIFEST
+{
+  "schemaVersion": 1,
+  "outcome": "verified",
+  "method": "cold",
+  "snapshotId": "$snapshot_id",
+  "targetHandle": "$TARGET_HANDLE",
+  "host": "$host_identifier",
+  "startedAt": "$started_at",
+  "sourceVersion": "$source_version",
+  "targetVersion": "$TARGET_VERSION",
+  "toolVersion": "$TOOL_VERSION",
+  "containerId": "$container",
+  "imageId": "$source_image_id",
+  "imageDigest": "$source_image_digest",
+  "completedAt": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+  "stateArchive": "state.tar",
+  "directories": [$(printf '"%s"\\n' "\${copied[@]}" | paste -sd,)]
+}
+MANIFEST
+}`;
 }
 
 /**

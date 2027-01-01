@@ -24,9 +24,10 @@ import {
 } from "@codemirror/state";
 import { EditorView, keymap, type ViewUpdate } from "@codemirror/view";
 import { diffChars } from "diff";
-import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
+import { defaultKeymap, historyKeymap } from "@codemirror/commands";
 import { autocompletion } from "@codemirror/autocomplete";
 import { toggleInline, type InlineMark } from "./body-formatting";
+import { bodyHistory, updateBody } from "./body-undo";
 import { slashCompletions } from "./body-slash";
 import { OPEN_WIKI_LINK_EVENT, WikiLink } from "./body-wikilink";
 import {
@@ -203,7 +204,7 @@ const bodyEditorBaseExtensions: Extension[] = [
   EditorView.contentAttributes.of({ tabindex: "0" }),
   // Undo and redo, and the keys every editor has. ⌘/ shows the Markdown, so
   // CodeMirror's comment toggle on it is left out.
-  history(),
+  bodyHistory,
   commentMarkExtension,
   formattingKeymap,
   keymap.of([
@@ -356,6 +357,7 @@ function CodeMirrorBodySource(props: {
 
     const view = new EditorView({
       parent: host,
+      dispatchTransactions: updateBody,
       state: createBodyEditorState(initialValueRef.current, [
         viewCompartmentRef.current.of(
           viewExtensions(

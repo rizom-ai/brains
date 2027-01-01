@@ -46,13 +46,27 @@ export const SIGN_OUT_PATH: string = `${PASTE_PAGE_PATH}/signout`;
 
 /** How many pieces and strips one address may have drawn in a UTC day. */
 export const DRAWS_PER_DAY = 5;
-/** How many links one network, one address (no flooding an inbox) and the
- * brain as a whole may ask for or send in an hour. */
+/**
+ * How many links an hour may have. Each is a mail to an address anybody can
+ * type, so the brain's own limit keeps what its mail costs, and how its
+ * sender is trusted, in hand. Only a small part of it goes to networks that
+ * had a link already: a few of them cannot take the hour from everyone.
+ */
 export const LINK_LIMITS: {
+  /** To one network. */
   readonly perAskerPerHour: number;
+  /** To one address: no flooding an inbox. */
   readonly perAddressPerHour: number;
+  /** From the brain, to everyone. */
   readonly brainPerHour: number;
-} = { perAskerPerHour: 5, perAddressPerHour: 3, brainPerHour: 60 };
+  /** Of the brain's: to networks that had one this hour, together. */
+  readonly againPerHour: number;
+} = {
+  perAskerPerHour: 5,
+  perAddressPerHour: 3,
+  brainPerHour: 300,
+  againPerHour: 60,
+};
 /** What a link is for: drawing (with the newsletter's choice) or signing in to edit. */
 export type LinkPurpose = "draw" | "sign-in";
 const LINK_LIFE_MS: Readonly<Record<LinkPurpose, number>> = {
@@ -176,6 +190,8 @@ export class DrawAccess {
   private readonly networks: HourlyCount;
   private readonly addresses: HourlyCount;
   private readonly brain: HourlyCount;
+  private readonly firsts: HourlyCount;
+  private readonly again: HourlyCount;
 
   constructor(runtime: AccessRuntime, now: () => number = Date.now) {
     this.runtime = runtime;
@@ -219,6 +235,18 @@ export class DrawAccess {
       state,
       "paperstage-draw-link-brain",
       { perAskerPerHour: LINK_LIMITS.brainPerHour },
+      now,
+    );
+    this.firsts = new HourlyCount(
+      state,
+      "paperstage-draw-link-firsts",
+      { perAskerPerHour: 1 },
+      now,
+    );
+    this.again = new HourlyCount(
+      state,
+      "paperstage-draw-link-again",
+      { perAskerPerHour: LINK_LIMITS.againPerHour },
       now,
     );
   }
@@ -391,7 +419,7 @@ export class DrawAccess {
     if (
       (await this.networks.count(network)) !== "allowed" ||
       (await this.addresses.count(personKey(link.email))) !== "allowed" ||
-      (await this.brain.count("brain")) !== "allowed"
+      !(await this.brainMails(network))
     )
       return "rate-limited";
     const token = randomBytes(24).toString("base64url");
@@ -415,6 +443,16 @@ export class DrawAccess {
     const waiting = randomBytes(24).toString("base64url");
     await this.pending.set(sha256Hex(waiting), { link: key });
     return { cookie: setCookie(request, PENDING, waiting, life / 1000) };
+  }
+
+  /** Count a mail to `network` in the brain's hour, if that has room: a first one, or one of the few further ones. */
+  private async brainMails(network: string): Promise<boolean> {
+    if (
+      (await this.firsts.count(network)) !== "allowed" &&
+      (await this.again.count("brain")) !== "allowed"
+    )
+      return false;
+    return (await this.brain.count("brain")) === "allowed";
   }
 
   /**
