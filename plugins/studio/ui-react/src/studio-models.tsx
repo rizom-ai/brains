@@ -34,7 +34,6 @@ import {
 } from "./studio-account.styles";
 import { models } from "./studio-models.styles";
 import { StudioPageHead, studioAccessRequirement } from "./studio-page-head";
-import { headStyles } from "./studio-page-head.styles";
 
 const transport = {
   mode: "same-origin",
@@ -326,7 +325,7 @@ export default function StudioModels({
           ? "Apply saved changes"
           : "AI & models";
   return (
-    <div className={css("", styles.connectionPage, headStyles.inset)}>
+    <div className={css("", styles.connectionPage)}>
       <div ref={top} tabIndex={-1}>
         <StudioPageHead
           model={{

@@ -13,6 +13,7 @@ import type { GroupingNavigation, MediaNavigation } from "./grouping-url-query";
 import type { SelectWorkspace } from "./use-studio-navigation-actions";
 
 const PROJECTS_ID = "studio:projects";
+const HOME_KEY = "workspace:studio:overview";
 
 /** The page the menu marks: a project's own Tasks or Calendar is in Projects. */
 export function menuWorkspace(
@@ -100,16 +101,48 @@ export function itemAttention(item: NavigationItem, badges: Badges): number {
   );
 }
 
-/** What a section asks for. Home's own count already takes in its pages'. */
+/**
+ * The pages of a section that ask for something. Home's own count repeats what
+ * the pages under it ask for, so Home is one only where none of them is.
+ */
+function waitingPages(
+  section: NavigationSection,
+  badges: Badges,
+): NavigationPage[] {
+  const waiting = sectionPages(section).filter(
+    (page) => pagesAttention([page], badges) > 0,
+  );
+  const underHome = waiting.filter(({ key }) => key !== HOME_KEY);
+  return underHome.length > 0 ? underHome : waiting;
+}
+
+/** What a section asks for: the sum of what its pages do. */
 export function sectionAttention(
   section: NavigationSection,
   badges: Badges,
 ): number {
-  return pagesAttention(
-    section.landing.id === "studio:overview"
-      ? [section.landing]
-      : sectionPages(section),
-    badges,
+  return pagesAttention(waitingPages(section, badges), badges);
+}
+
+export interface WaitingPage {
+  page: NavigationPage;
+  section: NavigationSection;
+  count: number;
+}
+
+/** Every page that asks for something, but for the open one, in menu order. */
+export function waitingElsewhere(
+  { sections, current }: Pick<NavigationModel, "sections" | "current">,
+  badges: Badges,
+): WaitingPage[] {
+  return sections.flatMap((section) =>
+    waitingPages(section, badges)
+      .filter(({ key }) => key !== current)
+      .map((page) => ({
+        page,
+        section,
+        count: pagesAttention([page], badges),
+      })),
   );
 }
 

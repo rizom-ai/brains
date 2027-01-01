@@ -6,9 +6,13 @@ export {
 import { remark } from "remark";
 import remarkGfm from "remark-gfm";
 import { toString } from "mdast-util-to-string";
+import { findWikiLinks } from "./wiki-link";
 const remarkProcessor = remark();
 
 const linkProcessor = remark().use(remarkGfm);
+
+// One tilde is a character ("~5"); only two strike words through.
+const lineProcessor = remark().use(remarkGfm, { singleTilde: false });
 
 /** Read and render the same links. Unused definitions and code examples are
  * not citations. An omitted destination keeps the label, not a clickable link. */
@@ -179,6 +183,24 @@ export function markdownSections(markdown: string): [string, string][] {
 export function stripMarkdown(text: string): string {
   const tree = remarkProcessor.parse(text);
   return toString(tree);
+}
+
+/**
+ * One line of Markdown as people read it: its words without the marks for
+ * emphasis, code, strikethrough and links. Characters that mark nothing stay,
+ * and so does a line that is nothing but marks.
+ */
+export function plainMarkdownLine(line: string): string {
+  const linked = findWikiLinks(line).reduceRight(
+    (text, { from, to, target, words }) =>
+      text.slice(0, from) + (words ?? target) + text.slice(to),
+    line,
+  );
+  // The dot before it keeps the line a paragraph: "1. First" opens no list.
+  const plain = toString(lineProcessor.parse(`.${linked}`))
+    .slice(1)
+    .trim();
+  return plain || line;
 }
 
 /**

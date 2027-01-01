@@ -155,6 +155,8 @@ describe("raw note writing", () => {
     expect(opensWithTitle("# Harbor", "Harbor")).toBe(true);
     expect(opensWithTitle("\n# Harbor\n\nBody", "Harbor")).toBe(true);
     expect(opensWithTitle("# Harbor\r\n", "Harbor")).toBe(true);
+    expect(opensWithTitle("# The *old* harbor", "The old harbor")).toBe(true);
+    expect(opensWithTitle("# The *old* harbor", "The *old* harbor")).toBe(true);
     expect(opensWithTitle(body, "Another title")).toBe(false);
     expect(opensWithTitle("## Harbor", "Harbor")).toBe(false);
     expect(opensWithTitle("Intro\n" + body, "Harbor")).toBe(false);

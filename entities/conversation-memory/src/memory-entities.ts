@@ -25,12 +25,13 @@ import {
 import { DECISION_ENTITY_TYPE, INSIGHT_ENTITY_TYPE } from "./lib/constants";
 import { decisionCreateRoutes, insightCreateRoutes } from "./lib/memory-create";
 import { memoryCodec } from "./lib/memory-codec";
+import { plainMarkdownLine } from "@brains/utils/markdown";
 import { headingAndText } from "./lib/channel-pickup/own-claims";
 
-/** An entry is named by its body heading; its id is a reference. */
+/** An entry is named by its body heading, without marks; its id is a reference. */
 function bodyHeading(content: string): string | undefined {
   const heading = content.match(/^#\s+(.+)$/m)?.[1]?.trim();
-  return heading !== undefined && heading.length > 0 ? heading : undefined;
+  return heading ? plainMarkdownLine(heading) : undefined;
 }
 
 /**

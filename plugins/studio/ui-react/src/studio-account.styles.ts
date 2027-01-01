@@ -284,12 +284,18 @@ export const accountStyles: Record<Name, stylex.StyleXStyles> = stylex.create({
       [PHONE]: "calc(72px + env(safe-area-inset-top))",
     },
   },
+  // At a section page's own margins: 640px of content from the left.
   connectionPage: {
     width: "100%",
-    maxWidth: 712,
-    marginInline: "auto",
+    maxWidth: 728,
     minWidth: 0,
     boxSizing: "border-box",
+    paddingTop: { default: 38, [PHONE]: 22 },
+    paddingInline: {
+      default: 44,
+      "@media (max-width: 900px)": 24,
+      [PHONE]: 17,
+    },
     paddingBottom: 110,
   },
   disclosure: {

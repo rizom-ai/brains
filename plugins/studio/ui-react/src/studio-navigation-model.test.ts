@@ -5,6 +5,7 @@ import {
   menuWorkspace,
   openNavigationPage,
   sectionAttention,
+  waitingElsewhere,
 } from "./studio-navigation-model";
 import { studioTypeGroup, systemTypePresentation } from "./studio-areas";
 
@@ -39,13 +40,48 @@ describe("what needs you", () => {
   const [home, settings] = sections;
   if (!home || !settings) throw new Error("Missing sections");
 
-  it("counts Home once: its own count has its pages' in it", () => {
+  it("adds up the pages under Home, and not Home's own count with them", () => {
+    expect(
+      sectionAttention(home, {
+        "studio:overview": 1,
+        "unified-inbox:inbox": 13,
+      }),
+    ).toBe(13);
+  });
+
+  it("takes Home's own count only where no page under it waits", () => {
     expect(
       sectionAttention(home, {
         "studio:overview": 3,
-        "unified-inbox:inbox": 2,
+        "unified-inbox:inbox": 0,
       }),
     ).toBe(3);
+  });
+
+  it("names each waiting page but the open one, as the menu counts them", () => {
+    const badges = {
+      "studio:overview": 1,
+      "unified-inbox:inbox": 13,
+      "linkedin-publishing:linkedin": 2,
+      "studio:account": 1,
+    };
+    const waiting = (current: string | null, counts = badges): string[] =>
+      waitingElsewhere({ sections, current }, counts).map(
+        ({ page, section, count }) =>
+          `${page.label} in ${section.label}: ${count}`,
+      );
+    expect(waiting("type:note")).toEqual([
+      "Inbox in Home: 13",
+      "LinkedIn in Settings: 2",
+      "Account in Settings: 1",
+    ]);
+    expect(waiting("workspace:unified-inbox:inbox")).toEqual([
+      "LinkedIn in Settings: 2",
+      "Account in Settings: 1",
+    ]);
+    expect(waitingElsewhere({ sections, current: null }, undefined)).toEqual(
+      [],
+    );
   });
 
   it("adds up a section's pages, the tabs of a line among them", () => {

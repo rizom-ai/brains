@@ -9,7 +9,16 @@ const focusRing = {
 
 /** The phone's menu: a drawer from the start edge, over the open page. */
 export const drawerStyles: Record<
-  "trigger" | "dot" | "drawer" | "head" | "brand" | "close" | "list",
+  | "trigger"
+  | "dot"
+  | "drawer"
+  | "head"
+  | "brand"
+  | "close"
+  | "list"
+  | "waiting"
+  | "waitingHead"
+  | "waitingSection",
   stylex.StyleXStyles
 > = stylex.create({
   trigger: {
@@ -102,5 +111,31 @@ export const drawerStyles: Record<
     flex: "1 1 auto",
     minHeight: 0,
     padding: 10,
+  },
+  // Above the sections, which scroll on their own under it.
+  waiting: {
+    flexShrink: 0,
+    maxHeight: "40%",
+    overflowY: "auto",
+    overscrollBehavior: "contain",
+    marginBottom: 8,
+    paddingBottom: 8,
+    borderBottomWidth: 1,
+    borderBottomStyle: "solid",
+    borderBottomColor: "var(--console-rule)",
+  },
+  waitingHead: {
+    margin: 0,
+    paddingBlock: 6,
+    paddingInline: 12,
+    color: "var(--console-text-muted)",
+    fontFamily: "var(--console-ui)",
+    fontSize: 13,
+    fontWeight: 600,
+  },
+  waitingSection: {
+    minWidth: 0,
+    color: "var(--console-text-muted)",
+    fontSize: 13,
   },
 });

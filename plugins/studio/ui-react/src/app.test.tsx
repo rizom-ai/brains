@@ -1532,6 +1532,69 @@ describe("capability-aware Studio controls", () => {
     }
   });
 
+  it("calls an entry with an empty title what its text calls it", () => {
+    const window = new Window();
+    try {
+      const doc = window.document;
+      const head = (
+        entity: Partial<EntityDetail>,
+        page: { title?: string; canUpdate?: boolean; create?: boolean } = {},
+      ): { heading: string | undefined; placeholder: string | undefined } => {
+        doc.body.innerHTML = renderCapabilityView(
+          { ...allowedCapabilities, canUpdate: page.canUpdate ?? true },
+          page.create ? "create" : "edit",
+          {
+            entityType: "note",
+            fields: [{ ...stringField, required: false }],
+            frontmatter: page.title === undefined ? {} : { title: page.title },
+            entity,
+          },
+        );
+        const heading = doc.querySelector("[data-studio-page-head] h1");
+        return {
+          heading: heading?.textContent,
+          placeholder:
+            heading?.querySelector("textarea")?.getAttribute("placeholder") ??
+            undefined,
+        };
+      };
+      // The title is at the top of the text: no second one above it.
+      const opening = {
+        displayTitle: "This is a note",
+        body: "# This is a *note*\n\nMeet at noon.",
+      };
+      expect(head(opening)).toEqual({
+        heading: "This is a note",
+        placeholder: undefined,
+      });
+      // It is further down, or the first line: the empty field shows it.
+      for (const body of ["Intro\n\n# This is a note", "This is a note"])
+        expect(head({ displayTitle: "This is a note", body }).placeholder).toBe(
+          "This is a note",
+        );
+      // A title of its own stays, whatever the text opens with.
+      expect(head(opening, { title: "This is a note" })).toEqual({
+        heading: "This is a note",
+        placeholder: "Untitled post",
+      });
+      // Nothing names it.
+      for (const displayTitle of [undefined, "Untitled"])
+        expect(head({ displayTitle, body: "" }).placeholder).toBe(
+          "Untitled post",
+        );
+      expect(head(opening, { create: true }).placeholder).toBe("Untitled post");
+      // Read-only, the text leaves its title to the heading above it.
+      expect(head(opening, { canUpdate: false }).heading).toBe(
+        "This is a note",
+      );
+      expect(doc.querySelector("[data-studio-preview]")?.textContent).toBe(
+        "Meet at noon.",
+      );
+    } finally {
+      void window.happyDOM.close();
+    }
+  });
+
   it("keeps B's single Save action in the document head at every width", () => {
     const edit = renderCapabilityView(allowedCapabilities, "edit");
     expect(edit).toContain("studio-editor-head-save");

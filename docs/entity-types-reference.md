@@ -187,7 +187,7 @@ A file in a subfolder is not a note: the folder names its entity type.
 
 Key frontmatter:
 
-- `title` optional; falls back to the body's first `#` heading, then its first nonblank line (cut at 80 characters), then `Untitled`
+- `title` optional; falls back to the body's first `#` heading, then its first nonblank line (cut at 80 characters), then `Untitled`; a title taken from the body is shown without its Markdown marks
 - `status` and `error`: set while a generation writes the note (`generating` or `failed`)
 
 An upload kept as a note (`system_create` with the upload and `transform: "extract-markdown"`) can be a text, JSON, or PDF file. Its title is the title the request gives, else the upload's first level-1 `#` heading, else its file name. A PDF's text is extracted, one paragraph per page, with no heading, list, or table detection; a PDF over 5 MB or 50 pages is refused. To keep a PDF as a file instead, create a `document`.

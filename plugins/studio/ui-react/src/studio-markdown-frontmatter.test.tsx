@@ -68,6 +68,9 @@ describe("document preview of a leading frontmatter block", () => {
 describe("document preview of a heading that repeats the title", () => {
   it("leaves out a first heading that is the title", () => {
     expect(withoutRepeatedTitle("# Post one\n\nBody", "Post one")).toBe("Body");
+    expect(withoutRepeatedTitle("# Post *one*\n\nBody", "Post one")).toBe(
+      "Body",
+    );
     expect(
       withoutRepeatedTitle("---\nslug: one\n---\n# Post one\nBody", "Post one"),
     ).toBe("---\nslug: one\n---\nBody");
