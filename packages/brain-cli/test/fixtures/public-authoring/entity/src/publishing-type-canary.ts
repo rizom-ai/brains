@@ -1,10 +1,13 @@
 import {
   defineEntity,
+  PublishNotSentError,
   z,
   type EntityAttachmentDeclaration,
   type EntityPublishAssetDeclaration,
   type EntityPublishDeclaration,
+  type PublishAttemptInfo,
   type PublishImageData,
+  type PublishLookup,
   type PublishMediaData,
   type PublishProvider,
   type PublishResult,
@@ -14,7 +17,7 @@ import {
 // Compile-only: checked by the fixture typecheck, never loaded by the brain.
 const reviewMetadata = z.object({
   title: z.string(),
-  status: z.enum(["draft", "published"]).default("draft"),
+  status: z.enum(["draft", "published", "unconfirmed"]).default("draft"),
   sharedAt: z.string().optional(),
   feedPostId: z.string().optional(),
 });
@@ -45,10 +48,19 @@ const readerFeed: PublishProvider = {
     imageData,
     documentData,
     videoData,
-  ): Promise<PublishResult> => ({
-    id: `${String(metadata["title"])}:${content.length}`,
-    metadata: { media: describeMedia(imageData, documentData, videoData) },
-  }),
+    attempt?: PublishAttemptInfo,
+  ): Promise<PublishResult> => {
+    if (content.length === 0)
+      throw new PublishNotSentError("The feed takes no empty review");
+    return {
+      id: attempt?.key ?? `${String(metadata["title"])}:${content.length}`,
+      metadata: { media: describeMedia(imageData, documentData, videoData) },
+    };
+  },
+  findPublished: async ({ key, lastTriedAt }): Promise<PublishLookup> =>
+    lastTriedAt.length > 0
+      ? { outcome: "sent", result: { id: key } }
+      : { outcome: "unknown" },
   validateCredentials: async () => true,
 };
 

@@ -559,9 +559,9 @@ plugins:
 
 Add the variables you reference to `.env.schema`, and to `env.secret` in `config/deploy.yml` for a deployed brain. Without `host` or `from`, the brain sends no mail, as above.
 
-The sender retries a temporary refusal (4xx) or a known pre-delivery failure such as a DNS error up to twice. A permanent refusal fails at once. If the connection drops or times out, the relay may already have accepted the message. The sender reports `smtp_delivery_unconfirmed` without resending. Check the relay's delivery log before trying again.
+The sender retries a temporary refusal (4xx) or a known pre-delivery failure, such as a DNS error or a relay that refuses the connection, up to twice. A permanent refusal fails at once. If the connection drops or times out, the relay may already have accepted the message. The sender reports `smtp_delivery_unconfirmed` without resending. Check the relay's delivery log before trying again.
 
-SMTP has no native idempotency keys. The brain reserves each outgoing key in its shared runtime state for 24 hours, storing hashes rather than the address or message. During that window a caller retry cannot resend confirmed or uncertain mail, even after a restart. Reusing a key for different mail returns `smtp_idempotency_conflict`. A definite refusal releases the reservation.
+SMTP has no native idempotency keys. The brain reserves each outgoing key in its shared runtime state for 24 hours, storing hashes rather than the address or message. During that window a caller retry cannot resend confirmed or uncertain mail, even after a restart. Reusing a key for different mail returns `smtp_idempotency_conflict`. A definite refusal, or a relay that was never reached, releases the reservation.
 
 Many cloud hosts block outbound ports 25 and 465, so a relay on 587 is the usual choice.
 

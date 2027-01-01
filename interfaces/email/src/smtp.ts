@@ -1,4 +1,5 @@
 import { createTransport } from "nodemailer";
+import { neverConnected } from "@brains/utils/never-connected";
 import { z } from "@brains/utils/zod";
 
 /** How the brain reaches its SMTP relay. */
@@ -88,7 +89,9 @@ const smtpErrorSchema = z.object({
 });
 
 /** Nodemailer can report CONN even after sending DATA. Only retry errors
- * known to precede delivery, or explicit temporary refusals. */
+ * known to precede delivery, or explicit temporary refusals. A relay that
+ * was never reached has the code of any broken connection, ESOCKET: that
+ * one is told by the call the system refused. */
 const BEFORE_DELIVERY: ReadonlySet<string> = new Set([
   "EDNS",
   "ETLS",
@@ -105,6 +108,8 @@ function classify(error: unknown): { code: string; transient: boolean } {
     return { code: `smtp_${responseCode}`, transient: responseCode < 500 };
   if (code && BEFORE_DELIVERY.has(code))
     return { code: `smtp_${code.toLowerCase()}`, transient: true };
+  if (neverConnected(error))
+    return { code: "smtp_not_connected", transient: true };
   if (code === "EAUTH" || code === "EENVELOPE")
     return { code: `smtp_${code.toLowerCase()}`, transient: false };
   return { code: "smtp_delivery_unconfirmed", transient: false };

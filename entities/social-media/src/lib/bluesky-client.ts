@@ -1,10 +1,19 @@
-import { AtprotoPdsClient, type AtprotoSession } from "@brains/atproto-client";
-import type {
-  PublishImageData,
-  PublishMediaData,
-  PublishProvider,
-  PublishResult,
-  PublishVideoData,
+import {
+  AtprotoPdsClient,
+  AtprotoRequestError,
+  type AtprotoSession,
+  type CreateRecordInput,
+} from "@brains/atproto-client";
+import {
+  beforePublishing,
+  publishCallError,
+  type PublishAttemptInfo,
+  type PublishImageData,
+  type PublishLookup,
+  type PublishMediaData,
+  type PublishProvider,
+  type PublishResult,
+  type PublishVideoData,
 } from "@brains/contracts";
 import { getErrorMessage } from "@brains/utils/error";
 import type { FetchLike } from "@brains/utils/fetch-like";
@@ -14,6 +23,7 @@ import {
   type GuardedFetch,
 } from "@brains/utils/safe-public-fetch";
 import type { BlueskyConfig } from "../platforms/bluesky-config";
+import { blueskyRecordKey } from "./bluesky-record-key";
 import {
   BLUESKY_VIDEO_SERVICE,
   blueskyVideoRefusal,
@@ -148,7 +158,71 @@ export class BlueskyClient implements PublishProvider {
     imageData?: PublishImageData,
     documentData?: PublishMediaData[],
     videoData?: PublishVideoData,
+    attempt?: PublishAttemptInfo,
   ): Promise<PublishResult> {
+    const { pds, session, post } = await beforePublishing(() =>
+      this.preparePost(content, metadata, imageData, documentData, videoData),
+    );
+    const created = await pds
+      .createRecord({
+        ...post,
+        ...(attempt && { rkey: blueskyRecordKey(attempt) }),
+      })
+      .catch((error: unknown) => {
+        throw publishCallError(
+          error,
+          error instanceof AtprotoRequestError ? error.status : undefined,
+        );
+      });
+    this.logger.info("Published to Bluesky", { uri: created.uri });
+    return postResult(created.uri, session);
+  }
+
+  /**
+   * By the key its record was made under. One that is not there may still be
+   * on its way: sent again it gets that same key, and the account holds one.
+   */
+  async findPublished(attempt: PublishAttemptInfo): Promise<PublishLookup> {
+    const pds = this.pds();
+    const session = await pds.createSession();
+    try {
+      const { uri } = await pds.getRecord({
+        repo: session.did,
+        collection: POST_COLLECTION,
+        rkey: blueskyRecordKey(attempt),
+      });
+      return { outcome: "sent", result: postResult(uri, session) };
+    } catch (error) {
+      if (
+        error instanceof AtprotoRequestError &&
+        (error.status === 400 || error.status === 404)
+      )
+        return { outcome: "unknown" };
+      throw error;
+    }
+  }
+
+  private pds(): AtprotoPdsClient {
+    return new AtprotoPdsClient({
+      pdsEndpoint: this.config.pdsEndpoint,
+      identifier: this.config.identifier,
+      appPassword: this.config.appPassword,
+      ...(this.deps.pdsFetch && { fetch: this.deps.pdsFetch }),
+    });
+  }
+
+  /** Everything up to the one call that puts the post out. */
+  private async preparePost(
+    content: string,
+    metadata: Record<string, unknown>,
+    imageData: PublishImageData | undefined,
+    documentData: PublishMediaData[] | undefined,
+    videoData: PublishVideoData | undefined,
+  ): Promise<{
+    pds: AtprotoPdsClient;
+    session: AtprotoSession;
+    post: CreateRecordInput;
+  }> {
     if (documentData?.length) {
       throw new Error("Bluesky posts can't carry documents");
     }
@@ -164,33 +238,26 @@ export class BlueskyClient implements PublishProvider {
     const videoRefusal = videoData && blueskyVideoRefusal(videoData);
     if (videoRefusal) throw new Error(videoRefusal);
 
-    const pds = new AtprotoPdsClient({
-      pdsEndpoint: this.config.pdsEndpoint,
-      identifier: this.config.identifier,
-      appPassword: this.config.appPassword,
-      ...(this.deps.pdsFetch && { fetch: this.deps.pdsFetch }),
-    });
+    const pds = this.pds();
     const session = await pds.createSession();
     const facets = linkFacets(content);
     const embed = videoData
       ? await this.videoEmbed(pds, session, metadata, videoData)
       : await this.embed(pds, facets, metadata, imageData);
-    const created = await pds.createRecord({
-      repo: session.did,
-      collection: POST_COLLECTION,
-      record: {
-        $type: POST_COLLECTION,
-        text: content,
-        createdAt: new Date().toISOString(),
-        ...(facets.length > 0 && { facets }),
-        ...(embed && { embed }),
-      },
-    });
-    const rkey = created.uri.split("/").pop() ?? "";
-    this.logger.info("Published to Bluesky", { uri: created.uri });
     return {
-      id: created.uri,
-      url: `https://bsky.app/profile/${session.handle}/post/${rkey}`,
+      pds,
+      session,
+      post: {
+        repo: session.did,
+        collection: POST_COLLECTION,
+        record: {
+          $type: POST_COLLECTION,
+          text: content,
+          createdAt: new Date().toISOString(),
+          ...(facets.length > 0 && { facets }),
+          ...(embed && { embed }),
+        },
+      },
     };
   }
 
@@ -281,6 +348,14 @@ export class BlueskyClient implements PublishProvider {
       return fallback;
     }
   }
+}
+
+/** A post by its address in the account, and where people read it. */
+function postResult(uri: string, { handle }: AtprotoSession): PublishResult {
+  return {
+    id: uri,
+    url: `https://bsky.app/profile/${handle}/post/${uri.split("/").pop() ?? ""}`,
+  };
 }
 
 export function createBlueskyProvider(

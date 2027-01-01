@@ -184,11 +184,11 @@ Edit the new post directly, or tell **Ask** what to change in it. **More documen
 
 ### <a name="publish"></a>Publishing
 
-Publishing opens on what is on its way out, anything that did not go out first, and on what went out last. Its pages get content out. Which ones appear depends on the bundles and add-ons installed.
+Publishing opens on what is on its way out, anything that may have gone out or did not go out first, and on what went out last. Its pages get content out. Which ones appear depends on the bundles and add-ons installed.
 
 **Queue** (Trusted, with `content-pipeline`) shows entries as a **Board** or a **Calendar**. When the queue is empty, choose **Start a draft** if you can create entries, or **View board** to explore the stages and open the calendar.
 
-The board groups entries into **Drafts**, **Queued**, **Scheduled**, **Published** and **Failed**. When deliveries fail, the header shows the count and **Failed** comes first, with the reason and **Retry publication** when available. Open a card by its title. Only public entries can be published. Changing visibility to Public makes an entry readable by everyone. Don’t change it just to clear a warning.
+The board groups entries into **Drafts**, **Queued**, **Scheduled**, **Published** and **Failed**. When deliveries fail, the header shows the count and **Failed** comes first, with the reason and **Retry publication** when available. When a destination never answered, the entry is not failed but **May have gone out**, which comes before everything else. Check the destination first. If it did not go out, choose **Send again…** and confirm: the Brain asks the destination where it can, and sends nothing if the entry went out. Queueing, retrying and publishing are refused for such an entry. Open a card by its title. Only public entries can be published. Changing visibility to Public makes an entry readable by everyone. Don’t change it just to clear a warning.
 
 On a ready draft, choose **Schedule or queue**:
 

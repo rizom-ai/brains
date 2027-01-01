@@ -32,10 +32,13 @@ const publicationPipelineWidget = defineDashboardWidget({
       inFlight === 0
         ? "idle"
         : `${data.summary.queued} queued · ${data.summary.generating} generating`;
-    const reviewValue =
-      data.summary.failed > 0
-        ? `${data.summary.draft} drafts · ${data.summary.failed} failed`
-        : `${data.summary.draft} drafts`;
+    const reviewValue = [
+      `${data.summary.draft} drafts`,
+      ...(data.summary.failed > 0 ? [`${data.summary.failed} failed`] : []),
+      ...(data.summary.unconfirmed > 0
+        ? [`${data.summary.unconfirmed} may have gone out`]
+        : []),
+    ].join(" · ");
     return {
       items: [
         {
