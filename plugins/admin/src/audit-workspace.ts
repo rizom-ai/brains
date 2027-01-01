@@ -80,6 +80,7 @@ const auditWorkspaceQuerySchema: AuditQuerySchema = z.strictObject({
 
 type AuditEventSchema = Strict<{
   id: z.ZodString;
+  count: z.ZodOptional<z.ZodNumber>;
   actorUserId: z.ZodOptional<z.ZodString>;
   action: z.ZodString;
   targetType: z.ZodOptional<z.ZodString>;
@@ -89,6 +90,12 @@ type AuditEventSchema = Strict<{
 }>;
 const auditEventSchema: AuditEventSchema = z.strictObject({
   id: z.string().min(1),
+  count: z
+    .number()
+    .int()
+    .min(2)
+    .optional()
+    .describe("At least how many failed sign-ins this one entry stands for"),
   actorUserId: z.string().min(1).optional(),
   action: z.string().min(1),
   targetType: z.string().min(1).optional(),
@@ -211,7 +218,11 @@ type AuditViewBlock = OperatorViewBlock<never>;
 
 function eventRecord(event: AuthAuditEvent): AuditEvent {
   const targetUserId = event.metadata?.["userId"];
+  const count = auditEventSchema.shape.count.safeParse(
+    event.metadata?.["count"],
+  );
   return {
+    ...(count.data ? { count: count.data } : {}),
     ...(typeof targetUserId === "string" && targetUserId
       ? { targetUserId }
       : {}),
@@ -222,6 +233,14 @@ function eventRecord(event: AuthAuditEvent): AuditEvent {
     ...(event.targetId ? { targetId: event.targetId } : {}),
     createdAt: event.createdAt,
   };
+}
+
+/** What happened, and how often when one entry stands for more. */
+function eventTitle({ action, count }: AuditEvent): string {
+  const label = actionLabel(action);
+  return count === undefined
+    ? label
+    : `${label}, at least ${count.toLocaleString("en-US")} times`;
 }
 
 function actorName(
@@ -302,7 +321,7 @@ const studioAuditWorkspace = defineStudioWorkspace({
           ? {
               open: {
                 forId: selected.id,
-                title: actionLabel(selected.action),
+                title: eventTitle(selected),
                 blocks: [
                   {
                     type: "key-values",
@@ -342,7 +361,7 @@ const studioAuditWorkspace = defineStudioWorkspace({
           empty: "No audit events match these filters.",
           items: data.events.map((event) => ({
             id: event.id,
-            title: actionLabel(event.action),
+            title: eventTitle(event),
             description: `${actorName(event.actorUserId, namesById)} → ${targetName(event, namesById)}`,
             metadata: [new Date(event.createdAt).toISOString()],
             links: [

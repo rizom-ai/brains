@@ -8,6 +8,7 @@ import {
   type EndpointPasskeys,
   type EndpointSessions,
   type EndpointSetupFlow,
+  type WebAuthnEndpointsOptions,
 } from "../src/webauthn-endpoints";
 import type { RegistrationVerifyResult } from "../src/passkey-service";
 import { TargetedSetupError } from "../src/targeted-setup-service";
@@ -97,10 +98,18 @@ function setup(overrides: Partial<EndpointSetupFlow>): EndpointSetupFlow {
   };
 }
 
+/** For flows where no passkey sign-in fails. */
+const failedSignIns: WebAuthnEndpointsOptions["failedSignIns"] = {
+  record: (): never => {
+    throw new Error("A failed sign-in was not expected in this flow");
+  },
+};
+
 describe("WebAuthnEndpoints", () => {
   it("completes targeted invited-user registration before creating a session", async () => {
     const calls: string[] = [];
     const endpoints = new WebAuthnEndpoints({
+      failedSignIns,
       passkeyService: passkeys({
         hasCredentials: async () => true,
         verifyRegistrationResponse: async () => verifiedPasskey("usr_invited"),
@@ -182,6 +191,7 @@ describe("WebAuthnEndpoints", () => {
   ] as const) {
     it(`says why a targeted setup link cannot register a passkey: ${reason}`, async () => {
       const endpoints = new WebAuthnEndpoints({
+        failedSignIns,
         passkeyService: passkeys({ hasCredentials: async () => true }),
         sessionStore: {
           createSession: async (): Promise<CreateAuthSessionResult> => {
@@ -245,6 +255,7 @@ describe("WebAuthnEndpoints", () => {
   it("rejects a suspended or mismatched delivery before persisting a passkey", async () => {
     const calls: string[] = [];
     const endpoints = new WebAuthnEndpoints({
+      failedSignIns,
       passkeyService: passkeys({
         hasCredentials: async () => true,
         verifyRegistrationResponse: async () => {
@@ -313,6 +324,7 @@ describe("WebAuthnEndpoints", () => {
   it("binds the authenticated session to the verified passkey subject", async () => {
     const calls: string[] = [];
     const endpoints = new WebAuthnEndpoints({
+      failedSignIns,
       passkeyService: passkeys({
         hasCredentials: async () => true,
         verifyAuthenticationResponse: async () => ({
@@ -387,6 +399,7 @@ describe("WebAuthnEndpoints", () => {
       conflictingSession?: boolean;
     }): WebAuthnEndpoints {
       return new WebAuthnEndpoints({
+        failedSignIns,
         passkeyService: passkeys({
           generateRegistrationOptions: async () => ({
             rp: { name: "Brain" },

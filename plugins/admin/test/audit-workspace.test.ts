@@ -152,5 +152,19 @@ describe("Administration Audit tab", () => {
     expect(inspection).toContain("identity-test");
     expect(inspection).toContain("auth.identity.attached");
     expect(inspection).not.toContain("must-not-render");
+
+    const repeated = await service.recordAuditEvent({
+      action: "auth.passkey.authentication_failed",
+      metadata: { count: 4320 },
+    });
+    const failures = await workspace.dataProvider(actor, {
+      action: repeated.action,
+      selected: repeated.id,
+    });
+    const title = "Recorded a failed passkey sign-in, at least 4,320 times";
+    expect(findById(failures, "audit-detail")).toMatchObject({
+      open: { title },
+      master: { items: [{ title }] },
+    });
   });
 });

@@ -7,6 +7,7 @@ import {
   type LinkedBrainAccount,
   type MatrixIgnoredReason,
 } from "./brain-sign-in";
+import type { FailedSignIns } from "./failed-sign-ins";
 import type { AuthIdentityStore } from "./identity-store";
 import { isLinkedThrough, type LinkedBrains } from "./linked-brains";
 import type { PasskeySetupCoordinator } from "./passkey-setup-coordinator";
@@ -35,6 +36,7 @@ export interface BrainSignInAccountsOptions {
   /** These throw until the runtime has started. */
   getIdentityStore: () => AuthIdentityStore;
   getAuditStore: () => AuthAuditStore;
+  failedSignIns: Pick<FailedSignIns, "record">;
   getPasskeySetupCoordinator: () => PasskeySetupCoordinator;
   getLinkedBrains: () => LinkedBrains | undefined;
   isChannelTypeRegistered: ((channelType: string) => boolean) | undefined;
@@ -158,12 +160,15 @@ export class BrainSignInAccounts {
         },
         homePath: (): string => this.options.setupFlow.homePath(),
       },
-      recordFailure: async (reason, issuer): Promise<void> => {
+      recordFailure: async (reason, issuer, visitorAddress): Promise<void> => {
         await this.options.ensureStarted();
-        await this.options.getAuditStore().append({
-          action: "auth.brain_sign_in.failed",
-          metadata: { reason, ...(issuer ? { issuer } : {}) },
-        });
+        await this.options.failedSignIns.record(
+          {
+            action: "auth.brain_sign_in.failed",
+            metadata: { reason, ...(issuer ? { issuer } : {}) },
+          },
+          visitorAddress,
+        );
       },
     });
   }

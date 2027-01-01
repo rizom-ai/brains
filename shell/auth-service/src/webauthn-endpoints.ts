@@ -10,9 +10,17 @@ import type {
 } from "./passkey-service";
 import type { AuthSessionPersistence } from "./session-store";
 import type { ResolvedSetupToken, SetupFlow } from "./setup-flow";
+import {
+  FAILED_SIGN_IN_RETRY_AFTER_SECONDS,
+  type FailedSignIns,
+} from "./failed-sign-ins";
 import { webAuthnRequestContext } from "./issuer";
 import { isSecureRequest } from "./secure-request";
-import { jsonResponse, oauthErrorResponse } from "./http-responses";
+import {
+  jsonResponse,
+  oauthErrorResponse,
+  readJsonRequest,
+} from "./http-responses";
 
 /** The passkey operations these endpoints drive. */
 export type EndpointPasskeys = Pick<
@@ -57,6 +65,7 @@ export interface WebAuthnEndpointsOptions {
     targetId?: string;
     metadata?: Record<string, unknown>;
   }) => Promise<void>;
+  failedSignIns: Pick<FailedSignIns, "record">;
 }
 
 /**
@@ -83,6 +92,7 @@ export class WebAuthnEndpoints {
         metadata?: Record<string, unknown>;
       }) => Promise<void>)
     | undefined;
+  private readonly failedSignIns: Pick<FailedSignIns, "record">;
 
   constructor(options: WebAuthnEndpointsOptions) {
     this.passkeyService = options.passkeyService;
@@ -92,6 +102,7 @@ export class WebAuthnEndpoints {
     this.validateTargetedRegistration = options.validateTargetedRegistration;
     this.completeTargetedRegistration = options.completeTargetedRegistration;
     this.recordAuditEvent = options.recordAuditEvent;
+    this.failedSignIns = options.failedSignIns;
   }
 
   // The browser may save a passkey as soon as it receives options. Check
@@ -244,35 +255,26 @@ export class WebAuthnEndpoints {
     return jsonResponse(options);
   }
 
-  async handleAuthenticationVerify(request: Request): Promise<Response> {
+  /**
+   * The passkey is checked first, whatever failed before: only one that is
+   * wrong is counted and can be refused for it.
+   */
+  async handleAuthenticationVerify(
+    request: Request,
+    visitorAddress?: string,
+  ): Promise<Response> {
     // As in registration: a malformed credential body is a failed
     // authentication, reported the same way rather than thrown.
     const credential = authenticationResponseSchema.safeParse(
-      await request.json(),
+      await readJsonRequest(request),
     );
-    if (!credential.success) {
-      await this.recordAuditEvent?.({
-        action: "auth.passkey.authentication_failed",
-      });
-      return oauthErrorResponse(
-        "access_denied",
-        "Passkey authentication failed",
-      );
-    }
+    if (!credential.success) return this.refuseSignIn(visitorAddress);
 
     const result = await this.passkeyService.verifyAuthenticationResponse(
       credential.data,
       webAuthnRequestContext(request),
     );
-    if (!result.verified) {
-      await this.recordAuditEvent?.({
-        action: "auth.passkey.authentication_failed",
-      });
-      return oauthErrorResponse(
-        "access_denied",
-        "Passkey authentication failed",
-      );
-    }
+    if (!result.verified) return this.refuseSignIn(visitorAddress);
 
     const session = await this.sessionStore.createSession(result.subject, {
       browserRequest: request,
@@ -282,5 +284,28 @@ export class WebAuthnEndpoints {
     return jsonResponse({ verified: true }, 200, {
       "Set-Cookie": session.cookie,
     });
+  }
+
+  private async refuseSignIn(
+    visitorAddress: string | undefined,
+  ): Promise<Response> {
+    const counted = await this.failedSignIns.record(
+      { action: "auth.passkey.authentication_failed" },
+      visitorAddress,
+    );
+    if (counted)
+      return oauthErrorResponse(
+        "access_denied",
+        "Passkey authentication failed",
+      );
+    return jsonResponse(
+      {
+        error: "temporarily_unavailable",
+        error_description:
+          "Passkey authentication failed. Too many sign-ins failed just now, but a passkey saved for this brain still works",
+      },
+      429,
+      { "Retry-After": String(FAILED_SIGN_IN_RETRY_AFTER_SECONDS) },
+    );
   }
 }

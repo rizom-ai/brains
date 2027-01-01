@@ -11,7 +11,7 @@ import type { AuthRuntimeDB } from "./runtime-db";
 import { authAuditEvents } from "./runtime-schema";
 
 /** A database or the transaction owning the change being audited. */
-type AuditDatabase = Pick<AuthRuntimeDB, "insert" | "select">;
+type AuditDatabase = Pick<AuthRuntimeDB, "insert" | "select" | "update">;
 
 export class AuthAuditStore {
   private readonly db: AuditDatabase;
@@ -44,6 +44,16 @@ export class AuthAuditStore {
       createdAt: event.createdAt,
     });
     return event;
+  }
+
+  /** One more of the same on an entry that keeps a `count`. */
+  async countAgain(id: string): Promise<void> {
+    await this.db
+      .update(authAuditEvents)
+      .set({
+        metadataJson: sql`json_set(${authAuditEvents.metadataJson}, '$.count', json_extract(${authAuditEvents.metadataJson}, '$.count') + 1)`,
+      })
+      .where(eq(authAuditEvents.id, id));
   }
 
   async list(): Promise<AuthAuditEvent[]> {

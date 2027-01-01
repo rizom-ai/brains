@@ -25,6 +25,7 @@ import {
 import { EntityReadGrantStore } from "./entity-read-grant-store";
 import { PeopleGroupStore } from "./people-group-store";
 import { sendGrantNotice } from "./entity-grant-notice";
+import { FailedSignIns } from "./failed-sign-ins";
 import { RuntimeAuthorizationCodeStore } from "./auth-code-store";
 import { RuntimeOAuthClientStore } from "./client-store";
 import type { ClientMetadataDocumentResolver } from "./client-metadata-document";
@@ -226,6 +227,7 @@ export class AuthRuntime {
         (await this.resolveActiveSession(request))?.user.id,
     });
     this.signInApprovals = new SignInApprovalStore(this.runtimeDatabase);
+    const failedSignIns = new FailedSignIns(() => this.getAuditStore());
     this.brainSignIn = new BrainSignInAccounts({
       ...(options.brainSignInNetwork
         ? { network: options.brainSignInNetwork }
@@ -240,6 +242,7 @@ export class AuthRuntime {
         this.resolveActiveSession(request),
       getIdentityStore: (): AuthIdentityStore => required(this.identityStore),
       getAuditStore: (): AuthAuditStore => this.getAuditStore(),
+      failedSignIns,
       getPasskeySetupCoordinator: (): PasskeySetupCoordinator =>
         this.getPasskeySetupCoordinator(),
       getLinkedBrains: (): LinkedBrains | undefined =>
@@ -302,6 +305,7 @@ export class AuthRuntime {
       recordAuditEvent: async (event): Promise<void> => {
         await this.getAuditStore().append(event);
       },
+      failedSignIns,
       validateTargetedRegistration: async (setup): Promise<void> => {
         await this.getPasskeySetupCoordinator().validateTargetedRegistration(
           setup,
