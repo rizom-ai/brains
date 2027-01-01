@@ -1,5 +1,33 @@
 # @brains/studio
 
+## 0.2.0-alpha.1320
+
+### Patch Changes
+
+- [#2174](https://github.com/rizom-ai/brains/pull/2174) [`44e7bfa`](https://github.com/rizom-ai/brains/commit/44e7bfaa0ba8b5430819e4cd05595cdf0a48e5a4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - CLI packages include only the current Studio assets, even after repeated builds in the same checkout.
+
+- [#2174](https://github.com/rizom-ai/brains/pull/2174) [`82cabaf`](https://github.com/rizom-ai/brains/commit/82cabafa11d9e9f0a01c3d996ec31611e67d7cb3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio shows the full visible count for a collection and lets readers page through its members, newest updates first. Loading and retry messages distinguish a pending or failed lookup from an empty collection.
+
+- [#2174](https://github.com/rizom-ai/brains/pull/2174) [`2d3486f`](https://github.com/rizom-ai/brains/commit/2d3486f8caa154ed2f91c272d6cd9b0eef7be285) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An empty publishing queue can open a new draft in Studio when the author has permission. The board and calendar remain available. Site shows build failures and the last served version above the preview, and explains what goes live before publishing. Sync keeps unexpected file statuses visible for diagnosis.
+
+- [#2174](https://github.com/rizom-ai/brains/pull/2174) [`9985f8d`](https://github.com/rizom-ai/brains/commit/9985f8d4f5610d96407bcda981a32b306a8aead4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio opens Home with less JavaScript. Library, workspace views and the editor load when opened. The browser and the entity service share grouping validation without pulling server dependencies into Studio. A failed panel download offers a reload with a warning about unsaved edits.
+
+- [#2174](https://github.com/rizom-ai/brains/pull/2174) [`2d3486f`](https://github.com/rizom-ai/brains/commit/2d3486f8caa154ed2f91c272d6cd9b0eef7be285) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Home distinguishes New chat from Ask in Chat, explains who can read a note before saving, and offers dismissible practice on an empty Home. Studio keeps unsent drafts available, leads with comparison during conflicts, and links save errors to the affected field. Search shows the platform shortcut and Settings links have larger touch targets.
+
+  Screen readers can identify the “Ways to start” group in a new Chat. On a new installation without private storage, Studio skips requests for personal reminders and preferences.
+
+- Updated dependencies [[`82cabaf`](https://github.com/rizom-ai/brains/commit/82cabafa11d9e9f0a01c3d996ec31611e67d7cb3), [`9985f8d`](https://github.com/rizom-ai/brains/commit/9985f8d4f5610d96407bcda981a32b306a8aead4)]:
+  - @brains/contracts@0.2.0-alpha.1320
+  - @brains/sdk@0.2.0-alpha.1320
+  - @brains/document@0.2.0-alpha.1320
+  - @brains/project-evidence@0.2.0-alpha.1320
+  - @brains/operator-view-react@0.2.0-alpha.1320
+  - @brains/app-ui-react@0.2.0-alpha.1320
+  - @brains/brand-rizom@0.2.0-alpha.1320
+  - @brains/console-theme@0.2.0-alpha.1320
+  - @brains/installable@0.2.0-alpha.1320
+  - @brains/utils@0.2.0-alpha.1320
+
 ## 0.2.0-alpha.1319
 
 ### Patch Changes
