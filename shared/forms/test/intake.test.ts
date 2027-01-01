@@ -134,3 +134,59 @@ describe("a package that follows each stored record", () => {
     expect(saved.kind).toBe("saved");
   });
 });
+
+describe("answers a form accepts and its target does not", () => {
+  it("are refused by field with no record kept, and the same page may be sent again", async () => {
+    const harness = createPluginHarness();
+    harness
+      .getEntityRegistry()
+      .registerEntityType(
+        "note-request",
+        baseEntitySchema.partial().passthrough(),
+        createTestEntityAdapter("note-request"),
+      );
+    const state = harness.getMockShell().getRuntimeState();
+    const admission = new FormAdmission(state, policy, {
+      namespace: "forms.picky.admission",
+      idPrefix: "picky",
+    });
+    const entities = harness.getEntityService();
+    const intake = new FormIntake({
+      form: formDefinitionSchema.parse({
+        id: "picky",
+        target: "note-request",
+        title: "Picky",
+        steps: [{ fields: [{ kind: "text", id: "name", label: "Name" }] }],
+        notify: { enabled: false },
+      }),
+      target: {
+        ...noteTarget,
+        refuseAnswers: ({ name }): Record<string, string> | undefined =>
+          name === "Ada" ? undefined : { name: "Only Ada may." },
+      },
+      admission,
+      entities,
+      state,
+      slots: { namespace: "forms.picky.storage", idPrefix: "picky" },
+      enqueueNotification: async (): Promise<void> => {},
+    });
+    const issued = await admission.issue(peer);
+    if (issued.kind !== "issued") throw new Error("No form");
+    expect(
+      await intake.submit(issued.token, { name: "Bob" }, peer, signal),
+    ).toEqual({
+      kind: "denied",
+      reason: "invalid-submission",
+      errors: { name: "Only Ada may." },
+    });
+    expect(
+      await entities.listEntities({
+        entityType: "note-request",
+        options: { filter: { visibilityScope: "restricted" } },
+      }),
+    ).toEqual([]);
+    expect(
+      (await intake.submit(issued.token, { name: "Ada" }, peer, signal)).kind,
+    ).toBe("saved");
+  });
+});
