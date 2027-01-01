@@ -1,4 +1,5 @@
 import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
+import { internalFullScope } from "@brains/sdk/internal/service-runtime";
 import {
   ProjectionJsonObjectSchema,
   defineProjectionRule,
@@ -95,7 +96,16 @@ async function selectSocialPostInput(
     appInfo,
   ] = await Promise.all([
     context.entities.listEntities({ entityType: "post" }),
-    context.entities.listEntities({ entityType: "social-post" }),
+    context.entities.listEntities({
+      entityType: "social-post",
+      options: {
+        filter: {
+          visibilityScope: internalFullScope(
+            "a post whose draft was made private has its draft",
+          ),
+        },
+      },
+    }),
     context.entities.getEntity({
       entityType: "style-guide",
       id: "style-guide",

@@ -1,6 +1,6 @@
 import { deleteEntityFts, insertEntityFts } from "./entity-fts";
 import { and, eq } from "drizzle-orm";
-import { groupsAtVisibility } from "@brains/contracts";
+import { groupsAtVisibility, isVisibleWithinScope } from "@brains/contracts";
 import { computeContentHash } from "@brains/utils/hash";
 import type { EntityDB } from "./db";
 import type { EntityExportStore } from "./entity-export-store";
@@ -79,6 +79,28 @@ export function canonicalProjectionJson(value: unknown): string {
   return JSON.stringify(value);
 }
 
+/**
+ * Whether an entry is as a rule last wrote it. Every ordinary write takes it
+ * back from the rule, so one no rule owns is somebody's own.
+ */
+export async function isOwnedByRule(
+  db: Pick<EntityDB, "select">,
+  entityType: string,
+  entityId: string,
+): Promise<boolean> {
+  const owners = await db
+    .select({ entityId: projectionEntityOwners.entityId })
+    .from(projectionEntityOwners)
+    .where(
+      and(
+        eq(projectionEntityOwners.entityType, entityType),
+        eq(projectionEntityOwners.entityId, entityId),
+      ),
+    )
+    .limit(1);
+  return owners.length > 0;
+}
+
 export class ProjectionWriteIntentApplier {
   private readonly entityExportStore: EntityExportStore;
   private readonly mutationAdmission: EntityMutationAdmission | undefined;
@@ -99,6 +121,11 @@ export class ProjectionWriteIntentApplier {
     return (await this.storagePolicy?.follow?.(transaction, target)) ?? [];
   }
 
+  /**
+   * Store what a rule derived. An entry no rule owns is left as it is, unless
+   * the rule says which version of it it read and that version still stands;
+   * and even then it is never shown to more people.
+   */
   public async apply(
     transaction: EntityTransaction,
     intent: ProjectionWriteIntent,
@@ -127,8 +154,13 @@ export class ProjectionWriteIntentApplier {
       )
       .limit(1);
     const existing = existingRows[0];
+    const persons = (await isOwnedByRule(transaction, entityType, entityId))
+      ? undefined
+      : existing;
 
     if (intent.operation === "delete") {
+      if (persons && intent.readContentHash !== persons.contentHash)
+        return null;
       await transaction
         .delete(projectionEntityOwners)
         .where(
@@ -187,28 +219,39 @@ export class ProjectionWriteIntentApplier {
       throw new Error("Projection validation cannot change entity identity");
     }
     const contentHash = computeContentHash(entity.content);
-    await transaction
-      .insert(projectionEntityOwners)
-      .values({
-        entityType,
-        entityId,
+    const unchanged =
+      existing?.contentHash === contentHash &&
+      existing.content === entity.content &&
+      existing.visibility === entity.visibility &&
+      canonicalProjectionJson(existing.metadata) ===
+        canonicalProjectionJson(entity.metadata);
+    if (persons && !unchanged) {
+      const widens = !isVisibleWithinScope(
+        persons.visibility,
+        entity.visibility,
+      );
+      if (intent.readContentHash !== persons.contentHash || widens) return null;
+    }
+    // A rule that worked from a person's entry leaves it theirs. One that
+    // would write the very entry there is has written it: it is its own.
+    if (!persons || intent.readContentHash === undefined) {
+      const claim = {
         ruleId: owner.ruleId,
         ruleVersion: owner.ruleVersion,
         inputFingerprint: owner.inputFingerprint,
         claimedAt: changedAt,
-      })
-      .onConflictDoUpdate({
-        target: [
-          projectionEntityOwners.entityType,
-          projectionEntityOwners.entityId,
-        ],
-        set: {
-          ruleId: owner.ruleId,
-          ruleVersion: owner.ruleVersion,
-          inputFingerprint: owner.inputFingerprint,
-          claimedAt: changedAt,
-        },
-      });
+      };
+      await transaction
+        .insert(projectionEntityOwners)
+        .values({ entityType, entityId, ...claim })
+        .onConflictDoUpdate({
+          target: [
+            projectionEntityOwners.entityType,
+            projectionEntityOwners.entityId,
+          ],
+          set: claim,
+        });
+    }
     if (this.storagePolicy?.isAssetBacked(entityType)) {
       await this.storagePolicy.assetRepository.bindEntityContent(
         transaction,
@@ -216,13 +259,7 @@ export class ProjectionWriteIntentApplier {
       );
     }
 
-    if (
-      existing?.contentHash === contentHash &&
-      existing.content === entity.content &&
-      existing.visibility === entity.visibility &&
-      canonicalProjectionJson(existing.metadata) ===
-        canonicalProjectionJson(entity.metadata)
-    ) {
+    if (unchanged) {
       if (this.storagePolicy?.isFullTextSearchable(entityType) === false) {
         await deleteEntityFts(transaction, entityType, entityId);
       }
