@@ -94,6 +94,9 @@ const ASKED_BRAIN: FakePeer = {
 /** The body of each request this brain sent another one. */
 const sentToPeers: string[] = [];
 
+/** Whether each of those requests carried this brain's signature. */
+const signedToPeers: boolean[] = [];
+
 /** The tools the model calls in the next turn, in place of its reads. */
 let scripted: [string, Record<string, unknown>][] | undefined;
 
@@ -257,8 +260,12 @@ beforeAll(async () => {
             ? instantiatePluginPackageDefinition(
                 createA2AInterface({
                   fetch: async (input, init) => {
-                    if (typeof init?.body === "string")
+                    if (typeof init?.body === "string") {
                       sentToPeers.push(init.body);
+                      signedToPeers.push(
+                        new Headers(init.headers).has("signature"),
+                      );
+                    }
                     return peerFetch(input, init);
                   },
                   resolveHostname: async () => ["93.184.216.34"],
@@ -722,6 +729,45 @@ it.each(PEER_ASKS)(
     expect((await stored(id))?.fromBrains).toEqual([ASKED_BRAIN.host]);
   },
   120_000,
+);
+
+it.each([
+  ["public", false],
+  ["trusted", true],
+  ["admin", true],
+] as const)(
+  "asks the network for a %s person with its own signature: %p",
+  async (userPermissionLevel, signed) => {
+    signedToPeers.length = 0;
+    scripted = PEER_ASKS.slice(1);
+    const conversationId = `network-asked-as-${userPermissionLevel}`;
+    const context = {
+      userPermissionLevel,
+      interfaceType: "mcp",
+      isAnchor: false,
+      actor: {
+        identity: { kind: "user" as const, userId: "someone" },
+        interfaceType: "mcp",
+        role: "user" as const,
+      },
+    };
+    const agent = shell.getAgentService();
+    const response = await agent.chat("Go on.", conversationId, context);
+    scripted = undefined;
+    const [asked] = response.pendingConfirmations ?? [];
+    if (!asked) throw new Error("Nothing to approve");
+    expect(signedToPeers).toEqual([]);
+    const done = await agent.confirmPendingAction(
+      conversationId,
+      true,
+      asked.id,
+      context,
+    );
+
+    expect(done.text).toContain(ANSWERED_WORD);
+    expect(signedToPeers).toEqual([signed]);
+  },
+  60_000,
 );
 
 it("keeps what is written from such an entry from another brain in turn", async () => {

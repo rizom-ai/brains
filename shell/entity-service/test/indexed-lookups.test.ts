@@ -100,6 +100,71 @@ describe("indexed entity lookups", () => {
     expect(plan).not.toContain("SCAN entities");
   });
 
+  test("reads candidate IDs and successive ID pages through indexes", async () => {
+    const service = queries();
+    await service.listEntities("post", {
+      filter: { ids: ["a", "b"] },
+    });
+    await service.listEntities("post", {
+      filter: { afterId: "b" },
+      sortFields: [{ field: "id", direction: "asc" }],
+      limit: 100,
+    });
+    const [keys, page] = await plansOf();
+    expect(keys).toContain("id=?");
+    expect(page).toContain("id>?");
+    expect(page).not.toContain("TEMP B-TREE");
+  });
+
+  test("preserves opaque historical IDs in candidate reads and as exclusive page cursors", async () => {
+    const ids = ["a", "a\u0000b", "a\u0000c", "\uFEFFlast"];
+    for (const id of ids)
+      await ctx.entityService.createEntity({
+        entity: createTestEntity("test", { id }),
+      });
+    const service = queries();
+    const result: string[] = [];
+    for (const expected of ids) {
+      const page = await service.listEntities("test", {
+        filter: { afterId: result.at(-1) },
+        sortFields: [{ field: "id", direction: "asc" }],
+        limit: 1,
+      });
+      expect(page[0]?.id).toBe(expected);
+      result.push(expected);
+    }
+    const page = await service.listEntities("test", { filter: { ids } });
+    expect(page.map(({ id }) => id).sort()).toEqual(ids);
+  });
+
+  test("intersects candidate IDs and cursors with scope before counting and paging", async () => {
+    for (const id of ["a", "b", "c", "d", "e"]) {
+      await ctx.entityService.createEntity({
+        entity: createTestEntity("test", {
+          id,
+          visibility: id === "b" ? "restricted" : "public",
+        }),
+      });
+    }
+    const filter = { ids: ["a", "b", "c", "c", "e"], afterId: "a" };
+    const service = queries();
+    expect(await service.countEntities("test", { filter })).toBe(2);
+    const page = await service.listEntities("test", {
+      filter,
+      sortFields: [{ field: "id", direction: "asc" }],
+      limit: 1,
+    });
+    expect(page.map(({ id }) => id)).toEqual(["c"]);
+    expect(await service.listEntities("test", { filter: { ids: [] } })).toEqual(
+      [],
+    );
+    await expect(
+      service.listEntities("test", {
+        filter: { ids: Array.from({ length: 501 }, (_, i) => String(i)) },
+      }),
+    ).rejects.toThrow();
+  });
+
   test("lists entities by a slug prefix through the index, as a range", async () => {
     await queries().listEntities("post", {
       filter: { metadataPrefix: { slug: "erstes/" } },

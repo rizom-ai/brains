@@ -19,7 +19,7 @@ export interface VisibleSourceOptions {
 }
 
 /** What search can return: a public reader gets no drafts. */
-function sourceScope(visibilityScope: ContentVisibility): {
+export function sourceScope(visibilityScope: ContentVisibility): {
   filter: { visibilityScope: ContentVisibility };
   publishedOnly?: true;
 } {

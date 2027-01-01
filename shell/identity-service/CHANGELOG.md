@@ -1,5 +1,93 @@
 # @brains/identity-service
 
+## 0.2.0-alpha.1325
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/content-formatters@0.2.0-alpha.1325
+  - @brains/contracts@0.2.0-alpha.1325
+  - @brains/utils@0.2.0-alpha.1325
+  - @brains/conversation-service@0.2.0-alpha.1325
+  - @brains/entity-service@0.2.0-alpha.1325
+
+## 0.2.0-alpha.1324
+
+### Patch Changes
+
+- Updated dependencies [[`f99a013`](https://github.com/rizom-ai/brains/commit/f99a0135cf977ec6b1efe80c6f89eda0b086102e)]:
+  - @brains/entity-service@0.2.0-alpha.1324
+  - @brains/content-formatters@0.2.0-alpha.1324
+  - @brains/contracts@0.2.0-alpha.1324
+  - @brains/utils@0.2.0-alpha.1324
+  - @brains/conversation-service@0.2.0-alpha.1324
+
+## 0.2.0-alpha.1323
+
+### Patch Changes
+
+- Updated dependencies [[`01a0985`](https://github.com/rizom-ai/brains/commit/01a0985dcca0b01918c8580e0570ee6055d5594a)]:
+  - @brains/utils@0.2.0-alpha.1323
+  - @brains/content-formatters@0.2.0-alpha.1323
+  - @brains/contracts@0.2.0-alpha.1323
+  - @brains/conversation-service@0.2.0-alpha.1323
+  - @brains/entity-service@0.2.0-alpha.1323
+
+## 0.2.0-alpha.1322
+
+### Patch Changes
+
+- Updated dependencies [[`4cacfeb`](https://github.com/rizom-ai/brains/commit/4cacfeb94af485d090f28feb1dd3defc75a1796c)]:
+  - @brains/contracts@0.2.0-alpha.1322
+  - @brains/content-formatters@0.2.0-alpha.1322
+  - @brains/conversation-service@0.2.0-alpha.1322
+  - @brains/entity-service@0.2.0-alpha.1322
+  - @brains/utils@0.2.0-alpha.1322
+
+## 0.2.0-alpha.1321
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/content-formatters@0.2.0-alpha.1321
+  - @brains/contracts@0.2.0-alpha.1321
+  - @brains/utils@0.2.0-alpha.1321
+  - @brains/conversation-service@0.2.0-alpha.1321
+  - @brains/entity-service@0.2.0-alpha.1321
+
+## 0.2.0-alpha.1320
+
+### Patch Changes
+
+- Updated dependencies [[`60c240f`](https://github.com/rizom-ai/brains/commit/60c240f8b06287ff8020d63e2dac8a04768d5fcc), [`82cabaf`](https://github.com/rizom-ai/brains/commit/82cabafa11d9e9f0a01c3d996ec31611e67d7cb3), [`9985f8d`](https://github.com/rizom-ai/brains/commit/9985f8d4f5610d96407bcda981a32b306a8aead4), [`82cabaf`](https://github.com/rizom-ai/brains/commit/82cabafa11d9e9f0a01c3d996ec31611e67d7cb3)]:
+  - @brains/entity-service@0.2.0-alpha.1320
+  - @brains/contracts@0.2.0-alpha.1320
+  - @brains/content-formatters@0.2.0-alpha.1320
+  - @brains/conversation-service@0.2.0-alpha.1320
+  - @brains/utils@0.2.0-alpha.1320
+
+## 0.2.0-alpha.1319
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/content-formatters@0.2.0-alpha.1319
+  - @brains/contracts@0.2.0-alpha.1319
+  - @brains/utils@0.2.0-alpha.1319
+  - @brains/conversation-service@0.2.0-alpha.1319
+  - @brains/entity-service@0.2.0-alpha.1319
+
+## 0.2.0-alpha.1318
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/content-formatters@0.2.0-alpha.1318
+  - @brains/contracts@0.2.0-alpha.1318
+  - @brains/utils@0.2.0-alpha.1318
+  - @brains/conversation-service@0.2.0-alpha.1318
+  - @brains/entity-service@0.2.0-alpha.1318
+
 ## 0.2.0-alpha.1317
 
 ### Patch Changes

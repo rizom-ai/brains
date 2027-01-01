@@ -1,7 +1,6 @@
 /** @jsxImportSource react */
 import * as stylex from "@stylexjs/stylex";
 import {
-  useEffect,
   useId,
   useMemo,
   useRef,
@@ -10,7 +9,9 @@ import {
 } from "react";
 import type { FieldDescriptor, ValidationIssue } from "./api";
 import { applyFieldChange } from "./editor-workflow";
-import { Field, isFieldVisible, listItemNoun } from "./entity-fields";
+import { Field, listItemNoun } from "./entity-fields";
+import { useFocusOnRefusedSave } from "./field-issue-source";
+import { isFieldVisible } from "./field-visibility";
 import {
   GridField,
   GroupListField,
@@ -286,15 +287,7 @@ function SystemStructuredList(props: {
   );
   const ref = useRef<HTMLDivElement>(null);
   const errorId = useId();
-  useEffect(() => {
-    const node = ref.current;
-    if (
-      errors.length &&
-      node ===
-        node?.closest("form")?.querySelector("[data-studio-invalid-field]")
-    )
-      node?.focus();
-  }, [errors]);
+  useFocusOnRefusedSave(ref, errors);
   const fields = props.descriptor.fields ?? [];
   const kinds =
     props.descriptor.field?.widget === "variant"
@@ -373,15 +366,7 @@ function SystemObjectField(props: {
   const ownErrors = issues?.filter((issue) => issue.path.length === 0) ?? [];
   const errorId = useId();
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const node = ref.current;
-    if (
-      node?.hasAttribute("data-studio-invalid-field") &&
-      node ===
-        node.closest("form")?.querySelector("[data-studio-invalid-field]")
-    )
-      node.focus();
-  }, [issues]);
+  useFocusOnRefusedSave(ref, issues);
   const extra = Object.fromEntries(
     Object.entries(value).filter(
       ([key]) => !children.some((field) => field.name === key),

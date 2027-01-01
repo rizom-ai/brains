@@ -13,7 +13,7 @@ import {
   type EntityDetail,
   type StudioWorkspaceInfo,
 } from "./api";
-import { visibleFieldValues } from "./entity-fields";
+import { visibleFieldValues } from "./field-visibility";
 import { studioPrincipalId } from "./ui-utils";
 import { withEntryAccess } from "./entry-access";
 import { creationIdPath } from "./editor-workflow";

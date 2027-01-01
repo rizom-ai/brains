@@ -1,5 +1,61 @@
 # @brains/method
 
+## 0.2.0-alpha.1325
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1325
+
+## 0.2.0-alpha.1324
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1324
+
+## 0.2.0-alpha.1323
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1323
+
+## 0.2.0-alpha.1322
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1322
+
+## 0.2.0-alpha.1321
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1321
+
+## 0.2.0-alpha.1320
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1320
+
+## 0.2.0-alpha.1319
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1319
+
+## 0.2.0-alpha.1318
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1318
+
 ## 0.2.0-alpha.1317
 
 ### Patch Changes

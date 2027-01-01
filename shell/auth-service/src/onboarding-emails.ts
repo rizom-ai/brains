@@ -138,6 +138,12 @@ const ROLE_PHRASES = {
   public: "a Public reader",
 } as const;
 
+/** The handbook every brain shares: the moving-in guides and a room to ask in. */
+const HANDBOOK = "https://docs.rizom.ai";
+const GUIDES_URL = `${HANDBOOK}/guides`;
+const JOIN_TEAM_URL = `${HANDBOOK}/guides/team#join-your-team`;
+const ASK_HANDBOOK_URL = `${HANDBOOK}/ask-docs`;
+
 export function renderOnboardingEmail(
   input: OnboardingEmailInput,
 ): RenderedEmail {
@@ -170,7 +176,7 @@ export function renderOnboardingEmail(
               studio: resolve(parsed.links.studio),
               aiTools: resolve(parsed.links.aiTools),
             },
-            parsed.kind === "anchor-setup" ? "your brain" : "the brain",
+            parsed.kind === "anchor-setup" ? "owner" : "member",
           ),
     footer: [
       "Lost access to your passkey? Ask whoever runs this brain for a new setup link.",
@@ -268,8 +274,9 @@ function onboardingSections(
     studio?: string | undefined;
     aiTools?: string | undefined;
   },
-  whose: "your brain" | "the brain",
+  reader: "owner" | "member",
 ): Section[] {
+  const whose = reader === "owner" ? "your brain" : "the brain";
   const firstSteps: Run[][] = [
     ...(links.chat
       ? [
@@ -294,6 +301,7 @@ function onboardingSections(
     ...(firstSteps.length > 0
       ? [{ heading: "Your first five minutes", paragraphs: firstSteps }]
       : []),
+    guideSection(reader),
     ...(links.aiTools
       ? [
           {
@@ -309,6 +317,38 @@ function onboardingSections(
         ]
       : []),
   ];
+}
+
+/** What to do after the first note: the owner moves in, a member adds to what the team shares. */
+function guideSection(reader: "owner" | "member"): Section {
+  const help: Run[] = [
+    "Stuck? Ask ",
+    { link: { label: "the handbook", href: ASK_HANDBOOK_URL } },
+    " a question.",
+  ];
+  return reader === "owner"
+    ? {
+        heading: "Move in what you already have",
+        paragraphs: [
+          [
+            "Notes, drafts, papers and saved links can come with you. ",
+            { link: { label: "The guides", href: GUIDES_URL } },
+            " start from what you want to do and take you through it step by step.",
+          ],
+          help,
+        ],
+      }
+    : {
+        heading: "Make it useful to your colleagues",
+        paragraphs: [
+          [
+            "Start by leaving one decision, and the reason behind it, where your colleagues can find it. ",
+            { link: { label: "Joining a team brain", href: JOIN_TEAM_URL } },
+            " shows how, and how to bring in shared documents.",
+          ],
+          help,
+        ],
+      };
 }
 
 /** The recipient's time zone is unknown, so the date names UTC explicitly. */

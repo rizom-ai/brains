@@ -1,11 +1,11 @@
 import {
   canonicalContentVisibilitySchema,
+  isVisibleWithinScope,
   type ContentVisibility,
   type EntityContentForm,
 } from "@brains/contracts";
 import { readMarkdownFrontmatter } from "@brains/utils/markdown-frontmatter";
 import { z } from "@brains/utils/zod";
-import { isVisibleWithinScope } from "@brains/sdk/internal/entity-runtime";
 import { repeatsTitle } from "./repeated-title";
 
 export interface SourceNote {

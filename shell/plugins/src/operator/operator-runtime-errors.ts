@@ -27,6 +27,10 @@ export interface OperatorFailure {
   readonly cause?: unknown;
 }
 
+function surfaceName(identity: OperatorRuntimeIdentity): string {
+  return `Service "${identity.publicServiceId}" package "${identity.packageName}" ${identity.surface} "${identity.id}"`;
+}
+
 /**
  * A coded failure of a declared operator surface. Its message is the
  * diagnostic, naming the service, package and surface, and stays in the
@@ -39,7 +43,7 @@ export function runtimeError(
   failure: OperatorFailure = {},
 ): SdkError {
   return new SdkError(failure.code ?? "handler_failed", {
-    message: `Service "${identity.publicServiceId}" package "${identity.packageName}" ${identity.surface} "${identity.id}" ${stage}${detail ? `: ${detail}` : ""}`,
+    message: `${surfaceName(identity)} ${stage}${detail ? `: ${detail}` : ""}`,
     ...(failure.publicMessage !== undefined && {
       publicMessage: failure.publicMessage,
     }),
@@ -92,6 +96,31 @@ export function validationDetail(
       return `${path}: ${issue.message}`;
     })
     .join("; ");
+}
+
+/**
+ * Logs what a surface shows shortened, by its place in the view: once for each
+ * place, not each time it is drawn.
+ */
+export function shorteningReport(
+  logger: Logger,
+  identity: OperatorRuntimeIdentity,
+): (shortened: readonly (readonly PropertyKey[])[] | undefined) => void {
+  const reported = new Set<string>();
+  return (shortened = []) => {
+    const places = [
+      ...new Set(
+        shortened.map((path) =>
+          path.filter((key) => typeof key !== "number").join("."),
+        ),
+      ),
+    ].filter((place) => !reported.has(place));
+    if (places.length === 0) return;
+    places.forEach((place) => reported.add(place));
+    logger.info(
+      `${surfaceName(identity)} shows what is over its limit shortened: ${places.join(", ")}`,
+    );
+  };
 }
 
 /** A callback's answer outside its declared schema is an invalid response. */

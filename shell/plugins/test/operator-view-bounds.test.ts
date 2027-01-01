@@ -4,40 +4,23 @@ import {
   operatorIdentifierSchema,
   operatorLabelSchema,
   operatorLongTextSchema,
-  operatorRowIdentifierSchema,
   operatorShortTextSchema,
   operatorTextSchema,
 } from "../src/operator/operator-view-bounds";
 
 /**
- * These are the bounds every operator view block is measured against, and
- * until now an author could only discover them by having a view rejected.
- * Each one is stated here so the limit is readable rather than inferred.
+ * These are the bounds every operator view block is measured against. Each one
+ * is stated here so the limit is readable rather than inferred.
  */
 describe("the operator view's shared bounds", () => {
-  it("bounds an authored identifier to 1–120 characters, trimmed", () => {
+  it("trims an identifier, and takes it however long it is", () => {
     expect(operatorIdentifierSchema.parse("  panel-1  ")).toBe("panel-1");
     expect(operatorIdentifierSchema.safeParse("").success).toBe(false);
     expect(operatorIdentifierSchema.safeParse("   ").success).toBe(false);
-    expect(operatorIdentifierSchema.safeParse("a".repeat(120)).success).toBe(
-      true,
+    // An entry is filed under its title: an id cut short names another entry.
+    expect(operatorIdentifierSchema.parse("a".repeat(5_000))).toHaveLength(
+      5_000,
     );
-    expect(operatorIdentifierSchema.safeParse("a".repeat(121)).success).toBe(
-      false,
-    );
-  });
-
-  it("bounds a row identifier more loosely, to 400", () => {
-    // Row identity is opaque data rather than an authored name — a collection
-    // row may be keyed by a composite source identity — so it gets more room
-    // than the identifiers an author chooses.
-    expect(operatorRowIdentifierSchema.safeParse("a".repeat(400)).success).toBe(
-      true,
-    );
-    expect(operatorRowIdentifierSchema.safeParse("a".repeat(401)).success).toBe(
-      false,
-    );
-    expect(operatorRowIdentifierSchema.safeParse("").success).toBe(false);
   });
 
   it("bounds a label to 1–160 characters, trimmed", () => {

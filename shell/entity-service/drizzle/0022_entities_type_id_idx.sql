@@ -1,0 +1,1 @@
+CREATE INDEX `entities_type_id_idx` ON `entities` (`entityType`,`id`);

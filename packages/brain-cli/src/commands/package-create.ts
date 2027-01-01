@@ -126,6 +126,7 @@ function manifest(name: string, isSite: boolean): object {
         "bun check --no-script --declaration && bun check --no-script --declaration -p tsconfig.test.json",
       build: "tsc -p tsconfig.json",
       test: "bun test",
+      verify: "bun run check && bun test && bun run build",
       prepack: "bun run build",
     },
     ...(isSite && { dependencies: { "@rizom/site": site.version } }),
@@ -230,6 +231,16 @@ export function createPackage(
   }
   return {
     success: true,
-    message: `Created ${name}. Run:\n  cd ${id} && bun install && bun run check && bun test && bun run build${parsed.data === "service" ? "\nFor writes: brain package api defineAction\nFor shared agent tools: brain package api capabilities" : ""}`,
+    message: [
+      `Created ${name}. Run:`,
+      `  cd ${id} && bun install && bun run verify`,
+      `Edit src/index.${isSite ? "tsx" : "ts"} and run bun test --watch test/index.test.ts to see changes.`,
+      ...(parsed.data === "service"
+        ? [
+            "For writes: brain package api defineAction",
+            "For shared agent tools: brain package api capabilities",
+          ]
+        : []),
+    ].join("\n"),
   };
 }

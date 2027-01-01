@@ -18,6 +18,7 @@ export const homeStyles: Record<
   | "actionLabel"
   | "composerHint"
   | "composerNote"
+  | "practice"
   | "columns"
   | "bandHead"
   | "bandCount"
@@ -196,8 +197,18 @@ export const homeStyles: Record<
   },
   composerNote: {
     marginTop: 8,
-    fontSize: 12,
+    fontSize: 13,
     color: "var(--console-text-muted)",
+  },
+  practice: {
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopStyle: "solid",
+    borderTopColor: "var(--console-rule)",
+    color: "var(--console-text-dim)",
+    fontSize: 14,
+    lineHeight: 1.5,
   },
   columns: {
     display: "grid",

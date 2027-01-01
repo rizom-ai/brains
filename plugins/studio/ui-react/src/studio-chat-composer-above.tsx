@@ -113,6 +113,7 @@ export function ChatComposerAbove(props: {
         <div
           data-studio-chat-starters=""
           className={chatClass("studio-chat-starters", chatLayout.starters)}
+          role="group"
           aria-label="Ways to start"
         >
           {starters.map((starter) => (

@@ -41,8 +41,10 @@ const capabilityDefinitionSchema = z
   })
   .strict();
 const actionFormOptionSchema = z
-  .object({ value: z.string().trim().min(1).max(500), label: labelSchema })
+  .object({ value: identifierSchema, label: labelSchema })
   .strict();
+// Every choice there is: one left out could not be made.
+const actionFormOptionsSchema = z.array(actionFormOptionSchema).min(1);
 const actionFormFieldSchema = z
   .object({
     label: labelSchema,
@@ -51,11 +53,11 @@ const actionFormFieldSchema = z
     // A form may require what its schema leaves optional, never the reverse.
     required: z.literal(true).optional(),
     secret: z.boolean().optional(),
-    options: z.array(actionFormOptionSchema).min(1).max(100).optional(),
+    options: actionFormOptionsSchema.optional(),
     labelBy: z
       .object({
         field: identifierSchema,
-        values: z.array(actionFormOptionSchema).min(1).max(100),
+        values: actionFormOptionsSchema,
       })
       .strict()
       .optional(),

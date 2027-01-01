@@ -1,5 +1,78 @@
 # @brains/content-pipeline
 
+## 0.2.0-alpha.1325
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1325
+  - @brains/contracts@0.2.0-alpha.1325
+  - @brains/utils@0.2.0-alpha.1325
+
+## 0.2.0-alpha.1324
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1324
+  - @brains/contracts@0.2.0-alpha.1324
+  - @brains/utils@0.2.0-alpha.1324
+
+## 0.2.0-alpha.1323
+
+### Patch Changes
+
+- Updated dependencies [[`01a0985`](https://github.com/rizom-ai/brains/commit/01a0985dcca0b01918c8580e0570ee6055d5594a)]:
+  - @brains/utils@0.2.0-alpha.1323
+  - @brains/sdk@0.2.0-alpha.1323
+  - @brains/contracts@0.2.0-alpha.1323
+
+## 0.2.0-alpha.1322
+
+### Patch Changes
+
+- Updated dependencies [[`4cacfeb`](https://github.com/rizom-ai/brains/commit/4cacfeb94af485d090f28feb1dd3defc75a1796c)]:
+  - @brains/contracts@0.2.0-alpha.1322
+  - @brains/sdk@0.2.0-alpha.1322
+  - @brains/utils@0.2.0-alpha.1322
+
+## 0.2.0-alpha.1321
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1321
+  - @brains/contracts@0.2.0-alpha.1321
+  - @brains/utils@0.2.0-alpha.1321
+
+## 0.2.0-alpha.1320
+
+### Patch Changes
+
+- [#2174](https://github.com/rizom-ai/brains/pull/2174) [`2d3486f`](https://github.com/rizom-ai/brains/commit/2d3486f8caa154ed2f91c272d6cd9b0eef7be285) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An empty publishing queue can open a new draft in Studio when the author has permission. The board and calendar remain available. Site shows build failures and the last served version above the preview, and explains what goes live before publishing. Sync keeps unexpected file statuses visible for diagnosis.
+- Updated dependencies [[`82cabaf`](https://github.com/rizom-ai/brains/commit/82cabafa11d9e9f0a01c3d996ec31611e67d7cb3), [`9985f8d`](https://github.com/rizom-ai/brains/commit/9985f8d4f5610d96407bcda981a32b306a8aead4)]:
+  - @brains/contracts@0.2.0-alpha.1320
+  - @brains/sdk@0.2.0-alpha.1320
+  - @brains/utils@0.2.0-alpha.1320
+
+## 0.2.0-alpha.1319
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1319
+  - @brains/contracts@0.2.0-alpha.1319
+  - @brains/utils@0.2.0-alpha.1319
+
+## 0.2.0-alpha.1318
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1318
+  - @brains/contracts@0.2.0-alpha.1318
+  - @brains/utils@0.2.0-alpha.1318
+
 ## 0.2.0-alpha.1317
 
 ### Patch Changes

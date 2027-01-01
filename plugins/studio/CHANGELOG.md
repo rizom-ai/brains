@@ -1,5 +1,151 @@
 # @brains/studio
 
+## 0.2.0-alpha.1325
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1325
+  - @brains/app-ui-react@0.2.0-alpha.1325
+  - @brains/brand-rizom@0.2.0-alpha.1325
+  - @brains/console-theme@0.2.0-alpha.1325
+  - @brains/contracts@0.2.0-alpha.1325
+  - @brains/document@0.2.0-alpha.1325
+  - @brains/installable@0.2.0-alpha.1325
+  - @brains/operator-view-react@0.2.0-alpha.1325
+  - @brains/project-evidence@0.2.0-alpha.1325
+  - @brains/utils@0.2.0-alpha.1325
+
+## 0.2.0-alpha.1324
+
+### Patch Changes
+
+- [#2186](https://github.com/rizom-ai/brains/pull/2186) [`a746268`](https://github.com/rizom-ai/brains/commit/a7462680ad4add454cdd8a1e25b9e63ac045e655) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Writing a new entry in Studio keeps the cursor in the field you are typing in. Before, in most types (a project, case study, milestone or event, among others) the cursor jumped to the first field that was still empty after the first letter: the title was stored as "Q", and the rest of it ended up in other fields. A save that is refused still takes you to the field to fix.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1324
+  - @brains/document@0.2.0-alpha.1324
+  - @brains/operator-view-react@0.2.0-alpha.1324
+  - @brains/app-ui-react@0.2.0-alpha.1324
+  - @brains/brand-rizom@0.2.0-alpha.1324
+  - @brains/console-theme@0.2.0-alpha.1324
+  - @brains/contracts@0.2.0-alpha.1324
+  - @brains/installable@0.2.0-alpha.1324
+  - @brains/project-evidence@0.2.0-alpha.1324
+  - @brains/utils@0.2.0-alpha.1324
+
+## 0.2.0-alpha.1323
+
+### Patch Changes
+
+- Updated dependencies [[`01a0985`](https://github.com/rizom-ai/brains/commit/01a0985dcca0b01918c8580e0570ee6055d5594a)]:
+  - @brains/utils@0.2.0-alpha.1323
+  - @brains/sdk@0.2.0-alpha.1323
+  - @brains/app-ui-react@0.2.0-alpha.1323
+  - @brains/contracts@0.2.0-alpha.1323
+  - @brains/document@0.2.0-alpha.1323
+  - @brains/operator-view-react@0.2.0-alpha.1323
+  - @brains/project-evidence@0.2.0-alpha.1323
+  - @brains/console-theme@0.2.0-alpha.1323
+  - @brains/brand-rizom@0.2.0-alpha.1323
+  - @brains/installable@0.2.0-alpha.1323
+
+## 0.2.0-alpha.1322
+
+### Patch Changes
+
+- [#2179](https://github.com/rizom-ai/brains/pull/2179) [`4cacfeb`](https://github.com/rizom-ai/brains/commit/4cacfeb94af485d090f28feb1dd3defc75a1796c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - One long title or name, or one list with more rows than a page has room for, no longer closes a whole Studio page or empties a dashboard widget. The page shows the text shortened, or the first rows with a notice saying how many there are.
+
+  People and Memory list their entries a page at a time. Entries with a long id keep their links. A person's display name can be up to 160 characters, and a longer one is refused where it is set.
+
+- Updated dependencies [[`4cacfeb`](https://github.com/rizom-ai/brains/commit/4cacfeb94af485d090f28feb1dd3defc75a1796c)]:
+  - @brains/contracts@0.2.0-alpha.1322
+  - @brains/sdk@0.2.0-alpha.1322
+  - @brains/document@0.2.0-alpha.1322
+  - @brains/project-evidence@0.2.0-alpha.1322
+  - @brains/operator-view-react@0.2.0-alpha.1322
+  - @brains/app-ui-react@0.2.0-alpha.1322
+  - @brains/brand-rizom@0.2.0-alpha.1322
+  - @brains/console-theme@0.2.0-alpha.1322
+  - @brains/installable@0.2.0-alpha.1322
+  - @brains/utils@0.2.0-alpha.1322
+
+## 0.2.0-alpha.1321
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1321
+  - @brains/app-ui-react@0.2.0-alpha.1321
+  - @brains/brand-rizom@0.2.0-alpha.1321
+  - @brains/console-theme@0.2.0-alpha.1321
+  - @brains/contracts@0.2.0-alpha.1321
+  - @brains/document@0.2.0-alpha.1321
+  - @brains/installable@0.2.0-alpha.1321
+  - @brains/operator-view-react@0.2.0-alpha.1321
+  - @brains/project-evidence@0.2.0-alpha.1321
+  - @brains/utils@0.2.0-alpha.1321
+
+## 0.2.0-alpha.1320
+
+### Patch Changes
+
+- [#2174](https://github.com/rizom-ai/brains/pull/2174) [`44e7bfa`](https://github.com/rizom-ai/brains/commit/44e7bfaa0ba8b5430819e4cd05595cdf0a48e5a4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - CLI packages include only the current Studio assets, even after repeated builds in the same checkout.
+
+- [#2174](https://github.com/rizom-ai/brains/pull/2174) [`82cabaf`](https://github.com/rizom-ai/brains/commit/82cabafa11d9e9f0a01c3d996ec31611e67d7cb3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio shows the full visible count for a collection and lets readers page through its members, newest updates first. Loading and retry messages distinguish a pending or failed lookup from an empty collection.
+
+- [#2174](https://github.com/rizom-ai/brains/pull/2174) [`2d3486f`](https://github.com/rizom-ai/brains/commit/2d3486f8caa154ed2f91c272d6cd9b0eef7be285) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An empty publishing queue can open a new draft in Studio when the author has permission. The board and calendar remain available. Site shows build failures and the last served version above the preview, and explains what goes live before publishing. Sync keeps unexpected file statuses visible for diagnosis.
+
+- [#2174](https://github.com/rizom-ai/brains/pull/2174) [`9985f8d`](https://github.com/rizom-ai/brains/commit/9985f8d4f5610d96407bcda981a32b306a8aead4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio opens Home with less JavaScript. Library, workspace views and the editor load when opened. The browser and the entity service share grouping validation without pulling server dependencies into Studio. A failed panel download offers a reload with a warning about unsaved edits.
+
+- [#2174](https://github.com/rizom-ai/brains/pull/2174) [`2d3486f`](https://github.com/rizom-ai/brains/commit/2d3486f8caa154ed2f91c272d6cd9b0eef7be285) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Home distinguishes New chat from Ask in Chat, explains who can read a note before saving, and offers dismissible practice on an empty Home. Studio keeps unsent drafts available, leads with comparison during conflicts, and links save errors to the affected field. Search shows the platform shortcut and Settings links have larger touch targets.
+
+  Screen readers can identify the “Ways to start” group in a new Chat. On a new installation without private storage, Studio skips requests for personal reminders and preferences.
+
+- Updated dependencies [[`82cabaf`](https://github.com/rizom-ai/brains/commit/82cabafa11d9e9f0a01c3d996ec31611e67d7cb3), [`9985f8d`](https://github.com/rizom-ai/brains/commit/9985f8d4f5610d96407bcda981a32b306a8aead4)]:
+  - @brains/contracts@0.2.0-alpha.1320
+  - @brains/sdk@0.2.0-alpha.1320
+  - @brains/document@0.2.0-alpha.1320
+  - @brains/project-evidence@0.2.0-alpha.1320
+  - @brains/operator-view-react@0.2.0-alpha.1320
+  - @brains/app-ui-react@0.2.0-alpha.1320
+  - @brains/brand-rizom@0.2.0-alpha.1320
+  - @brains/console-theme@0.2.0-alpha.1320
+  - @brains/installable@0.2.0-alpha.1320
+  - @brains/utils@0.2.0-alpha.1320
+
+## 0.2.0-alpha.1319
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1319
+  - @brains/app-ui-react@0.2.0-alpha.1319
+  - @brains/brand-rizom@0.2.0-alpha.1319
+  - @brains/console-theme@0.2.0-alpha.1319
+  - @brains/contracts@0.2.0-alpha.1319
+  - @brains/document@0.2.0-alpha.1319
+  - @brains/installable@0.2.0-alpha.1319
+  - @brains/operator-view-react@0.2.0-alpha.1319
+  - @brains/project-evidence@0.2.0-alpha.1319
+  - @brains/utils@0.2.0-alpha.1319
+
+## 0.2.0-alpha.1318
+
+### Patch Changes
+
+- [#2170](https://github.com/rizom-ai/brains/pull/2170) [`e9bb7bc`](https://github.com/rizom-ai/brains/commit/e9bb7bc3214cb0cd5c1e7a18a3c9ed44ad9eb69b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An image you add to a private or shared text is now saved for the same people as the text, not for everyone. In an entry for a group, Studio asks you to choose an existing image instead. Words you select for a link become its label and are no longer searched. Before Studio replaces your draft with the latest version, it checks whether that version changed while you were comparing. On a phone, tap a link to open it, and select new words for a comment whose words are gone. Bold and italic leave spaces outside the marks, and Projects refreshes when your access changes.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1318
+  - @brains/operator-view-react@0.2.0-alpha.1318
+  - @brains/app-ui-react@0.2.0-alpha.1318
+  - @brains/brand-rizom@0.2.0-alpha.1318
+  - @brains/console-theme@0.2.0-alpha.1318
+  - @brains/contracts@0.2.0-alpha.1318
+  - @brains/document@0.2.0-alpha.1318
+  - @brains/installable@0.2.0-alpha.1318
+  - @brains/project-evidence@0.2.0-alpha.1318
+  - @brains/utils@0.2.0-alpha.1318
+
 ## 0.2.0-alpha.1317
 
 ### Patch Changes

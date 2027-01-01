@@ -16,6 +16,35 @@ import {
   waitForVisualStability,
 } from "./page";
 
+/** Check the coarse pointer layout without changing the standard capture. */
+export async function verifySettingsTouchTargets(
+  page: Bun.WebView,
+): Promise<void> {
+  await page.cdp("Emulation.setTouchEmulationEnabled", {
+    enabled: true,
+    maxTouchPoints: 5,
+  });
+  try {
+    await waitForPage("Settings uses the touch layout", () =>
+      evaluatePage(page, () => matchMedia("(pointer: coarse)").matches),
+    );
+    await evaluatePage(page, () => {
+      const links = Array.from(
+        document.querySelectorAll("[data-studio-section-page] a"),
+      );
+      for (const label of ["People", "Sync", "Account"]) {
+        const box = links
+          .find((link) => link.textContent.trim() === label)
+          ?.getBoundingClientRect();
+        if (!box || box.width < 44 || box.height < 44)
+          throw Error(`Settings needs a 44 × 44 px touch target for ${label}`);
+      }
+    });
+  } finally {
+    await page.cdp("Emulation.setTouchEmulationEnabled", { enabled: false });
+  }
+}
+
 export async function verifyAdministrationRecords(
   page: Bun.WebView,
   surface: string,

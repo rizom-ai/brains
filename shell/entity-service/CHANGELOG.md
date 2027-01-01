@@ -1,5 +1,122 @@
 # @brains/entity-service
 
+## 0.2.0-alpha.1325
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1325
+  - @brains/contracts@0.2.0-alpha.1325
+  - @brains/db@0.2.0-alpha.1325
+  - @brains/operation-context@0.2.0-alpha.1325
+  - @brains/utils@0.2.0-alpha.1325
+  - @brains/job-queue@0.2.0-alpha.1325
+  - @brains/messaging-service@0.2.0-alpha.1325
+
+## 0.2.0-alpha.1324
+
+### Patch Changes
+
+- [#2182](https://github.com/rizom-ai/brains/pull/2182) [`f99a013`](https://github.com/rizom-ai/brains/commit/f99a0135cf977ec6b1efe80c6f89eda0b086102e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An entry the brain derives stays as a person left it. Before, a series, skill, SWOT or social post that its owner made private was public again, with new AI text over theirs, as soon as something it is derived from changed. A skill written by hand was overwritten the same way.
+
+  - Once somebody edits a derived entry, or changes who may read it, the brain no longer rewrites it, reopens it or deletes it. An entry made by hand is never rewritten.
+  - To have the brain derive such a skill or SWOT again, delete it: a new one comes at the next change it is derived from.
+  - A series without public posts is still removed, also when its text was edited, except a private one that was made by hand or still has posts.
+  - A topic made private no longer stops the brain from finding new topics.
+  - No model is asked for a SWOT or a social post that would not be kept.
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1324
+  - @brains/contracts@0.2.0-alpha.1324
+  - @brains/db@0.2.0-alpha.1324
+  - @brains/operation-context@0.2.0-alpha.1324
+  - @brains/utils@0.2.0-alpha.1324
+  - @brains/job-queue@0.2.0-alpha.1324
+  - @brains/messaging-service@0.2.0-alpha.1324
+
+## 0.2.0-alpha.1323
+
+### Patch Changes
+
+- Updated dependencies [[`01a0985`](https://github.com/rizom-ai/brains/commit/01a0985dcca0b01918c8580e0570ee6055d5594a)]:
+  - @brains/utils@0.2.0-alpha.1323
+  - @brains/assets@0.2.0-alpha.1323
+  - @brains/contracts@0.2.0-alpha.1323
+  - @brains/db@0.2.0-alpha.1323
+  - @brains/job-queue@0.2.0-alpha.1323
+  - @brains/messaging-service@0.2.0-alpha.1323
+  - @brains/operation-context@0.2.0-alpha.1323
+
+## 0.2.0-alpha.1322
+
+### Patch Changes
+
+- Updated dependencies [[`4cacfeb`](https://github.com/rizom-ai/brains/commit/4cacfeb94af485d090f28feb1dd3defc75a1796c)]:
+  - @brains/contracts@0.2.0-alpha.1322
+  - @brains/operation-context@0.2.0-alpha.1322
+  - @brains/job-queue@0.2.0-alpha.1322
+  - @brains/messaging-service@0.2.0-alpha.1322
+  - @brains/assets@0.2.0-alpha.1322
+  - @brains/db@0.2.0-alpha.1322
+  - @brains/utils@0.2.0-alpha.1322
+
+## 0.2.0-alpha.1321
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1321
+  - @brains/contracts@0.2.0-alpha.1321
+  - @brains/db@0.2.0-alpha.1321
+  - @brains/operation-context@0.2.0-alpha.1321
+  - @brains/utils@0.2.0-alpha.1321
+  - @brains/job-queue@0.2.0-alpha.1321
+  - @brains/messaging-service@0.2.0-alpha.1321
+
+## 0.2.0-alpha.1320
+
+### Patch Changes
+
+- [#2174](https://github.com/rizom-ai/brains/pull/2174) [`60c240f`](https://github.com/rizom-ai/brains/commit/60c240f8b06287ff8020d63e2dac8a04768d5fcc) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Hybrid search computes each eligible document's cosine distance once and fetches document content for the requested page. Keyword and hybrid search share access, publication and history filters.
+
+- [#2174](https://github.com/rizom-ai/brains/pull/2174) [`9985f8d`](https://github.com/rizom-ai/brains/commit/9985f8d4f5610d96407bcda981a32b306a8aead4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio opens Home with less JavaScript. Library, workspace views and the editor load when opened. The browser and the entity service share grouping validation without pulling server dependencies into Studio. A failed panel download offers a reload with a warning about unsaved edits.
+
+- [#2174](https://github.com/rizom-ai/brains/pull/2174) [`82cabaf`](https://github.com/rizom-ai/brains/commit/82cabafa11d9e9f0a01c3d996ec31611e67d7cb3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio looks up topic members through a persistent index and checks their latest votes and visibility before counting and paging. Topic scans use an ID cursor, and popular topics no longer copy the whole member list for each new entry.
+- Updated dependencies [[`82cabaf`](https://github.com/rizom-ai/brains/commit/82cabafa11d9e9f0a01c3d996ec31611e67d7cb3), [`9985f8d`](https://github.com/rizom-ai/brains/commit/9985f8d4f5610d96407bcda981a32b306a8aead4)]:
+  - @brains/contracts@0.2.0-alpha.1320
+  - @brains/operation-context@0.2.0-alpha.1320
+  - @brains/job-queue@0.2.0-alpha.1320
+  - @brains/messaging-service@0.2.0-alpha.1320
+  - @brains/assets@0.2.0-alpha.1320
+  - @brains/db@0.2.0-alpha.1320
+  - @brains/utils@0.2.0-alpha.1320
+
+## 0.2.0-alpha.1319
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1319
+  - @brains/contracts@0.2.0-alpha.1319
+  - @brains/db@0.2.0-alpha.1319
+  - @brains/operation-context@0.2.0-alpha.1319
+  - @brains/utils@0.2.0-alpha.1319
+  - @brains/job-queue@0.2.0-alpha.1319
+  - @brains/messaging-service@0.2.0-alpha.1319
+
+## 0.2.0-alpha.1318
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1318
+  - @brains/contracts@0.2.0-alpha.1318
+  - @brains/db@0.2.0-alpha.1318
+  - @brains/operation-context@0.2.0-alpha.1318
+  - @brains/utils@0.2.0-alpha.1318
+  - @brains/job-queue@0.2.0-alpha.1318
+  - @brains/messaging-service@0.2.0-alpha.1318
+
 ## 0.2.0-alpha.1317
 
 ### Patch Changes

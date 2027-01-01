@@ -105,6 +105,7 @@ export function directorySyncJobHandlers(
       new CoverImageConversionJobHandler(
         context,
         childLogger("CoverImageConversionJobHandler"),
+        directorySync.fileOps,
       ),
     ),
     classJob(
@@ -112,6 +113,7 @@ export function directorySyncJobHandlers(
       new InlineImageConversionJobHandler(
         context,
         childLogger("InlineImageConversionJobHandler"),
+        directorySync.fileOps,
       ),
     ),
   ];

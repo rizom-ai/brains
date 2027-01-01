@@ -1,7 +1,7 @@
 {
   "name": "@brains/entity-service",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1317",
+  "version": "0.2.0-alpha.1325",
   "description": "Entity service for managing brain entities with database persistence and serialization",
   "dependencies": {
     "@brains/assets": "workspace:*",
@@ -37,6 +37,7 @@
   "main": "src/index.ts",
   "private": true,
   "scripts": {
+    "bench:search": "bun test/search-benchmark.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "bun src/migrate.ts",
     "db:push": "drizzle-kit push:sqlite",

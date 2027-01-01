@@ -53,7 +53,10 @@ export function idOf(key: string): string | undefined {
   return KEY.test(key) ? `${PASTE_ID_PREFIX}-${key}` : undefined;
 }
 
+/** A key anywhere in a link; the claim page's script reads it too. */
+export const KEY_IN_LINK: RegExp = /(?:^|\/)([a-f0-9]{64})(?:[/?#]|$)/;
+
 /** The key named anywhere in a link a visitor typed or pasted. */
 export function keyInLink(link: string): string | undefined {
-  return /(?:^|\/)([a-f0-9]{64})(?:[/?#]|$)/.exec(link.trim())?.[1];
+  return KEY_IN_LINK.exec(link.trim())?.[1];
 }

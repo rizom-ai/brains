@@ -157,7 +157,7 @@ async function askPeer(
   context: NetworkAskContext,
   peer: PeerCandidate,
   question: string,
-  caller: Pick<ToolContext, "userPermissionLevel" | "signal" | "interfaceType">,
+  caller: Pick<ToolContext, "userPermissionLevel" | "signal">,
 ): Promise<PeerReply> {
   const { signal, userPermissionLevel } = caller;
   try {
@@ -166,9 +166,10 @@ async function askPeer(
       agent: peer.id,
       question,
       userPermissionLevel,
-      ...(caller.interfaceType === consultationInterfaceType && {
-        publicOnly: true,
-      }),
+      // A peer that trusts this brain answers its signed question from what it
+      // shares with this brain, which is for those who may read shared entries
+      // here; anyone else is answered as a stranger would be.
+      ...(userPermissionLevel === "public" && { publicOnly: true }),
       ...(signal && { signal }),
     });
   } catch (error) {

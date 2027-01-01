@@ -13,6 +13,114 @@ import {
 } from "./page";
 import { pullUpPhoneDetails } from "./studio-editor-flows";
 
+/** Review a Home question both ways without ever pressing Send or Save. */
+export async function verifyHomeDraft(page: Bun.WebView): Promise<void> {
+  const prompt = "Write something down, or ask your brain";
+  const question = "When does the Lantern project meet?";
+  await fillLabel(page, prompt, question);
+  await waitForText(page, "Everyone can read this note once you save it.");
+  await waitForText(page, "Choose Restricted for admins only.");
+  await waitForText(page, "This draft stays in this tab");
+  await evaluatePage(page, () => {
+    const field = document.querySelector<HTMLSelectElement>(
+      "[data-home-composer] select",
+    );
+    if (field?.value !== "public") throw Error("Missing public default");
+    field.value = "restricted";
+    field.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await waitForText(page, "Only admins can read this note.");
+  let parked = false;
+  for (const action of ["New chat", "Ask in Chat", "New chat", "shortcut"]) {
+    const text = action === "shortcut" ? "Which weekday?" : question;
+    if (action === "shortcut") {
+      await fillLabel(page, prompt, text);
+      await evaluatePage(page, () =>
+        document
+          .querySelector<HTMLTextAreaElement>("[data-home-composer] textarea")
+          ?.focus(),
+      );
+      await pressKey(page, {
+        key: "Enter",
+        code: "Enter",
+        windowsVirtualKeyCode: 13,
+        modifiers: 2,
+      });
+    } else {
+      await clickText(
+        page,
+        action === "New chat"
+          ? "[data-studio-ask]"
+          : "[data-home-composer] button",
+        action,
+      );
+    }
+    const expected = action === "New chat" ? "" : text;
+    await waitForPage(`${action} opens the intended composer`, () =>
+      evaluatePageWith(
+        page,
+        (value) =>
+          document.querySelector<HTMLTextAreaElement>(
+            'textarea[aria-label="Message"]',
+          )?.value === value,
+        expected,
+      ),
+    );
+    await waitForSelector(page, 'button[aria-label="Send message"]');
+    if (action === "New chat" && parked) {
+      await clickText(page, "button", "Resume draft");
+      await waitForPage("New chat keeps the earlier draft available", () =>
+        evaluatePageWith(
+          page,
+          (value) =>
+            document.querySelector<HTMLTextAreaElement>(
+              'textarea[aria-label="Message"]',
+            )?.value === value,
+          question,
+        ),
+      );
+    }
+    if (expected) parked = true;
+    await evaluatePageWith(
+      page,
+      (value) => {
+        if (
+          [
+            location.href,
+            JSON.stringify(history.state),
+            JSON.stringify(localStorage),
+            JSON.stringify(sessionStorage),
+          ].some((stored) => stored.includes(value))
+        )
+          throw Error("Private draft leaked into browser history or storage");
+        history.back();
+      },
+      text,
+    );
+    if (parked) {
+      await waitForSelector(page, "#chat-navigation-title");
+      await clickText(
+        page,
+        '[role="dialog"] button, [role="alertdialog"] button',
+        "Leave",
+      );
+    }
+    await waitForPage("Home kept the question and audience", () =>
+      evaluatePageWith(
+        page,
+        (value) =>
+          document.querySelector<HTMLTextAreaElement>(
+            "[data-home-composer] textarea",
+          )?.value === value &&
+          document.querySelector<HTMLSelectElement>(
+            "[data-home-composer] select",
+          )?.value === "restricted",
+        text,
+      ),
+    );
+  }
+}
+
 /**
  * A draft saves as it is typed: with saving on, a changed title saves by
  * itself, the fixture answers 409, and the reconcile card rises above the
@@ -29,6 +137,24 @@ export async function exerciseStudioConflict(page: Bun.WebView): Promise<void> {
   await fillLabel(page, "Title", "Notes from the rhizome, revised");
   await waitForSelector(page, "[data-studio-conflict]");
   await waitForText(page, "Not saved");
+  await evaluatePage(page, () => {
+    const actions = [
+      ...document.querySelectorAll("[data-studio-conflict] button"),
+    ];
+    const primary = actions.filter((item) =>
+      item.matches('[data-variant="primary"], [data-variant="default"]'),
+    );
+    if (
+      primary.length !== 1 ||
+      primary[0]?.textContent.trim() !== "Compare changes" ||
+      !actions.some(
+        (item) => item.textContent.trim() === "Replace my draft with latest…",
+      )
+    )
+      throw Error(
+        "Comparison must lead, and replacement must name the draft at risk",
+      );
+  });
   await clickText(page, "button", "Compare changes");
   await waitForSelector(page, '[role="dialog"]');
   await waitForPage("latest conflict version loaded", () =>
@@ -42,7 +168,11 @@ export async function exerciseStudioConflict(page: Bun.WebView): Promise<void> {
       );
     }),
   );
-  await clickText(page, '[role="dialog"] button', "Use latest version");
+  await clickText(
+    page,
+    '[role="dialog"] button',
+    "Replace my draft with latest…",
+  );
   await waitForText(page, "Replace your local draft?");
   await clickText(page, "button", "Keep my draft");
   await clickSelector(page, '[role="dialog"] [aria-label="Close"]');
@@ -127,6 +257,28 @@ export async function exerciseStudioInvalid({
     )
       throw new Error("Field error has no accessible description");
   });
+  await evaluatePage(page, () => {
+    const bar = document.querySelector("[data-studio-save-bar]");
+    if (
+      !bar?.textContent.includes("Your edits are still here.") ||
+      bar.querySelector("details, [data-studio-save-state]") ||
+      document.querySelector(".studio-editor-head-save-status")
+    )
+      throw Error(
+        "One field error needs one summary without a second save warning",
+      );
+    bar.querySelector<HTMLButtonElement>("button")?.focus();
+  });
+  await clickText(page, "[data-studio-save-bar] button", "Review field");
+  await waitForPage("the summary returns focus to the rejected title", () =>
+    evaluatePage(
+      page,
+      () =>
+        document.activeElement?.matches(
+          'textarea[name="title"][aria-invalid="true"]',
+        ) === true,
+    ),
+  );
   await fillLabel(page, "Title", "");
   if (viewport.width <= 640) {
     await showPhoneWriting(page);

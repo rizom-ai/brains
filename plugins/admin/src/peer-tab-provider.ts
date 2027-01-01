@@ -15,6 +15,7 @@ import {
   type OperatorViewBlock,
   type ReadDefinition,
 } from "@brains/sdk/services";
+import { personDisplayNameSchema } from "@brains/contracts";
 import { capitalize } from "@brains/utils/string-utils";
 import { z } from "@brains/utils/zod";
 import { randomUUID } from "node:crypto";
@@ -49,12 +50,13 @@ type PeersQuerySchema = Strict<{
 }>;
 const peersQuerySchema: PeersQuerySchema = z.strictObject({
   peerId: z.string().trim().max(2_000).optional(),
-  displayName: z.string().trim().max(200).optional(),
+  // What another brain calls itself: the form refuses it when it is too long.
+  displayName: z.string().trim().optional(),
 });
 const inviteInputSchema = z.strictObject({
   idempotencyKey: z.string().min(1),
   peerId: z.string().trim().min(1).max(2_000),
-  displayName: z.string().trim().min(1).max(200),
+  displayName: personDisplayNameSchema,
   role: z.enum(["admin", "trusted"]),
   deliveryType: z.string().trim().min(1).max(64),
   deliverySubject: z.string().trim().min(1).max(1_000),
@@ -184,6 +186,10 @@ export function selectPeerTabSections(
     : "invite-peer-unavailable";
   return {
     people: [
+      // What the table has no room for, as the view says it: without an id.
+      ...blocks.flatMap((block) =>
+        block.type === "notice" && block.id === undefined ? [block] : [],
+      ),
       requiredPeerRegion(blocks, "peers"),
       requiredPeerRegion(blocks, "link-peer"),
       requiredPeerRegion(blocks, inviteId),

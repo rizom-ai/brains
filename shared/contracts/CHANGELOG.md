@@ -1,5 +1,76 @@
 # @brains/contracts
 
+## 0.2.0-alpha.1325
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1325
+  - @brains/utils@0.2.0-alpha.1325
+
+## 0.2.0-alpha.1324
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1324
+  - @brains/utils@0.2.0-alpha.1324
+
+## 0.2.0-alpha.1323
+
+### Patch Changes
+
+- Updated dependencies [[`01a0985`](https://github.com/rizom-ai/brains/commit/01a0985dcca0b01918c8580e0570ee6055d5594a)]:
+  - @brains/utils@0.2.0-alpha.1323
+  - @brains/assets@0.2.0-alpha.1323
+
+## 0.2.0-alpha.1322
+
+### Patch Changes
+
+- [#2179](https://github.com/rizom-ai/brains/pull/2179) [`4cacfeb`](https://github.com/rizom-ai/brains/commit/4cacfeb94af485d090f28feb1dd3defc75a1796c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - One long title or name, or one list with more rows than a page has room for, no longer closes a whole Studio page or empties a dashboard widget. The page shows the text shortened, or the first rows with a notice saying how many there are.
+
+  People and Memory list their entries a page at a time. Entries with a long id keep their links. A person's display name can be up to 160 characters, and a longer one is refused where it is set.
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1322
+  - @brains/utils@0.2.0-alpha.1322
+
+## 0.2.0-alpha.1321
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1321
+  - @brains/utils@0.2.0-alpha.1321
+
+## 0.2.0-alpha.1320
+
+### Patch Changes
+
+- [#2174](https://github.com/rizom-ai/brains/pull/2174) [`82cabaf`](https://github.com/rizom-ai/brains/commit/82cabafa11d9e9f0a01c3d996ec31611e67d7cb3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio shows the full visible count for a collection and lets readers page through its members, newest updates first. Loading and retry messages distinguish a pending or failed lookup from an empty collection.
+
+- [#2174](https://github.com/rizom-ai/brains/pull/2174) [`9985f8d`](https://github.com/rizom-ai/brains/commit/9985f8d4f5610d96407bcda981a32b306a8aead4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio opens Home with less JavaScript. Library, workspace views and the editor load when opened. The browser and the entity service share grouping validation without pulling server dependencies into Studio. A failed panel download offers a reload with a warning about unsaved edits.
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1320
+  - @brains/utils@0.2.0-alpha.1320
+
+## 0.2.0-alpha.1319
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1319
+  - @brains/utils@0.2.0-alpha.1319
+
+## 0.2.0-alpha.1318
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1318
+  - @brains/utils@0.2.0-alpha.1318
+
 ## 0.2.0-alpha.1317
 
 ### Patch Changes

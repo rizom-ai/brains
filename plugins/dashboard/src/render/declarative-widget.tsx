@@ -114,6 +114,7 @@ function launchHref(
       return query ? `${href}?${query}` : href;
     }
     case "inbox-open-entity":
+    case "create-entry":
     case "inbox-discuss-in-chat":
     case "inbox-capture-note":
     case "inbox-track-action-item":

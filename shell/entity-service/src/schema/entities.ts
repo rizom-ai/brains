@@ -162,6 +162,8 @@ export const entities: EntitiesTable = sqliteTable(
     return {
       // Composite primary key on id + entityType
       pk: primaryKey({ columns: [table.id, table.entityType] }),
+      // Seek directly into one type's next page, in binary ID order.
+      typeIdIdx: index("entities_type_id_idx").on(table.entityType, table.id),
       generationStubIdx: index("entities_generation_stub_idx")
         .on(table.generationStub)
         .where(sql`${table.generationStub} IS NOT NULL`),

@@ -17,7 +17,8 @@ import {
 import { ChatActivity } from "./studio-chat-activity";
 import { EntryPreview, SavedResult } from "./studio-chat-result";
 import { ChatPreview } from "./studio-chat-preview";
-import { StudioMarkdown, useStudioLinkNavigation } from "./studio-markdown";
+import { StudioMarkdown } from "./studio-markdown";
+import { useStudioLinkNavigation } from "./studio-link-navigation";
 import { getStudioRouterBasePath } from "./studio-router";
 import { isPlainLinkClick } from "./link-click";
 import {

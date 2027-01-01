@@ -10,10 +10,11 @@ import type { DirectorySyncOperationStatusService } from "./directory-sync-opera
 import type { DirectorySyncRuntime } from "./directory-sync-runtime";
 import {
   drainDurableEntityExports,
+  isRefusedExport,
   type DurableEntityExportIntent,
 } from "./durable-entity-export";
 
-import { EntityPlacementError } from "./entity-placement-error";
+import { LinkedPathError } from "./content-links";
 import type {
   PendingDelete,
   PendingDeleteTarget,
@@ -192,14 +193,18 @@ export class DurableEntityExportDispatcher {
         try {
           await this.directorySync.writeEntityFile(entity);
         } catch (error) {
-          if (error instanceof EntityPlacementError) {
+          if (isRefusedExport(error)) {
             // Persist the standing issue before the helper acknowledges this
             // refusal. Status-store failures must keep the intent retryable.
             this.logger.warn("Entity placement refused", { error });
+            const next =
+              error instanceof LinkedPathError
+                ? " Then save this entry again."
+                : "";
             await this.operationStatus?.recordIssue({
               kind: "placement",
               path: `${entity.entityType}/${entity.id}`,
-              message: `Saved but not exported: ${error.message}`,
+              message: `Saved but not exported: ${error.message}${next}`,
             });
           }
           throw error;

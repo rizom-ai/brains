@@ -1,5 +1,109 @@
 # @brains/newsletter
 
+## 0.2.0-alpha.1325
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1325
+  - @rizom/brain-ui@0.2.0-alpha.1325
+  - @brains/atproto-contracts@0.2.0-alpha.1325
+  - @brains/contracts@0.2.0-alpha.1325
+  - @brains/forms@0.2.0-alpha.1325
+  - @brains/site-composition@0.2.0-alpha.1325
+  - @brains/utils@0.2.0-alpha.1325
+
+## 0.2.0-alpha.1324
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1324
+  - @brains/forms@0.2.0-alpha.1324
+  - @rizom/brain-ui@0.2.0-alpha.1324
+  - @brains/atproto-contracts@0.2.0-alpha.1324
+  - @brains/contracts@0.2.0-alpha.1324
+  - @brains/site-composition@0.2.0-alpha.1324
+  - @brains/utils@0.2.0-alpha.1324
+
+## 0.2.0-alpha.1323
+
+### Patch Changes
+
+- Updated dependencies [[`01a0985`](https://github.com/rizom-ai/brains/commit/01a0985dcca0b01918c8580e0570ee6055d5594a)]:
+  - @brains/utils@0.2.0-alpha.1323
+  - @brains/sdk@0.2.0-alpha.1323
+  - @rizom/brain-ui@0.2.0-alpha.1323
+  - @brains/atproto-contracts@0.2.0-alpha.1323
+  - @brains/contracts@0.2.0-alpha.1323
+  - @brains/forms@0.2.0-alpha.1323
+  - @brains/site-composition@0.2.0-alpha.1323
+
+## 0.2.0-alpha.1322
+
+### Patch Changes
+
+- Updated dependencies [[`4cacfeb`](https://github.com/rizom-ai/brains/commit/4cacfeb94af485d090f28feb1dd3defc75a1796c)]:
+  - @brains/contracts@0.2.0-alpha.1322
+  - @brains/sdk@0.2.0-alpha.1322
+  - @brains/forms@0.2.0-alpha.1322
+  - @rizom/brain-ui@0.2.0-alpha.1322
+  - @brains/atproto-contracts@0.2.0-alpha.1322
+  - @brains/site-composition@0.2.0-alpha.1322
+  - @brains/utils@0.2.0-alpha.1322
+
+## 0.2.0-alpha.1321
+
+### Patch Changes
+
+- Updated dependencies [[`e505712`](https://github.com/rizom-ai/brains/commit/e505712a77cfd9c01b50b3aea299253a2eaddfb1), [`90d4ede`](https://github.com/rizom-ai/brains/commit/90d4edecb7a182e9be7ef035bf4c5ef682275c58)]:
+  - @brains/forms@0.2.0-alpha.1321
+  - @rizom/brain-ui@0.2.0-alpha.1321
+  - @brains/sdk@0.2.0-alpha.1321
+  - @brains/atproto-contracts@0.2.0-alpha.1321
+  - @brains/contracts@0.2.0-alpha.1321
+  - @brains/site-composition@0.2.0-alpha.1321
+  - @brains/utils@0.2.0-alpha.1321
+
+## 0.2.0-alpha.1320
+
+### Patch Changes
+
+- Updated dependencies [[`82cabaf`](https://github.com/rizom-ai/brains/commit/82cabafa11d9e9f0a01c3d996ec31611e67d7cb3), [`9985f8d`](https://github.com/rizom-ai/brains/commit/9985f8d4f5610d96407bcda981a32b306a8aead4)]:
+  - @brains/contracts@0.2.0-alpha.1320
+  - @brains/sdk@0.2.0-alpha.1320
+  - @rizom/brain-ui@0.2.0-alpha.1320
+  - @brains/atproto-contracts@0.2.0-alpha.1320
+  - @brains/forms@0.2.0-alpha.1320
+  - @brains/site-composition@0.2.0-alpha.1320
+  - @brains/utils@0.2.0-alpha.1320
+
+## 0.2.0-alpha.1319
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1319
+  - @rizom/brain-ui@0.2.0-alpha.1319
+  - @brains/atproto-contracts@0.2.0-alpha.1319
+  - @brains/contracts@0.2.0-alpha.1319
+  - @brains/forms@0.2.0-alpha.1319
+  - @brains/site-composition@0.2.0-alpha.1319
+  - @brains/utils@0.2.0-alpha.1319
+
+## 0.2.0-alpha.1318
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1318
+  - @brains/forms@0.2.0-alpha.1318
+  - @rizom/brain-ui@0.2.0-alpha.1318
+  - @brains/atproto-contracts@0.2.0-alpha.1318
+  - @brains/contracts@0.2.0-alpha.1318
+  - @brains/site-composition@0.2.0-alpha.1318
+  - @brains/utils@0.2.0-alpha.1318
+
 ## 0.2.0-alpha.1317
 
 ### Patch Changes

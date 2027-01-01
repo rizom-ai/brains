@@ -16,7 +16,7 @@ export function useChatQuestion(input: ChatQuestionInput): void {
   const handledRef = useRef<string | null>(null);
 
   useLayoutEffect(() => {
-    // An empty Ask opens the composer without replacing its draft. A normal
+    // Ask and New chat both open the composer, even with no text. A normal
     // visit to Chat (no Ask ticket) opens the conversations list instead.
     if (question === null || question === undefined || sessionId) {
       handledRef.current = null;

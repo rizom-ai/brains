@@ -14,7 +14,10 @@ import {
 } from "./topic-standing-machine";
 
 export interface TopicStandingsDeps {
-  topics: Pick<TopicService, "listTopics" | "createTopic" | "deleteTopic">;
+  topics: Pick<
+    TopicService,
+    "listTopics" | "listTopicIds" | "createTopic" | "deleteTopic"
+  >;
   /** The visibility whose topics stand. */
   visibility: ContentVisibility;
   promptVersion: string;
@@ -33,7 +36,7 @@ type TopicReader = Pick<TopicStandingsDeps, "visibility"> & {
 
 /** A runtime-state store's records by key. */
 export async function storeEntries<T>(
-  store: ClassRuntimeStateStore<T>,
+  store: Pick<ClassRuntimeStateStore<T>, "list">,
 ): Promise<Map<string, T>> {
   return new Map((await store.list()).map(({ key, value }) => [key, value]));
 }
@@ -55,10 +58,9 @@ async function readTopics(reader: TopicReader): Promise<ActiveTopic[]> {
 export async function readAliases(
   reader: TopicReader & Pick<TopicStandingsDeps, "aliases">,
 ): Promise<Map<string, string>> {
-  const [aliases, topics] = await Promise.all([
-    storeEntries(reader.aliases),
-    readTopics(reader),
-  ]);
+  const aliases = await storeEntries(reader.aliases);
+  if (aliases.size === 0) return aliases;
+  const topics = await readTopics(reader);
   const carried = new Set(topics.map(({ slug }) => slug));
   return new Map([...aliases].filter(([slug]) => !carried.has(slug)));
 }
@@ -69,6 +71,7 @@ export async function readAliases(
  */
 export class TopicStandings {
   private current: StandingTopic[] = [];
+  private outside: ReadonlySet<string> = new Set();
   private readonly deps: TopicStandingsDeps;
   private readonly merged: Map<string, string>;
 
@@ -107,6 +110,11 @@ export class TopicStandings {
     return this.current.filter(({ standing }) => standing === "earlier");
   }
 
+  /** The ids of topics at another visibility, such as one made private. */
+  get hiddenIds(): ReadonlySet<string> {
+    return this.outside;
+  }
+
   /** The names merged into another, by slug: no topic has any of them. */
   get aliases(): ReadonlyMap<string, string> {
     return this.merged;
@@ -125,6 +133,10 @@ export class TopicStandings {
       read.push({ ...topic, standing: known?.standing ?? standing });
     }
     this.current = read;
+    const standing = new Set(read.map(({ id }) => id));
+    this.outside = new Set(
+      (await this.deps.topics.listTopicIds()).filter((id) => !standing.has(id)),
+    );
   }
 
   /** A topic chosen for this title, described. */

@@ -12,6 +12,7 @@ import {
   type OperatorViewBlock,
 } from "@brains/sdk/services";
 import { capitalize } from "@brains/utils/string-utils";
+import { z } from "@brains/utils/zod";
 import {
   setupResultPresentation as setupResultPresentationFor,
   setupResultSchema,
@@ -23,6 +24,7 @@ import {
   mutationContext,
   requireAuthBackend,
   type AdminWorkspaceSource,
+  type Strict,
 } from "./workspace-format";
 import {
   attachPersonIdentity,
@@ -32,12 +34,27 @@ import {
   peopleQuerySchema,
   revokePersonPasskey,
   revokePersonSessions,
+  type SelectedSchema,
   unlinkExternalPeer,
   updatePersonRole,
   updatePersonStatus,
   userInputSchema,
 } from "./people-actions";
 import { createPeopleHandlers, type PeopleHandlers } from "./people-workspace";
+
+/** As many people as the roster lists at once. */
+const ROSTER_PAGE = 100;
+
+/** The tab lists the people a page at a time; the agent reads them all. */
+const peopleTabQuerySchema: Strict<
+  SelectedSchema["shape"] & {
+    offset: z.ZodDefault<z.ZodNumber>;
+    limit: z.ZodDefault<z.ZodNumber>;
+  }
+> = peopleQuerySchema.extend({
+  offset: z.number().int().min(0).default(0),
+  limit: z.number().int().min(1).max(ROSTER_PAGE).default(ROSTER_PAGE),
+});
 
 function requiredPeopleBlock(
   blocks: readonly RuntimeStudioOperatorBlock[],
@@ -73,6 +90,7 @@ export function composePeopleTabSections(
   if (roster.type !== "detail") {
     throw new Error('People tab composition block "people" must be a detail');
   }
+  const pages = blocks.filter((block) => block.type === "query");
   const anchor = requiredPeopleBlock(blocks, "brain-anchor");
   if (anchor.type !== "card")
     throw new Error(
@@ -86,6 +104,7 @@ export function composePeopleTabSections(
   );
   return {
     blocks: [
+      ...pages,
       roster,
       {
         type: "card",
@@ -218,8 +237,8 @@ const peopleWorkspace = defineStudioWorkspace({
   agent: false,
   priority: 10,
   permission: "admin",
-  query: peopleQuerySchema,
-  data: peopleDataSchema,
+  query: peopleTabQuerySchema,
+  data: peopleDataSchema.extend({ query: peopleTabQuerySchema }),
   actions: [
     updateRole,
     updateStatus,
@@ -236,6 +255,7 @@ const peopleWorkspace = defineStudioWorkspace({
     const selected = data.people.find(
       (person) => person.userId === data.query.selected,
     );
+    const { offset, limit } = data.query;
     const openBlocks: PeopleRegion[] = [];
     if (selected) {
       const protectsLastAdmin =
@@ -504,6 +524,16 @@ const peopleWorkspace = defineStudioWorkspace({
           },
         ],
       },
+      ...(data.people.length > limit || offset > 0
+        ? [
+            {
+              type: "query" as const,
+              id: "people-pages",
+              controls: [],
+              pagination: { offset, limit, total: data.people.length },
+            },
+          ]
+        : []),
       {
         type: "detail",
         id: "people",
@@ -521,6 +551,7 @@ const peopleWorkspace = defineStudioWorkspace({
                 Number(left.isAnchor) - Number(right.isAnchor) ||
                 left.displayName.localeCompare(right.displayName),
             )
+            .slice(offset, offset + limit)
             .map((person) => ({
               id: person.userId,
               title: person.displayName,
@@ -649,8 +680,14 @@ export function createPeopleTabSource(
             ({ input }) => handlers.prepareUnlinkPeer(input),
           ),
         ],
-        load: ({ query, caller }) =>
-          handlers.read(caller, query.get(peopleQuerySchema)),
+        load: async ({ query, caller }) => {
+          const asked = query.get(peopleTabQuerySchema);
+          const { selected } = asked;
+          return {
+            ...(await handlers.read(caller, { selected })),
+            query: asked,
+          };
+        },
       });
     },
   });

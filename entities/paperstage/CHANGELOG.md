@@ -1,5 +1,110 @@
 # @brains/storyfold
 
+## 0.2.0-alpha.1325
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1325
+  - @rizom/brain-ui@0.2.0-alpha.1325
+  - @brains/contracts@0.2.0-alpha.1325
+  - @brains/image@0.2.0-alpha.1325
+  - @brains/media-page-composer@0.2.0-alpha.1325
+  - @brains/paperstage-format@0.2.0-alpha.1325
+
+## 0.2.0-alpha.1324
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1324
+  - @brains/image@0.2.0-alpha.1324
+  - @brains/media-page-composer@0.2.0-alpha.1324
+  - @rizom/brain-ui@0.2.0-alpha.1324
+  - @brains/contracts@0.2.0-alpha.1324
+  - @brains/paperstage-format@0.2.0-alpha.1324
+
+## 0.2.0-alpha.1323
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1323
+  - @rizom/brain-ui@0.2.0-alpha.1323
+  - @brains/contracts@0.2.0-alpha.1323
+  - @brains/image@0.2.0-alpha.1323
+  - @brains/media-page-composer@0.2.0-alpha.1323
+  - @brains/paperstage-format@0.2.0-alpha.1323
+
+## 0.2.0-alpha.1322
+
+### Patch Changes
+
+- Updated dependencies [[`4cacfeb`](https://github.com/rizom-ai/brains/commit/4cacfeb94af485d090f28feb1dd3defc75a1796c)]:
+  - @brains/contracts@0.2.0-alpha.1322
+  - @brains/sdk@0.2.0-alpha.1322
+  - @brains/image@0.2.0-alpha.1322
+  - @brains/media-page-composer@0.2.0-alpha.1322
+  - @rizom/brain-ui@0.2.0-alpha.1322
+  - @brains/paperstage-format@0.2.0-alpha.1322
+
+## 0.2.0-alpha.1321
+
+### Patch Changes
+
+- [#2178](https://github.com/rizom-ai/brains/pull/2178) [`e505712`](https://github.com/rizom-ai/brains/commit/e505712a77cfd9c01b50b3aea299253a2eaddfb1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A Paperstage talk can only be claimed from the browser it was made in. Before, anyone who had its link could claim it with their own email, rewrite it and take it out of the gallery, and a talk's page in the gallery carried the key of that link.
+
+  - The claim form refuses any other browser and says where to claim instead.
+  - A talk that was claimed before this version stays with the first email it was claimed with. Later claims on it no longer give access, until the browser it was made in claims it again.
+  - That browser edits it as before, without signing in.
+  - A talk's page on the site names it by its slug. The site is built again when the brain starts, which takes the keys off pages built before.
+
+  A claim form kept in content needs the optional text field `made`, which the page fills in itself. Without it the form is left out, and the built-in one is served.
+
+- Updated dependencies [[`90d4ede`](https://github.com/rizom-ai/brains/commit/90d4edecb7a182e9be7ef035bf4c5ef682275c58)]:
+  - @rizom/brain-ui@0.2.0-alpha.1321
+  - @brains/paperstage-format@0.2.0-alpha.1321
+  - @brains/media-page-composer@0.2.0-alpha.1321
+  - @brains/sdk@0.2.0-alpha.1321
+  - @brains/contracts@0.2.0-alpha.1321
+  - @brains/image@0.2.0-alpha.1321
+
+## 0.2.0-alpha.1320
+
+### Patch Changes
+
+- Updated dependencies [[`82cabaf`](https://github.com/rizom-ai/brains/commit/82cabafa11d9e9f0a01c3d996ec31611e67d7cb3), [`9985f8d`](https://github.com/rizom-ai/brains/commit/9985f8d4f5610d96407bcda981a32b306a8aead4)]:
+  - @brains/contracts@0.2.0-alpha.1320
+  - @brains/sdk@0.2.0-alpha.1320
+  - @brains/image@0.2.0-alpha.1320
+  - @brains/media-page-composer@0.2.0-alpha.1320
+  - @rizom/brain-ui@0.2.0-alpha.1320
+  - @brains/paperstage-format@0.2.0-alpha.1320
+
+## 0.2.0-alpha.1319
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1319
+  - @rizom/brain-ui@0.2.0-alpha.1319
+  - @brains/contracts@0.2.0-alpha.1319
+  - @brains/image@0.2.0-alpha.1319
+  - @brains/media-page-composer@0.2.0-alpha.1319
+  - @brains/paperstage-format@0.2.0-alpha.1319
+
+## 0.2.0-alpha.1318
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1318
+  - @brains/image@0.2.0-alpha.1318
+  - @brains/media-page-composer@0.2.0-alpha.1318
+  - @rizom/brain-ui@0.2.0-alpha.1318
+  - @brains/contracts@0.2.0-alpha.1318
+  - @brains/paperstage-format@0.2.0-alpha.1318
+
 ## 0.2.0-alpha.1317
 
 ### Patch Changes

@@ -1,4 +1,5 @@
 import { describe, expect, spyOn, test } from "bun:test";
+import type { collectionMembersContract } from "@brains/contracts";
 import {
   BaseEntityAdapter,
   baseEntitySchema,
@@ -47,9 +48,7 @@ function entity(entityType: string, id: string, title: string): BaseEntity {
   };
 }
 
-interface Gathered {
-  collections: { id: string; members: { entityType: string; id: string }[] }[];
-}
+type Gathered = z.input<typeof collectionMembersContract.response>;
 
 // What the routes answer, as these tests read it.
 const rowsSchema = z.object({
@@ -67,8 +66,9 @@ const typesSchema = z.object({
 });
 
 async function fixture(options: {
-  topicAnswer?: Gathered;
+  topicAnswer?: Gathered | "unavailable";
   readable?: string[];
+  noActions?: string[];
 }): Promise<{
   shell: ReturnType<typeof createMockShell>;
   routes: WebRouteDefinition[];
@@ -97,6 +97,13 @@ async function fixture(options: {
   const asked: unknown[] = [];
   const context: StudioContext = {
     ...base,
+    permissions: {
+      ...base.permissions,
+      assertEntityActionAllowed: (type, action, input) => {
+        if (options.noActions?.includes(type)) throw new Error("Denied");
+        base.permissions.assertEntityActionAllowed(type, action, input);
+      },
+    },
     messaging: {
       request: base.messaging.request,
       // Each plugin's answer goes through the contract, as the bus sends it.
@@ -105,6 +112,11 @@ async function fixture(options: {
         if (contract.name === "entities:starters")
           return { status: "unavailable" };
         asked.push(payload);
+        if (
+          contract.name === "collections:members" &&
+          options.topicAnswer === "unavailable"
+        )
+          return { status: "unavailable" };
         const answer =
           contract.name === "collections:types"
             ? { types: ["topic"] }
@@ -215,11 +227,11 @@ describe("Studio collections", () => {
         collections: [
           {
             id: "ethics",
-            members: [
-              { entityType: "post", id: "a" },
-              { entityType: "post", id: "b" },
-              { entityType: "secret", id: "c" },
+            counts: [
+              { entityType: "post", count: 1002 },
+              { entityType: "secret", count: 1 },
             ],
+            members: [],
           },
         ],
       },
@@ -236,9 +248,10 @@ describe("Studio collections", () => {
       entityType: "topic",
       ids: ["ethics", "design"],
       visibilityScope: expect.any(String),
+      memberTypes: ["post", "series", "topic"],
     });
     expect(body.entities.map((row) => [row.id, row.members])).toEqual([
-      ["ethics", { count: 2, label: "2 posts" }],
+      ["ethics", { count: 1002, label: "1002 posts" }],
       ["design", { count: 0, label: "No entries" }],
     ]);
   });
@@ -300,6 +313,9 @@ describe("Studio collections", () => {
         grouping: "series",
         entityTypes: ["post"],
         value: "Cities",
+        sort: "updated-desc",
+        offset: 0,
+        limit: 50,
       }),
     );
     expect(await response.json()).toMatchObject({
@@ -309,12 +325,40 @@ describe("Studio collections", () => {
     });
   });
 
+  test("passes a bounded series page to the sorted grouping query", async () => {
+    const { shell, routes } = await fixture({});
+    spyOn(shell.getEntityService(), "getEntityRaw").mockResolvedValue(
+      entity("series", "cities", "Cities"),
+    );
+    const members = spyOn(
+      shell.getEntityService(),
+      "queryGroupingMembers",
+    ).mockResolvedValue({ entities: [], total: 50 });
+    const path = "collection-members?type=series&id=cities";
+    for (const query of ["offset=-1", "offset=1.5", "limit=101", "limit=0"])
+      expect((await get(routes, `${path}&${query}`)).status).toBe(400);
+    const response = await get(routes, `${path}&offset=50&limit=10`);
+    expect(members).toHaveBeenCalledTimes(1);
+    expect(members).toHaveBeenCalledWith(
+      expect.objectContaining({ offset: 50, limit: 10, sort: "updated-desc" }),
+    );
+    expect(await response.json()).toMatchObject({
+      total: 50,
+      label: "50 posts",
+      entities: [],
+    });
+  });
+
   test("lists a topic's entries as its plugin answers, each read at the viewer's visibility", async () => {
     const { shell, routes } = await fixture({
       topicAnswer: {
         collections: [
           {
             id: "ethics",
+            counts: [
+              { entityType: "post", count: 1 },
+              { entityType: "note", count: 1 },
+            ],
             members: [
               { entityType: "post", id: "a" },
               { entityType: "note", id: "gone" },
@@ -323,21 +367,140 @@ describe("Studio collections", () => {
         ],
       },
     });
-    // The topic itself, then its members in the order the plugin named them.
-    spyOn(shell.getEntityService(), "getEntityRaw")
-      .mockResolvedValueOnce(entity("topic", "ethics", "Ethics"))
-      .mockResolvedValueOnce(entity("post", "a", "Alpha"))
-      .mockResolvedValueOnce(null);
+    spyOn(shell.getEntityService(), "getEntityRaw").mockResolvedValue(
+      entity("topic", "ethics", "Ethics"),
+    );
+    const read = spyOn(shell.getEntityService(), "listEntities")
+      .mockResolvedValueOnce([entity("post", "a", "Alpha")])
+      .mockResolvedValueOnce([]);
     const response = await get(
       routes,
       "collection-members?type=topic&id=ethics",
     );
     expect(response.status).toBe(200);
+    expect(read).toHaveBeenCalledWith({
+      entityType: "note",
+      options: {
+        filter: { ids: ["gone"], visibilityScope: "shared" },
+        source: true,
+        signal: expect.any(AbortSignal),
+      },
+    });
     expect(await response.json()).toMatchObject({
       total: 1,
       label: "1 post",
       entities: [{ id: "a", entityType: "post", displayTitle: "Alpha" }],
     });
+  });
+
+  test("batches just the selected page and restores order across member types", async () => {
+    const { shell, routes, asked } = await fixture({
+      topicAnswer: {
+        collections: [
+          {
+            id: "ethics",
+            counts: [
+              { entityType: "post", count: 1002 },
+              { entityType: "note", count: 1 },
+            ],
+            members: [
+              { entityType: "post", id: "z" },
+              { entityType: "note", id: "a" },
+              { entityType: "post", id: "a" },
+            ],
+          },
+        ],
+      },
+    });
+    spyOn(shell.getEntityService(), "getEntityRaw").mockResolvedValue(
+      entity("topic", "ethics", "Ethics"),
+    );
+    const read = spyOn(shell.getEntityService(), "listEntities")
+      .mockResolvedValueOnce([
+        entity("post", "a", "Alpha"),
+        entity("post", "z", "Zebra"),
+      ])
+      .mockResolvedValueOnce([entity("note", "a", "Another")]);
+    const response = await get(
+      routes,
+      "collection-members?type=topic&id=ethics&offset=1000&limit=10",
+    );
+    expect(asked).toContainEqual(
+      expect.objectContaining({
+        entityType: "topic",
+        ids: ["ethics"],
+        page: { offset: 1000, limit: 10 },
+      }),
+    );
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(await response.json()).toMatchObject({
+      count: 1003,
+      total: 1003,
+      label: "1003 entries",
+      entities: [
+        { entityType: "post", id: "z" },
+        { entityType: "note", id: "a" },
+        { entityType: "post", id: "a" },
+      ],
+    });
+  });
+
+  test("admits readable types before paging and drops unauthorized counts and rows", async () => {
+    const { shell, routes, asked } = await fixture({
+      noActions: ["post", "note"],
+      topicAnswer: {
+        collections: [
+          {
+            id: "ethics",
+            counts: [
+              { entityType: "post", count: 1 },
+              { entityType: "note", count: 25 },
+            ],
+            members: [
+              { entityType: "post", id: "visible" },
+              { entityType: "note", id: "secret" },
+            ],
+          },
+        ],
+      },
+    });
+    // This reader can edit neither type, but can read the public post.
+    shell.addEntities([
+      entity("post", "visible", "Visible"),
+      { ...entity("note", "secret", "Secret"), visibility: "restricted" },
+    ]);
+    spyOn(shell.getEntityService(), "getEntityRaw").mockResolvedValue(
+      entity("topic", "ethics", "Ethics"),
+    );
+    const response = await get(
+      routes,
+      "collection-members?type=topic&id=ethics&memberTypes=note&visibilityScope=restricted",
+    );
+    expect(asked).toContainEqual({
+      entityType: "topic",
+      ids: ["ethics"],
+      visibilityScope: "shared",
+      memberTypes: ["post", "series", "topic", "project"],
+      page: { offset: 0, limit: 50 },
+    });
+    expect(await response.json()).toMatchObject({
+      total: 1,
+      count: 1,
+      label: "1 post",
+      entities: [{ id: "visible", entityType: "post" }],
+    });
+  });
+
+  test("a failed owner read does not look like an empty topic", async () => {
+    const { shell, routes } = await fixture({ topicAnswer: "unavailable" });
+    spyOn(shell.getEntityService(), "getEntityRaw").mockResolvedValue(
+      entity("topic", "ethics", "Ethics"),
+    );
+    const response = await get(
+      routes,
+      "collection-members?type=topic&id=ethics",
+    );
+    expect(response.status).toBe(503);
   });
 
   test("refuses members of a type that collects nothing", async () => {

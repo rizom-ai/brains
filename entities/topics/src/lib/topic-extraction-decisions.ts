@@ -64,16 +64,23 @@ export function chunk<T>(items: readonly T[], size: number): T[][] {
 }
 
 /** A vote counts only under the source's content, votes prompt and visibility. */
+export function freshVote(
+  ledger: Pick<VoteLedger, "votes" | "promptVersion" | "visibility">,
+  source: Pick<SourceRef, "key" | "contentHash">,
+): TopicVote | undefined {
+  const vote = ledger.votes.get(source.key);
+  return vote?.contentHash === source.contentHash &&
+    vote.promptVersion === ledger.promptVersion &&
+    vote.visibility === ledger.visibility
+    ? vote
+    : undefined;
+}
+
 export function isVoteFresh(
   ledger: VoteLedger,
   source: Pick<SourceRef, "key" | "contentHash">,
 ): boolean {
-  const vote = ledger.votes.get(source.key);
-  return (
-    vote?.contentHash === source.contentHash &&
-    vote.promptVersion === ledger.promptVersion &&
-    vote.visibility === ledger.visibility
-  );
+  return freshVote(ledger, source) !== undefined;
 }
 
 /**
@@ -146,8 +153,8 @@ export function earlierTopicIds(
 
 /**
  * The challenger to bring in next. A candidate whose id an existing topic
- * already holds cannot enter, and replacing a topic waits until every source
- * is read.
+ * already holds, also a hidden one, cannot enter, and replacing a topic waits
+ * until every source is read.
  */
 export function chooseChallenger(
   active: readonly ActiveTopic[],
@@ -156,12 +163,15 @@ export function chooseChallenger(
   {
     visibility,
     allRead,
+    hiddenIds,
   }: {
     visibility: TopicsPluginConfig["extractionVisibility"];
     allRead: boolean;
+    /** The ids of topics at another visibility than the extraction's. */
+    hiddenIds: ReadonlySet<string>;
   },
 ): TopicChoice | null {
-  const occupiedIds = new Set(active.map(({ id }) => id));
+  const occupiedIds = new Set([...hiddenIds, ...active.map(({ id }) => id)]);
   const open = new Map(
     [...support].map(([slug, candidate]) => [
       slug,

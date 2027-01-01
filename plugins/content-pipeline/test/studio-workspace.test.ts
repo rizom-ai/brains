@@ -77,8 +77,16 @@ const preparedConfirmationSchema = z.object({
 const successResultSchema = z.object({ success: z.literal(true) });
 
 describe("content-pipeline Studio workspace registration", () => {
-  it("shows the board's four columns, each saying it is empty, at rest", async () => {
+  it("offers a new draft and keeps all five empty stages in a disclosure", async () => {
     const shell = createMockShell();
+    const permissions = shell.getPermissionService();
+    const check = permissions.assertEntityActionAllowed.bind(permissions);
+    permissions.assertEntityActionAllowed = (type, action, level): void => {
+      if (level === "trusted" && action === "create")
+        throw Error("Review only");
+      check(type, action, level);
+    };
+    shell.getPermissionService = (): typeof permissions => permissions;
     const context = createServicePluginContext(shell, "content-pipeline");
     context.entities.register(
       "social-post",
@@ -111,18 +119,33 @@ describe("content-pipeline Studio workspace registration", () => {
     const registration = studio.registered.at(-1);
     if (!registration) throw Error("Workspace was not registered");
     const result = JSON.stringify(await registration.dataProvider(adminActor));
+    expect(result).toContain("Nothing is in flight");
+    expect(result).toContain(
+      '"target":"create-entry","entityType":"social-post"',
+    );
+    expect(result).toContain('"presentation":"disclosure"');
     expect(result).toContain('"id":"publishing-board"');
     for (const empty of [
       "No drafts.",
       "Nothing is queued.",
+      "Nothing is scheduled.",
       "Nothing published yet.",
       "Nothing failed.",
     ])
       expect(result).toContain(empty);
-    expect(result).toContain(
-      '"status":{"label":"0 published","tone":"neutral"}',
-    );
+    expect(result).not.toContain("0 published");
     expect(result).not.toContain('"id":"publishing-summary"');
+    const review = JSON.stringify(
+      await registration.dataProvider(trustedActor),
+    );
+    expect(review).toContain("View board");
+    expect(review).toContain('"query":{"view":"calendar"}');
+    expect(review).not.toContain("create-entry");
+    expect(review).not.toContain("Start a draft");
+    const calendar = await registration.dataProvider(trustedActor, {
+      view: "calendar",
+    });
+    expect(JSON.stringify(calendar)).toContain('"id":"publishing-calendar"');
   });
   it("keeps a draft on Drafts until it has what its type needs", async () => {
     const shell = createMockShell();

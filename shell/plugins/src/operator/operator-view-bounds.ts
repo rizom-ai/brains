@@ -5,27 +5,15 @@ import { z } from "@brains/utils/zod";
  *
  * These are the contract, not an implementation detail of validating it. An
  * author reading `readonly title?: string` cannot see that the string is
- * trimmed and capped at 160 characters; they find out when the runtime
- * rejects a view, which for an outside plugin is after they have shipped.
+ * trimmed and has room for 160 characters; past that the runtime shortens what
+ * it shows, as `operator-view-fit` describes.
  */
-
-/** An identifier an author chooses: trimmed, 1–120 characters. */
-export const operatorIdentifierSchema: z.ZodString = z
-  .string()
-  .trim()
-  .min(1)
-  .max(120);
 
 /**
- * Row identity is opaque data, not an authored name: a collection row may be
- * keyed by a composite source identity, so it is bounded more loosely than the
- * identifiers an author chooses.
+ * An identifier: trimmed, and never empty. It has no upper bound, because one
+ * cut short would name something else: what people named decides how long it is.
  */
-export const operatorRowIdentifierSchema: z.ZodString = z
-  .string()
-  .trim()
-  .min(1)
-  .max(400);
+export const operatorIdentifierSchema: z.ZodString = z.string().trim().min(1);
 
 /** A visible name: trimmed, 1–160 characters. */
 export const operatorLabelSchema: z.ZodString = z

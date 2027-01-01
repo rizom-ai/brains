@@ -3,6 +3,8 @@ import { createMemoryRuntimeStateNamespace } from "@brains/plugins/test";
 import { PAID_CALL_COST_MICRO_USD } from "../src/paid-calls";
 import { fakeBudget, type FakeBudget } from "./paid";
 import type { AnswerScreen, AnswerSource } from "../src/answer";
+import { talkNamed } from "../src/intake-reads";
+import { brain } from "./brain";
 import {
   ANSWERS_PER_SHOWING,
   PaperstageAnswers,
@@ -89,6 +91,32 @@ const question = {
   screen: "the-problem",
   question: "Why do agents half work?",
 };
+
+describe("the talk a question is about", () => {
+  it("is the one its page names by its slug, published before a draft that shares it", async () => {
+    const entities = (await brain()).harness.getEntityService();
+    const talk = (id: string, status: string): Promise<unknown> =>
+      entities.createEntity({
+        entity: {
+          id,
+          entityType: "paperstage",
+          content: PAPERSTAGE,
+          visibility: status === "published" ? "public" : "restricted",
+          metadata: { title: "Owned", slug: "owned", status },
+        },
+      });
+    const named = async (
+      scope: "public" | "restricted",
+    ): Promise<string | undefined> =>
+      (await talkNamed({ entityReads: entities }, "owned", scope))?.id;
+    await talk("a-draft", "draft");
+    expect(await named("restricted")).toBe("a-draft");
+    expect(await named("public")).toBeUndefined();
+    await talk("shown", "published");
+    expect(await named("restricted")).toBe("shown");
+    expect(await named("public")).toBe("shown");
+  });
+});
 
 describe("answering on stage", () => {
   it("tells the page whether its viewer may ask, without an error for a visitor", async () => {

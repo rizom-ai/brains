@@ -1,4 +1,3 @@
-import { join } from "node:path";
 import {
   getAssetDigest,
   openOfflineEntityDatabase,
@@ -10,6 +9,7 @@ import {
   BINARY_ASSET_KINDS,
   type BinaryAssetKind,
 } from "../lib/binary-asset-kinds";
+import { describeLinks } from "../lib/brain-data-folder";
 import type { CommandResult } from "../lib/command-result";
 import {
   defaultOfflineDatabaseDeps,
@@ -55,7 +55,7 @@ export async function runAssetsVerify(
           connection,
           kind,
           options.brainData
-            ? join(resolveLocalPath(cwd, options.brainData), kind.entityType)
+            ? resolveLocalPath(cwd, options.brainData)
             : undefined,
         ),
       );
@@ -79,11 +79,11 @@ export async function runAssetsVerify(
   }
 }
 
-/** One type's verification, and its mirrored files when a directory is given. */
+/** One type's verification, and its mirrored files when their directory is given. */
 async function verifyKind(
   connection: ReturnType<typeof openOfflineEntityDatabase>,
   kind: BinaryAssetKind,
-  directory: string | undefined,
+  brainData: string | undefined,
 ): Promise<{ success: boolean; lines: string[] }> {
   const { noun } = kind;
   const verification = await verifyAssetBackedRows(
@@ -91,13 +91,15 @@ async function verifyKind(
     kind.entityType,
     kind.placeholder,
   );
-  const mirrors = directory
+  const mirrored = brainData
     ? await checkMirrors(
         kind,
-        directory,
+        brainData,
         verification.rows.filter((row) => row.status === "valid"),
       )
     : undefined;
+  const mirrors = mirrored?.checks;
+  const links = mirrored?.links ?? [];
   const broken = verification.rows.filter((row) => row.status !== "valid");
   const differs = mirrors?.filter((mirror) => mirror.status === "differs");
   const absent = mirrors?.filter((mirror) => mirror.status === "absent");
@@ -107,7 +109,8 @@ async function verifyKind(
       verification.inlineRows === 0 &&
       verification.placeholderRows === 0 &&
       verification.ftsRows === 0 &&
-      (differs?.length ?? 0) === 0,
+      (differs?.length ?? 0) === 0 &&
+      links.length === 0,
     lines: [
       `${verification.rows.length} asset-backed ${noun}(s): ${verification.rows.length - broken.length} valid, ${broken.length} broken.`,
       ...broken.map(
@@ -135,23 +138,25 @@ async function verifyKind(
             ),
             ...(absent?.length
               ? [
-                  `${absent.length} ${noun}(s) not mirrored: ${absent.map((mirror) => mirror.id).join(", ")}. Export writes them.`,
+                  // Export writes none where a link stands in its place.
+                  `${absent.length} ${noun}(s) not mirrored: ${absent.map((mirror) => mirror.id).join(", ")}.${links.length === 0 ? " Export writes them." : ""}`,
                 ]
               : []),
+            ...describeLinks(links),
           ]
         : []),
     ],
   };
 }
 
-/** Compare each record's mirrored files with its digest. */
+/** Compare each record's mirrored files with its digest; no link is followed. */
 async function checkMirrors(
   kind: BinaryAssetKind,
-  directory: string,
+  brainData: string,
   rows: AssetRowCheck[],
-): Promise<MirrorCheck[]> {
-  const files = await kind.listFiles(directory);
-  return Promise.all(
+): Promise<{ checks: MirrorCheck[]; links: string[] }> {
+  const { files, links } = await kind.listFiles(brainData);
+  const checks = await Promise.all(
     rows.map(async ({ id, ref }): Promise<MirrorCheck> => {
       const paths = files.get(id);
       if (!paths) return { id, status: "absent" };
@@ -164,4 +169,5 @@ async function checkMirrors(
       };
     }),
   );
+  return { checks, links };
 }

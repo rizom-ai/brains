@@ -519,14 +519,18 @@ describe("useEditorActions", () => {
       root.render(
         createElement(SaveStateNotice, {
           state: state.save,
-          conflictActions: createElement("button", {}, "Use latest version"),
+          conflictActions: createElement(
+            "button",
+            {},
+            "Replace my draft with latest…",
+          ),
         }),
       ),
     );
     const notice = document.querySelector("[data-studio-conflict]");
     expect(notice?.textContent).toContain("This entry changed elsewhere");
     expect(notice?.textContent).toContain("Nothing was deleted.");
-    expect(notice?.textContent).toContain("Use latest version");
+    expect(notice?.textContent).toContain("Replace my draft with latest…");
   });
 
   it("returns a deleted contained entry to its container's collection", async () => {

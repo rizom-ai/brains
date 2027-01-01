@@ -165,10 +165,15 @@ export const sectionPageStyles: Record<
   },
   tileLink: {
     display: "inline-flex",
-    alignItems: "baseline",
+    alignItems: { default: "baseline", "@media (pointer: coarse)": "center" },
     justifySelf: "start",
     gap: 8,
-    minHeight: { default: null, "@media (max-width: 900px)": 32 },
+    minWidth: { default: null, "@media (pointer: coarse)": 44 },
+    minHeight: {
+      default: null,
+      "@media (max-width: 900px)": 32,
+      "@media (pointer: coarse)": 44,
+    },
     color: {
       default: "var(--console-text)",
       ":hover": "var(--console-accent-text)",

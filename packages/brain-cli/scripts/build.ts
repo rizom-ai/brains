@@ -22,6 +22,7 @@ import {
 import { join } from "path";
 import { tmpdir } from "os";
 import { copyDeployScripts } from "@brains/deploy-support";
+import { studioAssetManifestSchema } from "@brains/studio/ui-assets";
 import { scaffoldDeployScripts } from "../src/lib/deploy-scripts";
 import { thirdPartyNotices } from "./third-party-notices";
 import {
@@ -436,9 +437,15 @@ cpSync(onboardingContentSourceDir, bundledOnboardingContentDir, {
 rmSync(bundledWebfontsDir, { recursive: true, force: true });
 cpSync(webfontsSourceDir, bundledWebfontsDir, { recursive: true });
 
-// ─── Copy bundled web chat UI asset ───────────────────────────────────────
+// Studio retains older hashes for open browser tabs. A CLI package should
+// carry only the files from the single manifest we read for this build.
+const studioManifestSource = readFileSync(studioUiManifestPath, "utf8");
+const studioManifest = studioAssetManifestSchema.parse(
+  JSON.parse(studioManifestSource),
+);
 
-mkdirSync(bundledWebChatUiDir, { recursive: true });
+rmSync(bundledWebChatUiDir, { recursive: true, force: true });
+mkdirSync(join(bundledWebChatUiDir, "studio-chunks"), { recursive: true });
 for (const asset of [
   "guest.js",
   "guest.css",
@@ -452,23 +459,13 @@ for (const asset of [
     join(bundledWebChatUiDir, asset),
   );
 }
-for (const retiredUiAsset of [
-  "app.js",
-  "app.css",
-  "admin-app.js",
-  "account-app.js",
-]) {
-  rmSync(join(bundledWebChatUiDir, retiredUiAsset), { force: true });
-  rmSync(join(bundledWebChatUiDir, `${retiredUiAsset}.map`), { force: true });
+for (const asset of Object.values(studioManifest.assets)) {
+  cpSync(join(studioUiDirectory, asset), join(bundledWebChatUiDir, asset));
 }
-rmSync(join(bundledWebChatUiDir, "studio-chunks"), {
-  recursive: true,
-  force: true,
-});
-cpSync(studioUiDirectory, bundledWebChatUiDir, {
-  recursive: true,
-  filter: (path) => !path.endsWith(".map"),
-});
+writeFileSync(
+  join(bundledWebChatUiDir, "studio-asset-manifest.json"),
+  studioManifestSource,
+);
 // An incremental build may still have maps from an older library or UI build.
 for (const map of new Bun.Glob("**/*.js.map").scanSync(outdir)) {
   rmSync(join(outdir, map));

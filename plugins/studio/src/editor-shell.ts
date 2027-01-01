@@ -34,6 +34,8 @@ export interface EditorShellOptions {
   /** The site's stylesheet is not applied to Studio. */
   themeCSS?: string | undefined;
   principal?: EditorShellPrincipal | undefined;
+  /** A private store is available for this brain's reminders and preferences. */
+  roomPlanAvailable?: boolean;
   /** This brain's MCP address, for the Account view's AI tools tab. */
   mcpUrl?: string | undefined;
   /** This brain's WebDAV address, for the Account view's Drive tab. */
@@ -106,7 +108,7 @@ ${CONSOLE_THEME_CSS}
       options.principal
         ? ` data-studio-principal-id="${escapeHtml(options.principal.id)}" data-studio-principal-name="${escapeHtml(options.principal.displayName)}" data-studio-principal-role="${escapeHtml(options.principal.role)}"`
         : ""
-    }${
+    }${options.roomPlanAvailable ? ' data-studio-room-plan="enabled"' : ""}${
       options.mcpUrl
         ? ` data-studio-mcp-url="${escapeHtml(options.mcpUrl)}"`
         : ""

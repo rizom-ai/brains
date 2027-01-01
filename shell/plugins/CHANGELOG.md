@@ -1,5 +1,197 @@
 # @brains/plugins
 
+## 0.2.0-alpha.1325
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1325
+  - @brains/content-formatters@0.2.0-alpha.1325
+  - @brains/contracts@0.2.0-alpha.1325
+  - @brains/operation-context@0.2.0-alpha.1325
+  - @brains/site-composition@0.2.0-alpha.1325
+  - @brains/utils@0.2.0-alpha.1325
+  - @brains/ai-service@0.2.0-alpha.1325
+  - @brains/content-service@0.2.0-alpha.1325
+  - @brains/conversation-service@0.2.0-alpha.1325
+  - @brains/entity-service@0.2.0-alpha.1325
+  - @brains/identity-service@0.2.0-alpha.1325
+  - @brains/job-queue@0.2.0-alpha.1325
+  - @brains/mcp-service@0.2.0-alpha.1325
+  - @brains/messaging-service@0.2.0-alpha.1325
+  - @brains/recurring-checks@0.2.0-alpha.1325
+  - @brains/runtime-state@0.2.0-alpha.1325
+  - @brains/templates@0.2.0-alpha.1325
+
+## 0.2.0-alpha.1324
+
+### Patch Changes
+
+- Updated dependencies [[`f99a013`](https://github.com/rizom-ai/brains/commit/f99a0135cf977ec6b1efe80c6f89eda0b086102e)]:
+  - @brains/entity-service@0.2.0-alpha.1324
+  - @brains/ai-service@0.2.0-alpha.1324
+  - @brains/content-service@0.2.0-alpha.1324
+  - @brains/identity-service@0.2.0-alpha.1324
+  - @brains/atproto-contracts@0.2.0-alpha.1324
+  - @brains/content-formatters@0.2.0-alpha.1324
+  - @brains/contracts@0.2.0-alpha.1324
+  - @brains/operation-context@0.2.0-alpha.1324
+  - @brains/site-composition@0.2.0-alpha.1324
+  - @brains/utils@0.2.0-alpha.1324
+  - @brains/conversation-service@0.2.0-alpha.1324
+  - @brains/job-queue@0.2.0-alpha.1324
+  - @brains/mcp-service@0.2.0-alpha.1324
+  - @brains/messaging-service@0.2.0-alpha.1324
+  - @brains/recurring-checks@0.2.0-alpha.1324
+  - @brains/runtime-state@0.2.0-alpha.1324
+  - @brains/templates@0.2.0-alpha.1324
+
+## 0.2.0-alpha.1323
+
+### Patch Changes
+
+- Updated dependencies [[`01a0985`](https://github.com/rizom-ai/brains/commit/01a0985dcca0b01918c8580e0570ee6055d5594a)]:
+  - @brains/utils@0.2.0-alpha.1323
+  - @brains/atproto-contracts@0.2.0-alpha.1323
+  - @brains/content-formatters@0.2.0-alpha.1323
+  - @brains/contracts@0.2.0-alpha.1323
+  - @brains/site-composition@0.2.0-alpha.1323
+  - @brains/ai-service@0.2.0-alpha.1323
+  - @brains/content-service@0.2.0-alpha.1323
+  - @brains/conversation-service@0.2.0-alpha.1323
+  - @brains/entity-service@0.2.0-alpha.1323
+  - @brains/identity-service@0.2.0-alpha.1323
+  - @brains/job-queue@0.2.0-alpha.1323
+  - @brains/mcp-service@0.2.0-alpha.1323
+  - @brains/messaging-service@0.2.0-alpha.1323
+  - @brains/recurring-checks@0.2.0-alpha.1323
+  - @brains/runtime-state@0.2.0-alpha.1323
+  - @brains/templates@0.2.0-alpha.1323
+  - @brains/operation-context@0.2.0-alpha.1323
+
+## 0.2.0-alpha.1322
+
+### Patch Changes
+
+- [#2179](https://github.com/rizom-ai/brains/pull/2179) [`4cacfeb`](https://github.com/rizom-ai/brains/commit/4cacfeb94af485d090f28feb1dd3defc75a1796c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - One long title or name, or one list with more rows than a page has room for, no longer closes a whole Studio page or empties a dashboard widget. The page shows the text shortened, or the first rows with a notice saying how many there are.
+
+  People and Memory list their entries a page at a time. Entries with a long id keep their links. A person's display name can be up to 160 characters, and a longer one is refused where it is set.
+
+- Updated dependencies [[`4cacfeb`](https://github.com/rizom-ai/brains/commit/4cacfeb94af485d090f28feb1dd3defc75a1796c)]:
+  - @brains/contracts@0.2.0-alpha.1322
+  - @brains/atproto-contracts@0.2.0-alpha.1322
+  - @brains/content-formatters@0.2.0-alpha.1322
+  - @brains/operation-context@0.2.0-alpha.1322
+  - @brains/site-composition@0.2.0-alpha.1322
+  - @brains/ai-service@0.2.0-alpha.1322
+  - @brains/content-service@0.2.0-alpha.1322
+  - @brains/conversation-service@0.2.0-alpha.1322
+  - @brains/entity-service@0.2.0-alpha.1322
+  - @brains/identity-service@0.2.0-alpha.1322
+  - @brains/job-queue@0.2.0-alpha.1322
+  - @brains/mcp-service@0.2.0-alpha.1322
+  - @brains/messaging-service@0.2.0-alpha.1322
+  - @brains/templates@0.2.0-alpha.1322
+  - @brains/recurring-checks@0.2.0-alpha.1322
+  - @brains/utils@0.2.0-alpha.1322
+  - @brains/runtime-state@0.2.0-alpha.1322
+
+## 0.2.0-alpha.1321
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1321
+  - @brains/content-formatters@0.2.0-alpha.1321
+  - @brains/contracts@0.2.0-alpha.1321
+  - @brains/operation-context@0.2.0-alpha.1321
+  - @brains/site-composition@0.2.0-alpha.1321
+  - @brains/utils@0.2.0-alpha.1321
+  - @brains/ai-service@0.2.0-alpha.1321
+  - @brains/content-service@0.2.0-alpha.1321
+  - @brains/conversation-service@0.2.0-alpha.1321
+  - @brains/entity-service@0.2.0-alpha.1321
+  - @brains/identity-service@0.2.0-alpha.1321
+  - @brains/job-queue@0.2.0-alpha.1321
+  - @brains/mcp-service@0.2.0-alpha.1321
+  - @brains/messaging-service@0.2.0-alpha.1321
+  - @brains/recurring-checks@0.2.0-alpha.1321
+  - @brains/runtime-state@0.2.0-alpha.1321
+  - @brains/templates@0.2.0-alpha.1321
+
+## 0.2.0-alpha.1320
+
+### Patch Changes
+
+- [#2174](https://github.com/rizom-ai/brains/pull/2174) [`2d3486f`](https://github.com/rizom-ai/brains/commit/2d3486f8caa154ed2f91c272d6cd9b0eef7be285) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An empty publishing queue can open a new draft in Studio when the author has permission. The board and calendar remain available. Site shows build failures and the last served version above the preview, and explains what goes live before publishing. Sync keeps unexpected file statuses visible for diagnosis.
+
+- [#2174](https://github.com/rizom-ai/brains/pull/2174) [`82cabaf`](https://github.com/rizom-ai/brains/commit/82cabafa11d9e9f0a01c3d996ec31611e67d7cb3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio looks up topic members through a persistent index and checks their latest votes and visibility before counting and paging. Topic scans use an ID cursor, and popular topics no longer copy the whole member list for each new entry.
+- Updated dependencies [[`60c240f`](https://github.com/rizom-ai/brains/commit/60c240f8b06287ff8020d63e2dac8a04768d5fcc), [`82cabaf`](https://github.com/rizom-ai/brains/commit/82cabafa11d9e9f0a01c3d996ec31611e67d7cb3), [`9985f8d`](https://github.com/rizom-ai/brains/commit/9985f8d4f5610d96407bcda981a32b306a8aead4), [`82cabaf`](https://github.com/rizom-ai/brains/commit/82cabafa11d9e9f0a01c3d996ec31611e67d7cb3)]:
+  - @brains/entity-service@0.2.0-alpha.1320
+  - @brains/contracts@0.2.0-alpha.1320
+  - @brains/runtime-state@0.2.0-alpha.1320
+  - @brains/ai-service@0.2.0-alpha.1320
+  - @brains/content-service@0.2.0-alpha.1320
+  - @brains/identity-service@0.2.0-alpha.1320
+  - @brains/atproto-contracts@0.2.0-alpha.1320
+  - @brains/content-formatters@0.2.0-alpha.1320
+  - @brains/operation-context@0.2.0-alpha.1320
+  - @brains/site-composition@0.2.0-alpha.1320
+  - @brains/conversation-service@0.2.0-alpha.1320
+  - @brains/job-queue@0.2.0-alpha.1320
+  - @brains/mcp-service@0.2.0-alpha.1320
+  - @brains/messaging-service@0.2.0-alpha.1320
+  - @brains/templates@0.2.0-alpha.1320
+  - @brains/recurring-checks@0.2.0-alpha.1320
+  - @brains/utils@0.2.0-alpha.1320
+
+## 0.2.0-alpha.1319
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1319
+  - @brains/content-formatters@0.2.0-alpha.1319
+  - @brains/contracts@0.2.0-alpha.1319
+  - @brains/operation-context@0.2.0-alpha.1319
+  - @brains/site-composition@0.2.0-alpha.1319
+  - @brains/utils@0.2.0-alpha.1319
+  - @brains/ai-service@0.2.0-alpha.1319
+  - @brains/content-service@0.2.0-alpha.1319
+  - @brains/conversation-service@0.2.0-alpha.1319
+  - @brains/entity-service@0.2.0-alpha.1319
+  - @brains/identity-service@0.2.0-alpha.1319
+  - @brains/job-queue@0.2.0-alpha.1319
+  - @brains/mcp-service@0.2.0-alpha.1319
+  - @brains/messaging-service@0.2.0-alpha.1319
+  - @brains/recurring-checks@0.2.0-alpha.1319
+  - @brains/runtime-state@0.2.0-alpha.1319
+  - @brains/templates@0.2.0-alpha.1319
+
+## 0.2.0-alpha.1318
+
+### Patch Changes
+
+- [#2170](https://github.com/rizom-ai/brains/pull/2170) [`e9bb7bc`](https://github.com/rizom-ai/brains/commit/e9bb7bc3214cb0cd5c1e7a18a3c9ed44ad9eb69b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An image you add to a private or shared text is now saved for the same people as the text, not for everyone. In an entry for a group, Studio asks you to choose an existing image instead. Words you select for a link become its label and are no longer searched. Before Studio replaces your draft with the latest version, it checks whether that version changed while you were comparing. On a phone, tap a link to open it, and select new words for a comment whose words are gone. Bold and italic leave spaces outside the marks, and Projects refreshes when your access changes.
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1318
+  - @brains/content-formatters@0.2.0-alpha.1318
+  - @brains/contracts@0.2.0-alpha.1318
+  - @brains/operation-context@0.2.0-alpha.1318
+  - @brains/site-composition@0.2.0-alpha.1318
+  - @brains/utils@0.2.0-alpha.1318
+  - @brains/ai-service@0.2.0-alpha.1318
+  - @brains/content-service@0.2.0-alpha.1318
+  - @brains/conversation-service@0.2.0-alpha.1318
+  - @brains/entity-service@0.2.0-alpha.1318
+  - @brains/identity-service@0.2.0-alpha.1318
+  - @brains/job-queue@0.2.0-alpha.1318
+  - @brains/mcp-service@0.2.0-alpha.1318
+  - @brains/messaging-service@0.2.0-alpha.1318
+  - @brains/recurring-checks@0.2.0-alpha.1318
+  - @brains/runtime-state@0.2.0-alpha.1318
+  - @brains/templates@0.2.0-alpha.1318
+
 ## 0.2.0-alpha.1317
 
 ### Patch Changes

@@ -57,7 +57,8 @@ form's, its frontmatter the rest of the definition, its body the intro
 ## A target
 
 A package becomes a target by implementing `FormTarget` for its entity type:
-whether it can hold a form (`refuse`), the record a submission becomes, whether
+whether it can hold a form (`refuse`), answers it takes no record for
+(`refuseAnswers`), the record a submission becomes, whether
 a stored record is a given submission, its alert state, whether its owner has
 dealt with it, what the owner's alert carries, and how its ids join the form's
 id (`-`, or `:` to file records in a folder per form).

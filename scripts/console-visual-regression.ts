@@ -66,6 +66,7 @@ import {
   verifyDirectStudioNavigation,
   verifyDisabledPrimaries,
   verifyRecordTypography,
+  verifySettingsTouchTargets,
   verifyStudioKeyboardAccess,
   verifyStudioDrawer,
   verifyStudioProfileNavigation,
@@ -74,6 +75,7 @@ import {
   exerciseStudioConflict,
   exerciseStudioInvalid,
   exerciseStudioUpload,
+  verifyHomeDraft,
 } from "./console-visual/studio-draft-flows";
 import {
   captureEditorProperties,
@@ -260,6 +262,13 @@ async function captureSurface(
   if (surface === "dashboard-network") await verifyAgentList(visualCase);
   const name = `${surface}-${viewport.width}x${viewport.height}-${climate}.png`;
   await recordVisualCapture(name, image);
+  if (surface === "studio-section-settings" && viewport.width <= 640)
+    await verifySettingsTouchTargets(page);
+  if (
+    surface === "studio-overview" &&
+    (viewport.width === 390 || viewport.width === 1440)
+  )
+    await verifyHomeDraft(page);
   if (surface === "studio-account") {
     // The account menu, open over the page it was opened from.
     await pointerDownSelector(page, ".studio-chrome-identity");

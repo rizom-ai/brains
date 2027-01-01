@@ -1,31 +1,23 @@
 import { z } from "@brains/utils/zod";
 import type { AnyEntityDefinition } from "../entity/entity-definition-contract";
 import type { OperatorEntityCatalogDefinition } from "./operator-link-contract";
-import {
-  operatorIdentifierSchema as identifierSchema,
-  operatorRowIdentifierSchema as rowIdentifierSchema,
-  operatorLabelSchema as labelSchema,
-  operatorShortTextSchema as shortTextSchema,
-} from "./operator-view-bounds";
+import { operatorIdentifierSchema as identifierSchema } from "./operator-view-bounds";
 import type {
   RuntimeOperatorLaunchIntent,
   RuntimeOperatorLinkTarget,
 } from "./operator-view-runtime-types";
 
-const safeExternalUrlSchema = z
-  .string()
-  .max(2_048)
-  .refine(
-    (value) => {
-      try {
-        const url = new URL(value);
-        return url.protocol === "https:" || url.protocol === "http:";
-      } catch {
-        return false;
-      }
-    },
-    { message: "External operator links must use http or https" },
-  );
+const safeExternalUrlSchema = z.string().refine(
+  (value) => {
+    try {
+      const url = new URL(value);
+      return url.protocol === "https:" || url.protocol === "http:";
+    } catch {
+      return false;
+    }
+  },
+  { message: "External operator links must use http or https" },
+);
 
 function isEntityDefinition(value: unknown): value is AnyEntityDefinition {
   return (
@@ -77,6 +69,9 @@ function entityLinkTarget(input: {
   return { kind: "entity", entityType: input.entity.type, id: input.id };
 }
 
+/** What a link carries to where it goes, whole: it is shown there, not here. */
+const launchTextSchema = z.string().trim().min(1);
+
 const launchIntentSchema = z.union([
   z.object({ target: z.literal("account-settings") }).strict(),
   z.object({ target: z.literal("connection"), id: identifierSchema }).strict(),
@@ -85,7 +80,7 @@ const launchIntentSchema = z.union([
     .object({
       target: z.literal("admin-peer-invite"),
       peerId: identifierSchema,
-      displayName: labelSchema,
+      displayName: launchTextSchema,
     })
     .strict(),
   z.object({ target: z.literal("inbox") }).strict(),
@@ -99,28 +94,29 @@ const launchIntentSchema = z.union([
     })
     .strict(),
   z.object({ target: z.literal("publishing") }).strict(),
+  z
+    .object({ target: z.literal("create-entry"), entityType: identifierSchema })
+    .strict(),
   z.object({ target: z.literal("site") }).strict(),
   z.object({ target: z.literal("traffic") }).strict(),
   z
     .object({
       target: z.literal("opportunity-project"),
-      id: z.string().min(1).max(512),
+      id: z.string().min(1),
     })
     .strict(),
-  z
-    .object({ target: z.literal("project"), value: z.string().min(1).max(160) })
-    .strict(),
+  z.object({ target: z.literal("project"), value: z.string().min(1) }).strict(),
   z
     .object({
       target: z.literal("board"),
-      project: z.string().min(1).max(160).optional(),
+      project: z.string().min(1).optional(),
     })
     .strict(),
   z
     .object({
       target: z.literal("memory"),
-      channel: z.string().trim().min(1).max(300).optional(),
-      selected: rowIdentifierSchema.optional(),
+      channel: identifierSchema.optional(),
+      selected: identifierSchema.optional(),
     })
     .strict(),
   z
@@ -133,8 +129,8 @@ const launchIntentSchema = z.union([
   z
     .object({
       target: z.literal("inbox-capture-note"),
-      title: shortTextSchema,
-      summary: z.string().trim().min(1).max(1_000).optional(),
+      title: z.string(),
+      summary: launchTextSchema.optional(),
       entityType: identifierSchema,
       entityId: identifierSchema,
     })
@@ -143,8 +139,8 @@ const launchIntentSchema = z.union([
     .object({
       target: z.literal("inbox-track-action-item"),
       sourceId: identifierSchema,
-      title: shortTextSchema,
-      summary: z.string().trim().min(1).max(1_000).optional(),
+      title: z.string(),
+      summary: launchTextSchema.optional(),
       entityType: identifierSchema,
       entityId: identifierSchema,
     })
@@ -153,14 +149,14 @@ const launchIntentSchema = z.union([
     .object({
       target: z.literal("inbox-discuss-in-chat"),
       sourceId: identifierSchema,
-      itemId: z.string().trim().min(1).max(300),
-      label: z.string().trim().min(1).max(160),
+      itemId: identifierSchema,
+      label: launchTextSchema,
     })
     .strict(),
   z
     .object({
       target: z.literal("ask-in-chat"),
-      question: z.string().trim().min(1).max(500),
+      question: launchTextSchema,
     })
     .strict(),
 ]);
@@ -184,7 +180,7 @@ function launchLinkTarget(input: {
  * query when null. At least one key, so the link always changes something.
  */
 const queryChangeSchema = z
-  .record(identifierSchema, rowIdentifierSchema.nullable())
+  .record(identifierSchema, identifierSchema.nullable())
   .refine((query) => Object.keys(query).length > 0, {
     message: "A query link must set or clear at least one key",
   })
@@ -227,7 +223,7 @@ export const linkTargetSchema: z.ZodType<RuntimeOperatorLinkTarget, unknown> =
       .strict()
       .transform(launchLinkTarget),
     z
-      .object({ detail: z.object({ itemId: rowIdentifierSchema }).strict() })
+      .object({ detail: z.object({ itemId: identifierSchema }).strict() })
       .strict()
       .transform(detailLinkTarget),
     z.object({ query: queryChangeSchema }).strict().transform(queryLinkTarget),
@@ -244,8 +240,6 @@ export const linkTargetSchema: z.ZodType<RuntimeOperatorLinkTarget, unknown> =
     z
       .object({ kind: z.literal("launch"), launch: launchIntentSchema })
       .strict(),
-    z
-      .object({ kind: z.literal("detail"), itemId: rowIdentifierSchema })
-      .strict(),
+    z.object({ kind: z.literal("detail"), itemId: identifierSchema }).strict(),
     z.object({ kind: z.literal("query"), query: queryChangeSchema }).strict(),
   ]);

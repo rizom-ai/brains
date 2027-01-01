@@ -8,9 +8,9 @@ import { handleGetEntityHierarchy } from "./editor-entity-read";
 import { libraryPageSize, libraryViewResult } from "./library-view-contract";
 import {
   type LibraryContext,
-  type LibraryContexts,
   librarySelectionSchema,
-} from "./library-context";
+} from "./library-selection";
+import type { LibraryContexts } from "./library-context";
 
 interface Snapshot {
   summary: Summary;

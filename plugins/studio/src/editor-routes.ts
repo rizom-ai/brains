@@ -26,6 +26,7 @@ import { handleGetSchema } from "./editor-schema";
 import { handleFormFile } from "./form-file";
 import { handleFormTrial } from "./form-trial";
 import { collectionMembersPage } from "./collections";
+import { studioGroupingPageSchema } from "./grouping-query";
 import { handleGroupingRead } from "./editor-groupings";
 import { handlePreviewDestination } from "./editor-entity-create";
 import { handleGetImagePreview } from "./editor-entity-read";
@@ -407,6 +408,11 @@ export function createEditorRoutes(
         const id = params.get("id");
         if (!entityType || !id)
           return jsonResponse({ error: "type and id are required" }, 400);
+        const pagination = studioGroupingPageSchema.safeParse(
+          Object.fromEntries(params),
+        );
+        if (!pagination.success)
+          return jsonResponse({ error: "Invalid collection page" }, 400);
         const context = getContext();
         if (!(await getTypeCapabilities(context, entityType, access)))
           return jsonResponse(
@@ -422,7 +428,11 @@ export function createEditorRoutes(
           },
           entityType,
           id,
+          pagination.data,
+          request.signal,
         );
+        if (page === "unavailable")
+          return jsonResponse({ error: "Members are unavailable" }, 503);
         return page
           ? jsonResponse(page)
           : jsonResponse({ error: "Not a collection" }, 404);

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readdir, stat } from "node:fs/promises";
+import { stat } from "node:fs/promises";
 import { basename, join } from "node:path";
 import type { AssetSource } from "@brains/entity-service";
 import {
@@ -17,8 +17,9 @@ import {
   type InlineImageBlocker,
 } from "@brains/image";
 import { z } from "@brains/utils/zod";
+import { listBrainDataFolder } from "./brain-data-folder";
 import {
-  listImageFiles,
+  imageFilesOf,
   readImageFile,
   readReadableImageFile,
 } from "./brain-data-images";
@@ -52,6 +53,14 @@ export interface BrainDataFile {
   source(): AssetSource;
 }
 
+/** A type's files in the content directory. */
+export interface BrainDataListing {
+  /** Every id with files, its files in preference order. */
+  files: Map<string, string[]>;
+  /** The symbolic links in their place, none of them followed. */
+  links: string[];
+}
+
 /** The first of a record's files that holds its kind of bytes. */
 export interface ReadableBrainDataFile {
   file?: BrainDataFile | undefined;
@@ -78,8 +87,8 @@ export interface BinaryAssetKind {
   payload(content: string): string | undefined;
   /** How an operator resolves each kind of blocked row. */
   hints: Partial<Record<InlineBlocker, string>>;
-  /** Every id with files in the directory, its files in preference order. */
-  listFiles(directory: string): Promise<Map<string, string[]>>;
+  /** The type's files in the content directory. */
+  listFiles(root: string): Promise<BrainDataListing>;
   readFile(id: string, paths: string[]): Promise<ReadableBrainDataFile>;
   /** The digest of the bytes one file holds as directory sync reads it. */
   digestFile(id: string, path: string): Promise<string | undefined>;
@@ -119,7 +128,10 @@ export const IMAGE_ASSET_KIND: BinaryAssetKind = {
       "the bytes are not a PNG, JPEG, GIF or WebP; convert or delete the image",
     oversized: "the image is above the asset write cap; shrink it or delete it",
   },
-  listFiles: listImageFiles,
+  async listFiles(root) {
+    const { names, links } = await listBrainDataFolder(root, "image");
+    return { files: imageFilesOf(join(root, "image"), names), links };
+  },
   digestFile: async (id, path) => (await readImageFile(id, path))?.digest,
   async readFile(id, paths) {
     const readable = await readReadableImageFile(id, paths);
@@ -166,16 +178,23 @@ export const DOCUMENT_ASSET_KIND: BinaryAssetKind = {
     oversized: "the PDF is above the asset write cap; shrink it or delete it",
   },
   digestFile: async (_id, path) => fileDigest(path),
-  async listFiles(directory) {
-    const names = await readdir(directory).catch(() => []);
-    return new Map(
-      names
-        .filter((name) => name.toLowerCase().endsWith(".pdf"))
-        .map((name) => [
+  async listFiles(root) {
+    const { names, links } = await listBrainDataFolder(root, "document");
+    const files = names
+      .filter((name) => name.toLowerCase().endsWith(".pdf"))
+      // A PDF is read with its sidecar, or not at all.
+      .filter(
+        (name) => !links.includes(`document/${name}${DOCUMENT_SIDECAR_SUFFIX}`),
+      );
+    return {
+      files: new Map(
+        files.map((name) => [
           name.slice(0, -".pdf".length),
-          [join(directory, name)],
+          [join(root, "document", name)],
         ]),
-    );
+      ),
+      links,
+    };
   },
   async readFile(id, paths) {
     const [path] = paths;

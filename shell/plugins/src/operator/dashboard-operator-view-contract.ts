@@ -31,6 +31,7 @@ export type DashboardOperatorLaunchIntent = Exclude<
   {
     readonly target:
       | "inbox-open-entity"
+      | "create-entry"
       | "inbox-capture-note"
       | "inbox-track-action-item"
       | "inbox-discuss-in-chat"

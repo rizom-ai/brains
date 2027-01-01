@@ -2,6 +2,14 @@ import { ApiError, type EntitySummary, type FieldDescriptor } from "./api";
 import { getErrorMessage } from "@brains/utils/error";
 import { capitalize } from "@brains/utils/string-utils";
 
+/** Studio accepts both modifiers. Show the one on the user's keyboard. */
+export function studioShortcut(
+  key: string,
+  platform: string = typeof navigator === "undefined" ? "" : navigator.platform,
+): string {
+  return /^(Mac|iPhone|iPad|iPod)/.test(platform) ? `⌘${key}` : `Ctrl+${key}`;
+}
+
 /** An attribute the server rendered on the Studio root, if any. */
 export function studioRootAttribute(name: string): string | undefined {
   if (typeof document === "undefined") return undefined;

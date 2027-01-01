@@ -24,6 +24,8 @@ export interface RuntimeStateRecordValue<T> {
 }
 
 export interface RuntimeStateListOptions {
+  /** Intersect the read with at most 500 exact keys before paging. */
+  keys?: readonly string[] | undefined;
   keyPrefix?: string | undefined;
   /** Exclusive key cursor, ordered using SQLite's binary key order. */
   afterKey?: string | undefined;

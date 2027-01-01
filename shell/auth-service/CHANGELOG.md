@@ -1,5 +1,112 @@
 # @brains/auth-service
 
+## 0.2.0-alpha.1325
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1325
+  - @brains/brand-rizom@0.2.0-alpha.1325
+  - @brains/console-theme@0.2.0-alpha.1325
+  - @brains/contracts@0.2.0-alpha.1325
+  - @brains/db@0.2.0-alpha.1325
+  - @brains/utils@0.2.0-alpha.1325
+  - @brains/plugins@0.2.0-alpha.1325
+
+## 0.2.0-alpha.1324
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/plugins@0.2.0-alpha.1324
+  - @brains/notifications@0.2.0-alpha.1324
+  - @brains/brand-rizom@0.2.0-alpha.1324
+  - @brains/console-theme@0.2.0-alpha.1324
+  - @brains/contracts@0.2.0-alpha.1324
+  - @brains/db@0.2.0-alpha.1324
+  - @brains/utils@0.2.0-alpha.1324
+
+## 0.2.0-alpha.1323
+
+### Patch Changes
+
+- Updated dependencies [[`01a0985`](https://github.com/rizom-ai/brains/commit/01a0985dcca0b01918c8580e0570ee6055d5594a)]:
+  - @brains/utils@0.2.0-alpha.1323
+  - @brains/contracts@0.2.0-alpha.1323
+  - @brains/db@0.2.0-alpha.1323
+  - @brains/plugins@0.2.0-alpha.1323
+  - @brains/notifications@0.2.0-alpha.1323
+  - @brains/console-theme@0.2.0-alpha.1323
+  - @brains/brand-rizom@0.2.0-alpha.1323
+
+## 0.2.0-alpha.1322
+
+### Patch Changes
+
+- [#2179](https://github.com/rizom-ai/brains/pull/2179) [`4cacfeb`](https://github.com/rizom-ai/brains/commit/4cacfeb94af485d090f28feb1dd3defc75a1796c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - One long title or name, or one list with more rows than a page has room for, no longer closes a whole Studio page or empties a dashboard widget. The page shows the text shortened, or the first rows with a notice saying how many there are.
+
+  People and Memory list their entries a page at a time. Entries with a long id keep their links. A person's display name can be up to 160 characters, and a longer one is refused where it is set.
+
+- Updated dependencies [[`4cacfeb`](https://github.com/rizom-ai/brains/commit/4cacfeb94af485d090f28feb1dd3defc75a1796c)]:
+  - @brains/plugins@0.2.0-alpha.1322
+  - @brains/contracts@0.2.0-alpha.1322
+  - @brains/notifications@0.2.0-alpha.1322
+  - @brains/brand-rizom@0.2.0-alpha.1322
+  - @brains/console-theme@0.2.0-alpha.1322
+  - @brains/db@0.2.0-alpha.1322
+  - @brains/utils@0.2.0-alpha.1322
+
+## 0.2.0-alpha.1321
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1321
+  - @brains/brand-rizom@0.2.0-alpha.1321
+  - @brains/console-theme@0.2.0-alpha.1321
+  - @brains/contracts@0.2.0-alpha.1321
+  - @brains/db@0.2.0-alpha.1321
+  - @brains/utils@0.2.0-alpha.1321
+  - @brains/plugins@0.2.0-alpha.1321
+
+## 0.2.0-alpha.1320
+
+### Patch Changes
+
+- Updated dependencies [[`82cabaf`](https://github.com/rizom-ai/brains/commit/82cabafa11d9e9f0a01c3d996ec31611e67d7cb3), [`2d3486f`](https://github.com/rizom-ai/brains/commit/2d3486f8caa154ed2f91c272d6cd9b0eef7be285), [`9985f8d`](https://github.com/rizom-ai/brains/commit/9985f8d4f5610d96407bcda981a32b306a8aead4), [`82cabaf`](https://github.com/rizom-ai/brains/commit/82cabafa11d9e9f0a01c3d996ec31611e67d7cb3)]:
+  - @brains/contracts@0.2.0-alpha.1320
+  - @brains/plugins@0.2.0-alpha.1320
+  - @brains/notifications@0.2.0-alpha.1320
+  - @brains/brand-rizom@0.2.0-alpha.1320
+  - @brains/console-theme@0.2.0-alpha.1320
+  - @brains/db@0.2.0-alpha.1320
+  - @brains/utils@0.2.0-alpha.1320
+
+## 0.2.0-alpha.1319
+
+### Patch Changes
+
+- [#2171](https://github.com/rizom-ai/brains/pull/2171) [`8ee9556`](https://github.com/rizom-ai/brains/commit/8ee9556d1214dbe03f315889409267e3ce098603) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The sign-in page and the pages around it (setting up a passkey, approving an app or another brain, an inactive setup link, the admins-only preview notice) now look like Studio: the same colors and typefaces, light or dark as you chose in Studio or as your system is set, and readable on a phone. The page shows the address you are signing in to. While your passkey is being asked for, the button waits and says so, and a cancelled or timed-out attempt is explained in plain words instead of a browser error. These pages no longer load fonts from Google; they request nothing from any other site.
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1319
+  - @brains/brand-rizom@0.2.0-alpha.1319
+  - @brains/console-theme@0.2.0-alpha.1319
+  - @brains/contracts@0.2.0-alpha.1319
+  - @brains/db@0.2.0-alpha.1319
+  - @brains/utils@0.2.0-alpha.1319
+  - @brains/plugins@0.2.0-alpha.1319
+
+## 0.2.0-alpha.1318
+
+### Patch Changes
+
+- Updated dependencies [[`e9bb7bc`](https://github.com/rizom-ai/brains/commit/e9bb7bc3214cb0cd5c1e7a18a3c9ed44ad9eb69b)]:
+  - @brains/plugins@0.2.0-alpha.1318
+  - @brains/notifications@0.2.0-alpha.1318
+  - @brains/contracts@0.2.0-alpha.1318
+  - @brains/db@0.2.0-alpha.1318
+  - @brains/utils@0.2.0-alpha.1318
+
 ## 0.2.0-alpha.1317
 
 ### Patch Changes

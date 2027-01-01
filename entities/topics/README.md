@@ -76,9 +76,19 @@ When `enableAutoExtraction` is enabled, source create/update/delete events and t
 
 Votes are runtime working data in `topics.votes`, keyed by source type and ID, with the source's content hash. Jobs scan sources in pages and keep only keys and hashes; full content is loaded for the sources in each prompt. Jobs remove ineligible/deleted votes, extract stale sources, checkpoint each batch, and enqueue a successor while extraction or selection remains. A title not copied exactly from the listed topics is dropped. A source whose call failed or went unanswered is retried alone; after three counted failures it receives an empty vote until its content changes. Failures count only in a job where the provider answered at least one call, so an outage fails the job instead. Extraction jobs run one at a time: a job woken during a run waits in the queue until that run ends. A durable lease also keeps a job from overlapping an attempt the queue gave up on, and expires after an abandoned attempt. All AI calls receive the job's abort signal.
 
-Selection sums role weight × relevance for each slug. Below the cap, the best qualified challenger enters; at the cap it replaces the weakest topic only with a greater-than-25% lead, and only once every source has been read, so existing topics are not displaced before their votes exist. Description synthesis shares the ten-call job budget and uses up to eight strongest proposals. Retained topics are not rewritten, and new IDs remain visibility-scoped title slugs. Old projection ownership is released once per brain without deleting topic content; the topic ATProto projection is unchanged.
+Selection sums role weight × relevance for each slug. Below the cap, the best qualified challenger enters; at the cap it replaces the weakest topic only with a greater-than-25% lead, and only once every source has been read, so existing topics are not displaced before their votes exist. Description synthesis shares the ten-call job budget and uses up to eight strongest proposals. Retained topics are not rewritten, and new IDs remain visibility-scoped title slugs. A topic made private keeps its ID, so none is made under its name. Old projection ownership is released once per brain without deleting topic content; the topic ATProto projection is unchanged.
 
 There is no manual extract/rebuild tool.
+
+## Studio membership
+
+Studio reads candidates from an index of extracted votes in runtime state. On the first start with existing votes, the web process builds that index in pages. An interrupted upgrade can restart without losing newer worker changes. Discovery jobs add candidates before publishing a vote and retire them after the vote changes. On a retry the extraction job reconciles any interrupted update.
+
+The index contains source references only. Each request checks the current votes, content hashes, prompt, extraction policy, aliases and the reader's access. Counts cover the whole visible collection. Rows are ordered by newest update, then by type and ID, before paging.
+
+From `entities/topics`, run `bun run bench:topics` to time aggregation and SQLite candidate reads separately. It reports the initial index build and seven measured samples after two warm-ups. The benchmark uses synthetic votes and a temporary database. It excludes model calls, entity loading and HTTP latency.
+
+Use `bun run bench:topics --check` on a quiet machine to check the 100,000-vote case. The one-time backfill has a 2,500 ms budget. The median budgets are 60 ms to aggregate one topic, 5 ms to read 100 indexed votes and 1,000 ms to read the other 99,900. Each read verifies how many matching votes came back.
 
 ## Topic distribution report
 

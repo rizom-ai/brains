@@ -21,7 +21,6 @@ import {
 } from "@brains/app-ui-react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  useEffect,
   useId,
   useLayoutEffect,
   useRef,
@@ -35,7 +34,10 @@ import { invalidateAfterUpload } from "./queries";
 import { useStudioApi } from "./studio-api-context";
 import { StudioImageDetails } from "./studio-image-details";
 import type { FieldAssist, FieldAssistVariant } from "./field-assist-machine";
-import { useFieldIssueOrigin } from "./field-issue-source";
+import {
+  useFieldIssueOrigin,
+  useFocusOnRefusedSave,
+} from "./field-issue-source";
 import {
   GroupField,
   GridField,
@@ -51,46 +53,6 @@ import {
 } from "./nested-fields";
 import { isRecord } from "@brains/utils/is-record";
 import { TranslationText, useTranslationPlace } from "./translation-mode";
-
-/** Host presentation only: never changes adapter body support or permissions. */
-/**
- * Whether a type's schema models a publication lifecycle. Rows only wear a
- * draft/published chip when the distinction exists — system types like
- * prompts otherwise all read "draft".
- */
-export function typeHasPublicationField(fields: FieldDescriptor[]): boolean {
-  return fields.some(
-    (field) =>
-      field.name === "published" ||
-      (field.name === "status" && field.options?.includes("published")),
-  );
-}
-
-export function isFieldVisible(
-  field: FieldDescriptor,
-  values: Record<string, unknown>,
-): boolean {
-  if (!field.condition) return true;
-  const expected = field.condition.value;
-  const actual = values[field.condition.field];
-  return Array.isArray(expected)
-    ? expected.some((value) => value === actual)
-    : expected === actual;
-}
-
-export function visibleFieldValues(
-  fields: FieldDescriptor[],
-  values: Record<string, unknown>,
-): Record<string, unknown> {
-  const hiddenFields = new Set(
-    fields
-      .filter((field) => !isFieldVisible(field, values))
-      .map((field) => field.name),
-  );
-  return Object.fromEntries(
-    Object.entries(values).filter(([name]) => !hiddenFields.has(name)),
-  );
-}
 
 /** An upload that failed, kept to try again. */
 interface FailedUpload {
@@ -524,6 +486,18 @@ export function Field(props: FieldProps): ReactElement | null {
   return <EditableField {...props} />;
 }
 
+/** The control that names its field's error, where the field has one. */
+function invalidControl(field: HTMLElement): HTMLElement | null {
+  const control = field.querySelector<HTMLElement>(
+    'input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [role="switch"]:not([disabled])',
+  );
+  const errorId = field.getAttribute("aria-describedby") ?? "";
+  // The control names its error among what describes it (a hint may too).
+  return control?.getAttribute("aria-describedby")?.split(" ").includes(errorId)
+    ? control
+    : null;
+}
+
 function EditableField(props: FieldProps): ReactElement {
   const errorId = useId();
   const issueOrigin = useFieldIssueOrigin();
@@ -531,23 +505,7 @@ function EditableField(props: FieldProps): ReactElement {
   const issues =
     props.issues?.filter((issue) => issue.path[0] === props.descriptor.name) ??
     [];
-  useEffect(() => {
-    const node = group.current;
-    if (
-      !node?.hasAttribute("data-studio-invalid-field") ||
-      node !==
-        node.closest("form")?.querySelector("[data-studio-invalid-field]")
-    )
-      return;
-    const control = node.querySelector<HTMLElement>(
-      'input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [role="switch"]:not([disabled])',
-    );
-    // The control names its error among what describes it (a hint may too).
-    (control?.getAttribute("aria-describedby")?.split(" ").includes(errorId)
-      ? control
-      : node
-    ).focus();
-  }, [props.issues, errorId]);
+  useFocusOnRefusedSave(group, props.issues, invalidControl);
   return (
     <div
       ref={group}

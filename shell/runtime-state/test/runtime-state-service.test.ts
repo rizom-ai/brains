@@ -43,6 +43,32 @@ describe("RuntimeStateService", () => {
     service.close();
   });
 
+  it("filters by exact keys before paging within one namespace", async () => {
+    const service = RuntimeStateService.createFresh({ url: dbUrl });
+    try {
+      const store = service.scoped({
+        namespace: "votes",
+        schema: stringSchema,
+      });
+      for (const key of ["a", "b", "c", "d"]) await store.set(key, key);
+      await service
+        .scoped({ namespace: "other", schema: stringSchema })
+        .set("c", "other");
+      const rows = await store.list({
+        keys: ["d", "c", "c", "a"],
+        afterKey: "a",
+        limit: 1,
+      });
+      expect(rows.map(({ key, value }) => [key, value])).toEqual([["c", "c"]]);
+      expect(await store.list({ keys: [] })).toEqual([]);
+      await expect(
+        store.list({ keys: Array.from({ length: 501 }, () => "a") }),
+      ).rejects.toThrow();
+    } finally {
+      service.close();
+    }
+  });
+
   it("persists records across service recreation", async () => {
     const service = RuntimeStateService.createFresh({ url: dbUrl });
     const subscriptions = service.scoped({
@@ -82,6 +108,19 @@ describe("RuntimeStateService", () => {
       await raw.set("z-invalid", 123);
       await raw.set("nul\u0000/a", "nul");
       await raw.set("nul\u0000/b", "next nul key");
+      await raw.set("nul", "different key");
+      await raw.set("\ufeffkey", "with a byte order mark");
+      expect(
+        (
+          await strings.list({
+            keys: ["nul\u0000/b", "\ufeffkey", "nul\u0000/b", "missing"],
+          })
+        ).map(({ key }) => key),
+      ).toEqual(["nul\u0000/b", "\ufeffkey"]);
+      expect(await strings.list({ keys: [] })).toEqual([]);
+      await expect(
+        strings.list({ keys: Array(501).fill("nul") }),
+      ).rejects.toThrow();
       expect(
         (await strings.list({ keyPrefix: "nul\u0000/", limit: 1 })).map(
           (record) => record.key,

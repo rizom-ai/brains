@@ -43,7 +43,8 @@ export interface HtmlPageOptions {
 
 /**
  * Every auth page refuses framing, so no other site can overlay a click on
- * it. Only the page's own script and stylesheet receive the nonce.
+ * it. Only the page's own script and stylesheet receive the nonce, and its
+ * fonts come embedded in that stylesheet: it asks no other site for anything.
  */
 export function htmlResponse(
   render: (nonce: string) => string,
@@ -65,8 +66,8 @@ export function htmlResponse(
         ["form-action 'self'", ...(options.formActionSources ?? [])].join(" "),
         "connect-src 'self'",
         `script-src 'nonce-${nonce}'`,
-        `style-src 'nonce-${nonce}' https://fonts.googleapis.com`,
-        "font-src https://fonts.gstatic.com",
+        `style-src 'nonce-${nonce}'`,
+        "font-src data:",
         "img-src data:",
       ].join("; "),
     },

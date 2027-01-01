@@ -223,7 +223,7 @@ async function requestSurface(
     expect(nonce).toBeDefined();
     expect(html).toContain(`<style nonce="${nonce}">`);
     expect(headers.get("content-security-policy")).toBe(
-      `default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; connect-src 'self'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data:`,
+      `default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; connect-src 'self'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; font-src data:; img-src data:`,
     );
     headers.delete("content-security-policy");
   }

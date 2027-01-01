@@ -1,5 +1,84 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1325
+
+### Patch Changes
+
+- [#2188](https://github.com/rizom-ai/brains/pull/2188) [`2bc3ab0`](https://github.com/rizom-ai/brains/commit/2bc3ab045fe187fbb0cace01af21b3b364232e1b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A new fleet repository starts on the current Brain version. `brains-ops init` wrote a version from April 2026 into `pilot.yaml`, which could not read the configuration the same tool generates, so the first brain never started. It now writes the version released together with `@rizom/ops`. A repository created earlier keeps its `brainVersion`: if that is `0.1.1-alpha.14`, change it yourself.
+
+  A new fleet repository no longer names someone else's domain. Its example user is `alice.example.com`, and `brains-ops render` does not look up or contact example names.
+
+  A deploy installs the nightly backup also when the TLS check of a public address fails. On a subdomain such as `mybrain.example.com` that check always fails for the preview address, so a brain there never got its backups. Existing repositories get this with `brain init . --deploy`. The deployment guide now says what works on a subdomain.
+
+## 0.2.0-alpha.1324
+
+### Patch Changes
+
+- [#2182](https://github.com/rizom-ai/brains/pull/2182) [`f99a013`](https://github.com/rizom-ai/brains/commit/f99a0135cf977ec6b1efe80c6f89eda0b086102e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An entry the brain derives stays as a person left it. Before, a series, skill, SWOT or social post that its owner made private was public again, with new AI text over theirs, as soon as something it is derived from changed. A skill written by hand was overwritten the same way.
+
+  - Once somebody edits a derived entry, or changes who may read it, the brain no longer rewrites it, reopens it or deletes it. An entry made by hand is never rewritten.
+  - To have the brain derive such a skill or SWOT again, delete it: a new one comes at the next change it is derived from.
+  - A series without public posts is still removed, also when its text was edited, except a private one that was made by hand or still has posts.
+  - A topic made private no longer stops the brain from finding new topics.
+  - No model is asked for a SWOT or a social post that would not be kept.
+
+- [#2185](https://github.com/rizom-ai/brains/pull/2185) [`8f27692`](https://github.com/rizom-ai/brains/commit/8f27692bfc9015f2f3d408c8c8f717a7a1f92032) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A repeat rule that no day fits no longer stops the brain. A rule such as `FREQ=DAILY;BYDAY=1MO`, easily written for "every first Monday", made the brain look for the next date forever as soon as someone opened the Calendar, and again after every restart; other rules closed the Calendar for every event, or were saved for an event that then never appeared. The brain now stops looking after a fixed amount of work, whatever the rule says. A rule without dates is refused when it is saved, in chat, in Studio or in a file, with what is wrong and how to write it. An event that already has one is shown on its first day and named on the Calendar page, where it can be corrected. An event of a followed calendar that cannot be read or followed is left out and named, and the rest of that calendar stays.
+
+- [#2186](https://github.com/rizom-ai/brains/pull/2186) [`a746268`](https://github.com/rizom-ai/brains/commit/a7462680ad4add454cdd8a1e25b9e63ac045e655) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Writing a new entry in Studio keeps the cursor in the field you are typing in. Before, in most types (a project, case study, milestone or event, among others) the cursor jumped to the first field that was still empty after the first letter: the title was stored as "Q", and the rest of it ended up in other fields. A save that is refused still takes you to the field to fix.
+
+## 0.2.0-alpha.1323
+
+### Patch Changes
+
+- [#2180](https://github.com/rizom-ai/brains/pull/2180) [`01a0985`](https://github.com/rizom-ai/brains/commit/01a0985dcca0b01918c8580e0570ee6055d5594a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Symbolic links in a brain's content folder are no longer followed. A link committed to the content repository could make the brain import a text file from elsewhere on the server, write or rename files there, and push what it read. The brain now reads, writes, renames and deletes nothing through a link, and an issue under Sync names the link. `brain assets:reconcile` and `brain assets:verify` read no link under `image/` or `document/` either: they name each one and end with a failure.
+
+  On Windows, `brain vault` no longer writes an entry named like `D:note.md` to another drive: it lists the entry as an issue. An entry whose name has no place in the folder no longer stops the sync of the others.
+
+## 0.2.0-alpha.1322
+
+No changes in this release.
+
+## 0.2.0-alpha.1321
+
+### Patch Changes
+
+- [#2177](https://github.com/rizom-ai/brains/pull/2177) [`65337db`](https://github.com/rizom-ai/brains/commit/65337db106732650058ddf52917bc2b91312861f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain's Matrix bot is no longer an admin of the brain's own homeserver. As the first account it was made one, and sat in the homeserver's admin room: the brain answered every registration and every user report there at the cost of the public budget, and an answer that began with `!admin` ran as a command. A new homeserver makes nobody its admin. On an existing one, the brain takes its bot out of the admin room at its next start, before its chat answers anything, and closes that room: anyone else who was made an admin of the homeserver through it is none any more. Rooms, invitations, sign-in, backups and restores work as before.
+
+- [#2178](https://github.com/rizom-ai/brains/pull/2178) [`e505712`](https://github.com/rizom-ai/brains/commit/e505712a77cfd9c01b50b3aea299253a2eaddfb1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A Paperstage talk can only be claimed from the browser it was made in. Before, anyone who had its link could claim it with their own email, rewrite it and take it out of the gallery, and a talk's page in the gallery carried the key of that link.
+
+  - The claim form refuses any other browser and says where to claim instead.
+  - A talk that was claimed before this version stays with the first email it was claimed with. Later claims on it no longer give access, until the browser it was made in claims it again.
+  - That browser edits it as before, without signing in.
+  - A talk's page on the site names it by its slug. The site is built again when the brain starts, which takes the keys off pages built before.
+
+  A claim form kept in content needs the optional text field `made`, which the page fills in itself. Without it the form is left out, and the built-in one is served.
+
+## 0.2.0-alpha.1320
+
+### Patch Changes
+
+- [#2174](https://github.com/rizom-ai/brains/pull/2174) [`2f1cd06`](https://github.com/rizom-ai/brains/commit/2f1cd063ddf576f069471b97407af302d5fc1c03) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Show the next steps after `brain init`, including how to sign in or connect an MCP client. The Studio quickstart includes a practice note and question.
+
+  Generated packages include `bun run verify` and show how to rerun the starter test as you edit.
+
+- [#2174](https://github.com/rizom-ai/brains/pull/2174) [`44e7bfa`](https://github.com/rizom-ai/brains/commit/44e7bfaa0ba8b5430819e4cd05595cdf0a48e5a4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - CLI packages include only the current Studio assets, even after repeated builds in the same checkout.
+
+## 0.2.0-alpha.1319
+
+### Patch Changes
+
+- [#2169](https://github.com/rizom-ai/brains/pull/2169) [`05ef750`](https://github.com/rizom-ai/brains/commit/05ef75068f1b197b59afb0815cbed5d4c8f909f0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When the brain looks for tasks in a project that doesn't exist, it is now told so and sees which projects there are. It used to get an empty list, as if there were no tasks, and could miss the one it was asked about.
+
+- [#2171](https://github.com/rizom-ai/brains/pull/2171) [`8ee9556`](https://github.com/rizom-ai/brains/commit/8ee9556d1214dbe03f315889409267e3ce098603) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The sign-in page and the pages around it (setting up a passkey, approving an app or another brain, an inactive setup link, the admins-only preview notice) now look like Studio: the same colors and typefaces, light or dark as you chose in Studio or as your system is set, and readable on a phone. The page shows the address you are signing in to. While your passkey is being asked for, the button waits and says so, and a cancelled or timed-out attempt is explained in plain words instead of a browser error. These pages no longer load fonts from Google; they request nothing from any other site.
+
+## 0.2.0-alpha.1318
+
+### Patch Changes
+
+- [#2172](https://github.com/rizom-ai/brains/pull/2172) [`e6a03d0`](https://github.com/rizom-ai/brains/commit/e6a03d015bd8c74c5b9316a54d37541b66dee6ec) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The setup and invitation emails now say what to do after the first note. The owner's email links the guides on docs.rizom.ai for moving in notes, drafts, papers and links. An invited member's email links the steps for joining a team brain and leaving a first decision. Both say where to ask the handbook a question. A Public reader's email is unchanged.
+
+- [#2170](https://github.com/rizom-ai/brains/pull/2170) [`e9bb7bc`](https://github.com/rizom-ai/brains/commit/e9bb7bc3214cb0cd5c1e7a18a3c9ed44ad9eb69b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An image you add to a private or shared text is now saved for the same people as the text, not for everyone. In an entry for a group, Studio asks you to choose an existing image instead. Words you select for a link become its label and are no longer searched. Before Studio replaces your draft with the latest version, it checks whether that version changed while you were comparing. On a phone, tap a link to open it, and select new words for a comment whose words are gone. Bold and italic leave spaces outside the marks, and Projects refreshes when your access changes.
+
 ## 0.2.0-alpha.1317
 
 ### Patch Changes

@@ -1,7 +1,7 @@
 {
   "name": "@brains/studio",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1317",
+  "version": "0.2.0-alpha.1325",
   "description": "Studio plugin for config and browser authoring routes",
   "dependencies": {
     "@brains/app-ui-react": "workspace:*",
@@ -57,6 +57,7 @@
   },
   "exports": {
     ".": "./src/index.ts",
+    "./ui-assets": "./src/ui-assets.ts",
     "./test": "./test/index.ts",
     "./test/ui": "./test/ui.ts",
     "./test/preload": "./test/ui-dom-preload.ts"

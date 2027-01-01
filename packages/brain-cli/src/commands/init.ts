@@ -720,7 +720,13 @@ Open the one-time \`/setup\` link in the terminal and register a passkey.
 If you configured setup email, look for the link in your inbox instead.
 
 In Studio, new notes start as **${recipe === "team" ? "Shared" : "Public"}** by default.
-Home remembers your last choice in this tab. Check the audience on the save button.`;
+Home remembers your last choice in this tab. Check the audience on the save button.
+
+### Try a practice question
+
+1. On **Home**, type "The Lantern project meets on Tuesdays." Choose **Restricted** for an admin-only note and save it.
+2. Wait for the saved note link. Open **Chat** and ask "When does the Lantern project meet? Cite my note."
+3. Open the source to check the answer. If Chat can't find it, look in **Library → Notes** and retry after indexing.`;
   const authState = headless
     ? ""
     : "- `data/auth/` — local OAuth/passkey auth state (created on first run, gitignored)\n";

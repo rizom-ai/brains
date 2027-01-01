@@ -252,7 +252,12 @@ describe("directory-sync Studio workspace", () => {
           behind: 0,
           files: Array.from({ length: count }, (_, index) => ({
             path: `note/${index}.md`,
-            status: index === 0 ? "??" : "AM",
+            status:
+              index === 0
+                ? "??"
+                : index === 1
+                  ? "unexpected-native-status"
+                  : "AM",
           })),
         }),
       });
@@ -288,7 +293,12 @@ describe("directory-sync Studio workspace", () => {
                         { length: Math.min(count, 20) },
                         (_, index) => ({
                           title: `note/${index}.md`,
-                          description: index === 0 ? "New file" : "Added",
+                          description:
+                            index === 0
+                              ? "New file"
+                              : index === 1
+                                ? "Changed (unexpected-native-status)"
+                                : "Added",
                           metadata: [],
                         }),
                       ),

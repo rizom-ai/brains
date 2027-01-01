@@ -5,6 +5,7 @@ import {
 } from "./published-condition";
 import type {
   EntityReadOptions,
+  CountEntitiesRequest,
   EntityHierarchyPage,
   QueryEntityHierarchyRequest,
   EntityGroupingMembers,
@@ -190,8 +191,13 @@ export class EntityQueries {
     const { limit, offset, sortFields, filter, publishedOnly, signal, source } =
       validatedOptions;
     signal?.throwIfAborted();
-    // Sharing keys stay out of the log.
-    const { keptTargets, ...loggedFilter } = filter ?? {};
+    // Sharing keys and candidate IDs stay out of the log.
+    const {
+      keptTargets: _targets,
+      ids: _ids,
+      afterId: _cursor,
+      ...loggedFilter
+    } = filter ?? {};
     this.logger.debug(
       `Listing entities of type ${entityType} (limit: ${limit}, offset: ${offset}, filter: ${JSON.stringify(filter && loggedFilter)}, publishedOnly: ${publishedOnly})`,
     );
@@ -199,22 +205,30 @@ export class EntityQueries {
     const whereConditions = buildWhereConditions(
       entityType,
       publishedOnly,
-      filter?.metadata,
-      filter?.visibilityScope,
+      filter,
       publishedStatuses,
-      filter?.contentContains,
-      filter?.visibility,
-      filter?.metadataPrefix,
-      filter?.metadataIncludes,
-      keptTargets,
     );
     if (filter?.currentOnly)
       whereConditions.push(currentEntities(this.entityRegistry, entityType));
     const orderByClauses = buildOrderByClauses(sortFields);
+    // The driver's text decoder truncates embedded NULs. Read cursor and
+    // exact-match IDs as bytes so historical keys cannot repeat or change.
+    const idDecoder =
+      filter?.ids ||
+      filter?.afterId !== undefined ||
+      sortFields?.[0]?.field === "id"
+        ? new TextDecoder("utf-8", { ignoreBOM: true })
+        : null;
 
     const query = this.db
       .select({
         ...getTableColumns(entities),
+        id: idDecoder
+          ? sql`CAST(${entities.id} AS BLOB)`.mapWith(
+              (bytes: ArrayBuffer | Uint8Array): string =>
+                idDecoder.decode(bytes),
+            )
+          : entities.id,
         ...(!filter?.currentOnly &&
           frozenColumn(this.entityRegistry, entityType)),
       })
@@ -278,36 +292,15 @@ export class EntityQueries {
    */
   public async countEntities(
     entityType: string,
-    options: {
-      publishedOnly?: boolean | undefined;
-      filter?:
-        | {
-            metadata?: Record<string, unknown> | undefined;
-            metadataPrefix?: Record<string, string> | undefined;
-            metadataIncludes?:
-              Record<string, Record<string, string>> | undefined;
-            currentOnly?: boolean;
-            contentContains?: string | undefined;
-            visibility?: ContentVisibility | undefined;
-            visibilityScope?: ContentVisibility | undefined;
-            keptTargets?: readonly SharingTarget[] | undefined;
-          }
-        | undefined;
-    } = {},
+    options: CountEntitiesRequest["options"] = {},
     publishedStatuses?: PublishGate,
   ): Promise<number> {
     const validatedOptions = listOptionsSchema.parse(options);
     const whereConditions = buildWhereConditions(
       entityType,
       validatedOptions.publishedOnly,
-      validatedOptions.filter?.metadata,
-      validatedOptions.filter?.visibilityScope,
+      validatedOptions.filter,
       publishedStatuses,
-      validatedOptions.filter?.contentContains,
-      validatedOptions.filter?.visibility,
-      validatedOptions.filter?.metadataPrefix,
-      validatedOptions.filter?.metadataIncludes,
-      validatedOptions.filter?.keptTargets,
     );
     if (validatedOptions.filter?.currentOnly)
       whereConditions.push(currentEntities(this.entityRegistry, entityType));

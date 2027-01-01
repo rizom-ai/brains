@@ -49,10 +49,9 @@ describe("readTopicSourcePages", () => {
     );
 
     expect(read).toEqual(notes.map(({ id }) => id).sort());
-    expect(requests.map((request) => request.options?.offset)).toEqual([
-      0,
-      SOURCE_PAGE_SIZE,
-    ]);
+    expect(requests.map((request) => request.options?.filter?.afterId)).toEqual(
+      [undefined, notes[1]?.id],
+    );
     expect(
       requests.every(
         (request) =>
@@ -60,6 +59,19 @@ describe("readTopicSourcePages", () => {
           request.options.sortFields?.[0]?.field === "id",
       ),
     ).toBe(true);
+  });
+
+  it("rejects a repeated full page from a service that ignores the cursor", async () => {
+    const page = Array.from({ length: SOURCE_PAGE_SIZE }, (_, index) =>
+      makeNote(String(index)),
+    );
+    await expect(
+      readTopicSourcePages(
+        { listEntities: async () => page },
+        { entityType: "note", filter: { visibilityScope: "public" } },
+        ids,
+      ),
+    ).rejects.toThrow("cursor did not advance");
   });
 
   it("passes the visibility filter and published-only through", async () => {

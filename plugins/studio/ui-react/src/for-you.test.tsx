@@ -39,6 +39,7 @@ let restoreGlobals: RestoreGlobals;
 let windowInstance: Window;
 let root: Root;
 let actions: PlanAction[];
+let planRequests: number;
 let plan: PlanView;
 let recent: object[];
 let refuse: boolean;
@@ -48,6 +49,7 @@ const { watch, settle } = watchRequests();
 const fetcher = watch(async (input, init): Promise<Response> => {
   const path = new URL(String(input), "http://brain.test").pathname;
   if (path.endsWith("/room-plan")) {
+    planRequests++;
     const { plan: action }: { plan: PlanAction } = JSON.parse(
       String(init?.body),
     );
@@ -135,6 +137,7 @@ beforeEach(() => {
     getComputedStyle: windowInstance.getComputedStyle.bind(windowInstance),
   });
   actions = [];
+  planRequests = 0;
   refuse = false;
   unreachable = false;
   plan = { revision: 0, profile: "", rules: [], asks: [], done: [] };
@@ -142,6 +145,7 @@ beforeEach(() => {
   const page = document.createElement("div");
   page.setAttribute("data-studio-root", "");
   page.setAttribute("data-studio-principal-id", "ada");
+  page.setAttribute("data-studio-room-plan", "enabled");
   document.body.append(page);
   root = createRoot(page);
 });
@@ -156,6 +160,16 @@ const count = (): string | null | undefined =>
 
 describe("For you", () => {
   const list = <ForYou apiPath="/api/chat" />;
+
+  it("shows waiting messages without polling an unavailable private store", async () => {
+    document
+      .querySelector("[data-studio-root]")
+      ?.removeAttribute("data-studio-room-plan");
+    await show(list);
+    expect(shown()).toContain("Question $1?");
+    expect(planRequests).toBe(0);
+    expect(document.querySelector('[aria-label^="Mark done"]')).toBeNull();
+  });
 
   it("counts what waits, leads to it, and lets go of it when marked done", async () => {
     await show(list);

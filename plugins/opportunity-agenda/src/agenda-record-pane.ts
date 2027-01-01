@@ -95,11 +95,11 @@ function recordBlocks(record: Focus, data: AgendaData): AgendaBlock[] {
       id: "record-links",
       items: [
         ...projectLinks(record),
-        ...record.linked.slice(0, LINKED_LIMIT).flatMap(catalogLink),
+        ...record.linked.slice(0, LINKED_LIMIT).map(catalogLink),
         ...(record.url
           ? [{ label: "Web page", target: { external: record.url } }]
           : []),
-        ...editorLink(record.id),
+        editorLink(record.id),
       ],
     },
     ...(record.elsewhere.length > 0
@@ -142,7 +142,7 @@ export function openedPane(data: AgendaData): OpenedPane | undefined {
         id: "record-unreadable",
         text: "Something in this opportunity is not as it should be, such as a date or a web address. Correct it in the editor, and it shows here again.",
       },
-      { type: "links", id: "record-links", items: editorLink(open.id) },
+      { type: "links", id: "record-links", items: [editorLink(open.id)] },
     ]);
   }
   if (open) {

@@ -59,7 +59,25 @@ hybrid. Backend behavior for a site is a separately composed plugin package.
 
 ## Ten-minute service package
 
-Run `brain package create service @example/calendar` to get a working service and test, or follow the manual steps below. If replacing the starter with this example, change the test to call `calendar_timezone` with `{}` and expect `{ timezone: "UTC" }` in `data`.
+Generate and verify a working service with its own test brain.
+
+```bash
+brain package create service @example/calendar
+cd calendar
+bun install
+bun run verify
+```
+
+`verify` checks the source and test types, runs the tests, then builds the
+package. While editing `src/index.ts`, run `bun test --watch test/index.test.ts`.
+If the generated service test fails, check the direct `brain.read` result
+first. If that passes, compare the caller's access level and tool name in
+`brain.agentTools` with the call to `brain.agentTool`. The tool name uses
+the local id, so `@example/calendar` exposes `calendar_greet`.
+
+The steps below build a service manually. To adapt the starter to this
+example, change its test to call `calendar_timezone` with `{}` and expect
+`{ timezone: "UTC" }` in `data`.
 
 ### 1. Create the standalone package
 
@@ -272,6 +290,11 @@ Export entity definitions when another package needs typed reads or writes.
 them. Projections reference source/target definitions and write through the
 typed target helper. Persistence, markdown/frontmatter validation, visibility,
 search indexing, scheduling, and loop prevention stay runtime-owned.
+
+A projection keeps rewriting the entries it wrote, until somebody else changes
+one: an edit, or a change of who may read it. From then on the entry is
+theirs, as one made by hand is, and the projection's writes and deletes leave
+it as it is, also once its source is deleted or made private.
 
 ### The stored format
 
