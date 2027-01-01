@@ -126,6 +126,11 @@ async function verifyStudyStateSource(
     await waitForText(page, expected);
     if (surface === "studio-overview")
       await waitForText(page, "Brain running.");
+    if (surface === "studio-chat")
+      await waitForSelector(
+        page,
+        '[data-studio-chat-starters][role="group"][aria-label="Ways to start"] button',
+      );
     if (surface === "studio-inbox")
       await waitForText(
         page,
