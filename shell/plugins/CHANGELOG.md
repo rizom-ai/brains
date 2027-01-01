@@ -1,5 +1,29 @@
 # @brains/plugins
 
+## 0.2.0-alpha.1331
+
+### Patch Changes
+
+- [#2187](https://github.com/rizom-ai/brains/pull/2187) [`3d0feee`](https://github.com/rizom-ai/brains/commit/3d0feee3ccbf26c2e31f19a5a67a9159676bf253) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Importing a file no longer takes out what its author wrote. A note with a header field the brain does not accept, such as `status: done` from Obsidian, keeps its title and that field; where a type would put its own value there instead, the file is left untouched and an issue names the file and the field. An edit no longer changes what the other header values say (`01234` stays `01234`, not `668`) and keeps the comments above them, a header under a blank first line is read, so its `visibility: restricted` counts, and a private or group note keeps the indentation of its first line.
+- Updated dependencies [[`658fe5c`](https://github.com/rizom-ai/brains/commit/658fe5c5d798d3f48dfbd6e8b77ba95c953fee4f), [`3d0feee`](https://github.com/rizom-ai/brains/commit/3d0feee3ccbf26c2e31f19a5a67a9159676bf253)]:
+  - @brains/mcp-service@0.2.0-alpha.1331
+  - @brains/utils@0.2.0-alpha.1331
+  - @brains/entity-service@0.2.0-alpha.1331
+  - @brains/ai-service@0.2.0-alpha.1331
+  - @brains/job-queue@0.2.0-alpha.1331
+  - @brains/atproto-contracts@0.2.0-alpha.1331
+  - @brains/content-formatters@0.2.0-alpha.1331
+  - @brains/contracts@0.2.0-alpha.1331
+  - @brains/site-composition@0.2.0-alpha.1331
+  - @brains/content-service@0.2.0-alpha.1331
+  - @brains/conversation-service@0.2.0-alpha.1331
+  - @brains/identity-service@0.2.0-alpha.1331
+  - @brains/messaging-service@0.2.0-alpha.1331
+  - @brains/recurring-checks@0.2.0-alpha.1331
+  - @brains/runtime-state@0.2.0-alpha.1331
+  - @brains/templates@0.2.0-alpha.1331
+  - @brains/operation-context@0.2.0-alpha.1331
+
 ## 0.2.0-alpha.1330
 
 ### Patch Changes
