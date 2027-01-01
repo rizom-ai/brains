@@ -13,6 +13,7 @@ export interface BodyComments {
   onActivate: (threadId: string) => void;
   /** The words selected now, as a passage to comment on. */
   onSelect: (passage: CommentPassage | null) => void;
+  attaching?: boolean;
   /** Comment was chosen for the selected words. */
   onBegin: (passage: CommentPassage) => void;
 }

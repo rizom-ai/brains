@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { getErrorMessage } from "@brains/utils/error";
 import * as stylex from "@stylexjs/stylex";
 import {
   Dialog,
@@ -73,7 +74,13 @@ export function BodyImagePicker(props: {
         );
         if (added.length < files.length) {
           if (added.length > 0) props.onChoose(added);
-          return { failed: missed(files.length - added.length) };
+          const [only, ...others] = results;
+          return {
+            failed:
+              only?.status === "rejected" && others.length === 0
+                ? getErrorMessage(only.reason, missed(1))
+                : missed(files.length - added.length),
+          };
         }
         choose(added);
         return undefined;

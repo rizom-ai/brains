@@ -2,6 +2,7 @@ import type { CallerAccess } from "@brains/content-service";
 import { SdkError, type ActorRef } from "@brains/contracts";
 import {
   assetRefSchema,
+  entityRevision,
   generationMachine,
   generationState,
   internalFullScope,
@@ -9,6 +10,7 @@ import {
   type ContentVisibility,
   type IEntityService,
   type EntityReadText,
+  type EntityWriteSnapshot,
   type StagedAsset,
 } from "@brains/entity-service";
 import {
@@ -42,6 +44,7 @@ export interface OwnedEntityWriterBinding<TCall extends OwnedWriteCall> {
     IEntityService,
     | "getEntity"
     | "getEntityRaw"
+    | "getEntityWriteSnapshot"
     | "createEntity"
     | "updateEntity"
     | "deleteEntity"
@@ -127,6 +130,23 @@ function recordsFailure(
   );
 }
 
+/**
+ * The revision `record` is stored at, refused once it changed after it was
+ * read. A caller holds a record as its type reads it, with fields filled in
+ * or dropped, so the two are compared that way. The revision itself is the
+ * stored row's: one derived from the caller's copy may never have existed.
+ */
+function revisionRead(
+  definition: AnyEntityDefinition,
+  record: BaseEntity,
+  stored: EntityWriteSnapshot,
+): string {
+  const now = parseDefinitionEntity(definition, stored.entity);
+  if (entityRevision(now) !== entityRevision(record))
+    throw conflict(definition.type, record.id);
+  return stored.revision;
+}
+
 function conflict(entityType: string, id: string): SdkError {
   return new SdkError("conflict", {
     message: `The ${entityType} "${id}" changed after it was read`,
@@ -149,7 +169,7 @@ export function createOwnedEntityWriter<TCall extends OwnedWriteCall>(
     definition: AnyEntityDefinition,
     record: EntityOf<AnyEntityDefinition>,
     call: TCall,
-  ): Promise<BaseEntity> {
+  ): Promise<EntityWriteSnapshot> {
     const access = await call.access();
     if (record.entityType !== definition.type) {
       throw new SdkError("permission_denied", {
@@ -158,7 +178,7 @@ export function createOwnedEntityWriter<TCall extends OwnedWriteCall>(
     }
     // As stored, so content written back unchanged is the stored body: an
     // asset-backed record keeps its reference, never a materialized copy.
-    const stored = await entityService.getEntityRaw({
+    const stored = await entityService.getEntityWriteSnapshot({
       entityType: definition.type,
       id: record.id,
       visibilityScope: binding.readScope(call, definition.type, access),
@@ -168,7 +188,7 @@ export function createOwnedEntityWriter<TCall extends OwnedWriteCall>(
         message: `No ${definition.type} "${record.id}" is visible to the caller`,
       });
     }
-    if (stored.contentHash !== record.contentHash) {
+    if (stored.entity.contentHash !== record.contentHash) {
       throw conflict(definition.type, record.id);
     }
     return stored;
@@ -224,7 +244,13 @@ export function createOwnedEntityWriter<TCall extends OwnedWriteCall>(
       const declared = binding.owned(definition);
       const call = binding.currentCall();
       await binding.assertWriteAllowed(declared.type, "update", call);
-      const stored = await currentRecord(declared, record, call);
+      const snapshot = await currentRecord(declared, record, call);
+      const stored = snapshot.entity;
+      const generationFailure = recordsFailure(stored, change.metadata);
+      // Empty placeholders can share a content hash. A late failure belongs
+      // only to the pending revision that started the work.
+      const firstFailure =
+        generationFailure && record.metadata["status"] === "pending";
       const written = await entityService.updateEntity({
         entity: {
           ...stored,
@@ -235,9 +261,15 @@ export function createOwnedEntityWriter<TCall extends OwnedWriteCall>(
           ),
         },
         options: {
-          expectedContentHash: record.contentHash,
           eventContext: call.eventContext,
-          ...(recordsFailure(stored, change.metadata) && {
+          ...(firstFailure
+            ? {
+                conditionalWrite: {
+                  expectedRevision: revisionRead(declared, record, snapshot),
+                },
+              }
+            : { expectedContentHash: record.contentHash }),
+          ...(generationFailure && {
             generationFailure: true,
             ...(change.content === undefined && {
               carriesNoReadContent: true,
@@ -317,20 +349,28 @@ export function createOwnedAssetWriter<TCall extends OwnedWriteCall>(
     record: {
       readonly metadata: unknown;
       readonly visibility?: ContentVisibility | undefined;
+      readonly replace?: BaseEntity | undefined;
     },
     asset: StagedAsset,
   ): Promise<{ readonly entityId: string }> {
     const declared = binding.owned(definition);
     const call = binding.currentCall();
     const metadata = parseOwnedMetadata(declared, record.metadata);
-    const stored = await entityService.getEntityRaw({
+    const snapshot = await entityService.getEntityWriteSnapshot({
       entityType: declared.type,
       id,
       visibilityScope: internalFullScope(
         "an asset save writes over the record its id names; no bytes returned",
       ),
     });
-    if (stored) {
+    const { replace } = record;
+    if (
+      replace &&
+      (!snapshot || replace.id !== id || replace.entityType !== declared.type)
+    )
+      throw conflict(declared.type, id);
+    if (snapshot) {
+      const stored = snapshot.entity;
       await binding.assertWriteAllowed(declared.type, "update", call);
       const written = await entityService.updateEntity({
         entity: {
@@ -343,7 +383,13 @@ export function createOwnedAssetWriter<TCall extends OwnedWriteCall>(
         },
         stagedAsset: asset,
         options: {
-          expectedContentHash: stored.contentHash,
+          ...(replace
+            ? {
+                conditionalWrite: {
+                  expectedRevision: revisionRead(declared, replace, snapshot),
+                },
+              }
+            : { expectedContentHash: stored.contentHash }),
           eventContext: call.eventContext,
         },
       });

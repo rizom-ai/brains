@@ -70,6 +70,7 @@ import {
   useBodyLinks,
   useImagesLeftNotice,
 } from "./use-body-sources";
+import { ImageWriting, writingImage } from "./writing-images";
 import { useEditorAutosave } from "./use-editor-autosave";
 import { useEditorSession } from "./use-editor-session";
 import { useInspectorPreference } from "./use-inspector-preference";
@@ -165,6 +166,7 @@ export function StudioEditorPane(
         },
         onSelect: comments.setSelected,
         onBegin: comments.begin,
+        attaching: Boolean(comments.attaching && !comments.attaching.passage),
       },
     [comments],
   );
@@ -298,7 +300,14 @@ export function StudioEditorPane(
   const api = useStudioApi();
   const openEntity = props.openEntity;
   const bodyLinks = useBodyLinks(openEntity);
-  const bodyImages = useBodyImages();
+  const original = mode.kind === "edit" ? mode.entity : undefined;
+  const visibility = editor.draft["visibility"];
+  const forGroup = editor.draft["forGroup"];
+  const writing = useMemo(
+    () => writingImage(selectedEntityType, original, { visibility, forGroup }),
+    [selectedEntityType, original, visibility, forGroup],
+  );
+  const bodyImages = useBodyImages(writing);
   const editorSession = useEditorSession(selectedEntityType, editor);
   const sayImagesLeft = useImagesLeftNotice({
     entityType: selectedEntityType,
@@ -706,7 +715,9 @@ export function StudioEditorPane(
                   }
                 />
               )}
-              <StudioEditorFields {...props} />
+              <ImageWriting.Provider value={writing}>
+                <StudioEditorFields {...props} />
+              </ImageWriting.Provider>
               <StudioSyncDetails
                 syncStatus={props.syncStatus}
                 baselineCommit={props.baselineCommit}

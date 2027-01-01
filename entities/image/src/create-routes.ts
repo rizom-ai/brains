@@ -315,25 +315,34 @@ async function routeUpload(context: EntityCreateContext): Promise<Resolution> {
 
   return entityRuntime(context).queued({
     entityId: identity.id,
-    placeholder: pendingImage({
-      title: identity.title,
-      alt: identity.title,
-      sourceUploadId: uploadId,
-      sourceFilename: uploadRecord.filename,
-      sourceMediaType: uploadRecord.mediaType,
-      attachmentType: "uploaded",
-      visibility: input.visibility,
-    }),
+    placeholder: {
+      deduplicate: true,
+      ...pendingImage({
+        title: identity.title,
+        alt: identity.title,
+        sourceUploadId: uploadId,
+        sourceFilename: uploadRecord.filename,
+        sourceMediaType: uploadRecord.mediaType,
+        attachmentType: "uploaded",
+        visibility: input.visibility,
+      }),
+    },
     job: {
       contract: uploadPromotionJobContract,
-      data: { uploadId, imageId: identity.id, title: identity.title },
+      data: ({ entityId }) => ({
+        uploadId,
+        imageId: entityId,
+        title: identity.title,
+        visibility: input.visibility ?? "public",
+      }),
       attributed: true,
     },
-    attachment: buildUploadedImageAttachment({
-      mediaType: uploadRecord.mediaType,
-      entityId: identity.id,
-      filename: uploadRecord.filename,
-    }),
+    attachment: ({ entityId }) =>
+      buildUploadedImageAttachment({
+        mediaType: uploadRecord.mediaType,
+        entityId,
+        filename: uploadRecord.filename,
+      }),
   });
 }
 

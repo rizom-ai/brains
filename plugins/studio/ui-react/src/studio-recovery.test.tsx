@@ -188,9 +188,21 @@ it("preserves the draft after a failed comparison and replaces it only after exp
   await click("Keep my draft");
   expect(replacements).toHaveLength(0);
   await click("Use latest version");
+  latest.body = "A third update";
+  latest.contentHash = "newer";
+  await click("Replace with latest");
+  expect(replacements).toHaveLength(0);
+  expect(document.body.textContent).toContain("Review them again");
+  expect(document.querySelector("textarea")?.value).toContain(
+    "My unsaved changes",
+  );
+  expect([...document.querySelectorAll("textarea")][1]?.value).toContain(
+    latest.body,
+  );
+  await click("Use latest version");
   await click("Replace with latest");
   expect(replacements).toEqual([latest]);
-  expect(reads).toBe(2);
+  expect(reads).toBe(4);
 }, 30_000);
 
 it("resolves the conflict that holds a refused save, from the comparison", async () => {
@@ -227,6 +239,8 @@ it("resolves the conflict that holds a refused save, from the comparison", async
         // Applying makes the kept version the current one.
         if (JSON.stringify(request).includes('"apply"')) {
           stored.current = { ...original, body: "My unsaved changes" };
+        } else {
+          stored.current = { ...original, body: "Saved during dismissal" };
         }
         return Response.json({ resolved: true });
       }
@@ -282,7 +296,7 @@ it("resolves the conflict that holds a refused save, from the comparison", async
     conflictId: "note:note-1:20261118T102030Z",
     action: "keep-current",
   });
-  expect(replacements[1]?.body).toBe("Remote changes");
+  expect(replacements[1]?.body).toBe("Saved during dismissal");
 
   // The card offers both ways out itself, each confirmed first.
   stored.current = { ...original, body: "Remote changes" };

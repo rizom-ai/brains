@@ -351,7 +351,11 @@ function Thread(props: {
         comments.act({ act: "answer", threadId, text, submissionId }),
       );
   };
-  const { selected } = comments;
+  const replacement =
+    comments.attaching?.threadId === threadId
+      ? comments.attaching.passage
+      : undefined;
+  const selected = replacement ?? comments.selected;
   return (
     <article
       {...stylex.props(s.card, active && s.cardActive, lost && s.cardLost)}
@@ -369,10 +373,22 @@ function Thread(props: {
       {lost && (
         <>
           <p {...stylex.props(s.lost)}>
-            These words are no longer in the entry. Select the words this is
-            about now, then attach it to them.
+            These words are no longer in the entry.{" "}
+            {replacement
+              ? `Attach to “${passageLine(replacement)}”?`
+              : "Select the words this is about now, then attach it to them."}
           </p>
           <div {...stylex.props(s.actions)}>
+            {!selected && (
+              <Button
+                type="button"
+                size="sm"
+                disabled={busy}
+                onClick={() => comments.selectReplacement(threadId)}
+              >
+                Select new words
+              </Button>
+            )}
             <Button
               type="button"
               variant="ghost"

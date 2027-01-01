@@ -48,6 +48,29 @@ describe("inline formatting", () => {
     expect(apply(whole, toggleInline(whole, "**")).doc).toBe("Keep it stable.");
   });
 
+  it("keeps separators outside marks, and keeps the direction and other emphasis", () => {
+    let state = at("  First \nNext", 9, 0);
+    for (const [mark, expected] of [
+      ["**", "**First**"],
+      ["*", "***First***"],
+      ["**", "*First*"],
+      ["*", "First"],
+    ] as const) {
+      state = state.update(toggleInline(state, mark)).state;
+      expect(state.doc.toString()).toBe(`  ${expected} \nNext`);
+      expect(state.selection.main.head).toBeLessThan(
+        state.selection.main.anchor,
+      );
+    }
+    const all = at("**First** ", 0, 10);
+    expect(apply(all, toggleInline(all, "*"))).toEqual({
+      doc: "***First*** ",
+      selected: "First",
+    });
+    const whitespace = at(" \t", 0, 2);
+    expect(apply(whitespace, toggleInline(whitespace, "**")).doc).toBe(" \t");
+  });
+
   it("with nothing selected, opens a pair to type into", () => {
     const empty = at("Keep it ", 8);
     const next = empty.update(toggleInline(empty, "*")).state;
@@ -76,6 +99,17 @@ describe("blocks", () => {
     expect(
       heading.update(setBlock(heading, "subheading")).state.doc.toString(),
     ).toBe("### Rules");
+  });
+
+  it("excludes the untouched boundary line but includes a cursor there", () => {
+    const lines = at("One\nTwo\nThree", 8, 0);
+    expect(lines.update(setBlock(lines, "heading")).state.doc.toString()).toBe(
+      "## One\n## Two\nThree",
+    );
+    const cursor = at("One\n", 4);
+    expect(
+      cursor.update(setBlock(cursor, "heading")).state.doc.toString(),
+    ).toBe("One\n## ");
   });
 
   it("turns a block back to text when it is already that kind", () => {
