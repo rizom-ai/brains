@@ -192,7 +192,7 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
             .embeddable === false
         ) {
           const { entityType } = input.scope;
-          const reach = await keptReach(services, context, entityType);
+          const reach = await keptReach(services, context);
           const elsewhere = await sameNameElsewhere(services, context, {
             entityType,
             identifier: input.query,
@@ -264,11 +264,7 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
         // Look as deep as related reading in the same query, before cutting
         // excerpts. Only the normal number of hits ever reaches the model.
         const candidateLimit = isPage ? Math.max(20, limit) : limit;
-        const reach = await keptReach(
-          services,
-          context,
-          input.scope.kind === "type" ? input.scope.entityType : undefined,
-        );
+        const reach = await keptReach(services, context);
         const found = await outsidePeerContent(() =>
           entityService.search({
             query: input.query,
@@ -384,7 +380,7 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
         const visibilityScope = permissionToVisibilityScope(
           context.userPermissionLevel,
         );
-        const reach = await keptReach(services, context, input.entityType);
+        const reach = await keptReach(services, context);
         const result = await resolveEntityOrError(
           entityService,
           { entityType: input.entityType, identifier: input.id },
@@ -507,7 +503,7 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
         const visibilityScope = permissionToVisibilityScope(
           context.userPermissionLevel,
         );
-        const reach = await keptReach(services, context, input.entityType);
+        const reach = await keptReach(services, context);
         const filter = {
           visibilityScope,
           ...reach.read,

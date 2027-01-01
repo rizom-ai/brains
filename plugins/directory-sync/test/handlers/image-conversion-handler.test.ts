@@ -77,6 +77,7 @@ describe("CoverImageConversionJobHandler", () => {
     context = createMockServicePluginContext({
       returns: {
         entityService: {
+          getEntity: createTestEntity("post", { id: "test-post" }),
           listEntities: [],
           createEntity: {
             entityId: "test-post-cover",
@@ -112,6 +113,8 @@ describe("CoverImageConversionJobHandler", () => {
         sourceUrl: "https://example.com/image.jpg",
         postTitle: "Test Post",
         postSlug: "test-post",
+        entityType: "post",
+        entityId: "test-post",
       };
 
       const result = queuedJob("cover-image-convert", handler).validateAndParse(
@@ -131,6 +134,8 @@ describe("CoverImageConversionJobHandler", () => {
         sourceUrl: "https://example.com/image.jpg",
         postTitle: "Test Post",
         postSlug: "test-post",
+        entityType: "post",
+        entityId: "test-post",
         customAlt: "Custom alt text for the image",
       };
 
@@ -147,6 +152,8 @@ describe("CoverImageConversionJobHandler", () => {
         sourceUrl: "https://example.com/image.jpg",
         postTitle: "Test Post",
         postSlug: "test-post",
+        entityType: "post",
+        entityId: "test-post",
       };
 
       const result = queuedJob("cover-image-convert", handler).validateAndParse(
@@ -161,6 +168,8 @@ describe("CoverImageConversionJobHandler", () => {
         filePath: "/path/to/post.md",
         postTitle: "Test Post",
         postSlug: "test-post",
+        entityType: "post",
+        entityId: "test-post",
       };
 
       const result = queuedJob("cover-image-convert", handler).validateAndParse(
@@ -176,6 +185,8 @@ describe("CoverImageConversionJobHandler", () => {
         sourceUrl: "not-a-url",
         postTitle: "Test Post",
         postSlug: "test-post",
+        entityType: "post",
+        entityId: "test-post",
       };
 
       const result = queuedJob("cover-image-convert", handler).validateAndParse(
@@ -190,6 +201,8 @@ describe("CoverImageConversionJobHandler", () => {
         filePath: "/path/to/post.md",
         sourceUrl: "https://example.com/image.jpg",
         postSlug: "test-post",
+        entityType: "post",
+        entityId: "test-post",
       };
 
       const result = queuedJob("cover-image-convert", handler).validateAndParse(
@@ -199,11 +212,28 @@ describe("CoverImageConversionJobHandler", () => {
       expect(result).toBeNull();
     });
 
+    it.each(["entityType", "entityId"])("should reject missing %s", (field) => {
+      const { [field]: _missing, ...invalidData }: Record<string, string> = {
+        filePath: "/path/to/post.md",
+        sourceUrl: "https://example.com/image.jpg",
+        postTitle: "Test Post",
+        postSlug: "test-post",
+        entityType: "post",
+        entityId: "test-post",
+      };
+
+      expect(
+        queuedJob("cover-image-convert", handler).validateAndParse(invalidData),
+      ).toBeNull();
+    });
+
     it("should reject missing postSlug", () => {
       const invalidData = {
         filePath: "/path/to/post.md",
         sourceUrl: "https://example.com/image.jpg",
         postTitle: "Test Post",
+        entityType: "post",
+        entityId: "test-post",
       };
 
       const result = queuedJob("cover-image-convert", handler).validateAndParse(
@@ -222,6 +252,8 @@ describe("CoverImageConversionJobHandler", () => {
       sourceUrl: "https://example.com/image.jpg",
       postTitle: "Test Post",
       postSlug: "test-post",
+      entityType: "post",
+      entityId: "test-post",
       ...overrides,
     });
 

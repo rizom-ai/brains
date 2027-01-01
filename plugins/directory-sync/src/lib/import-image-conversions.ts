@@ -14,11 +14,6 @@ export function queueImportImageConversions(
   // Binary content holds no markdown; scanning a large data URL for image
   // syntax would block the event loop for seconds.
   if (typeConfig.binaryStorage) return;
-  queueCoverImageConversionIfNeeded(imageJobQueue, rawEntity.content, filePath);
-  queueInlineImageConversionIfNeeded(
-    imageJobQueue,
-    rawEntity.content,
-    filePath,
-    rawEntity.id,
-  );
+  queueCoverImageConversionIfNeeded(imageJobQueue, rawEntity, filePath);
+  queueInlineImageConversionIfNeeded(imageJobQueue, rawEntity, filePath);
 }

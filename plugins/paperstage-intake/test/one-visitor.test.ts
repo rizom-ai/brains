@@ -267,6 +267,18 @@ const ALL = [
 ];
 
 describe("one visitor of Paperstage", () => {
+  it("keeps first links available when a shared proxy uses the repeat allowance", async () => {
+    const ask = paperstage().asks.links;
+    const busy = (): Visitor => unnamed("203.0.113.5");
+    expect(await askAll(ask, 61, busy)).toEqual({
+      admitted: 60,
+      last: "rate-limited",
+    });
+    const other = cloudflare("198.51.100.9");
+    expect(await refusal(await ask(other, 61))).toBeUndefined();
+    expect(await refusal(await ask(other, 62))).toBe("rate-limited");
+  });
+
   it.each(ALL)(
     "behind Cloudflare has $network $what an hour, and leaves others theirs",
     async ({ what, network }) => {

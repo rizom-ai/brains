@@ -182,6 +182,21 @@ describe("what follows an entry", () => {
       });
     });
 
+    // A file's name gives an id an emoji, which the database counts as one
+    // character and JavaScript as two.
+    it("whatever characters its id has", async () => {
+      await create("page", "🎉 party");
+      await create("translation", "page:🎉 party:fr");
+      await move("restricted", "🎉 party");
+      expect(await policy("translation", "page:🎉 party:fr")).toEqual({
+        visibility: "restricted",
+      });
+      await move("public", "🎉 party");
+      expect(await policy("translation", "page:🎉 party:fr")).toEqual({
+        visibility: "public",
+      });
+    });
+
     it("so that nothing that runs after the entry's write finds it wider", async () => {
       await create("page", "home");
       await create("translation", "page:home:fr");

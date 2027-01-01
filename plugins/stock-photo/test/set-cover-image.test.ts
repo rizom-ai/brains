@@ -28,6 +28,8 @@ function writer(store: ReturnType<typeof createRacingStore<BaseEntity>>): {
       getEntity: async ({ entityType, id }) => store.get(entityType, id),
       updateEntity: async (request) =>
         store.update(request.entity, request.options?.expectedContentHash),
+      addFileOrigin: async (): Promise<void> => {},
+      listEntities: unused,
       createEntity: unused,
       stageAsset: unused,
       discardStagedAsset: unused,

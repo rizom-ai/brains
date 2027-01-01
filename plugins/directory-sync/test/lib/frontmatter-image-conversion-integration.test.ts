@@ -112,6 +112,8 @@ Post content here.`;
     expect(queuedJobs[0]?.type).toBe("cover-image-convert");
     expect(queuedJobs[0]?.data).toEqual({
       filePath: postPath,
+      entityType: "post",
+      entityId: "test-post",
       sourceUrl: "https://example.com/hero.jpg",
       postTitle: "Test Post",
       postSlug: "test-post",
