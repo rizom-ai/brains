@@ -1,5 +1,17 @@
 # @brains/faq
 
+## 0.2.0-alpha.1332
+
+### Patch Changes
+
+- [#2197](https://github.com/rizom-ai/brains/pull/2197) [`2aa069c`](https://github.com/rizom-ai/brains/commit/2aa069c0bdeacd332e92105b6b35e86dd0aef95b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A FAQ draft made from an answer another brain helped to write now says so, and stays in this brain after you publish it, as every other entry written from another brain's words does. Before, publishing the draft put those words on the site without a word about where they came from. An admin can still let one out with Allow sharing. Drafts made before this version are not marked: check the ones whose sources name another brain.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1332
+  - @rizom/brain-ui@0.2.0-alpha.1332
+  - @brains/content-formatters@0.2.0-alpha.1332
+  - @brains/contracts@0.2.0-alpha.1332
+  - @brains/utils@0.2.0-alpha.1332
+
 ## 0.2.0-alpha.1331
 
 ### Patch Changes
