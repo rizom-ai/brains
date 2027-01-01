@@ -1,17 +1,19 @@
 import { describe, expect, it } from "bun:test";
-import { PUBLISH_CHANNELS } from "@brains/contracts";
+import { PUBLISH_CHANNELS, PublishNotSentError } from "@brains/contracts";
 import {
   POST_TYPE,
   addDraft,
   scheduledPublishPipeline,
 } from "./scheduled-publish-fixture";
 
-describe("a scheduled publish whose provider throws", () => {
+describe("a scheduled publish whose provider refuses it", () => {
   it("is announced as failed and leaves the entry failed", async () => {
     const pipeline = await scheduledPublishPipeline({
       name: "linkedin",
       publish: async () => {
-        throw new Error("ECONNREFUSED 10.0.0.7:5432 with token abc123");
+        throw new PublishNotSentError(
+          "ECONNREFUSED 10.0.0.7:5432 with token abc123",
+        );
       },
     });
     const announced: unknown[] = [];
@@ -56,7 +58,7 @@ describe("a scheduled publish whose provider throws", () => {
       name: "linkedin",
       publish: async (content) => {
         sent.push(content);
-        throw new Error("The provider is down");
+        throw new PublishNotSentError("The provider is down");
       },
     });
     await addDraft(pipeline, "first");

@@ -7,6 +7,7 @@ import {
   entityRowStatus,
   optionLabel,
   entityTitle,
+  isEditingPage,
   sentenceLabel,
   studioPrincipalId,
 } from "./ui-utils";
@@ -133,6 +134,35 @@ describe("an entry's title", () => {
     ).toBe("Fieldwork Collective");
     expect(entityTitle(entry("swot", {}), "SWOT")).toBe("SWOT");
     expect(entityTitle(entry("swot", {}))).toBe("swot");
+  });
+});
+
+describe("isEditingPage", () => {
+  it("protects a search only while its value differs from the original", () => {
+    const frame = document.createElement("form");
+    const search = document.createElement("input");
+    search.type = "search";
+    search.defaultValue = "tea";
+    search.value = "tea";
+    frame.append(search);
+
+    expect(isEditingPage(null)).toBe(false);
+    expect(isEditingPage(frame)).toBe(false);
+    search.value = "tea leaves";
+    expect(isEditingPage(frame)).toBe(true);
+    search.value = "tea";
+    expect(isEditingPage(frame)).toBe(false);
+  });
+
+  it.each([
+    "<textarea></textarea>",
+    '<div contenteditable="true"></div>',
+    '<div role="dialog"></div>',
+    "<form><input></form>",
+  ])("keeps a page open for %s", (html) => {
+    const frame = document.createElement("div");
+    frame.innerHTML = html;
+    expect(isEditingPage(frame)).toBe(true);
   });
 });
 

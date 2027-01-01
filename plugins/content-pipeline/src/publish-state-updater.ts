@@ -1,17 +1,104 @@
-import { writeOnCurrent } from "@brains/utils/write-on-current";
+import {
+  writeOnCurrent,
+  type WriteOnCurrentOutcome,
+} from "@brains/utils/write-on-current";
 import { internalFullScope } from "@brains/sdk/internal/service-runtime";
 import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
 import type { PublishResult } from "@brains/contracts";
 import { updateFrontmatterField } from "@brains/utils/markdown";
 import { FRONTMATTER_BLOCK } from "@brains/utils/markdown-frontmatter";
 import type { PipelineContext } from "./lib/pipeline-context";
-import { publicationMachine } from "./publication-machine";
+import {
+  nextPublicationStatus,
+  publicationMachine,
+  type PublicationStep,
+} from "./publication-machine";
 import type { PublishAttempt } from "./publish-attempts";
 
 export interface MarkPublishedOptions {
   publishedAt?: string;
   publishResultIdField?: string;
   publishTimestampField?: string;
+}
+
+export interface StepPublicationOptions {
+  /** Why it stands where the step leaves it; without one, none is kept. */
+  error?: string | undefined;
+  /** Whether the step is still wanted on the version it would be made on. */
+  wanted?: ((current: BaseEntity) => boolean) | undefined;
+}
+
+/**
+ * Take a publication step on an entity's current version: an edit made since
+ * it was read keeps its text. One whose status no longer allows the step is
+ * left as it is, and the outcome says so.
+ */
+export async function stepPublication(
+  context: Pick<PipelineContext, "entityService">,
+  entity: BaseEntity,
+  step: PublicationStep,
+  { error, wanted }: StepPublicationOptions = {},
+): Promise<WriteOnCurrentOutcome> {
+  const contentForm = context.entityService.getEntityReadForm(
+    entity.entityType,
+  );
+  return writeOnCurrent({
+    from: entity,
+    read: () =>
+      context.entityService.getEntity({
+        entityType: entity.entityType,
+        id: entity.id,
+        visibilityScope: internalFullScope("publication status bookkeeping"),
+      }),
+    change: (current) => {
+      const status = nextPublicationStatus(current.metadata, step);
+      if (!status || wanted?.(current) === false) return undefined;
+      const metadata: Record<string, unknown> = {
+        ...current.metadata,
+        status,
+      };
+      if (error) metadata["error"] = error;
+      else delete metadata["error"];
+      const content =
+        contentForm === "document" && FRONTMATTER_BLOCK.test(current.content)
+          ? updateFrontmatterField(current.content, "status", status)
+          : current.content;
+      return { ...current, metadata, content };
+    },
+    write: (changed, expectedContentHash) =>
+      context.entityService.updateEntity({
+        entity: changed,
+        options: {
+          expectedContentHash,
+          contentForm,
+          carriesNoReadContent: true,
+        },
+      }),
+  });
+}
+
+/**
+ * Say of an entry that it may already have gone out, and how so. A type may
+ * have no such status: its entry then stands as failed, for the same reason.
+ * Whether the entry now says unconfirmed.
+ */
+export async function markEntityUnconfirmed(
+  context: Pick<PipelineContext, "entityService">,
+  entity: BaseEntity,
+  error: string,
+): Promise<boolean> {
+  const { status, error: told } = entity.metadata;
+  if (status === publicationMachine.steps.doubt.to) return true;
+  try {
+    const outcome = await stepPublication(context, entity, "doubt", { error });
+    return outcome === "written";
+  } catch (refusal) {
+    if (status === publicationMachine.steps.fail.to && told === error)
+      return false;
+    const outcome = await stepPublication(context, entity, "fail", { error });
+    if (outcome !== "written") throw refusal;
+    return false;
+  }
 }
 
 /**
@@ -37,7 +124,10 @@ export async function markEntityPublished(
   const contentForm = context.entityService.getEntityReadForm(
     entity.entityType,
   );
-  const asPublished = (current: BaseEntity): BaseEntity => ({
+  const asPublished = ({
+    metadata: { error: _error, ...metadata },
+    ...current
+  }: BaseEntity): BaseEntity => ({
     ...current,
     content:
       contentForm === "body"
@@ -50,7 +140,7 @@ export async function markEntityPublished(
             publishTimestampField,
           ),
     metadata: {
-      ...current.metadata,
+      ...metadata,
       status: publicationMachine.steps.recordSent.to,
       [publishTimestampField]: publishedAt,
       platformId: result.id,

@@ -32,6 +32,7 @@ import {
   publishingReorder,
   publishingRetry,
   publishingSchedule,
+  publishingSendAgain,
   publishingUnschedule,
 } from "./lib/publishing-actions";
 import {
@@ -211,7 +212,7 @@ export function createContentPipelinePackage(
       config: contentPipelineConfigSchema,
       agentSpecialties: {
         "content-pipeline_act":
-          "Reorder the publishing queue, schedule or unschedule publication.",
+          "Reorder the publishing queue, schedule or unschedule publication, send again what may already have gone out.",
       },
       setup: (context): ContentPipelineServices => {
         const services = setUpContentPipeline(
@@ -261,6 +262,11 @@ export function createContentPipelinePackage(
               ({ caller, input }) => publishing.publish(caller, input),
               ({ caller, input }) => publishing.preparePublish(caller, input),
             ),
+          ),
+          publishingSendAgain.bind(
+            context,
+            ({ caller, input }) => publishing.sendAgain(caller, input),
+            ({ caller, input }) => publishing.prepareSendAgain(caller, input),
           ),
         ];
       },

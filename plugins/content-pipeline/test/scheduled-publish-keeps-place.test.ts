@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import type { PublishResult } from "@brains/contracts";
+import { PublishNotSentError, type PublishResult } from "@brains/contracts";
 import { waitUntil } from "@brains/test-utils";
 import {
   LEASE_MS,
@@ -78,7 +78,7 @@ describe("a queued entry whose turn comes while a person publishes it", () => {
     await waitUntil(() => calls.length === 1, "the provider is called");
 
     await pipeline.backend.tickIntervals();
-    calls[0]?.refuse(new Error("The provider is down"));
+    calls[0]?.refuse(new PublishNotSentError("The provider is down"));
     await expect(direct).rejects.toThrow("The provider is down");
 
     expect((await pipeline.post("first")).metadata["status"]).toBe("queued");
@@ -236,7 +236,9 @@ describe("a queued entry whose publish was interrupted", () => {
     ]);
 
     expect(calls).toHaveLength(1);
-    expect((await pipeline.post("first")).metadata["status"]).toBe("failed");
+    expect((await pipeline.post("first")).metadata["status"]).toBe(
+      "unconfirmed",
+    );
     await restarted.scheduler.stop();
   });
 });
@@ -256,7 +258,7 @@ describe("a refused publish whose failure cannot be written", () => {
 
     const turn = pipeline.backend.tickIntervals();
     await waitUntil(() => calls.length === 1, "the provider is called");
-    calls[0]?.refuse(new Error("The provider timed out"));
+    calls[0]?.refuse(new PublishNotSentError("The provider refused it"));
     await turn;
     pipeline.advance(LEASE_MS + 1);
     const later = pipeline.backend.tickIntervals();

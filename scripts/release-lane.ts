@@ -11,6 +11,7 @@ import {
   packageMatchesReleaseLane,
   resolveReleaseVersionStrategy,
   type ReleaseLane,
+  type ReleasePlanPackage,
 } from "@brains/build-tools";
 import assembleReleasePlan from "@changesets/assemble-release-plan";
 import { readConfig } from "@changesets/config";
@@ -311,6 +312,18 @@ function assertChangesetsMatchLane(
   }
 }
 
+function packagesInPlan(
+  plan: ReturnType<typeof assembleReleasePlan>,
+  privatePackages: ReadonlySet<string>,
+): ReleasePlanPackage[] {
+  return plan.releases.map(({ name, type, newVersion }) => ({
+    name,
+    type,
+    private: privatePackages.has(name),
+    ...(newVersion !== undefined && { newVersion }),
+  }));
+}
+
 async function validateLanePlan(
   lane: ReleaseLane,
   allPending: readonly PendingChangeset[],
@@ -328,17 +341,7 @@ async function validateLanePlan(
     config,
     preState,
   );
-  assertReleasePlanMatchesLane(
-    lane,
-    plan.releases.map((release) => ({
-      name: release.name,
-      type: release.type,
-      private: privatePackages.has(release.name),
-      ...(release.newVersion === undefined
-        ? {}
-        : { newVersion: release.newVersion }),
-    })),
-  );
+  assertReleasePlanMatchesLane(lane, packagesInPlan(plan, privatePackages));
   if (preState === undefined) {
     await assertPlanStaysOnReleaseLine(
       plan.releases.filter(({ name }) => !privatePackages.has(name)),
@@ -399,16 +402,7 @@ async function validateStableReleasePlan(
     config,
     preState,
   );
-  assertCoordinatedStableReleasePlan(
-    plan.releases.map((release) => ({
-      name: release.name,
-      type: release.type,
-      private: privatePackages.has(release.name),
-      ...(release.newVersion === undefined
-        ? {}
-        : { newVersion: release.newVersion }),
-    })),
-  );
+  assertCoordinatedStableReleasePlan(packagesInPlan(plan, privatePackages));
 }
 
 async function releasePlanContext(): Promise<{

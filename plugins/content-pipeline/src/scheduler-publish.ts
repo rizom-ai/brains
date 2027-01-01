@@ -8,11 +8,7 @@ import { getErrorMessage } from "@brains/utils/error";
 import type { SchedulerMessagePublisher } from "./types/scheduler";
 import type { QueueEntry, UnrecordedFailure } from "./queue-manager";
 import type { RetryTracker } from "./retry-tracker";
-import {
-  PUBLISH_FAILED,
-  PUBLISH_INTERRUPTED,
-  type PublishEntityExecutor,
-} from "./publish-executor";
+import { PUBLISH_FAILED, type PublishEntityExecutor } from "./publish-executor";
 import type { Logger } from "@brains/utils/logger";
 import type { PublishSuccessEvent } from "./types/scheduler";
 import {
@@ -77,6 +73,8 @@ export async function executeWithProvider(
       return publishResult.because === "under-way" ? "under-way" : "ended";
 
     if ("error" in publishResult) {
+      // It may have gone out, which its entry says by now: it did not fail.
+      if (publishResult.unconfirmed) return "ended";
       await announceFailed(deps, {
         entityType: entry.entityType,
         entityId: entry.entityId,
@@ -84,9 +82,6 @@ export async function executeWithProvider(
         retryCount: 0,
         willRetry: false,
       });
-      // Failed now, its interrupted attempt has nothing left to hold back.
-      if (publishResult.error === PUBLISH_INTERRUPTED)
-        await settleInterruptedPublishes(deps);
       return "ended";
     }
 
@@ -133,23 +128,6 @@ export async function announceUnrecordedFailures(
     failures.map((failure) =>
       announceFailed(deps, { ...failure, retryCount: 0, willRetry: false }),
     ),
-  );
-}
-
-/**
- * Settle the publishes a stopped process left under way, and fail each one
- * that may have gone out, so its owner decides whether to send it again.
- */
-export async function settleInterruptedPublishes(
-  deps: Pick<PublishDeps, "publishExecutor" | "messageBus" | "onFailed">,
-): Promise<void> {
-  await deps.publishExecutor?.settleInterrupted?.((entry) =>
-    announceFailed(deps, {
-      ...entry,
-      error: PUBLISH_INTERRUPTED,
-      retryCount: 0,
-      willRetry: false,
-    }),
   );
 }
 
