@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { StudioActionStatus } from "./studio-status";
 import { Button, NativeSelect, useAction } from "@brains/app-ui-react";
 import type { ReactElement } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -145,7 +146,7 @@ function Plan({
         <Button size="sm" type="submit" disabled={isShut}>
           Save task plan
         </Button>
-        <small role="status">{saving.said}</small>
+        <StudioActionStatus inline state={saving.state} />
       </form>
     </details>
   );

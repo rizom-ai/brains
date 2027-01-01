@@ -18,7 +18,7 @@ let reply: (response: Response) => void;
 let created: number;
 
 const status = (): string | undefined =>
-  document.querySelector('small[role="status"]')?.textContent;
+  document.querySelector("form > [data-studio-status]")?.textContent;
 function find(name: string): HTMLButtonElement {
   const button = [...document.querySelectorAll("button")].find(
     (b) => b.textContent === name,

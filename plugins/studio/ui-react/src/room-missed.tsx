@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { StudioStatus } from "./studio-status";
 import { ROOM_WINDOW, type Room } from "@brains/contracts";
 import { Button, useAction } from "@brains/app-ui-react";
 import { useEffect, useRef, useState, type ReactElement } from "react";
@@ -84,12 +85,15 @@ export function RoomMissed(props: {
   if (telling.state.kind !== "done")
     return (
       <div className={chatClass("studio-room-missed", roomStyles.missed)}>
-        <p role="status" className={chatClass("", roomStyles.missedText)}>
+        <StudioStatus
+          className={chatClass("", roomStyles.missedText)}
+          tone={telling.running ? "busy" : telling.failure ? "error" : "info"}
+        >
           {telling.running
             ? "Reading what you missed…"
             : (telling.failure ??
               `${news.count >= ROOM_WINDOW ? `${ROOM_WINDOW} or more` : news.count} new messages since you were here.`)}
-        </p>
+        </StudioStatus>
         <Button
           type="button"
           variant="secondary"

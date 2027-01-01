@@ -19,7 +19,7 @@ export function retryChatRead(failures: number, cause: unknown): boolean {
 /** Never put server messages, identifiers or user text into a status notice. */
 export function chatRecoveryMessage(
   cause: unknown,
-  subject: "Sessions" | "Draft sync" | "Canvas",
+  subject: "Conversations" | "Draft sync" | "Canvas",
 ): string {
   const status =
     cause instanceof ChatApiError || cause instanceof ApiError

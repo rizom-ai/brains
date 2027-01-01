@@ -116,24 +116,30 @@ export function LibraryView(props: ViewProps): ReactElement {
   });
   if (data.isError || !principal)
     return (
-      <StudioStatus tone="error">
-        Could not load this view. Retry from the first page.{" "}
-        <Button
-          type="button"
-          variant="ghost"
-          onClick={() =>
-            Object.keys(offsets).length ? setOffsets({}) : void data.refetch()
-          }
-        >
-          Retry
-        </Button>
+      <StudioStatus
+        tone="error"
+        placement="section"
+        onRetry={() =>
+          Object.keys(offsets).length ? setOffsets({}) : void data.refetch()
+        }
+      >
+        Could not load this view. Retry from the first page.
       </StudioStatus>
     );
   // The key includes the principal and the whole selection. Only a refresh
   // of that exact view can keep its controls and keyboard focus mounted.
-  if (!data.data) return <StudioStatus>Loading entries…</StudioStatus>;
+  if (!data.data)
+    return (
+      <StudioStatus placement="section" tone="busy">
+        Loading entries…
+      </StudioStatus>
+    );
   if (!data.data.rows.length)
-    return <StudioStatus>No entries match this selection.</StudioStatus>;
+    return (
+      <StudioStatus placement="section">
+        No entries match this selection.
+      </StudioStatus>
+    );
   return (
     <Presentation
       {...props}

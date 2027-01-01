@@ -138,7 +138,7 @@ afterEach(async () => {
 const buttons = (): string[] =>
   [...document.querySelectorAll("button")].map((b) => b.textContent);
 const said = (): string | undefined =>
-  document.querySelector('p[role="status"]')?.textContent;
+  document.querySelector('p[role="alert"]')?.textContent;
 async function press(name: string): Promise<void> {
   const button = [...document.querySelectorAll("button")].find(
     (b) => b.textContent === name,

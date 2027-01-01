@@ -234,14 +234,11 @@ export function StudioGroupingContent(
         </StudioCollectionBar>
       )}
       {props.error ? (
-        <StudioStatus tone="error">
+        <StudioStatus tone="error" placement="section" onRetry={props.onRetry}>
           {props.error}
-          <Button type="button" variant="ghost" onClick={props.onRetry}>
-            Retry
-          </Button>
         </StudioStatus>
       ) : props.initializing ? (
-        <StudioStatus>
+        <StudioStatus placement="section" tone="busy">
           <strong>Preparing groups</strong>
           <br />
           <span>
@@ -250,7 +247,9 @@ export function StudioGroupingContent(
           </span>
         </StudioStatus>
       ) : props.loading ? (
-        <StudioStatus>Loading group…</StudioStatus>
+        <StudioStatus placement="section" tone="busy">
+          Loading group…
+        </StudioStatus>
       ) : (
         <>
           {total > 0 && (
@@ -352,7 +351,7 @@ export function StudioGroupingContent(
               </a>
             ))}
           {page && total === 0 && (
-            <StudioStatus className={editorClassName("", libraryStyles.empty)}>
+            <StudioStatus placement="section">
               {catalog ? (
                 <>
                   <strong>No {grouping.label.toLowerCase()} here yet</strong>

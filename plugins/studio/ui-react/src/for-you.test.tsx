@@ -192,9 +192,9 @@ describe("For you", () => {
     refuse = true;
     await press("Mark done: Bob asked you · Launch");
     expect(shown()).toContain("Question $1?");
-    expect(shown()).toContain("That was not saved.");
+    expect(shown()).toContain("Could not save this.");
     refuse = false;
-    await press("Try it again");
+    await press("Retry");
     const done = { kind: "done", key: "ask:!launch/$1", on: true } as const;
     expect(actions).toEqual([done, done]);
     expect(count()).toBeUndefined();
@@ -207,16 +207,16 @@ describe("For you", () => {
     refuse = true;
     await press("Undo");
     expect(count()).toBeUndefined();
-    expect(shown()).toContain("That was not saved.");
+    expect(shown()).toContain("Could not save this.");
     refuse = false;
-    await press("Try it again");
+    await press("Retry");
     expect(actions.map((action) => "on" in action && action.on)).toEqual([
       true,
       false,
       false,
     ]);
     expect(count()).toBe("1 thing waits for you");
-    expect(shown()).not.toContain("That was not saved.");
+    expect(shown()).not.toContain("Could not save this.");
   });
 
   it("keeps showing what it had when a later look fails", async () => {

@@ -45,7 +45,7 @@ const button = (label: string): HTMLButtonElement => {
 const press = (label: string): Promise<void> =>
   act(async () => button(label).click());
 const said = (): string | undefined =>
-  document.querySelector('[role="status"]')?.textContent;
+  document.querySelector('[role="status"], [role="alert"]')?.textContent;
 const show = (isAsked = false): Promise<void> =>
   act(async () =>
     root.render(

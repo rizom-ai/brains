@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { StudioStatus } from "./studio-status";
 import { Button } from "@brains/app-ui-react";
 import { useState, type ReactElement } from "react";
 import type { ForYouItem } from "./for-you-items";
@@ -78,17 +79,12 @@ export function ForYou({
       )}
       <div role="status" className={chatClass("", roomStyles.forYouNote)}>
         {last?.failed && (
-          <>
-            That was not saved.{" "}
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              onClick={() => void set(last.item, last.on)}
-            >
-              Try it again
-            </Button>
-          </>
+          <StudioStatus
+            tone="error"
+            onRetry={() => void set(last.item, last.on)}
+          >
+            Could not save this.
+          </StudioStatus>
         )}
         {last && !last.failed && (
           <>

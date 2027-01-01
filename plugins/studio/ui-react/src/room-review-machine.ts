@@ -4,6 +4,8 @@ import {
   type StateMachine,
 } from "@brains/utils/state-machine";
 
+import type { StudioFeedback } from "./studio-status";
+
 /** What the review does now, and the last thing it said about it. */
 export interface ReviewWork {
   readonly kind:
@@ -14,7 +16,7 @@ export interface ReviewWork {
     | "listening"
     /** Live, and reading. */
     | "updating";
-  readonly said?: string | undefined;
+  readonly said?: StudioFeedback | undefined;
 }
 
 export const reviewWorkMachine: StateMachine<
@@ -56,6 +58,6 @@ export const read = (work: ReviewWork): ReviewWork =>
 /** It stops, live or not, with something to say about it or as it was. */
 export const resting = (
   work: ReviewWork,
-  said: string | undefined = work.said,
+  said: StudioFeedback | undefined = work.said,
 ): ReviewWork =>
   stepped(reviewWorkMachine, work, "rest", { kind: "resting", said });

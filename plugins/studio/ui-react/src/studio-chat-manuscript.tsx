@@ -7,6 +7,7 @@ import { PrivateSelection } from "./private-selection";
 import { ChatActivity, ChatRunStatus } from "./studio-chat-activity";
 import type { ChatSuggestedAction } from "./studio-chat-contracts";
 import { StudioChatHistoryState } from "./studio-chat-history-state";
+import { StudioStatus } from "./studio-status";
 import { StudioChatInterruption } from "./studio-chat-interruption";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
 import { MessageActions } from "./studio-chat-message-actions";
@@ -249,16 +250,13 @@ export function ChatManuscript(
           />
         )}
         {error ? (
-          <p
-            className={chatClass(
-              "studio-chat-error",
-              chatLayout.empty,
-              chatLayout.error,
-            )}
-            role="alert"
+          <StudioStatus
+            className="studio-chat-error"
+            tone="error"
+            placement="section"
           >
             {error}
-          </p>
+          </StudioStatus>
         ) : null}
         {/* Trailing anchor; the thread scrolls to its own end. */}
         <div />

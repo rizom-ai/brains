@@ -17,6 +17,7 @@ import type { StudioChatStreamState } from "./chat-workspace-model";
 import { ConversationContext } from "./studio-chat-context-panel";
 import { CHAT_UPLOAD_GUIDANCE } from "./studio-chat-contracts";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
+import { StudioStatus } from "./studio-status";
 import { isPlainLinkClick } from "./link-click";
 import { conversationSubject } from "./chat-conversations";
 import { StudioChatSessionRename } from "./studio-chat-session-rename";
@@ -302,9 +303,9 @@ export function StudioChatThreadHead(props: {
                 />
               )}
               {archivedSession && (
-                <p role="status">
+                <StudioStatus tone="info">
                   Archived conversation. New messages here remain archived.
-                </p>
+                </StudioStatus>
               )}
               {props.sessionId && isOwn && !archivedSession ? (
                 <Button
@@ -334,7 +335,9 @@ export function StudioChatThreadHead(props: {
                       guarantee that remote work has stopped.
                     </p>
                     {props.deletion.deleteError && (
-                      <p role="alert">{props.deletion.deleteError}</p>
+                      <StudioStatus tone="error">
+                        {props.deletion.deleteError}
+                      </StudioStatus>
                     )}
                     <Button
                       type="button"
