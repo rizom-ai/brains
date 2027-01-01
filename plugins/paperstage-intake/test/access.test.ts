@@ -27,6 +27,7 @@ import { PieceDrawing, type DrawRuntime } from "../src/draw";
 import type { JobPlace } from "../src/job-place";
 import { readAtOnce } from "./wrapped-state";
 import { fakeBudget } from "./paid";
+import { pressed } from "./pressed";
 
 const ORIGIN = "https://paperstage.test";
 const PREVIEW = "https://preview.paperstage.test";
@@ -73,6 +74,7 @@ function setup(
       return "sent";
     },
     insecurePage: (asked) => new Response(asked, { status: 403 }),
+    linkPage: () => new Response("The link works"),
     changeList: async (change) => {
       const { hold } = list;
       if (hold?.action === change.action) {
@@ -234,7 +236,9 @@ async function verified(
     remoteAddress: PEER,
   });
   const link = s.mails.at(-1)?.link ?? "";
-  const response = await s.access.verify(new Request(link));
+  const response = await s.access.verify(pressed(link), "draw", {
+    remoteAddress: PEER,
+  });
   const cookie = response.headers.get("set-cookie") ?? "";
   return cookie.split(";")[0] ?? "";
 }
@@ -377,7 +381,9 @@ describe("drawing behind an email", () => {
       { remoteAddress: PEER },
     );
     const link = s.mails[0]?.link ?? "";
-    const first = await s.access.verify(new Request(link));
+    const first = await s.access.verify(pressed(link), "draw", {
+      remoteAddress: PEER,
+    });
     expect(first.status).toBe(303);
     expect(first.headers.get("location")).toBe("/write?drawing=ready");
     const cookie = first.headers.get("set-cookie") ?? "";
@@ -390,7 +396,9 @@ describe("drawing behind an email", () => {
     expect(cookie).toContain(`Max-Age=${90 * 86_400}`);
     expect(cookie).not.toContain("reader");
 
-    const again = await s.access.verify(new Request(link));
+    const again = await s.access.verify(pressed(link), "draw", {
+      remoteAddress: PEER,
+    });
     expect(again.headers.get("location")).toBe("/write?drawing=expired");
     expect(again.headers.get("set-cookie")).toBeNull();
   });
@@ -402,10 +410,16 @@ describe("drawing behind an email", () => {
       { remoteAddress: PEER },
     );
     s.clock.now += 31 * 60_000;
-    const late = await s.access.verify(new Request(s.mails[0]?.link ?? ""));
+    const late = await s.access.verify(
+      pressed(s.mails[0]?.link ?? ""),
+      "draw",
+      { remoteAddress: PEER },
+    );
     expect(late.headers.get("location")).toBe("/write?drawing=expired");
     const forged = await s.access.verify(
-      new Request(`${ORIGIN}${VERIFY_PATH}?t=made-up`),
+      pressed(`${ORIGIN}${VERIFY_PATH}?t=made-up`),
+      "draw",
+      { remoteAddress: PEER },
     );
     expect(forged.headers.get("location")).toBe("/write?drawing=expired");
   });
@@ -771,7 +785,9 @@ describe("signing in by email, to edit", () => {
       { remoteAddress: PEER },
     );
     const link = s.mails[0]?.link ?? "";
-    const first = await s.access.verify(new Request(link), "sign-in");
+    const first = await s.access.verify(pressed(link), "sign-in", {
+      remoteAddress: PEER,
+    });
     expect(first.status).toBe(303);
     expect(first.headers.get("location")).toBe(`/write?edit=${EDIT_KEY}`);
     const cookie = (first.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
@@ -785,7 +801,9 @@ describe("signing in by email, to edit", () => {
     ).toBe("Maker@Example.com");
     expect(await s.access.emailOf(new Request(ORIGIN))).toBeUndefined();
 
-    const again = await s.access.verify(new Request(link), "sign-in");
+    const again = await s.access.verify(pressed(link), "sign-in", {
+      remoteAddress: PEER,
+    });
     expect(again.headers.get("location")).toBe("/paperstage/mine?link=expired");
 
     await s.access.requestSignIn(signInAsk({ email: "maker@example.com" }), {
@@ -793,8 +811,9 @@ describe("signing in by email, to edit", () => {
     });
     s.clock.now += 16 * 60_000;
     const late = await s.access.verify(
-      new Request(s.mails[1]?.link ?? ""),
+      pressed(s.mails[1]?.link ?? ""),
       "sign-in",
+      { remoteAddress: PEER },
     );
     expect(late.headers.get("location")).toBe("/paperstage/mine?link=expired");
   });
@@ -807,9 +826,12 @@ describe("signing in by email, to edit", () => {
     const link = new URL(s.mails[0]?.link ?? "");
     link.protocol = "http:";
     const landed = await s.access.verify(
-      new Request(link, { headers: { "x-forwarded-proto": "https" } }),
+      pressed(link.href, {
+        origin: ORIGIN,
+        "x-forwarded-proto": "https",
+      }),
       "sign-in",
-      { remoteAddress: "10.0.0.2" },
+      { remoteAddress: "10.0.0.2", visitorAddress: PEER },
     );
     const cookie = landed.headers.get("set-cookie") ?? "";
     expect(cookie).toMatch(/^__Host-ps_drawer=/);
@@ -824,8 +846,9 @@ describe("signing in by email, to edit", () => {
       remoteAddress: PEER,
     });
     const landed = await s.access.verify(
-      new Request(s.mails[0]?.link ?? ""),
+      pressed(s.mails[0]?.link ?? ""),
       "sign-in",
+      { remoteAddress: PEER },
     );
     expect(landed.headers.get("location")).toBe("/paperstage/mine");
   });
@@ -836,8 +859,9 @@ describe("signing in by email, to edit", () => {
       remoteAddress: PEER,
     });
     const landed = await s.access.verify(
-      new Request(s.mails[0]?.link ?? ""),
+      pressed(s.mails[0]?.link ?? ""),
       "sign-in",
+      { remoteAddress: PEER },
     );
     const cookie = (landed.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
     expect(s.changes).toEqual([]);
@@ -954,8 +978,9 @@ describe("a code from the email, for a browser or app the link does not open in"
       await s.access.personOf(new Request(ORIGIN, { headers: { cookie } })),
     ).toBe(personKey("maker@example.com"));
     const link = await s.access.verify(
-      new Request(s.mails[0]?.link ?? ""),
+      pressed(s.mails[0]?.link ?? ""),
       "sign-in",
+      { remoteAddress: PEER },
     );
     expect(link.headers.get("location")).toBe("/paperstage/mine?link=expired");
   });
@@ -966,7 +991,9 @@ describe("a code from the email, for a browser or app the link does not open in"
       signInAsk({ email: "maker@example.com" }),
       { remoteAddress: PEER },
     );
-    await s.access.verify(new Request(s.mails[0]?.link ?? ""), "sign-in");
+    await s.access.verify(pressed(s.mails[0]?.link ?? ""), "sign-in", {
+      remoteAddress: PEER,
+    });
     const used = await s.access.useCode(
       codeAsk(s.mails[0]?.code ?? "", pendingOf(asked)),
       { remoteAddress: PEER },
@@ -1012,8 +1039,9 @@ describe("a code from the email, for a browser or app the link does not open in"
     );
     expect(late.headers.get("set-cookie")).toBeNull();
     const link = await s.access.verify(
-      new Request(s.mails[0]?.link ?? ""),
+      pressed(s.mails[0]?.link ?? ""),
       "sign-in",
+      { remoteAddress: PEER },
     );
     expect(link.headers.get("location")).toBe("/paperstage/mine?link=expired");
   });

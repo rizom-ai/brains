@@ -119,9 +119,9 @@ export function pastePageRoute(
       if (access && segment === "draw/access") return access.status(request);
       if (waitlist && segment === "waitlist") return waitlist.notice();
       if (access && segment === "draw/verify")
-        return access.verify(request, "draw", transport);
+        return access.openLink(request, "draw", transport);
       if (access && segment === "signin/verify")
-        return access.verify(request, "sign-in", transport);
+        return access.openLink(request, "sign-in", transport);
       if (editing && segment === "mine")
         return (
           access?.refuseInsecure(request, transport) ??

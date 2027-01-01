@@ -30,13 +30,13 @@ import { HourlyCount, answer, visitorNetwork, visitorUrl } from "./visitors";
 
 /** Where a visitor asks for a link (POST), and asks whether they may draw (GET). */
 export const ACCESS_PATH: string = `${PASTE_PAGE_PATH}/draw/access`;
-/** Where the link in the mail leads. */
+/** Where the link in the mail leads (GET), and its page's button (a form's POST). */
 export const VERIFY_PATH: string = `${PASTE_PAGE_PATH}/draw/verify`;
 /** Where the visitor lands after the link: the editor, saying how it went. */
 const EDITOR_PATH = EDITOR_PAGE_PATH;
 /** Where a visitor asks for a link to sign in with (a form's POST). */
 export const SIGN_IN_PATH: string = `${PASTE_PAGE_PATH}/signin`;
-/** Where a sign-in link leads. */
+/** Where a sign-in link leads (GET), and its page's button (a form's POST). */
 export const SIGN_IN_VERIFY_PATH: string = `${PASTE_PAGE_PATH}/signin/verify`;
 /** Where a browser that asked for a sign-in link signs in with the code from the mail (a form's POST). */
 export const SIGN_IN_CODE_PATH: string = `${PASTE_PAGE_PATH}/signin/code`;
@@ -162,6 +162,8 @@ export interface AccessRuntime {
   changeList(change: ListChange): Promise<ListChangeResult>;
   /** The page that refuses to sign in at `asked`, an address open to being read on the way. */
   insecurePage(asked: string): Response;
+  /** The page a link opens: a button that posts its `token` to `path`. */
+  linkPage(purpose: LinkPurpose, path: string, token: string): Response;
   /** A browser was signed in, by the link or by the code: counted, nothing more. */
   signedIn?(how: "link" | "code"): Promise<void>;
 }
@@ -172,7 +174,7 @@ export const personKey = (email: string): string =>
 
 /**
  * Drawing behind an email, and signing in by email to edit. A visitor leaves
- * their address and gets a link; the link, once, sets an opaque cookie that
+ * their address and gets a link; its button, once, sets an opaque cookie that
  * signs this browser in as that address for 90 days. A link to draw also
  * keeps the newsletter's choice, and lets the browser draw five pieces or
  * strips a day per address; a link to sign in only signs in. Unless they tick No news,
@@ -282,31 +284,37 @@ export class DrawAccess {
     };
   }
 
-  /** Asking for a link to sign in, signing in with its code, and signing out: each a plain form's POST. */
+  /**
+   * Asking for a link to sign in, using it or one to draw, signing in with
+   * its code, and signing out: each a plain form's POST.
+   */
   signInRoutes(): WebRouteDefinition[] {
+    const post = (
+      path: string,
+      handler: WebRouteDefinition["handler"],
+    ): WebRouteDefinition => ({
+      path,
+      method: "POST",
+      public: true,
+      preview: true,
+      handler,
+    });
     return [
-      {
-        path: SIGN_IN_CODE_PATH,
-        method: "POST",
-        public: true,
-        preview: true,
-        handler: (request, transport) =>
-          this.useCode(request, transport, "sign-in"),
-      },
-      {
-        path: SIGN_IN_PATH,
-        method: "POST",
-        public: true,
-        preview: true,
-        handler: (request, transport) => this.requestSignIn(request, transport),
-      },
-      {
-        path: SIGN_OUT_PATH,
-        method: "POST",
-        public: true,
-        preview: true,
-        handler: (request, transport) => this.signOut(request, transport),
-      },
+      post(SIGN_IN_CODE_PATH, (request, transport) =>
+        this.useCode(request, transport, "sign-in"),
+      ),
+      post(SIGN_IN_PATH, (request, transport) =>
+        this.requestSignIn(request, transport),
+      ),
+      post(SIGN_IN_VERIFY_PATH, (request, transport) =>
+        this.verify(request, "sign-in", transport),
+      ),
+      post(VERIFY_PATH, (request, transport) =>
+        this.verify(request, "draw", transport),
+      ),
+      post(SIGN_OUT_PATH, (request, transport) =>
+        this.signOut(request, transport),
+      ),
     ];
   }
 
@@ -440,9 +448,9 @@ export class DrawAccess {
       codeHash: codeHash(key, code),
       tries: 0,
     });
-    const path = link.purpose === "draw" ? VERIFY_PATH : SIGN_IN_VERIFY_PATH;
+    const url = `${origin}${verifyPath(link.purpose)}?t=${token}`;
     const sent = await this.runtime
-      .sendLink(link.email, `${origin}${path}?t=${token}`, link.purpose, code)
+      .sendLink(link.email, url, link.purpose, code)
       .catch(() => "unavailable" as const);
     if (sent !== "sent") {
       await this.links.delete(key);
@@ -467,28 +475,45 @@ export class DrawAccess {
 
   /**
    * `GET /paperstage/draw/verify?t=…` or `/paperstage/signin/verify?t=…`:
-   * the link, once. A link to draw goes back to the editor; one to sign in
-   * to the paperstage it names, or My paperstages. A link that does not
-   * work goes back where the path it was opened at leads. Behind the
-   * brain's proxy the cookie is still Secure.
+   * a link opened. It shows one button, and only the button uses the link:
+   * mail scanners open every link they deliver, and one must not use it up,
+   * sign itself in or choose the newsletter.
    */
-  async verify(
+  async openLink(
     request: Request,
-    opened: LinkPurpose = "draw",
+    opened: LinkPurpose,
     transport?: WebRouteTransportContext,
   ): Promise<Response> {
     const insecure = this.refuseInsecure(request, transport);
     if (insecure) return insecure;
-    const url = visitorUrl(request, transport);
-    const token = url.searchParams.get("t") ?? "";
-    const key = sha256Hex(token);
-    const link = token ? await this.links.get(key) : null;
+    const token = visitorUrl(request, transport).searchParams.get("t") ?? "";
+    const link = await this.links.get(sha256Hex(token));
+    return link && link.expiresAt > this.now()
+      ? this.runtime.linkPage(opened, verifyPath(opened), token)
+      : expired(opened);
+  }
+
+  /**
+   * `POST` to the same `t`: the link, once. A link to draw goes back to
+   * the editor; one to sign in to the paperstage it names, or My
+   * paperstages. A link that does not work goes back where the path it was
+   * opened at leads. Behind the brain's proxy the cookie is still Secure.
+   */
+  async verify(
+    request: Request,
+    opened: LinkPurpose,
+    transport: WebRouteTransportContext | undefined,
+  ): Promise<Response> {
+    const network = visitorNetwork(request, transport, verifyPath(opened));
+    if (network instanceof Response) return network;
+    const insecure = this.refuseInsecure(request, transport);
+    if (insecure) return insecure;
+    const form = (await request.text().catch(() => "")).slice(0, 512);
+    const key = sha256Hex(new URLSearchParams(form).get("t") ?? "");
+    const link = await this.links.get(key);
     // Single use: whoever deletes it first has it.
     const taken = link ? await this.links.delete(key) : false;
-    if (!link || !taken || link.expiresAt <= this.now())
-      return opened === "draw"
-        ? back("expired")
-        : see(`${MINE_PATH}?link=expired`);
+    if (!link || !taken || link.expiresAt <= this.now()) return expired(opened);
     const cookie = await this.signIn(request, link);
     await this.runtime.signedIn?.("link");
     if (link.purpose === "sign-in") return see(landing(link), cookie);
@@ -848,6 +873,16 @@ function codeHash(key: string, code: string): string {
   return sha256Hex(`${key}:${code}`);
 }
 
+/** Where a link for this leads, and where its button posts. */
+function verifyPath(purpose: LinkPurpose): string {
+  return purpose === "draw" ? VERIFY_PATH : SIGN_IN_VERIFY_PATH;
+}
+
+/** Where a link that does not work goes: back, saying so. */
+function expired(opened: LinkPurpose): Response {
+  return opened === "draw" ? back("expired") : see(`${MINE_PATH}?link=expired`);
+}
+
 /** Where a sign-in lands: the paperstage it names, in the editor, or My paperstages. */
 function landing(link: Link): string {
   return link.edit ? `${EDITOR_PATH}?edit=${link.edit}` : MINE_PATH;
@@ -889,14 +924,7 @@ function back(
   drawing: "ready" | "expired",
   headers: Record<string, string> = {},
 ): Response {
-  return new Response(null, {
-    status: 303,
-    headers: {
-      Location: `${EDITOR_PATH}?drawing=${drawing}`,
-      "Cache-Control": "no-store",
-      ...headers,
-    },
-  });
+  return see(`${EDITOR_PATH}?drawing=${drawing}`, headers);
 }
 
 /** What each link's mail says. */

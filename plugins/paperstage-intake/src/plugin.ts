@@ -50,7 +50,7 @@ import {
 import { newsletterConfirmedContract } from "@brains/contracts/newsletter-subscribers";
 import { withinTime } from "@brains/utils/within-time";
 import { ownOrigins } from "./origins";
-import { insecurePage } from "./page";
+import { insecurePage, linkPage } from "./page";
 import { busPaidCalls } from "./paid-calls";
 import { OutlineWriting, outlineRuntime } from "./outline";
 import { OutlineTidying, tidyRuntime } from "./tidy";
@@ -206,6 +206,8 @@ function accessRuntime(
         asked,
         secure: origins.find((origin) => origin.startsWith("https:")),
       }),
+    linkPage: (purpose, path, token) =>
+      linkPage({ themeCSS: runtime.themeCSS, purpose, path, token }),
     sendLink: async (
       email,
       link,
