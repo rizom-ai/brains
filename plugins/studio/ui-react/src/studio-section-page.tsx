@@ -2,7 +2,7 @@
 import { Button, toneText } from "@brains/app-ui-react";
 import * as stylex from "@stylexjs/stylex";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 import {
   navigationPageHref,
   type NavigationItem,
@@ -12,11 +12,14 @@ import {
 import type {
   SectionBand,
   SectionEntry,
+  SectionLine,
   SectionPage,
 } from "../../src/section-contract";
 import { composedSection, STUDIO_TYPES_ID } from "../../src/section-pages";
 import type { StudioWorkspaceInfo } from "./api";
+import { useConnectionAttention } from "./connection-attention";
 import { isPlainLinkClick } from "./link-click";
+import { nextStep } from "./section-next-step";
 import { useStudioApi } from "./studio-api-context";
 import {
   deriveNavigationModel,
@@ -53,7 +56,6 @@ export default function StudioSectionPage(
   const { sections } = deriveNavigationModel(navigation);
   const id = composedSection(workspace.id);
   const section = sections.find((entry) => entry.id === (id ?? "library"));
-  const hasBands = id === "work" || id === "library" || id === "publish";
   return (
     <div {...stylex.props(s.page)} data-studio-section-page={workspace.id}>
       <StudioPageHead
@@ -70,10 +72,8 @@ export default function StudioSectionPage(
           items={libraryTypes(section).map(asItem)}
           navigation={navigation}
         />
-      ) : id && (hasBands || id === "settings") ? (
-        <LiveSection {...props} id={id} section={section} hasBands={hasBands} />
       ) : (
-        section && <SectionMap section={section} navigation={navigation} />
+        id && <LiveSection {...props} id={id} section={section} />
       )}
     </div>
   );
@@ -96,7 +96,6 @@ function LiveSection(
   props: SectionPageProps & {
     id: NonNullable<ReturnType<typeof composedSection>>;
     section: NavigationSection | undefined;
-    hasBands: boolean;
   },
 ): ReactElement {
   const { id, section, navigation } = props;
@@ -109,6 +108,9 @@ function LiveSection(
       getNextPageParam: ({ next }: SectionPage) => next,
       refetchInterval: REFRESH_MS,
     });
+  const connections = useConnectionAttention(
+    id === "settings" ? (navigation.workspaces ?? []) : [],
+  );
   const [first] = data?.pages ?? [];
   // A page further on continues the first one's bands.
   const bands = (first?.bands ?? []).map((band) => ({
@@ -117,13 +119,20 @@ function LiveSection(
       ({ bands: more }) =>
         more.find((entry) => entry.id === band.id)?.entries ?? [],
     ),
+    ...(band.id === "attention" && {
+      lines: [...(band.lines ?? []), ...connections.lines],
+      ...(connections.pending && { empty: "Checking connections…" }),
+    }),
   }));
+  const told = new Set(
+    bands.flatMap(({ lines = [] }) => lines.map(({ page }) => page)),
+  );
   return (
     <>
       {id === "library" && section && (
         <TypeFilter section={section} navigation={navigation} />
       )}
-      {!first && props.hasBands && (
+      {!first && (
         <StudioStatus {...(error ? { tone: "error" as const } : {})}>
           {error
             ? "This could not be read. It tries again shortly."
@@ -133,7 +142,12 @@ function LiveSection(
       {bands.length > 0 && (
         <div {...stylex.props(s.bands, bands.length > 1 && s.bandsPair)}>
           {bands.map((band) => (
-            <Band key={band.id} band={band} onNavigate={props.onNavigate} />
+            <Band
+              key={band.id}
+              band={band}
+              navigation={navigation}
+              onNavigate={props.onNavigate}
+            />
           ))}
         </div>
       )}
@@ -154,6 +168,7 @@ function LiveSection(
           section={section}
           navigation={navigation}
           states={first?.states}
+          told={told}
         />
       )}
     </>
@@ -191,41 +206,92 @@ function TypeFilter(props: {
 
 function Band(props: {
   band: SectionBand;
+  navigation: NavigationProps;
   onNavigate: (href: string) => void;
 }): ReactElement {
-  const { band } = props;
+  const { band, onNavigate } = props;
+  const { entries, lines = [] } = band;
+  const step =
+    entries.length + lines.length === 0
+      ? nextStep(band.id, props.navigation)
+      : null;
   const headingId = `section-band-${band.id}`;
   return (
     <section aria-labelledby={headingId} data-section-band={band.id}>
       <h2 id={headingId} {...stylex.props(s.bandHead)}>
         {band.title}
       </h2>
-      {band.entries.length === 0 ? (
-        <p {...stylex.props(s.empty)}>{band.empty}</p>
+      {entries.length + lines.length === 0 ? (
+        <p {...stylex.props(s.empty)}>
+          {band.empty}
+          {step && (
+            <PathLink href={step.href} onNavigate={onNavigate} style={s.step}>
+              {step.label}
+            </PathLink>
+          )}
+        </p>
       ) : (
         <ul {...stylex.props(s.list)}>
-          {band.entries.map((entry) => (
+          {lines.map((line) => (
+            <li key={line.id}>
+              <PathLink
+                href={line.href}
+                onNavigate={onNavigate}
+                style={s.entry}
+              >
+                <span {...stylex.props(s.entryTitle)}>{line.title}</span>
+                <LineNote line={line} />
+              </PathLink>
+            </li>
+          ))}
+          {entries.map((entry) => (
             <li
               key={`${entry.entityType}/${entry.id}/${entry.due?.label ?? ""}`}
             >
-              <a
+              <PathLink
                 href={entry.href}
-                {...stylex.props(s.entry)}
-                onClick={(event) => {
-                  if (!isPlainLinkClick(event)) return;
-                  event.preventDefault();
-                  props.onNavigate(entry.href);
-                }}
+                onNavigate={onNavigate}
+                style={s.entry}
               >
                 <span {...stylex.props(s.entryTitle)}>{entry.title}</span>
                 <EntryNote entry={entry} />
-              </a>
+              </PathLink>
             </li>
           ))}
         </ul>
       )}
     </section>
   );
+}
+
+/** A link to an address in Studio, opened in place. */
+function PathLink(props: {
+  href: string;
+  onNavigate: (href: string) => void;
+  style: stylex.StyleXStyles;
+  children: ReactNode;
+}): ReactElement {
+  return (
+    <a
+      href={props.href}
+      {...stylex.props(props.style)}
+      onClick={(event) => {
+        if (!isPlainLinkClick(event)) return;
+        event.preventDefault();
+        props.onNavigate(props.href);
+      }}
+    >
+      {props.children}
+    </a>
+  );
+}
+
+function LineNote({ line }: { line: SectionLine }): ReactElement | null {
+  return line.detail ? (
+    <span {...stylex.props(s.entryNote, toneText(line.tone))}>
+      {line.detail}
+    </span>
+  ) : null;
 }
 
 function EntryNote({ entry }: { entry: SectionEntry }): ReactElement {
@@ -257,6 +323,7 @@ function SectionMap(props: {
   section: NavigationSection;
   navigation: NavigationProps;
   states?: States | undefined;
+  told?: ReadonlySet<string | undefined> | undefined;
 }): ReactElement {
   const { section } = props;
   return (
@@ -268,6 +335,7 @@ function SectionMap(props: {
       ]}
       navigation={props.navigation}
       states={props.states}
+      told={props.told}
     />
   );
 }
@@ -277,13 +345,18 @@ function PageMap(props: {
   items: readonly NavigationItem[];
   navigation: NavigationProps;
   states?: States | undefined;
+  /** The pages whose state is above already, with the reason. */
+  told?: ReadonlySet<string | undefined> | undefined;
 }): ReactElement {
-  const { navigation, states } = props;
+  const { navigation, states, told } = props;
   return (
     <ul {...stylex.props(s.list, s.map)} aria-label={props.label}>
       {props.items.map((item) => {
-        const attention = itemAttention(item, navigation.workspaceBadges);
-        const state = states?.[item.id];
+        const isTold = told?.has(item.id) ?? false;
+        const attention = isTold
+          ? 0
+          : itemAttention(item, navigation.workspaceBadges);
+        const state = isTold ? undefined : states?.[item.id];
         const inside = [...item.parts.slice(1), ...item.menu];
         return (
           <li key={item.key} {...stylex.props(s.tile)}>

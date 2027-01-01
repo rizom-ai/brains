@@ -65,6 +65,40 @@ describe("the note adapter", () => {
       expect(stored.content).toBe(bodyOf(content));
     });
 
+    it.each([
+      ["This is your new *vault*.\n\nMore", "This is your new vault."],
+      ["# A **bold** [plan](https://example.org)\n\nMore", "A bold plan"],
+      ["2 * 3 in snake_case_name", "2 * 3 in snake_case_name"],
+      ["![](harbor.png)", "![](harbor.png)"],
+    ])("names a note by its text without Markdown marks: %s", (body, title) => {
+      const read = adapter.fromMarkdown(body);
+      expect(read.metadata?.["title"]).toBe(title);
+      expect(read.content).toBe(body);
+      // A note stored before this is named the same, and not rewritten.
+      const written = body.split("\n")[0]?.replace(/^# /, "") ?? "";
+      const stored = createMockNote({
+        content: body,
+        metadata: { title: written },
+      });
+      expect(adapter.displayTitle?.(stored)).toBe(title);
+      expect(adapter.extractMetadata(stored)["title"]).toBe(written);
+    });
+
+    it("keeps marks in a title the file states, and in one given to it", () => {
+      const stated = "---\ntitle: The *real* one\n---\nBody";
+      expect(adapter.fromMarkdown(stated).metadata?.["title"]).toBe(
+        "The *real* one",
+      );
+      expect(
+        adapter.displayTitle?.(
+          createMockNote({
+            content: "Body",
+            metadata: { title: "The *real* one" },
+          }),
+        ),
+      ).toBe("The *real* one");
+    });
+
     it("preserves long authored titles and H1 headings", () => {
       const title = "Authored title ".repeat(10).trim();
       expect(

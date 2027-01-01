@@ -60,7 +60,6 @@ import type {
   EditorRouteOptions,
 } from "./editor-contracts";
 import { sectionQuerySchema } from "./section-contract";
-import { loadStudioSection } from "./section-loader";
 import type { StudioContext } from "./studio-context";
 
 export type {
@@ -256,23 +255,15 @@ export function createEditorRoutes(
       "section",
       { level: "trusted" },
       async (request, access): Promise<Response> => {
+        if (!options.loadSection)
+          return jsonResponse({ error: "Sections are unavailable" }, 404);
         const query = sectionQuerySchema.safeParse(
           Object.fromEntries(new URL(request.url).searchParams),
         );
         if (!query.success)
           return jsonResponse({ error: "Unknown section" }, 400);
         return jsonResponse(
-          await loadStudioSection(
-            {
-              context: getContext(),
-              workspaces: workspaceRegistry,
-              entityDisplay: getEntityDisplay(),
-              routePath,
-            },
-            access,
-            query.data,
-            request.signal,
-          ),
+          await options.loadSection(access, query.data, request.signal),
         );
       },
     ),

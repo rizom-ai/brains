@@ -16,7 +16,6 @@ import {
   accountClass as css,
 } from "./studio-account.styles";
 import { StudioPageHead, studioAccessRequirement } from "./studio-page-head";
-import { headStyles } from "./studio-page-head.styles";
 
 const pause =
   "Work already running can finish. Jobs that start while paused skip this step. No content is deleted.";
@@ -172,7 +171,7 @@ export default function StudioCapabilities({
   types: readonly CapabilityType[];
 }): ReactElement {
   return (
-    <div className={css("", styles.connectionPage, headStyles.inset)}>
+    <div className={css("", styles.connectionPage)}>
       <StudioPageHead
         model={{
           access: studioAccessRequirement("admin"),

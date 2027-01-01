@@ -183,10 +183,10 @@ export async function verifyStudioDrawer(page: Bun.WebView): Promise<void> {
     if (targets.some(({ width, height }) => width < 44 || height < 44))
       return "a row is below the touch size";
     const home = drawer.querySelector('[data-studio-section="home"]');
-    // The three summaries already include the three Inbox items as one line.
+    // Home adds up its pages: three Inbox items, and not its own summaries.
     return home?.getAttribute("aria-description") === "3 need you"
       ? null
-      : "Home should announce the same count as Needs you";
+      : "Home should announce the sum of its pages";
   });
   if (layout) throw new Error(`Studio drawer: ${layout}`);
 

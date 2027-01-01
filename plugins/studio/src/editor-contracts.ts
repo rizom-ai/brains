@@ -14,6 +14,7 @@ import type { ChangeFeed } from "./change-feed";
 import type { StudioContext } from "./studio-context";
 import type { StudioHome } from "./home-contract";
 import type { RoomPlan } from "./room-plan";
+import type { SectionPage, SectionQuery } from "./section-contract";
 import type { RoomPreferences } from "./room-preferences";
 import type { RoomAssignments } from "./room-assignments";
 
@@ -119,6 +120,14 @@ export interface EditorRouteOptions {
         access: StudioRequestAccess,
         signal?: AbortSignal,
       ) => Promise<StudioHome>)
+    | undefined;
+  /** A section's own page for one person. */
+  loadSection?:
+    | ((
+        access: StudioRequestAccess,
+        query: SectionQuery,
+        signal?: AbortSignal,
+      ) => Promise<SectionPage>)
     | undefined;
 }
 

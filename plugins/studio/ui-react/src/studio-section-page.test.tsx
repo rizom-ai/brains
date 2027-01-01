@@ -20,6 +20,7 @@ let root: Root;
 let opened: string[];
 let asked: string[];
 let answer: (offset: number) => SectionPage | number;
+let connection: unknown;
 
 beforeEach(() => {
   browser = new Window({ url: "http://brain.test/studio" });
@@ -35,6 +36,7 @@ beforeEach(() => {
   root = createRoot(container);
   opened = [];
   asked = [];
+  connection = null;
   answer = (): SectionPage => ({ now: NOW, bands: [], states: {}, next: null });
 });
 afterEach(async () => {
@@ -91,6 +93,23 @@ const workspaces: StudioWorkspaceInfo[] = [
     description: "Your public website.",
   }),
   page("studio:appearance", "Dashboard appearance", "publish"),
+  page("action-board:board", "Tasks", "work"),
+  page("web-chat:chat", "Chat", "chat"),
+  page("directory-sync:sync", "Sync", "settings"),
+  page("studio:connections", "Connections", "settings", {
+    connections: [
+      {
+        kind: "connection",
+        id: "mail",
+        title: "Mail",
+        group: "Messages",
+        description: "Reads the shared mailbox.",
+        guidance: "Ask for an address.",
+        limit: 2,
+        fields: [{ key: "address", label: "Address", kind: "email" }],
+      },
+    ],
+  }),
 ];
 
 async function show(id: string, badges = {}): Promise<void> {
@@ -100,6 +119,10 @@ async function show(id: string, badges = {}): Promise<void> {
     basePath: "/studio",
     fetch: async (input): Promise<Response> => {
       const url = new URL(String(input), "http://brain.test");
+      if (url.pathname.startsWith("/api/connections/"))
+        return connection === null
+          ? new Response("{}", { status: 503 })
+          : Response.json(connection);
       asked.push(url.search);
       const body = answer(Number(url.searchParams.get("offset")));
       return typeof body === "number"
@@ -122,6 +145,7 @@ async function show(id: string, badges = {}): Promise<void> {
                 type("post", "Posts", 2),
                 type("deck", "Decks", 0),
                 type("skill", "Skills", 3, "system"),
+                type("action-item", "Task", 0),
               ],
               workspaces,
               workspaceBadges: badges,
@@ -237,10 +261,160 @@ describe("a section's own page", () => {
     expect(opened).toEqual(["studio:appearance"]);
   });
 
-  it("shows Brain from the menu alone, without asking the server", async () => {
+  it("shows in Brain what it learned and the gaps it sees, then its pages", async () => {
+    answer = (): SectionPage => ({
+      now: NOW,
+      bands: [
+        {
+          id: "learned",
+          title: "Learned lately",
+          empty: "Nothing yet.",
+          entries: [],
+        },
+        {
+          id: "gaps",
+          title: "Gaps it sees",
+          empty: "It sees no gaps.",
+          entries: [],
+          lines: [
+            {
+              id: "weakness-0",
+              title: "Little about funding",
+              detail: "Two notes mention it.",
+              href: "/studio/entities/swot/swot",
+            },
+          ],
+        },
+      ],
+      states: {},
+      next: null,
+    });
     await show("studio:brain");
-    expect(asked).toEqual([]);
+    expect(asked).toEqual(["?id=brain&offset=0"]);
+    expect(document.body.textContent).toContain("Two notes mention it.");
+    await act(async () => link("Little about funding").click());
+    await act(async () => link("Open Chat").click());
+    expect(opened).toEqual([
+      "/studio/entities/swot/swot",
+      "/studio/workspaces/web-chat%3Achat",
+    ]);
     expect(link("Skills").getAttribute("href")).toBe("/studio/entities/skill");
+  });
+
+  it("offers the next step where nothing is due, waits or is written", async () => {
+    const empty = (id: string) => (): SectionPage => ({
+      now: NOW,
+      bands: [{ id, title: id, empty: "Nothing.", entries: [] }],
+      states: {},
+      next: null,
+    });
+    answer = empty("due");
+    await show("studio:work");
+    expect(link("New task").getAttribute("href")).toBe(
+      "/studio/workspaces/action-board%3Aboard#action-create",
+    );
+    answer = empty("queued");
+    await show("studio:publishing");
+    expect(link("New posts").getAttribute("href")).toBe(
+      "/studio/entities/post?mode=create",
+    );
+    answer = empty("entries");
+    await show("studio:library");
+    expect(link("New notes").getAttribute("href")).toBe(
+      "/studio/entities/note?mode=create",
+    );
+    answer = empty("published");
+    await show("studio:publishing");
+    expect(
+      document.querySelector('[data-section-band="published"]')?.textContent,
+    ).toBe("publishedNothing.");
+  });
+
+  const settings = (): SectionPage => ({
+    now: NOW,
+    bands: [
+      {
+        id: "attention",
+        title: "Needs attention",
+        empty: "Nothing here needs attention.",
+        entries: [],
+        lines: [
+          {
+            id: "directory-sync:sync",
+            title: "Sync",
+            detail: "The repository refused the key.",
+            tone: "warn",
+            href: "/studio/workspaces/directory-sync:sync",
+            page: "directory-sync:sync",
+          },
+        ],
+      },
+    ],
+    states: {
+      "directory-sync:sync": { label: "Needs attention", tone: "warn" },
+    },
+    next: null,
+  });
+
+  it("gathers in Settings what does not work, a connection too", async () => {
+    answer = settings;
+    connection = {
+      management: "owner",
+      revision: 1,
+      instances: [
+        {
+          id: "one",
+          name: "Shared mailbox",
+          identity: "hello@brain.test",
+          state: "started",
+          status: { text: "Password refused", ok: false },
+          values: {},
+        },
+        {
+          id: "two",
+          name: "Second mailbox",
+          identity: "two@brain.test",
+          state: "paused",
+          values: {},
+        },
+      ],
+    };
+    await show("studio:settings");
+    const band = document.querySelector('[data-section-band="attention"]');
+    expect(
+      [...(band?.querySelectorAll("a") ?? [])].map(
+        ({ textContent }) => textContent,
+      ),
+    ).toEqual([
+      "SyncThe repository refused the key.",
+      "Shared mailboxPassword refused",
+    ]);
+    // Said above with its reason, so its line below does not say it again.
+    const map = document.querySelector('[aria-label="Pages in Settings"]');
+    expect(map?.textContent).toBe("ConnectionsSync");
+    await act(async () => link("Shared mailbox").click());
+    expect(opened).toEqual(["/studio/workspaces/studio%3Aconnections"]);
+  });
+
+  const calm = (): SectionPage => ({
+    ...settings(),
+    bands: settings().bands.map((band) => ({ ...band, lines: [] })),
+  });
+
+  it("says that a connection's state is unknown, never that all is well", async () => {
+    answer = calm;
+    await show("studio:settings");
+    expect(document.body.textContent).toContain("could not be read");
+    expect(document.body.textContent).not.toContain("Nothing here needs");
+  });
+
+  it("says in Settings that nothing needs attention", async () => {
+    answer = calm;
+    connection = { management: "owner", revision: 1, instances: [] };
+    await show("studio:settings");
+    expect(document.body.textContent).toContain(
+      "Nothing here needs attention.",
+    );
   });
 
   it("lists every type, the empty ones too, on All types", async () => {

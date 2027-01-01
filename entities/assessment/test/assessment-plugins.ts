@@ -4,6 +4,7 @@ import {
 } from "@brains/plugins";
 import {
   assessmentConfigSchema,
+  assessmentGapsPackage,
   derivedSwotPackage,
   swotPackage,
   type AssessmentConfigInput,
@@ -15,10 +16,21 @@ export function createAssessmentPlugins(
   config: AssessmentConfigInput = {},
 ): Plugin[] {
   const { enableSwotDerivation } = assessmentConfigSchema.parse(config);
+  const metadata = { name: packageJson.name, version: packageJson.version };
   return instantiatePluginPackageDefinition(
     enableSwotDerivation ? derivedSwotPackage : swotPackage,
     {},
-    { name: packageJson.name, version: packageJson.version },
+    metadata,
     { pluginId: "swot" },
+  );
+}
+
+/** What tells other plugins of the assessment's gaps. */
+export function createAssessmentGapsPlugins(): Plugin[] {
+  return instantiatePluginPackageDefinition(
+    assessmentGapsPackage,
+    {},
+    { name: packageJson.name, version: packageJson.version },
+    { pluginId: "assessment-gaps" },
   );
 }

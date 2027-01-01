@@ -162,12 +162,24 @@ function changeLabel(status: string): string {
   return workingTreeStatusLabels.get(letter) ?? "Changed";
 }
 
-const HEALTH_WORDS: Record<string, string> = {
+const HEALTH_WORDS: Record<DirectorySyncWorkspaceSnapshot["health"], string> = {
   healthy: "In order",
   active: "Syncing",
   "not-connected": "Not connected yet",
   paused: "Paused",
   attention: "Needs attention",
+};
+
+/** A pause is someone's choice, and says so without a warning. */
+const HEALTH_TONES: Record<
+  DirectorySyncWorkspaceSnapshot["health"],
+  "good" | "neutral" | "warn"
+> = {
+  healthy: "good",
+  active: "neutral",
+  "not-connected": "warn",
+  paused: "neutral",
+  attention: "warn",
 };
 
 function activeProgress(
@@ -228,7 +240,7 @@ const directorySyncWorkspace = defineStudioWorkspace({
       type: "key-values",
       id: "sync-repository-facts",
       items: [
-        { label: "State", value: HEALTH_WORDS[data.health] ?? data.health },
+        { label: "State", value: HEALTH_WORDS[data.health] },
         ...(data.git
           ? [
               { label: "Branch", value: data.git.branch },
@@ -362,7 +374,9 @@ const directorySyncWorkspace = defineStudioWorkspace({
                     ? "Content folder"
                     : kind === "connection"
                       ? "Repository connection"
-                      : kind;
+                      : kind === "quarantined"
+                        ? "An unreadable file"
+                        : kind;
         return [
           {
             type: "notice" as const,
@@ -465,6 +479,10 @@ const directorySyncWorkspace = defineStudioWorkspace({
     return {
       kicker: "Durability operations",
       title: "Sync",
+      status: {
+        label: HEALTH_WORDS[data.health],
+        tone: HEALTH_TONES[data.health],
+      },
       primaryAction: {
         action: syncNowAction,
         input: {},

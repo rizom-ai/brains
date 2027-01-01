@@ -10,7 +10,11 @@ import { noteAtproto } from "./atproto-projection";
 import { noteGeneration } from "./generation";
 import { uploadImportJob } from "./jobs/upload-import";
 import { noteFromUpload } from "./lib/create-from-upload";
-import { noteMarkdown, noteTitle } from "./lib/note-markdown";
+import {
+  isWrittenBodyTitle,
+  noteMarkdown,
+  noteTitle,
+} from "./lib/note-markdown";
 import { noteMetadataSchema } from "./schemas/note";
 import { noteGenerationTemplate } from "./templates/generation-template";
 
@@ -36,10 +40,12 @@ export const note: NoteDefinition = withFrontmatterSchema(
       instructions: NOTE_INSTRUCTIONS,
       // A stored note whose title is blank or the placeholder, unless the
       // file states it, is labeled from its body, without changing what is
-      // stored.
+      // stored. So is one stored with the Markdown marks of its body.
       displayTitle: ({ content, metadata }) =>
         metadata.titleStated === true ||
-        (metadata.title.trim() && metadata.title !== "Untitled")
+        (metadata.title.trim() &&
+          metadata.title !== "Untitled" &&
+          !isWrittenBodyTitle(metadata.title, content))
           ? metadata.title
           : noteTitle(undefined, content),
       stub: ({ title }) => ({

@@ -33,6 +33,7 @@ import { drawDiagram, isDiagram, watchDiagram, type Diagram } from "./diagram";
 import { isPlainLinkClick } from "./link-click";
 import { WIKI_LINK_MARKER, wikiLinkRemarkPlugin } from "./markdown-wikilinks";
 import { getStudioRouterBasePath } from "./studio-router";
+import { repeatsTitle } from "../../src/repeated-title";
 import { chatSourceLinks, citationTargets } from "./chat-source-links";
 import type { CitedSource } from "./chat-mentions";
 import { useStudioApi } from "./studio-api-context";
@@ -515,7 +516,7 @@ export function withoutRepeatedTitle(
   const header = block && YAML_KEY.test(block[1] ?? "") ? block[0] : "";
   const rest = markdown.slice(header.length);
   const heading = LEADING_HEADING.exec(rest);
-  if (!heading || heading[1]?.trim() !== wanted) return markdown;
+  if (!heading || !repeatsTitle(heading[1], wanted)) return markdown;
   return header + rest.slice(heading[0].length);
 }
 

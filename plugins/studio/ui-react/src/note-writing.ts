@@ -3,6 +3,7 @@ import { isRecord } from "@brains/utils/is-record";
 import type { EntityDetail } from "./api";
 import type { StudioNoteDrafts } from "./studio-note-drafts";
 import { noteWritingBody } from "../../src/note-draft-contract";
+import { repeatsTitle } from "../../src/repeated-title";
 import {
   FRONTMATTER_BLOCK,
   readMarkdownFrontmatter,
@@ -28,11 +29,11 @@ export function noteHeader(source: string): string {
   }
 }
 
-/** A raw note's H1 is edited in the document itself. Don't put another
- * copy above the toolbar. A distinct title or a later heading stays. */
+/** A title taken from the text is edited in the text itself. Don't put
+ * another copy above the toolbar. A distinct title or a later heading stays. */
 export function opensWithTitle(body: string, title: string): boolean {
   const heading = /^(?:[ \t]*\r?\n)*#[ \t]+([^\r\n]+)/.exec(body)?.[1];
-  return !!heading && heading.trim() === title.trim();
+  return repeatsTitle(heading, title);
 }
 
 /** Start from a saved, shareable note. Never send its metadata to the card body. */
