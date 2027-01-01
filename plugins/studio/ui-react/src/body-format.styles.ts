@@ -18,6 +18,9 @@ type FormatStyle =
   | "askLabel";
 
 const PHONE = "@media (max-width: 640px)";
+const COMPACT = "@media (max-width: 720px)";
+const SHORT = "@media (max-height: 520px)";
+const TOUCH = "@media (pointer: coarse)";
 
 const focusRing = {
   outlineWidth: { default: null, ":focus-visible": 2 },
@@ -39,8 +42,11 @@ export const formatStyles: Record<FormatStyle, stylex.StyleXStyles> =
         default: "var(--studio-format-measure, 100%)",
         [PHONE]: "none",
       },
-      flexWrap: { default: "wrap", [PHONE]: "nowrap" },
-      overflowX: { default: null, [PHONE]: "auto" },
+      // In landscape or beside the inspector on a small tablet, wrapping
+      // can use the whole writing area. Scroll just the tools in one row.
+      flexWrap: { default: "wrap", [COMPACT]: "nowrap", [SHORT]: "nowrap" },
+      overflowX: { default: null, [COMPACT]: "auto", [SHORT]: "auto" },
+      scrollbarWidth: "thin",
       gap: { default: 2, [PHONE]: 0 },
       minWidth: 0,
       position: { default: "static", [PHONE]: "fixed" },
@@ -71,8 +77,8 @@ export const formatStyles: Record<FormatStyle, stylex.StyleXStyles> =
       placeItems: "center",
       gridAutoFlow: "column",
       gap: 4,
-      minWidth: { default: 32, [PHONE]: 44 },
-      height: { default: 32, [PHONE]: 44 },
+      minWidth: { default: 32, [PHONE]: 44, [TOUCH]: 44 },
+      height: { default: 32, [PHONE]: 44, [TOUCH]: 44 },
       padding: "0 6px",
       borderWidth: 0,
       borderRadius: 7,
@@ -90,8 +96,22 @@ export const formatStyles: Record<FormatStyle, stylex.StyleXStyles> =
       ...focusRing,
     },
     style: { paddingInline: { default: 8, [PHONE]: 5 }, fontWeight: 500 },
-    styleWide: { display: { default: "inline", [PHONE]: "none" } },
-    styleNarrow: { display: { default: "none", [PHONE]: "inline" } },
+    styleWide: {
+      display: {
+        default: "inline",
+        [COMPACT]: "none",
+        [SHORT]: "none",
+        [TOUCH]: "none",
+      },
+    },
+    styleNarrow: {
+      display: {
+        default: "none",
+        [COMPACT]: "inline",
+        [SHORT]: "inline",
+        [TOUCH]: "inline",
+      },
+    },
     separator: {
       display: { default: null, "@media (max-width: 380px)": "none" },
       width: 1,

@@ -160,10 +160,11 @@ export function StudioDocumentsView(props: {
             aria-label="Document details"
             {...stylex.props(media.details)}
           >
-            {/* On a phone the details are a sheet over the list, put away
-                with Done; beside the list they need no head of their own. */}
-            <header {...stylex.props(sheet.sheetHead)}>
-              <h2 {...stylex.props(sheet.sheetTitle)}>Document</h2>
+            <header {...stylex.props(sheet.sheetHead, media.panelHead)}>
+              <h2 {...stylex.props(sheet.sheetTitle)}>
+                {library.data?.documents.find((entry) => entry.id === picked)
+                  ?.title ?? "Document"}
+              </h2>
               <button
                 type="button"
                 {...stylex.props(sheet.sheetDone)}

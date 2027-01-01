@@ -192,6 +192,7 @@ export function SessionRail(props: {
             }}
           >
             <NativeSelect
+              xstyle={chatLayout.sessionFilterSelect}
               aria-label="Show conversations"
               value={props.view.archived ? "archived" : "active"}
               onChange={(event) =>
@@ -206,6 +207,7 @@ export function SessionRail(props: {
               <option value="archived">Archived conversations</option>
             </NativeSelect>
             <NativeSelect
+              xstyle={chatLayout.sessionFilterSelect}
               aria-label="Filter conversations by status"
               value={props.view.focus ?? "all"}
               onChange={(event) => {
@@ -229,7 +231,13 @@ export function SessionRail(props: {
               <option value="unread">Unread</option>
               <option value="bookmarked">Has bookmarks</option>
             </NativeSelect>
-            <small className={chatClass("", chatLayout.kicker)}>
+            <small
+              className={chatClass(
+                "",
+                chatLayout.kicker,
+                chatLayout.sessionShortcuts,
+              )}
+            >
               / Search · Alt+N New · Alt+A Review
             </small>
           </StudioCollectionBar>

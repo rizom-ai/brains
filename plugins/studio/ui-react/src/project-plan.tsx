@@ -52,7 +52,7 @@ function Plan({
     );
   return (
     <details>
-      <summary>Plan my task</summary>
+      <summary className={css("", s.summary)}>Plan my task</summary>
       <form
         className={css("", s.stack)}
         onSubmit={async (e) => {
@@ -166,7 +166,7 @@ export function ProjectPlan({
   const cycle = workCycle(rows, owner, today);
   return (
     <details className={css("", s.section)}>
-      <summary>
+      <summary className={css("", s.summary)}>
         Timeline & commitments · {cycle.timeline.length} milestones
       </summary>
       {cycle.timeline.map(({ item, cards }) => (

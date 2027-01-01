@@ -200,7 +200,7 @@ export const interactiveStyles: Record<InteractiveStyle, stylex.StyleXStyles> =
       fontWeight: 600,
       minHeight: { default: "40px", "@media (max-width: 640px)": "44px" },
       outline: "none",
-      paddingInline: "12px",
+      paddingInline: { default: "12px", "@media (max-width: 380px)": "6px" },
       whiteSpace: "nowrap",
       ":hover": { color: "var(--console-text)" },
       ":focus-visible": {

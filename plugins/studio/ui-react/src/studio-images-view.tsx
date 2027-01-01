@@ -51,7 +51,7 @@ export function StudioImagesView(props: {
     }),
   });
   const panel = useRef<HTMLElement>(null);
-  // On a phone the details sit under the grid; bring them into view.
+  // On a tablet the details sit under the grid; bring them into view.
   useEffect(() => {
     if (picked) panel.current?.scrollIntoView({ block: "nearest" });
   }, [picked]);

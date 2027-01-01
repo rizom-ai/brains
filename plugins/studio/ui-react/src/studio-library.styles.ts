@@ -70,7 +70,8 @@ export const libraryStyles: Record<
     width: "auto",
     margin: 0,
     paddingBottom: 34,
-    "@media (min-width: 901px)": { overflowY: "auto" },
+    // Keep the last row inside the page's own scrollport.
+    "@media (min-width: 641px)": { overflowY: "auto" },
     "@media (max-width: 640px)": {
       minWidth: 0,
       overflow: "visible",

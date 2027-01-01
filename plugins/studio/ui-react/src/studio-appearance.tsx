@@ -403,6 +403,7 @@ export default function StudioAppearance(): ReactElement {
   return (
     <div {...stylex.props(base.connectionPage, s.page)}>
       <StudioPageHead
+        barTitle="Appearance"
         model={{
           access: studioAccessRequirement("admin"),
           title: "Dashboard appearance",

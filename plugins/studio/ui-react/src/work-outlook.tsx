@@ -26,7 +26,7 @@ export function WorkOutlook({
   const [opened, expand] = useState(false);
   return (
     <details onToggle={(e) => expand(e.currentTarget.open)}>
-      <summary>What to do next</summary>
+      <summary className={css("", s.summary)}>What to do next</summary>
       {opened && <Steps rows={rows} link={link} />}
     </details>
   );
@@ -139,7 +139,9 @@ export function Alignment({
   const goals = priorities(projects);
   return (
     <details>
-      <summary>Goals and outcomes · {goals.length} open milestones</summary>
+      <summary className={css("", s.summary)}>
+        Goals and outcomes · {goals.length} open milestones
+      </summary>
       <div className={css("", s.stack)}>
         <p className={css("", s.small)}>
           Use the same milestone across projects for a shared outcome. Only
