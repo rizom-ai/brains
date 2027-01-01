@@ -75,7 +75,14 @@ built site again, so the homepage Ask box appears or goes with it. A budget that
 cannot be read changes nothing.
 
 Each answer holds its cap on the brain's budget while it runs and is charged what
-it measurably cost, or the cap when that cannot be measured. A budget set for
+it measurably cost, or the cap when that cannot be measured. A visitor who leaves
+stops only the delivery: the answer is finished and charged as measured. A turn
+that fails reports what its finished calls cost.
+
+A visitor is a cookie, which costs nothing to forget, so one network's questions,
+running answers, browser sessions and share of the monthly budget are limited
+too (`createDefaultGuestPolicy`). The network is the visitor's address as the
+host resolved it (IPv4 /24, IPv6 /64), kept only as a digest. A budget set for
 guest chat before the brain had one becomes the brain's, with the month's
 charge. Background generation and indexing are accounted separately.
 

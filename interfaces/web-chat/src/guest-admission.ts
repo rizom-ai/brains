@@ -25,6 +25,7 @@ import { guestReceiptMachine } from "./guest-turn-machine";
 import type { GuestSpend } from "./guest-spend";
 
 const minuteMs = 60_000;
+const hourMs = 60 * minuteMs;
 const dayMs = 86_400_000;
 const maxAttempts = 32;
 const settledBy = {
@@ -54,14 +55,28 @@ function denied(
 /**
  * When enough requests leave a full window or release a concurrency slot.
  * Zero while there is room. A policy change can leave more than `limit`.
+ * Each request counts for one, or for what `weight` says.
  */
 function reopensAt(
   requests: GuestAdmissionReceipt[],
   limit: number,
   end: (receipt: GuestAdmissionReceipt) => number,
+  weight: (receipt: GuestAdmissionReceipt) => number = (): number => 1,
 ): number {
-  if (requests.length < limit) return 0;
-  return requests.map(end).sort((a, b) => a - b)[requests.length - limit] ?? 0;
+  // From the last to end: the one that fills the limit has to end first.
+  return requests
+    .map((receipt) => ({ at: end(receipt), weight: weight(receipt) }))
+    .sort((a, b) => b.at - a.at)
+    .reduce(
+      (found, request) => {
+        const used = found.used + request.weight;
+        return {
+          used,
+          at: found.used < limit && used >= limit ? request.at : found.at,
+        };
+      },
+      { used: 0, at: 0 },
+    ).at;
 }
 
 /** The UTC calendar month a budget covers, as `YYYY-MM`. */
@@ -82,6 +97,12 @@ export interface GuestBudgetStatus {
   answerCapMicroUsd: number;
 }
 
+/** What holds a budgeted answer's money, and the budget it comes from. */
+interface BudgetHold {
+  leaseId: string;
+  monthlyMicroUsd: number;
+}
+
 /** One submitted question, keyed for the ledger. */
 interface Question {
   key: string;
@@ -89,6 +110,7 @@ interface Question {
   visitor: GuestVisitor;
   conversation: WebChatConversation;
   visitorKey: string;
+  networkKey: string;
   conversationKey: string;
   id: string;
 }
@@ -112,6 +134,11 @@ interface Transition<T> {
  * cap there before it runs and settles its measured cost after, and it is open
  * exactly while that budget has money left. A configured one is limited by its
  * own daily budget and switch.
+ *
+ * A browser that forgets its cookie is a new visitor, so a visitor's limits
+ * stop nobody who means to go on. A network's do: how often it asks, how many
+ * answers it has running, and what share of the budget it spends. Answers
+ * running at once can take it past that share by their own cost, no further.
  */
 export class GuestAdmission {
   private readonly store: ClassRuntimeStateStore<GuestAdmissionState>;
@@ -185,12 +212,15 @@ export class GuestAdmission {
    * an owned history read or a server-minted, unpublished creation candidate.
    * Persist a candidate only after a fresh reservation; never execute against an
    * unpersisted candidate or use a duplicate receipt to recreate deleted history.
+   * The network is the host's to name, never the visitor's: those it could not
+   * name share one.
    */
   async reserve(
     visitor: GuestVisitor,
     conversation: WebChatConversation,
     submissionId: string,
     message: string,
+    network?: string,
   ): Promise<GuestAdmissionResult> {
     if (!this.isEnabled()) return denied("unavailable");
     if (
@@ -219,6 +249,7 @@ export class GuestAdmission {
       visitor,
       conversation,
       visitorKey: digest(this.policy.origin, "visitor", visitor.id),
+      networkKey: digest("network", network ?? "unknown"),
       conversationKey: digest(
         this.policy.origin,
         "conversation",
@@ -228,11 +259,32 @@ export class GuestAdmission {
     };
 
     if (!this.policy.budgeted) return this.admit(question);
-    // The brain's budget is the door: its hold refuses when none is left.
-    const door = await this.door(key);
-    if (!this.spend || door === "unreadable") return denied("unavailable");
+    // Unreadable state is a closed door, never a grant.
+    const ledger = await this.store.get(this.key).then(
+      (stored) => ({ state: stored }),
+      () => undefined,
+    );
+    if (!this.spend || !ledger) return denied("unavailable");
+    const { state } = ledger;
     // A retried submission answers from its receipt, never a new hold.
-    if (door === "known") return this.admit(question);
+    if (state?.receipts[key]) return this.admit(question);
+    const budget = await this.spend.status();
+    // One network's share is measured against the budget as it is now.
+    const monthlyMicroUsd = budget?.budget?.monthlyMicroUsd;
+    // A question that will be turned away takes no hold: enough of them at
+    // once would tie up all that is left for everyone else.
+    const now = this.now();
+    const limited =
+      state && !budget?.refusing
+        ? this.limited(
+            this.expireOverdue(state, now),
+            question,
+            now,
+            monthlyMicroUsd,
+          )
+        : undefined;
+    if (limited) return limited;
+    // The brain's budget is the door: its hold refuses when none is left.
     const hold = await this.spend.reserve(
       this.turnCost,
       this.policy.limits.requestTimeoutSeconds * 1000 + holdGraceMs,
@@ -243,28 +295,104 @@ export class GuestAdmission {
           ? "budget-exhausted"
           : "unavailable",
       );
-    const result = await this.admit(question, hold.leaseId);
+    const result =
+      monthlyMicroUsd === undefined
+        ? denied("unavailable")
+        : await this.admit(question, {
+            leaseId: hold.leaseId,
+            monthlyMicroUsd,
+          });
     // Nothing runs without a receipt, so a turned-away question costs nothing.
     if (result.kind !== "reserved") await this.spend.settle(hold.leaseId, 0);
     return result;
   }
 
   /**
-   * Whether this submission already has a receipt. Read only, never a grant.
+   * Why a new question cannot be asked now, by how much was asked and spent
+   * lately; undefined while there is room. Read only: `admit` decides again.
    */
-  private async door(key: string): Promise<"unreadable" | "new" | "known"> {
-    // Unreadable state is a closed door, never a grant.
-    const state = await this.store.get(this.key).then(
-      (stored) => stored ?? undefined,
-      () => null,
+  private limited(
+    state: GuestAdmissionState,
+    { visitorKey, networkKey }: Question,
+    now: number,
+    monthlyMicroUsd: number | undefined,
+  ): GuestAdmissionResult | undefined {
+    const receipts = Object.values(state.receipts);
+    const active = receipts.filter((receipt) => receipt.state === "active");
+    const own = active.filter((receipt) => receipt.visitor === visitorKey);
+    const day = receipts.filter((receipt) => now - receipt.createdAt < dayMs);
+    const minute = day.filter((receipt) => now - receipt.createdAt < minuteMs);
+    const limits = this.policy.limits;
+    const ownDay = day.filter((receipt) => receipt.visitor === visitorKey);
+    const ownMinute = minute.filter(
+      (receipt) => receipt.visitor === visitorKey,
     );
-    if (state === null) return "unreadable";
-    return state?.receipts[key] ? "known" : "new";
+    const networkDay = day.filter((receipt) => receipt.network === networkKey);
+    const networkHour = networkDay.filter(
+      (receipt) => now - receipt.createdAt < hourMs,
+    );
+    const networkActive = active.filter(
+      (receipt) => receipt.network === networkKey,
+    );
+    // Preserve the first refusal reason, but wait out all known limits.
+    const hourEnd = (r: GuestAdmissionReceipt): number => r.createdAt + hourMs;
+    const dayEnd = (r: GuestAdmissionReceipt): number => r.createdAt + dayMs;
+    const minuteEnd = (r: GuestAdmissionReceipt): number =>
+      r.createdAt + minuteMs;
+    const deadline = (r: GuestAdmissionReceipt): number => r.deadline;
+    const visitorAt = Math.max(
+      reopensAt(ownDay, limits.requestsPerDay, dayEnd),
+      reopensAt(ownMinute, limits.requestsPerMinute, minuteEnd),
+    );
+    // A budgeted receipt is charged once it settles, and for nothing before.
+    const charge = (r: GuestAdmissionReceipt): number => r.reservedMicroUsd;
+    const { networkHourlyShare, networkDailyShare } = this.policy.budget;
+    const networkAt = Math.max(
+      reopensAt(networkDay, limits.networkRequestsPerDay, dayEnd),
+      reopensAt(networkHour, limits.networkRequestsPerHour, hourEnd),
+      ...(monthlyMicroUsd !== undefined
+        ? [
+            reopensAt(
+              networkDay,
+              monthlyMicroUsd * networkDailyShare,
+              dayEnd,
+              charge,
+            ),
+            reopensAt(
+              networkHour,
+              monthlyMicroUsd * networkHourlyShare,
+              hourEnd,
+              charge,
+            ),
+          ]
+        : []),
+    );
+    const until = {
+      now,
+      at: Math.max(
+        visitorAt,
+        networkAt,
+        reopensAt(networkActive, limits.networkConcurrency, deadline),
+        reopensAt(day, limits.globalRequestsPerDay, dayEnd),
+        reopensAt(minute, limits.globalRequestsPerMinute, minuteEnd),
+        reopensAt(own, 1, deadline),
+        reopensAt(active, limits.globalConcurrency, deadline),
+      ),
+    };
+    if (own.length > 0) return denied("visitor-busy", until);
+    if (networkActive.length >= limits.networkConcurrency)
+      return denied("network-busy", until);
+    if (active.length >= limits.globalConcurrency)
+      return denied("deployment-busy", until);
+    if (visitorAt > now) return denied("visitor-rate-limit", until);
+    if (networkAt > now) return denied("network-rate-limit", until);
+    if (until.at > now) return denied("deployment-rate-limit", until);
+    return undefined;
   }
 
   private admit(
     question: Question,
-    spendLeaseId?: string,
+    hold?: BudgetHold,
   ): Promise<GuestAdmissionResult> {
     const {
       key,
@@ -272,6 +400,7 @@ export class GuestAdmission {
       visitor,
       conversation,
       visitorKey,
+      networkKey,
       conversationKey,
       id,
     } = question;
@@ -306,46 +435,12 @@ export class GuestAdmission {
         };
       }
       // A budgeted answer runs only on a hold from the brain's budget.
-      if (this.policy.budgeted && spendLeaseId === undefined)
+      if (this.policy.budgeted && hold === undefined)
         return { result: denied("unavailable") };
+      const limited = this.limited(state, question, now, hold?.monthlyMicroUsd);
+      if (limited) return { result: limited };
       const receipts = Object.values(state.receipts);
-      const active = receipts.filter((receipt) => receipt.state === "active");
-      const own = active.filter((receipt) => receipt.visitor === visitorKey);
-      const day = receipts.filter((receipt) => now - receipt.createdAt < dayMs);
-      const minute = day.filter(
-        (receipt) => now - receipt.createdAt < minuteMs,
-      );
-      const limits = this.policy.limits;
-      const ownDay = day.filter((receipt) => receipt.visitor === visitorKey);
-      const ownMinute = minute.filter(
-        (receipt) => receipt.visitor === visitorKey,
-      );
-      // Preserve the first refusal reason, but wait out all known limits.
-      const dayEnd = (r: GuestAdmissionReceipt): number => r.createdAt + dayMs;
-      const minuteEnd = (r: GuestAdmissionReceipt): number =>
-        r.createdAt + minuteMs;
-      const deadline = (r: GuestAdmissionReceipt): number => r.deadline;
-      const visitorAt = Math.max(
-        reopensAt(ownDay, limits.requestsPerDay, dayEnd),
-        reopensAt(ownMinute, limits.requestsPerMinute, minuteEnd),
-      );
-      const until = {
-        now,
-        at: Math.max(
-          visitorAt,
-          reopensAt(day, limits.globalRequestsPerDay, dayEnd),
-          reopensAt(minute, limits.globalRequestsPerMinute, minuteEnd),
-          reopensAt(own, 1, deadline),
-          reopensAt(active, limits.globalConcurrency, deadline),
-        ),
-      };
-      if (own.length > 0) return { result: denied("visitor-busy", until) };
-      if (active.length >= limits.globalConcurrency)
-        return { result: denied("deployment-busy", until) };
-      if (visitorAt > now)
-        return { result: denied("visitor-rate-limit", until) };
-      if (until.at > now)
-        return { result: denied("deployment-rate-limit", until) };
+      const { limits } = this.policy;
       if (
         receipts.filter((receipt) => receipt.conversation === conversationKey)
           .length >= limits.userTurns
@@ -369,6 +464,7 @@ export class GuestAdmission {
       const receipt: GuestAdmissionReceipt = {
         id,
         visitor: visitorKey,
+        network: networkKey,
         conversation: conversationKey,
         fingerprint,
         createdAt: now,
@@ -380,7 +476,7 @@ export class GuestAdmission {
         deadline: now + this.policy.limits.requestTimeoutSeconds * 1000,
         // Budgeted work is held on the brain's budget, not here.
         reservedMicroUsd: this.policy.budgeted ? 0 : this.turnCost,
-        ...(spendLeaseId ? { spendLeaseId } : {}),
+        ...(hold ? { spendLeaseId: hold.leaseId } : {}),
         state: "active",
       };
       return {

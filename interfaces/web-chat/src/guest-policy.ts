@@ -6,6 +6,7 @@ import {
 
 const positiveInteger = z.number().int().positive();
 const positiveAmount = z.number().positive();
+const share = positiveAmount.max(1);
 
 type Strict<Shape extends z.ZodRawShape> = z.ZodObject<Shape, z.core.$strict>;
 
@@ -13,11 +14,14 @@ export const guestIssuanceLimitsSchema: Strict<{
   requestsPerMinute: z.ZodNumber;
   requestsPerDay: z.ZodNumber;
   maxStoredCredentials: z.ZodNumber;
+  networkCredentials: z.ZodNumber;
 }> = z
   .strictObject({
     requestsPerMinute: positiveInteger,
     requestsPerDay: positiveInteger,
     maxStoredCredentials: positiveInteger,
+    /** How many of them one network may hold at a time. */
+    networkCredentials: positiveInteger,
   })
   .refine(
     (limits) => limits.requestsPerMinute <= limits.requestsPerDay,
@@ -30,6 +34,9 @@ const limitsSchema: Strict<
     userTurns: z.ZodNumber;
     requestsPerMinute: z.ZodNumber;
     requestsPerDay: z.ZodNumber;
+    networkRequestsPerHour: z.ZodNumber;
+    networkRequestsPerDay: z.ZodNumber;
+    networkConcurrency: z.ZodNumber;
     globalRequestsPerMinute: z.ZodNumber;
     globalRequestsPerDay: z.ZodNumber;
     globalConcurrency: z.ZodNumber;
@@ -40,6 +47,10 @@ const limitsSchema: Strict<
     userTurns: positiveInteger,
     requestsPerMinute: positiveInteger,
     requestsPerDay: positiveInteger,
+    /** One network's questions, whatever cookies its browsers send. */
+    networkRequestsPerHour: positiveInteger,
+    networkRequestsPerDay: positiveInteger,
+    networkConcurrency: positiveInteger,
     globalRequestsPerMinute: positiveInteger,
     globalRequestsPerDay: positiveInteger,
     globalConcurrency: positiveInteger,
@@ -47,6 +58,7 @@ const limitsSchema: Strict<
   .refine(
     (limits) =>
       limits.requestsPerMinute <= limits.requestsPerDay &&
+      limits.networkRequestsPerHour <= limits.networkRequestsPerDay &&
       limits.globalRequestsPerMinute <= limits.globalRequestsPerDay,
     "Guest rate limits must fit their daily limits",
   );
@@ -54,14 +66,23 @@ const limitsSchema: Strict<
 const budgetSchema: Strict<{
   dailyUsd: z.ZodNumber;
   maxTurnUsd: z.ZodNumber;
+  networkHourlyShare: z.ZodNumber;
+  networkDailyShare: z.ZodNumber;
 }> = z
   .strictObject({
     dailyUsd: positiveAmount,
     maxTurnUsd: positiveAmount,
+    /** What part of the brain's monthly budget one network may spend. */
+    networkHourlyShare: share,
+    networkDailyShare: share,
   })
   .refine(
     (budget) => budget.maxTurnUsd <= budget.dailyUsd,
     "Guest turn reservation must fit within the daily budget",
+  )
+  .refine(
+    (budget) => budget.networkHourlyShare <= budget.networkDailyShare,
+    "Guest network share of an hour must fit its share of a day",
   );
 
 /** Exact deployment origin; forwarded headers and browser claims cannot supply it. */

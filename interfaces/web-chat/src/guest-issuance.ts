@@ -10,6 +10,7 @@ import {
   type GuestIssuanceLimits,
 } from "./guest-policy";
 import { sha256Hex } from "@brains/utils/hash";
+import { digest } from "./guest-digest";
 import {
   defineStateMachine,
   type StateMachine,
@@ -19,6 +20,7 @@ type Strict<S extends z.ZodRawShape> = z.ZodObject<S, z.core.$strict>;
 const integer = z.number().int().nonnegative();
 const slotSchema: Strict<{
   id: z.ZodString;
+  network: z.ZodOptional<z.ZodString>;
   createdAt: z.ZodNumber;
   expiresAt: z.ZodNumber;
   state: z.ZodEnum<{
@@ -29,6 +31,11 @@ const slotSchema: Strict<{
 }> = z
   .strictObject({
     id: z.string().uuid(),
+    /** The network it was given to, never the address; absent on older slots. */
+    network: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
     createdAt: integer,
     expiresAt: integer,
     state: z.enum(["pending", "issued", "deleting"]),
@@ -79,6 +86,12 @@ export type GuestIssuanceTicket = Pick<
   Slot,
   "id" | "createdAt" | "expiresAt"
 > & { key: string };
+export type GuestIssuanceResult =
+  | { kind: "reserved"; ticket: GuestIssuanceTicket }
+  /** One network holds all it may until its first credential expires. */
+  | { kind: "network-full"; retryAfterSeconds: number }
+  | { kind: "unavailable" };
+const unavailable: GuestIssuanceResult = { kind: "unavailable" };
 const dayMs = 86400000;
 const ledgerKey = "deployment";
 export const guestIssuanceNamespace = "web-chat.guest-issuance";
@@ -103,12 +116,14 @@ export class GuestIssuance {
     lifetime: Pick<Slot, "createdAt" | "expiresAt">,
     limits: GuestIssuanceLimits,
     isEmpty: () => Promise<boolean>,
-  ): Promise<GuestIssuanceTicket | null> {
+    network?: string,
+  ): Promise<GuestIssuanceResult> {
     const validatedLimits = guestIssuanceLimitsSchema.parse(limits);
     const policy = this.fingerprint(validatedLimits);
     const id = randomUUID();
+    const networkKey = digest("network", network ?? "unknown");
     try {
-      return await attempt<GuestIssuanceTicket | null>(
+      return await attempt<GuestIssuanceResult>(
         32,
         async () => {
           const stored = await this.store.get(ledgerKey);
@@ -116,7 +131,7 @@ export class GuestIssuance {
           if (!stored && !(await isEmpty())) {
             // Another issuer may have initialized the ledger while this read waited.
             if (await this.store.has(ledgerKey)) return retry;
-            return null; // Never bootstrap over unaccounted credential records.
+            return unavailable; // Never bootstrap over unaccounted credential records.
           }
           const state: GuestIssuanceState = stored ?? {
             version: 1,
@@ -139,7 +154,15 @@ export class GuestIssuance {
             Object.keys(state.slots).length >=
               validatedLimits.maxStoredCredentials
           )
-            return null;
+            return unavailable;
+          const held = Object.values(state.slots)
+            .filter((slot) => slot.network === networkKey)
+            .flatMap(({ expiresAt }) => (expiresAt > now ? [expiresAt] : []));
+          if (held.length >= validatedLimits.networkCredentials)
+            return {
+              kind: "network-full",
+              retryAfterSeconds: Math.ceil((Math.min(...held) - now) / 1000),
+            };
           const next: GuestIssuanceState = {
             ...state,
             revision: state.revision + 1,
@@ -151,6 +174,7 @@ export class GuestIssuance {
                 createdAt: lifetime.createdAt,
                 expiresAt: lifetime.expiresAt,
                 id,
+                network: networkKey,
                 state: "pending",
               },
             },
@@ -160,18 +184,21 @@ export class GuestIssuance {
             : await this.store.setIfNotExists(ledgerKey, next);
           return committed
             ? {
-                key,
-                id,
-                createdAt: lifetime.createdAt,
-                expiresAt: lifetime.expiresAt,
+                kind: "reserved",
+                ticket: {
+                  key,
+                  id,
+                  createdAt: lifetime.createdAt,
+                  expiresAt: lifetime.expiresAt,
+                },
               }
             : retry;
         },
-        () => null,
+        () => unavailable,
       );
     } catch {
       // Ambiguous reservations remain charged; no guessed refunds or raw errors.
-      return null;
+      return unavailable;
     }
   }
 

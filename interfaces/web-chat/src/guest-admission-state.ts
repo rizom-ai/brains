@@ -15,6 +15,7 @@ export type GuestTurnOutcome = z.output<typeof outcomeSchema>;
 const receiptSchema: Strict<{
   id: z.ZodString;
   visitor: z.ZodString;
+  network: z.ZodOptional<z.ZodString>;
   conversation: z.ZodString;
   fingerprint: z.ZodString;
   createdAt: z.ZodNumber;
@@ -28,6 +29,8 @@ const receiptSchema: Strict<{
   .strictObject({
     id: z.string().uuid(),
     visitor: digest,
+    /** The visitor's network, never the address; absent on older receipts. */
+    network: digest.optional(),
     conversation: digest,
     fingerprint: digest,
     createdAt: integer,
@@ -152,7 +155,9 @@ export const guestAdmissionDenialSchema: z.ZodEnum<{
   "submission-conflict": "submission-conflict";
   "visitor-busy": "visitor-busy";
   "deployment-busy": "deployment-busy";
+  "network-busy": "network-busy";
   "visitor-rate-limit": "visitor-rate-limit";
+  "network-rate-limit": "network-rate-limit";
   "deployment-rate-limit": "deployment-rate-limit";
   "conversation-limit": "conversation-limit";
   "budget-exhausted": "budget-exhausted";
@@ -163,7 +168,9 @@ export const guestAdmissionDenialSchema: z.ZodEnum<{
   "submission-conflict",
   "visitor-busy",
   "deployment-busy",
+  "network-busy",
   "visitor-rate-limit",
+  "network-rate-limit",
   "deployment-rate-limit",
   "conversation-limit",
   "budget-exhausted",

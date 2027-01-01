@@ -36,6 +36,8 @@ let held: boolean;
 let deleted: boolean;
 /** What the brain answers a question with instead of an answer, if set. */
 let refusal: { status: number; body: unknown } | undefined;
+/** What the brain answers a session with while it opens none. */
+let closed: { status: number; body: unknown };
 let lockNames: string[];
 const session = {
   expiresAt: Date.now() + 3600000,
@@ -114,6 +116,7 @@ beforeEach(() => {
   held = false;
   deleted = false;
   refusal = undefined;
+  closed = { status: 503, body: { error: "unavailable" } };
 });
 afterEach(async (): Promise<void> => {
   await act(async (): Promise<void> => root.unmount());
@@ -152,7 +155,7 @@ async function mount(
                       ],
                     },
             })
-          : Response.json({ error: "unavailable" }, { status: 503 });
+          : Response.json(closed.body, { status: closed.status });
       if (path.includes("/messages?") && unavailableHistory)
         return Response.json(
           { error: "Conversation unavailable" },
@@ -525,6 +528,8 @@ describe("public Ask UI with mocked Chat transport", () => {
     ["deployment-busy"],
     ["visitor-rate-limit"],
     ["deployment-rate-limit"],
+    ["network-busy"],
+    ["network-rate-limit"],
   ])(
     "reopens by itself once a %s refusal has passed, and says so",
     async (reason) => {
@@ -611,6 +616,21 @@ describe("public Ask UI with mocked Chat transport", () => {
     expect(sends()).toHaveLength(2);
     expect(document.body.textContent).toContain("An actual transport reply");
   });
+
+  it.each([{ box: boxCopy }, {}])(
+    "says that too much came from the visitor's network, and when to come back, where chat cannot be opened",
+    async (options) => {
+      available = false;
+      closed = {
+        status: 429,
+        body: { error: "network-rate-limit", retryAfterSeconds: 1_200 },
+      };
+      await mount(options);
+      expect(document.body.textContent).toContain(
+        "Too many questions came from your network. Everyone on it counts together. You can ask again in about 20 minutes.",
+      );
+    },
+  );
 
   it("offers a new question after a limit the brain gave no reason for", async () => {
     await mount({ box: boxCopy });

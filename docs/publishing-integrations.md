@@ -268,6 +268,7 @@ Tell us what you have in mind.
 - A form without a `path` is served at `/forms/<id>`; its thanks page is `<path>/thanks`.
 - Field kinds are `text`, `email`, `longText`, `choice` (radio buttons) and `choices` (checkboxes, with an optional `max`).
 - `notify` controls whether a submission emails the owner. Admission limits belong to the add-on that serves the form (its `intake` settings in `brain.yaml`), not to the form.
+- A form takes up to 100 submissions an hour, of which one network can send 25, and up to 1,000 page views, of which one network can make 250. Past that, a visitor is asked to wait while others can still use the form. For a class or an event where many people answer over one connection, raise `networkSubmissions` under the add-on's `intake.admission`. Behind a proxy other than Cloudflare, set [`http.proxy`](../packages/brain-cli/docs/brain-yaml-reference.md) to match it, or all visitors count as one network.
 - A form's language version, `form/<id>.<lang>.yaml` next to it, serves the form in that language at `/<lang>/<path>`. Copy may name the site's owner as `{owner}`.
 - A form added or changed in Studio is served without a restart, and its pages are built with the site.
 

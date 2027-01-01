@@ -3,10 +3,22 @@ import type { LanguageModelUsage } from "ai";
 import type { GuestTurnSettlement } from "@brains/contracts/chat";
 import {
   guestTurnSettlement,
-  noModelCallPricing,
+  nothingCalled,
   openAiGuestPricing,
   sumGuestSettlements,
 } from "./openai-guest-pricing";
+
+const noUsage: LanguageModelUsage = {
+  inputTokens: 0,
+  inputTokenDetails: {
+    noCacheTokens: 0,
+    cacheReadTokens: 0,
+    cacheWriteTokens: 0,
+  },
+  outputTokens: 0,
+  outputTokenDetails: { textTokens: 0, reasoningTokens: 0 },
+  totalTokens: 0,
+};
 
 interface GenerationCall {
   model: string | undefined;
@@ -29,11 +41,14 @@ export class GenerationUsageMeter {
 
   private constructor() {}
 
-  /** Register before calling the provider: a failed call is unknown, not free. */
+  /**
+   * Register before calling the provider: a call that never finishes is
+   * unknown, not free. One the provider refused finishes at no usage.
+   */
   public begin(model: string | undefined):
     | {
         signal: AbortSignal;
-        finish: (usage: LanguageModelUsage) => void;
+        finish: (usage: LanguageModelUsage | "refused") => void;
       }
     | undefined {
     const scope = this.storage.getStore();
@@ -44,7 +59,8 @@ export class GenerationUsageMeter {
     return {
       signal: scope.signal,
       finish: (usage): void => {
-        if (scope.active) call.usage = structuredClone(usage);
+        if (scope.active)
+          call.usage = usage === "refused" ? noUsage : structuredClone(usage);
       },
     };
   }
@@ -78,12 +94,7 @@ export class GenerationUsageMeter {
               openAiGuestPricing(call.model),
             ),
           ),
-        // Nothing measured is a known cost of nothing.
-        guestTurnSettlement([], () => ({
-          state: "known",
-          microUsd: 0,
-          pricing: noModelCallPricing,
-        })),
+        nothingCalled,
       );
       return { value, settlement };
     } finally {
