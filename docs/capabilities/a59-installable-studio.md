@@ -9,6 +9,7 @@ id: A59
 # Reviewed at alpha.1203: personal notifications do not change system push subscriptions.
 theme: Ownership and control
 title: Install Studio as an app
+# The installed Studio uses the same starting audience for a new event as the browser editor.
 # Connection setup at alpha.1190 leaves installation and passkey sign-in unchanged.
 canDo: Open Studio in its own window from a desktop or phone and sign in with a passkey
 feature: "`studio` (web bundle): installable web app with a retry page and opt-in notifications for Inbox items and Chat approvals"

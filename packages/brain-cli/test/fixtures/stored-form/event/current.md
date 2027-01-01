@@ -8,5 +8,6 @@ url: 'https://maps.example.org/walks/'
 recurrence: FREQ=WEEKLY;BYDAY=MO
 excludedDates:
   - '2027-03-29'
+visibility: restricted
 ---
 Bring the survey sheets and a spare pencil.

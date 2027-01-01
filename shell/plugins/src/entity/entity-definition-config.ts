@@ -122,6 +122,7 @@ export const entityDefinitionConfigSchema: z.ZodObject<
     >;
     requiresGroupingMembership: z.ZodOptional<z.ZodBoolean>;
     fixedVisibility: z.ZodOptional<typeof canonicalContentVisibilitySchema>;
+    defaultVisibility: z.ZodOptional<typeof canonicalContentVisibilitySchema>;
     ownWordsOnly: z.ZodOptional<z.ZodBoolean>;
     quotesEntry: z.ZodOptional<
       z.ZodObject<
@@ -194,6 +195,8 @@ export const entityDefinitionConfigSchema: z.ZodObject<
     .optional(),
   requiresGroupingMembership: z.boolean().optional(),
   fixedVisibility: canonicalContentVisibilitySchema.optional(),
+  /** Where a new record starts when nobody named a visibility. */
+  defaultVisibility: canonicalContentVisibilitySchema.optional(),
   /** What the brain says of itself, never written from another brain's words. */
   ownWordsOnly: z.boolean().optional(),
   /** The metadata fields naming the entry whose text this type quotes. */

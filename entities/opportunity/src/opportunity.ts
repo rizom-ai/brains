@@ -1,6 +1,7 @@
 import { withFrontmatterSchema } from "@brains/sdk/internal/entity-runtime";
 import {
   defineEntity,
+  z,
   type EntityDashboardBindingContext,
   type EntityDashboardWidget,
   type EntityDefinition,
@@ -120,7 +121,13 @@ export const opportunity: EntityDefinition<
     // status rules live on the metadata schema, which it validates.
     validatePersist: ({ visibility }) => {
       if (visibility !== "restricted") {
-        throw new Error("Opportunities must have restricted visibility");
+        throw new z.ZodError([
+          {
+            code: "custom",
+            path: ["visibility"],
+            message: "Opportunities must have restricted visibility",
+          },
+        ]);
       }
     },
     dashboardWidgets: pipelineWidgets,

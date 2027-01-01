@@ -310,7 +310,9 @@ rather than prose, such as a form definition, is stored as a YAML file with
 Every path writes the same bytes for the same entity. Keys keep the order of
 the file they replace, and a key the type does not name is kept as written and
 reported. For a type whose header is its metadata, a key that holds its
-default is left out unless the file stated it.
+default is left out unless the file stated it. The file of a public record
+says nothing of its visibility, unless its type sets `defaultVisibility` to a
+narrower one: it then states `visibility: public`.
 
 A file is its author's. A value the type does not write says what they wrote, so
 `code: 01234` and the comment above it stay through an edit of another field.

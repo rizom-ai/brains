@@ -8,6 +8,7 @@ id: A8
 # Reviewed at alpha.1203: decision drafts stay separate from entity saves.
 theme: Capture and retain what people know
 title: Edit content in a browser
+# New events start restricted in the editor. The visibility on an existing event stays as saved.
 # At alpha.1190 field suggestions apply to connection forms only, not content editors.
 canDo: Add and change notes, pages, posts and profile details in Studio, the brain's web workspace, with forms, a preview and writing tools
 feature: "`studio` (web bundle): Library with fixed content and Insights sections, document editor with current-query link selection and browser draft recovery, Markdown toggle (Ctrl/⌘+/), single-row phone bar with title editing, bottom writing tools and Details sheet"

@@ -9,6 +9,7 @@ id: A45
 # Reviewed at alpha.1203: project rooms share evidence-linked reviews.
 theme: Find answers and ask questions
 title: Ask where you work
+# Questions about an open entry still use its saved audience. Editing that entry retains the audience.
 # At alpha.1190 shared-place guidance distinguishes account details from saved content.
 canDo: "Ask about what is open in front of them, an entry or a whole page such as Tasks: in Studio (side panel, ⌘K, a text selection, a Memory search), in Obsidian or in Neovim"
 feature: Studio Ask panel on open Library entries, whose text it changes when asked, on tasks, opportunities and events, on Tasks, Opportunities and Calendar as a whole, and selection actions, ⌘K for Trusted members; Obsidian and Neovim plugins

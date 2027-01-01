@@ -8,6 +8,7 @@ id: A9
 # Reviewed at alpha.1203: For you adds a private view without altering Admin Inbox access or counts.
 theme: Capture and retain what people know
 title: See what needs you at a glance
+# The new event default limits what a public reader can see. It leaves the Home actions unchanged.
 # At alpha.1190 connection links do not change Home or the public Dashboard.
 canDo: Open Studio Home to see what needs a decision, what to continue and what was recently published; share a public Dashboard with an overview of knowledge, skills and connections in the site’s colors and fonts
 feature: Studio Home (tap through Needs you, Resume unfinished work in this browser, Continue, Recently published); public Dashboard (Knowledge, Network, Skills and Follow a word, with featured records in Publishing → Site → ••• → Dashboard appearance)

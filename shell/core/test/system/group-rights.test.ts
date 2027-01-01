@@ -83,7 +83,7 @@ describe("what a group may do through the system tools", () => {
     dir = await mkdtemp(join(tmpdir(), "core-group-rights-"));
     const logger = createSilentLogger();
     registry = EntityRegistry.createFresh(logger);
-    for (const type of ["note", "letter", "ledger", "sealed"])
+    for (const type of ["note", "letter", "ledger", "sealed", "appointment"])
       registry.registerEntityType(
         type,
         baseEntitySchema,
@@ -93,6 +93,7 @@ describe("what a group may do through the system tools", () => {
             metadata: { title, status: "generating" },
           }),
         }),
+        type === "appointment" ? { defaultVisibility: "restricted" } : {},
       );
     const dbConfig = { url: `file:${dir}/entities.db` };
     await migrateEntities(dbConfig, logger);
@@ -408,6 +409,30 @@ describe("what a group may do through the system tools", () => {
     expect(await level("pia", "letter")).toBe("public");
     expect(await level("ada", "letter")).toBe("public");
     expect(await level("ada", "ledger")).toBe("shared");
+    // Where the type starts, or the narrowest level the person may give it.
+    expect(await level("ada", "appointment")).toBe("restricted");
+    expect(await level("carol", "appointment")).toBe("shared");
+    // Made from another entry: the more private of the two.
+    const madeFrom = async (
+      visibility: BaseEntity["visibility"],
+      entityType: string,
+    ): Promise<string | undefined> => {
+      await add("note", `${visibility}-note`, visibility);
+      const title = `from ${visibility}`;
+      expect(
+        await create("ada", entityType, title, {
+          source: {
+            kind: "entity",
+            entityType: "note",
+            entityId: `${visibility}-note`,
+          },
+        }),
+      ).toMatchObject({ success: true });
+      return (await stored(entityType, `from-${visibility}`))?.visibility;
+    };
+    expect(await madeFrom("shared", "appointment")).toBe("restricted");
+    expect(await madeFrom("public", "appointment")).toBe("restricted");
+    expect(await madeFrom("restricted", "letter")).toBe("restricted");
     const generated = async (who: string): Promise<string | undefined> => {
       expect(
         await approved(
@@ -436,6 +461,19 @@ describe("what a group may do through the system tools", () => {
       },
       at("carol"),
     );
+    const appointment = {
+      entityType: "appointment",
+      title: "preview",
+      source: { kind: "text", content: "Text" },
+    };
+    expect(await run("system_create", appointment, at("ada"))).toMatchObject({
+      preview: expect.stringContaining("Visibility: restricted"),
+      args: { visibility: "restricted" },
+    });
+    expect(
+      await create("ada", "appointment", "for all", { visibility: "public" }),
+    ).toMatchObject({ success: true });
+    expect((await stored("appointment", "for-all"))?.visibility).toBe("public");
     // The person approving sees where it goes.
     expect(asked).toMatchObject({
       preview: expect.stringContaining("Visibility: shared"),

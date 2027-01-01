@@ -111,20 +111,25 @@ describe("an insight", () => {
     });
   });
 
-  it.each([undefined, "public"] as const)(
-    "recorded by hand is refused at %p visibility",
-    async (visibility) => {
-      const result = await create({
-        title: "Freelancers abandon the form at the company field",
-        content: "It asks for a company name they do not have.",
-        ...(visibility && { visibility }),
-      });
+  it("recorded by hand is shared when the request names nobody", async () => {
+    await create({
+      title: "Freelancers abandon the form at the company field",
+      content: "It asks for a company name they do not have.",
+    });
+    expect((await insights())[0]?.visibility).toBe("shared");
+  });
 
-      expect(result).toMatchObject({
-        kind: "handled",
-        result: { success: false, error: expect.stringContaining("insight") },
-      });
-      expect(await insights()).toHaveLength(0);
-    },
-  );
+  it("recorded by hand is refused as public", async () => {
+    const result = await create({
+      title: "Freelancers abandon the form at the company field",
+      content: "It asks for a company name they do not have.",
+      visibility: "public",
+    });
+
+    expect(result).toMatchObject({
+      kind: "handled",
+      result: { success: false, error: expect.stringContaining("insight") },
+    });
+    expect(await insights()).toHaveLength(0);
+  });
 });

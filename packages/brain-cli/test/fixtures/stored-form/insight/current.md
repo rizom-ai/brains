@@ -12,6 +12,7 @@ statedByAliases:
   - 'external:discord_mira'
 mentionedBy:
   - 'agent:team-brain'
+visibility: shared
 ---
 # Freelancers leave the sign-up form at the company field
 

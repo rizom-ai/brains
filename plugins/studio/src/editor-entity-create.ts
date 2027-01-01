@@ -17,6 +17,7 @@ import { projectFields, projectId } from "./entity/project";
 import { configuredProjectGrouping } from "./project-binding";
 import { admittedGroupDescriptor } from "./editor-groupings";
 import {
+  defaultVisibility,
   studioMutationOptions,
   recordStudioMutationAudit,
   makingPublicDenied,
@@ -203,22 +204,6 @@ export async function handlePreviewDestination(
   });
 }
 
-/**
- * Who reads a new entry that names no level: everyone, from someone who may
- * publish its type, and otherwise everyone invited in.
- */
-export async function defaultVisibility(
-  context: StudioContext,
-  access: StudioRequestAccess,
-  entityType: string,
-): Promise<BaseEntity["visibility"]> {
-  return makesPublic(entityType, undefined, {}, context.entityService) &&
-    canWriteVisibility(access.permissionLevel, "shared") &&
-    (await makingPublicDenied(context, entityType, access))
-    ? "shared"
-    : "public";
-}
-
 /** The refusal of a new entry that would be public without the right to. */
 async function publishDenied(
   context: StudioContext,
@@ -265,11 +250,7 @@ function prepareStudioCreation(
       },
       400,
     );
-  const visibility = resolveStudioVisibility(
-    payload.frontmatter,
-    context.entityService.getEntityTypeConfig(entityType).fixedVisibility ??
-      fallback,
-  );
+  const visibility = resolveStudioVisibility(payload.frontmatter, fallback);
   if (!visibility.success) return visibility.response;
   const bodyFields = raw ? undefined : context.shapes.bodyFields(entityType);
   const [headerFrontmatter, bodyFrontmatter] = partitionFields(

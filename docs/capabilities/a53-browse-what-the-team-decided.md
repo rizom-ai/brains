@@ -9,6 +9,7 @@ id: A53
 # Reviewed at alpha.1203: a proposed decision is not a standing decision.
 theme: Shared team memory
 title: Browse what the team decided
+# New decisions and insights start shared. Their existing audiences stay in place.
 # Connection setup at alpha.1190 does not read or change team decisions.
 canDo: List and search the decisions, insights and tasks that still hold, and ask the brain about them
 feature: "Studio Brain → Memory (`conversation-memory`): project filter, sources and replacement history"

@@ -9,6 +9,7 @@ id: A43
 # Reviewed at alpha.1203: discussion drafts do not write notes.
 theme: Capture and retain what people know
 title: Refine notes
+# The new type defaults leave note refinement and its source restrictions unchanged.
 # Connection setup at alpha.1190 does not alter note refinement or replacement.
 canDo: Combine rough notes into one refined note that stays at least as private as its sources. Keep unchanged originals as history, with existing links intact.
 feature: "`refined-note` entity, Studio Library → Notes → select notes → Refine, or chat"

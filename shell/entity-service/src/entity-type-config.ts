@@ -195,6 +195,13 @@ export interface EntityTypeConfig {
    * Absent, each record has its own.
    */
   fixedVisibility?: ContentVisibility;
+  /**
+   * The visibility a new record of this type starts at when nobody named one,
+   * for a type that is not everyone's by default, such as an event. Studio
+   * offers it first, and a file that names none is read as it. Whoever makes
+   * or edits the record can still choose another. Absent, it starts public.
+   */
+  defaultVisibility?: ContentVisibility;
   /** Publish semantics for status-bearing entity types. Statuses listed here
    *  represent publication commitment/execution states and require the
    *  `publish` entity action when entered or modified. */

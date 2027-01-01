@@ -6,6 +6,7 @@ import {
   generationMachine,
   generationState,
   internalFullScope,
+  startingVisibility,
   type BaseEntity,
   type ContentVisibility,
   type IEntityService,
@@ -48,6 +49,7 @@ export interface OwnedEntityWriterBinding<TCall extends OwnedWriteCall> {
     | "createEntity"
     | "updateEntity"
     | "deleteEntity"
+    | "getEntityTypeConfig"
   >;
   /** The declaration that grants a write, or a `permission_denied` refusal. */
   owned(definition: AnyEntityDefinition): AnyEntityDefinition;
@@ -201,7 +203,7 @@ export function createOwnedEntityWriter<TCall extends OwnedWriteCall>(
       await binding.assertWriteAllowed(declared.type, "create", call);
       await binding.assertCreateVisibility?.(
         declared.type,
-        input.visibility ?? "public",
+        input.visibility ?? startingVisibility(declared.type, entityService),
         call,
       );
       const metadata = parseOwnedMetadata(declared, input.metadata);
@@ -401,7 +403,7 @@ export function createOwnedAssetWriter<TCall extends OwnedWriteCall>(
     await binding.assertWriteAllowed(declared.type, "create", call);
     await binding.assertCreateVisibility?.(
       declared.type,
-      record.visibility ?? "public",
+      record.visibility ?? startingVisibility(declared.type, entityService),
       call,
     );
     const written = await entityService.createEntity({

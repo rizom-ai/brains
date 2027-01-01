@@ -1,9 +1,39 @@
 import { getErrorMessage } from "@brains/utils/error";
 import { parseMarkdown } from "@brains/utils/markdown-frontmatter";
+import { canWriteVisibility, type ContentVisibility } from "@brains/contracts";
 import type { EntityTypeConfig } from "./types";
 
 interface EntityTypeConfigProvider {
   getEntityTypeConfig(entityType: string): EntityTypeConfig;
+}
+
+/**
+ * Who reads an entry of this type when nothing says so: who the type fixes,
+ * who it starts at, and otherwise everyone.
+ */
+export function startingVisibility(
+  entityType: string,
+  entityRegistry: EntityTypeConfigProvider,
+): ContentVisibility {
+  const { fixedVisibility, defaultVisibility } =
+    entityRegistry.getEntityTypeConfig(entityType);
+  return fixedVisibility ?? defaultVisibility ?? "public";
+}
+
+/**
+ * Who reads a new entry its writer named no visibility for. Only an Admin
+ * writes what only Admins read, so from anyone else an entry that starts
+ * there is shared: the narrowest they may give it.
+ */
+export function startingVisibilityFrom(
+  level: Parameters<typeof canWriteVisibility>[0],
+  entityType: string,
+  entityRegistry: EntityTypeConfigProvider,
+): ContentVisibility {
+  const starts = startingVisibility(entityType, entityRegistry);
+  return starts === "restricted" && !canWriteVisibility(level, starts)
+    ? "shared"
+    : starts;
 }
 
 /**
@@ -18,7 +48,8 @@ export function makesPublic(
   entityRegistry: EntityTypeConfigProvider,
 ): boolean {
   const isPublic = (state: { readonly visibility?: unknown }): boolean =>
-    (state.visibility ?? "public") === "public";
+    (state.visibility ?? startingVisibility(entityType, entityRegistry)) ===
+    "public";
   return (
     isPublic(after) &&
     !(before && isPublic(before)) &&

@@ -49,7 +49,7 @@ A plugin can put dates of its own type of entry on the calendar. See [`dates`](.
 
 ## Events
 
-An event is an [`event`](./entity-types-reference.md#event) record: a title, a start, and optionally an end, a time zone, a place, a link and a rule for repeating. The body holds its notes. An event is **Restricted** (the owner's) unless you say otherwise: **Shared** makes it the team's, and **Public** lets anyone see it. The brain never makes an event public by itself.
+An event is an [`event`](./entity-types-reference.md#event) record: a title, a start, and optionally an end, a time zone, a place, a link and a rule for repeating. The body holds its notes. An event is **Restricted** (the owner's) unless you say otherwise: **Shared** makes it the team's, and **Public** lets anyone see it. The brain never makes an event public by itself, however it is made: on the Calendar page, in the editor, in chat, from the drive or from an imported file that doesn't say who reads it. Someone who can't make an entry Restricted makes it Shared instead. A public event's file says `visibility: public`.
 
 - Choosing an event the brain keeps opens it beside the month, with when and where it is and its notes; one from a followed calendar opens its own page. Admins add an event with **Add event**.
 - An Admin changes an open event with **Edit event**, calls it off with **Cancel event** and puts it back with **Put back on**. A cancelled event stays in the calendar, marked as such. **Open in editor** opens the whole record, with who can read it. Everyone who has the event open sees a change as it is made. See [One page for you, others and the brain](./studio.md#one-page).

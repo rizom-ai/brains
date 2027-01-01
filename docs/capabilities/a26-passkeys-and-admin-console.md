@@ -10,6 +10,7 @@ id: A26
 # Reviewed at alpha.1203: no change to Admin-only Inbox access.
 theme: Multiple people on one brain
 title: Passkey login + admin console
+# Entry defaults apply after sign-in and leave passkey enrollment and account management unchanged.
 # At alpha.1190 loading an authorized Administration form does not perform its action or grant access.
 canDo: Sign in with a passkey or through your own brain, and manage people, invitations, peers and an access trail from Studio
 feature: "`web` bundle — passkey sign-in and sign-in through a linked brain at `/login`, Account → Security for passkeys, sessions and linked brains, Studio → Settings → People; app passwords for the brain's drive"

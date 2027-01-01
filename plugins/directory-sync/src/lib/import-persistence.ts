@@ -13,6 +13,7 @@ import {
   extractGroupsFromMarkdown,
   sameBrains,
   sameGroups,
+  startingVisibility,
 } from "@brains/sdk/internal/entity-runtime";
 import type { Logger } from "@brains/utils/logger";
 import { getErrorMessage } from "@brains/utils/error";
@@ -69,10 +70,10 @@ export interface ImportPersistenceDeps {
 interface ResolvedVisibility {
   visibility: ContentVisibility;
   /**
-   * Set when the file declared nothing and a non-public stored tier was kept,
-   * i.e. the file on disk understates the entity's visibility.
+   * Set when the file declared nothing and the entity's stored form would: it
+   * is on a non-public tier, or public where a new one of its type is not.
    */
-  retainedFrom?: ContentVisibility;
+  undeclared?: ContentVisibility;
 }
 
 /**
@@ -80,9 +81,11 @@ interface ResolvedVisibility {
  * existing entity keeps its stored tier. Only an explicit frontmatter value
  * moves an entity between tiers; without this, any file exported as public
  * (which omits the key) would silently publish a restricted entity on the
- * next import.
+ * next import. An entity not there yet starts where its type does.
  */
 function resolveImportVisibility(
+  deps: ImportPersistenceDeps,
+  entityType: string,
   parsedEntity: Partial<BaseEntity>,
   existing: BaseEntity | null,
 ): ResolvedVisibility {
@@ -90,12 +93,11 @@ function resolveImportVisibility(
     return { visibility: parsedEntity.visibility };
   }
 
-  const stored = existing?.visibility;
-  if (stored && stored !== "public") {
-    return { visibility: stored, retainedFrom: stored };
-  }
-
-  return { visibility: stored ?? "public" };
+  const starts = startingVisibility(entityType, deps.entityService);
+  const visibility = existing?.visibility ?? starts;
+  return visibility === "public" && starts === "public"
+    ? { visibility }
+    : { visibility, undeclared: visibility };
 }
 
 /**
@@ -214,22 +216,24 @@ export async function persistImportEntity(
     // cannot recover from content alone (e.g., document sidecar metadata).
     const sidecarMetadata = rawEntity.metadata ?? {};
     const adapterMetadata = parsedEntity.metadata ?? {};
-    const { visibility, retainedFrom } = resolveImportVisibility(
+    const { visibility, undeclared } = resolveImportVisibility(
+      deps,
+      rawEntity.entityType,
       parsedEntity,
       existing,
     );
-    // The file and the database disagree about a non-public tier, and the
-    // database wins. The import is an ordinary write, so auto-sync rewrites
-    // the file with the retained value; surface the override too, rather
-    // than letting an edit vanish silently.
-    if (retainedFrom) {
+    // The file does not say who reads the entity, and it is not simply
+    // everyone: the stored tier wins, or the one its type starts at. The
+    // import is an ordinary write, so auto-sync rewrites the file with the
+    // value; surface it too, rather than letting an edit vanish silently.
+    if (undeclared) {
       deps.logger.debug(
-        "Retained stored visibility; imported file declared none",
+        "Imported file declared no visibility; kept the entity's own",
         {
           path: filePath,
           entityType: rawEntity.entityType,
           id: rawEntity.id,
-          retained: retainedFrom,
+          visibility: undeclared,
         },
       );
     }
@@ -308,12 +312,12 @@ export async function persistImportEntity(
     // The brain keeps none of a field the type has retired or now states
     // elsewhere. Such a file is written back in its stored form, so it stops
     // showing what the brain no longer holds.
-    // A retained tier or group is written back too, so the file stops
-    // understating it.
+    // Write back an undeclared audience or group only when the file can
+    // retain all the fields its author supplied.
     const writeBack =
       binary.writeBack === true ||
       (unkeptKeys.length === 0 &&
-        (retainedFrom !== undefined ||
+        (undeclared !== undefined ||
           retainedGroups ||
           dropsFrontmatterFields(rawEntity.content, stored)));
 

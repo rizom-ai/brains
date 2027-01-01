@@ -2,6 +2,7 @@
 id: A30
 theme: Shared team memory
 title: Let teammates contribute, safely
+# New events created by teammates start restricted unless they choose another audience.
 canDo: Allow trusted colleagues to add notes, links, refined notes, images, decisions, insights and tasks, with deleting, extracting and publishing still admin-only
 feature: "`team` bundle trusted-collaborator entity permissions"
 packages:

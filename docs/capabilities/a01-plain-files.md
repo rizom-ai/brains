@@ -2,6 +2,7 @@
 id: A1
 theme: Capture and retain what people know
 title: Knowledge kept as plain files they own
+# Files now state an explicit public audience when their type starts narrower. An import keeps fields that the stored form cannot represent.
 canDo: Keep what the organisation knows in portable text files, not locked inside a tool they might lose access to
 feature: Schema-validated markdown entities stored in `brain-data/`
 # Guide review: the confirmation's step identifier travels with the write event, not in the saved Markdown.

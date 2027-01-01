@@ -280,10 +280,10 @@ const visibilityFrontmatterSchema = z.object({
  * none.
  *
  * Absence must stay distinguishable from an explicit "public".
- * `applyVisibilityToMarkdown` omits the key entirely for public entities, so a
- * file without it is the normal shape of exported content and carries no
- * opinion about visibility. Collapsing that to "public" makes every merge over
- * an existing entity a silent demotion.
+ * `applyVisibilityToMarkdown` omits the key entirely for public entities of
+ * most types, so a file without it is the normal shape of exported content and
+ * carries no opinion about visibility. Collapsing that to "public" makes every
+ * merge over an existing entity a silent demotion.
  */
 export function extractVisibilityFromMarkdown(
   markdown: string,
@@ -334,14 +334,21 @@ export function hasVisibilityFrontmatter(markdown: string): boolean {
   return hasFrontmatterKey(markdown, "visibility:");
 }
 
+/**
+ * Write who may read a record into its document. Public is left out where a
+ * document that says nothing is read as public. `starts` is where a new
+ * record of its type starts: one that starts narrower states public too, or
+ * a brain rebuilt from its files would close it.
+ */
 export function applyVisibilityToMarkdown(
   markdown: string,
   visibility: ContentVisibility,
+  starts: ContentVisibility = "public",
 ): string {
   return withSystemKey(
     markdown,
     "visibility",
-    visibility === "public" ? undefined : visibility,
+    visibility === "public" && starts === "public" ? undefined : visibility,
   );
 }
 

@@ -1,6 +1,6 @@
 # Who can see my information?
 
-New Studio notes start **Shared** on Team brains and **Public** elsewhere by default. Check the audience shown before saving. A personal Brain is not a private folder. You don't need a website for public callers to read a public note. Making something Public takes the right to publish it: without it, Public is not offered and new entries start **Shared**.
+New Studio notes start **Shared** on Team brains and **Public** elsewhere by default. Check the audience shown before saving. A personal Brain is not a private folder. You don't need a website for public callers to read a public note. Making something Public takes the right to publish it: without it, Public is not offered and new entries start **Shared**. New events start **Restricted** and new decisions and insights start **Shared**, including when imported. Opportunities are always **Restricted**.
 
 ## <a name="choose-an-audience"></a>Public, Shared or Restricted? Choose an audience
 

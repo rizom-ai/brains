@@ -11,11 +11,11 @@ import {
   resolveStudioChatApiPath,
   STUDIO_CHAT_ROUTE_PATH,
 } from "./chat-workspace";
+import { defaultVisibility } from "./editor-access";
 import type {
   EditorRouteOptions,
   StudioRequestAccessResolution,
 } from "./editor-contracts";
-import { defaultVisibility } from "./editor-entity-create";
 import { renderEditorShellHtml, studioShellPolicy } from "./editor-shell";
 import { studioAppRoutes } from "./installable";
 import { readStudioAssetManifest, serveStudioAsset } from "./studio-assets";

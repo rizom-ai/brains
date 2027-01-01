@@ -298,6 +298,8 @@ export {
   changesBesideStatus,
   getPublishBoundaryState,
   makesPublic,
+  startingVisibility,
+  startingVisibilityFrom,
   makingPublicRefusal,
   requiredUpdateActions,
   updateActionsAt,

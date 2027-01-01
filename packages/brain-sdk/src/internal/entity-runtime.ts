@@ -88,6 +88,8 @@ export {
   findEntityByIdentifier,
   getPublishBoundaryState,
   makesPublic,
+  startingVisibility,
+  startingVisibilityFrom,
   makingPublicRefusal,
   requiredUpdateActions,
   isEntityValidationError,

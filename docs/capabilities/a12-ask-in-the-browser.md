@@ -8,6 +8,7 @@ id: A12
 # Reviewed at alpha.1203: explicit watches and schedules use private room analysis.
 theme: Find answers and ask questions
 title: Ask it in the browser
+# Browser questions still use the reader’s access. New decisions and insights start shared.
 # At alpha.1190 the agent asks which service to connect when unclear; citations are unchanged.
 canDo: Ask the brain questions from a web page and get answers that cite their sources
 feature: Studio Chat (`/chat`) with editable questions from Home, synced drafts and bookmarks, saving individual replies as notes or post drafts after audience review, text-only branches, linked footnotes, a document canvas, uploads, browser dictation, memory review, draft playbooks, tracked tasks and grouped approval review. Messages to other Brains require individual review. For guides that check saved content, batch approval saves only. Submit a record to the guide from its individual approval.

@@ -9,6 +9,7 @@ id: A46
 # Reviewed at alpha.1203: no guest access to schedules or private views.
 theme: Find answers and ask questions
 title: Let visitors ask on the site
+# The public read rules still apply. A new event with no audience is excluded from public content.
 # At alpha.1190 setup links remain Admin-only; visitor access and spending limits are unchanged.
 canDo: Let visitors ask the brain on its site, answered from public content only, screened against the site's topics and kept under a monthly budget; reusable answers become FAQs the owner can publish
 feature: "`web-chat` guest Ask (`/ask` or embedded in Dashboard), editable drafts from public readings and skill examples, published `faq` answers; Chat → Visitor questions → ••• → Spending sets the shared budget; Chat → Visitor questions monitors activity separately from personal Chat"

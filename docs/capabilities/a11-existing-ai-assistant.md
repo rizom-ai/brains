@@ -10,6 +10,7 @@ id: A11
 # Reviewed at alpha.1203: no new MCP actions or delegated tool authority.
 theme: Find answers and ask questions
 title: Use it from an existing AI assistant
+# The create tool uses the entry type’s starting audience when an assistant supplies none.
 # Clarifying connection requests at alpha.1190 leaves the MCP sign-in flow unchanged.
 canDo: Connect the knowledge base to any AI assistant that supports MCP (the open standard for this, e.g. Claude, ChatGPT, Cursor, Copilot), signing in with a passkey, and ask it questions from the tool they already use
 feature: MCP chat and individual approvals over stdio and HTTP, OAuth; Studio → Account → Apps & devices → AI tools for the HTTP address and setup

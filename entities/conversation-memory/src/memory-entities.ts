@@ -49,6 +49,15 @@ const claimReader = {
   body: (content: string): string => headingAndText(content).text,
 };
 
+/**
+ * What was settled or learned is the team's: it starts shared, and nobody
+ * makes one public.
+ */
+const TEAM_MEMORY = {
+  actionPolicy: { publish: "never" },
+  defaultVisibility: "shared",
+} satisfies EntityDefinition["config"];
+
 const DECISION_INSTRUCTIONS =
   "Record a decision when asked to log what was decided. If the user asks to save a note, use entityType note even if the text describes a decision. A decision's title summarizes it; its content says what was decided. State its visibility as shared for a team's decision or restricted for a private one; a decision is never public.";
 
@@ -79,7 +88,7 @@ export const decision: EntityDefinition<
     body: (content) => content,
   }),
   displayTitle: ({ content }) => bodyHeading(content),
-  config: { retiredFields: [...DECISION_RETIRED_FIELDS] },
+  config: { ...TEAM_MEMORY, retiredFields: [...DECISION_RETIRED_FIELDS] },
 });
 
 const INSIGHT_INSTRUCTIONS =
@@ -100,6 +109,7 @@ export const insight: EntityDefinition<
   instructions: INSIGHT_INSTRUCTIONS,
   create: insightCreateRoutes,
   metadata: insightMetadataSchema,
+  config: TEAM_MEMORY,
   reader: claimReader,
   markdown: memoryCodec({
     schema: insightMetadataSchema,

@@ -10,6 +10,7 @@ id: A3
 # Forgotten thread review: buttons and finished jobs answer in a thread that was idle or forgotten in a restart; what this capability offers is unchanged.
 theme: Capture and retain what people know
 title: Capture from a conversation
+# Decisions and insights captured from conversation start shared. A new event starts restricted.
 # Field guidance at alpha.1190 still requires type-specific values supplied by the user.
 canDo: Sit with someone, talk through what they know, and have the brain turn that conversation into saved, searchable notes
 feature: Chat + `system_create` (text, URL, upload, prior reply); Studio Home saves a note for the selected audience without sending it to Chat and keeps the save result across navigation. Team Studio starts ordinary new notes at Shared. Inbox notes start Restricted; saving a Chat reply as a note requires choosing an audience. Find them under Library → Your content → Notes.

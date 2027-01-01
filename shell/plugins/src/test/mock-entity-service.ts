@@ -4,6 +4,7 @@ import {
   entityRevision,
   EntityWriteConflictError,
   normalizeContentVisibility,
+  startingVisibility,
   storedFileExtension,
   writesDocument,
   type BaseEntity,
@@ -266,6 +267,9 @@ export function createMockEntityService(
     return schema ? results.map((entity) => schema.parse(entity)) : results;
   }
 
+  const startsAt = (entityType: string): BaseEntity["visibility"] =>
+    startingVisibility(entityType, { getEntityTypeConfig: store.typeConfig });
+
   const assetStore = createMockAssetStore();
   const service: IEntityService = {
     ...createMockReceiptMethods(store),
@@ -288,7 +292,9 @@ export function createMockEntityService(
       const entity: BaseEntity = {
         ...input,
         id,
-        visibility: normalizeContentVisibility(input.visibility),
+        visibility: normalizeContentVisibility(
+          input.visibility ?? startsAt(input.entityType),
+        ),
         created: input.created ?? now,
         updated: input.updated ?? now,
         content: input.content,
@@ -341,7 +347,8 @@ export function createMockEntityService(
         content: parsed.content ?? request.input.markdown,
         metadata: parsed.metadata ?? {},
         // As the entity service does: an explicit visibility is kept.
-        visibility: request.input.visibility ?? "public",
+        visibility:
+          request.input.visibility ?? startsAt(request.input.entityType),
         created: now,
         updated: now,
         contentHash: computeContentHash(

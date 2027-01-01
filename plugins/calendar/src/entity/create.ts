@@ -21,13 +21,6 @@ async function resolveEvent(
   definition: EventDefinition,
 ): Promise<Resolution> {
   const { input } = context;
-  // An event is public only when asked for, never by default.
-  if (input.visibility === undefined) {
-    return {
-      refuse:
-        'Say who sees the event: create it again with visibility "restricted", "shared" for one the whole team sees, or "public" for one anyone may see.',
-    };
-  }
   // A prompt stands in for notes the event does not have; it is no title.
   const title = (input.title ?? "").trim();
   if (!title) return { refuse: "Name the event: pass a title." };
