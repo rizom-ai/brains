@@ -146,6 +146,7 @@ describe("symbolic links in the content folder", () => {
       conflicts: {
         base: memorySyncBase(),
         record: async (): Promise<boolean> => true,
+        report: async (): Promise<void> => undefined,
       },
     });
   });

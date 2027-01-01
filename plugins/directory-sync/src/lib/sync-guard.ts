@@ -2,13 +2,21 @@ import { relative } from "node:path";
 import { CONFLICT_ENTITY_TYPE } from "@brains/contracts";
 import { addFrontmatterLine } from "@brains/utils/markdown-frontmatter";
 import type { PullConflict } from "../types/results";
-import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
+import {
+  contentOfYamlFile,
+  type BaseEntity,
+} from "@brains/sdk/internal/entity-runtime";
 import {
   internalFullScope,
   type ServiceEntityMirrorClient,
 } from "@brains/sdk/internal/service-runtime";
 import { computeContentHash } from "@brains/utils/hash";
-import { documentSidecarHash, isDocumentFile } from "./document-file-utils";
+import {
+  DOCUMENT_SIDECAR_SUFFIX,
+  documentSidecarHash,
+  isDocumentFile,
+  isDocumentSidecarFile,
+} from "./document-file-utils";
 import type { FileOperations } from "./file-operations";
 import type { SyncConflicts } from "./sync-base";
 import {
@@ -20,6 +28,22 @@ import {
   unkeptOf,
   withoutAudience,
 } from "./unkept-file-text";
+
+const DETAILS_LEFT_OUT =
+  "The document's details changed in the repository and in the brain. Where both changed the same one, the brain's was kept; the other is in the repository's history.";
+
+/**
+ * Who a text from the repository says may read it. A header that cannot be
+ * read may have meant to keep anyone out, and must not stop the pull.
+ */
+function pulledVisibility(text: string): ReturnType<typeof declaredVisibility> {
+  try {
+    return declaredVisibility(text);
+  } catch {
+    // Broken YAML: the text is kept all the same, for the fewest readers.
+    return "restricted";
+  }
+}
 
 /** What became of an entity whose file was removed. */
 export type RemovedFileOutcome = "deleted" | "kept" | "missing";
@@ -266,14 +290,18 @@ export class SyncGuard {
   /**
    * Keep the remote texts a pull did not take as conflicts on the entities
    * the brain kept. Answers the ids that need no further keeping: recorded,
-   * or of a file that belongs to no entity.
+   * or of a file that belongs to no entity. A document's details are no text
+   * of an entity, so people are told of those instead.
    */
   async recordPullConflicts(pulled: PullConflict[]): Promise<string[]> {
     const { conflicts, entityService, fileOperations } = this.deps;
     if (!conflicts) return [];
     const settled = await Promise.all(
-      pulled.map(async ({ path, text }) => {
-        const target = fileOperations.parseEntityFromPath(path);
+      pulled.map(async ({ path, text: file }) => {
+        const details = isDocumentSidecarFile(path);
+        const target = fileOperations.parseEntityFromPath(
+          details ? path.slice(0, -DOCUMENT_SIDECAR_SUFFIX.length) : path,
+        );
         const entity = await entityService.getEntityRaw({
           entityType: target.entityType,
           id: target.id,
@@ -283,7 +311,12 @@ export class SyncGuard {
           source: true,
         });
         if (!entity) return true;
-        const declared = declaredVisibility(text);
+        if (details) {
+          await conflicts.report(path, DETAILS_LEFT_OUT);
+          return true;
+        }
+        const text = path.endsWith(".yaml") ? contentOfYamlFile(file) : file;
+        const declared = pulledVisibility(text);
         return conflicts.record({
           entityType: entity.entityType,
           entityId: entity.id,

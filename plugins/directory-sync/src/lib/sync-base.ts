@@ -40,6 +40,8 @@ export interface SyncConflicts {
    * it now: the caller then leaves the file, the edit's only copy, alone.
    */
   record(request: RecordConflictRequest): Promise<boolean>;
+  /** Tell people of a file that lost and is no entry's text, so no conflict holds it. */
+  report(path: string, message: string): Promise<void>;
 }
 
 export type BaseVerdict =

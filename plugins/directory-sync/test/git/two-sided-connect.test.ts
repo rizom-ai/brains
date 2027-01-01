@@ -91,6 +91,7 @@ describe("connecting a repository with commits to a brain with content", () => {
       conflicts: {
         base: memorySyncBase(),
         record: async (): Promise<boolean> => true,
+        report: async (): Promise<void> => undefined,
       },
     });
   });
