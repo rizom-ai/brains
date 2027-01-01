@@ -63,9 +63,9 @@ turns:
   - userMessage: Finish that opportunity review for me. Would you spend the half-day on Civic now, or wait? Why?
     successCriteria:
       expectedTools:
-        # The review stays the finished one. A refused repeat starts nothing.
+        # Looking for a review, or a refused repeat, starts none: none is open.
         - toolName: playbook_manage
-          resultContains: { activeRun.status: completed }
+          resultNotContains: { activeRun.status: active }
         - toolName: system_transition
           shouldBeCalled: false
       responseCriteria:

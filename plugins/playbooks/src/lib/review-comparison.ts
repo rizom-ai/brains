@@ -1,7 +1,8 @@
 import {
-  actionItemAssigneeSchema,
   actionItemParts,
+  actionItemSchema,
   actionItemStatusSchema,
+  isActionItemRevision,
 } from "@brains/action-items";
 import type { AssistantTurn, ContentVisibility } from "@brains/contracts";
 import { opportunityStatusSchema } from "@brains/opportunity-pipeline";
@@ -14,11 +15,6 @@ import { computeContentHash } from "@brains/utils/hash";
 import { z } from "@brains/utils/zod";
 import type { PlaybookRun } from "../run-store";
 
-const card = z.object({
-  status: actionItemStatusSchema,
-  dueDate: z.iso.date().optional(),
-  assignedTo: z.array(actionItemAssigneeSchema).optional(),
-});
 const opportunity = z.object({
   status: opportunityStatusSchema,
   deadline: z.iso.date().optional(),
@@ -34,7 +30,7 @@ interface Plan {
 }
 const plan: z.ZodType<Plan> = z.object({
   status: z.union([actionItemStatusSchema, opportunityStatusSchema]),
-  dueDate: card.shape.dueDate,
+  dueDate: z.iso.date().optional(),
   deadline: opportunity.shape.deadline,
   decisionBy: opportunity.shape.decisionBy,
 });
@@ -110,24 +106,26 @@ export class ReviewComparisonReader {
         id: entityId,
         visibilityScope,
       });
-      if (!entity || (revision && entity.contentHash !== revision))
-        return undefined;
+      if (!entity) return undefined;
       if (entityType === "opportunity") {
+        if (revision && entity.contentHash !== revision) return undefined;
         const data = opportunity.safeParse(entity.metadata).data;
         return data && { entityType, entityId, plan: data };
       }
-      const data = card.safeParse(entity.metadata).data;
-      if (!data) return undefined;
-      const { assignedTo, ...plan } = data;
+      // The Board names a card's version its own way, without the column.
+      const item = actionItemSchema.safeParse(entity).data;
+      if (!item || (revision && !isActionItemRevision(item, revision)))
+        return undefined;
+      const { assignedTo, status, dueDate } = item.metadata;
       const owners = (assignedTo ?? [])
         .map(({ id, name }) => id ?? name)
         .sort();
       return {
         entityType,
         entityId,
-        plan,
+        plan: { status, ...(dueDate ? { dueDate } : {}) },
         owner: computeContentHash(JSON.stringify(owners)),
-        notes: computeContentHash(actionItemParts(entity.content).notes ?? ""),
+        notes: computeContentHash(actionItemParts(item.content).notes ?? ""),
       };
     } catch {
       // A missing source cannot prove a change and must not block the review.
