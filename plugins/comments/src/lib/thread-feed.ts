@@ -7,12 +7,22 @@ export class ThreadFeed {
   private readonly id = crypto.randomUUID();
   private readonly counts = new Map<string, number>();
   private readonly waiting = new Map<string, Set<() => void>>();
+  private closed = false;
 
   /** The threads of an entry changed. */
   tell(entityType: string, entityId: string): void {
     const key = keyOf(entityType, entityId);
     this.counts.set(key, (this.counts.get(key) ?? 0) + 1);
     for (const wake of this.waiting.get(key) ?? []) wake();
+  }
+
+  /**
+   * The brain is stopping: whoever waits is answered now, and nobody is held
+   * from here on, so no open page keeps the brain from stopping.
+   */
+  close(): void {
+    this.closed = true;
+    for (const wakes of this.waiting.values()) for (const wake of wakes) wake();
   }
 
   /**
@@ -26,7 +36,7 @@ export class ThreadFeed {
     limitMs: number,
   ): Promise<string> {
     const key = keyOf(entityType, entityId);
-    if (seen === this.seen(key)) {
+    if (seen === this.seen(key) && !this.closed) {
       const news = Promise.withResolvers<void>();
       const timer = setTimeout(news.resolve, limitMs);
       const waiting = this.waiting.get(key) ?? new Set();

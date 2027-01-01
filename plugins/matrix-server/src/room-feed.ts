@@ -39,6 +39,11 @@ export class RoomFeed {
     return this.seen;
   }
 
+  /** Answers whoever waits now, with nothing new. */
+  release(): void {
+    for (const wake of this.waiting) wake();
+  }
+
   private get seen(): string {
     return `${this.id}:${this.count}`;
   }
@@ -59,6 +64,6 @@ export class RoomFeed {
 
   private tell(): void {
     this.count += 1;
-    for (const wake of this.waiting) wake();
+    this.release();
   }
 }

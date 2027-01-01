@@ -18,9 +18,10 @@ import {
   roomWaitContract,
   roomWithdrawContract,
 } from "@brains/contracts";
-import type {
-  AuthBackend,
-  ServiceRuntime,
+import {
+  SYSTEM_CHANNELS,
+  type AuthBackend,
+  type ServiceRuntime,
 } from "@brains/sdk/internal/service-runtime";
 import type { DoorAccounts } from "./doors/door-accounts";
 import type { DoorStore } from "./doors/door-store";
@@ -32,7 +33,7 @@ import type { TeamRooms } from "./team-rooms";
 import type { VisitingTeams } from "./visiting-teams";
 
 export interface AnswerRoomsInput {
-  runtime: Pick<ServiceRuntime, "answer">;
+  runtime: Pick<ServiceRuntime, "answer" | "listen">;
   auth: Pick<AuthBackend, "listUsers" | "peopleGroups">;
   rooms: TeamRooms;
   visiting: VisitingTeams;
@@ -128,4 +129,7 @@ export function answerRooms(input: AnswerRoomsInput): void {
   runtime.answer(roomWaitContract, async ({ request }) => ({
     seen: await rooms.wait(request),
   }));
+  runtime.listen(SYSTEM_CHANNELS.shuttingDown, () => rooms.close(), {
+    mode: "observe",
+  });
 }
