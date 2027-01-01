@@ -1,3 +1,4 @@
+import { isVisibleWithinScope } from "@brains/contracts";
 import { createMockEntityService } from "@brains/entity-service/test";
 import { createMockEntityPluginContext } from "@brains/plugins/test";
 import { describe, expect, it } from "bun:test";
@@ -41,7 +42,12 @@ function inputContext(
     listEntitiesImpl: async (request) => {
       listRequests.push(request);
       return entities.filter(
-        (candidate) => candidate.entityType === request.entityType,
+        (candidate) =>
+          candidate.entityType === request.entityType &&
+          isVisibleWithinScope(
+            candidate.visibility,
+            request.options?.filter?.visibilityScope ?? "public",
+          ),
       );
     },
     getEntityImpl: async ({ entityType, id }) =>
@@ -287,8 +293,14 @@ describe("series projection rule", () => {
           metadata: { title: "Systems", slug: "systems" },
           visibility: "public",
         },
+        readContentHash: "hash:systems",
       },
-      { operation: "delete", entityType: "series", id: "orphan" },
+      {
+        operation: "delete",
+        entityType: "series",
+        id: "orphan",
+        readContentHash: "hash:orphan",
+      },
     ]);
     expect(generate).not.toHaveBeenCalled();
   });
@@ -330,8 +342,9 @@ describe("series projection rule", () => {
 });
 
 describe("series projection rule on a renamed series", () => {
+  // The brain described it first: the hash is that of what it wrote.
   const ownerBody = "## Description\n\nWhat the owner wrote.\n";
-  const stored = `---\ntitle: Systems\nslug: systems\ncoverImageId: systems-cover\n---\n${ownerBody}`;
+  const stored = `---\ntitle: Systems\nslug: systems\ncoverImageId: systems-cover\ngeneratedDescriptionHash: what-the-brain-wrote\n---\n${ownerBody}`;
 
   function renamedSeries(): BaseEntity {
     return {
@@ -379,16 +392,22 @@ describe("series projection rule on a renamed series", () => {
         entity: {
           id: "system-notes",
           entityType: "series",
-          content: `---\ntitle: System Notes\nslug: system-notes\ncoverImageId: systems-cover\n---\n${ownerBody}`,
+          content: `---\ntitle: System Notes\nslug: system-notes\ncoverImageId: systems-cover\ngeneratedDescriptionHash: what-the-brain-wrote\n---\n${ownerBody}`,
           metadata: {
             title: "System Notes",
             slug: "system-notes",
             coverImageId: "systems-cover",
+            generatedDescriptionHash: "what-the-brain-wrote",
           },
           visibility: "shared",
         },
       },
-      { operation: "delete", entityType: "series", id: "systems" },
+      {
+        operation: "delete",
+        entityType: "series",
+        id: "systems",
+        readContentHash: "hash:systems",
+      },
     ]);
     expect(generate).not.toHaveBeenCalled();
   });
@@ -421,6 +440,7 @@ describe("series projection rule on a renamed series", () => {
       operation: "delete",
       entityType: "series",
       id: "systems",
+      readContentHash: "hash:systems",
     });
     expect(
       intents.filter(
@@ -439,7 +459,7 @@ describe("series projection rule on a series renamed one post at a time", () => 
     ...entity({
       id: "systems",
       entityType: "series",
-      content: `---\ntitle: Systems\nslug: systems\ncoverImageId: systems-cover\n---\n## Description\n\n${ownerText}\n`,
+      content: `---\ntitle: Systems\nslug: systems\ncoverImageId: systems-cover\ngeneratedDescriptionHash: what-the-brain-wrote\n---\n## Description\n\n${ownerText}\n`,
       metadata: {
         title: "Systems",
         slug: "systems",
@@ -539,16 +559,23 @@ describe("series projection rule on a series renamed one post at a time", () => 
         entity: {
           id: "system-notes",
           entityType: "series",
-          content: `---\ntitle: System Notes\nslug: system-notes\ncoverImageId: systems-cover\n---\n## Description\n\n${ownerText}\n`,
+          content: `---\ntitle: System Notes\nslug: system-notes\ncoverImageId: systems-cover\ngeneratedDescriptionHash: what-the-brain-wrote\n---\n## Description\n\n${ownerText}\n`,
           metadata: {
             title: "System Notes",
             slug: "system-notes",
             coverImageId: "systems-cover",
+            generatedDescriptionHash: "what-the-brain-wrote",
           },
           visibility: "shared",
         },
+        readContentHash: "hash:system-notes",
       },
-      { operation: "delete", entityType: "series", id: "systems" },
+      {
+        operation: "delete",
+        entityType: "series",
+        id: "systems",
+        readContentHash: "hash:systems",
+      },
     ]);
   });
 
@@ -703,6 +730,116 @@ describe("series projection rule on a series renamed one post at a time", () => 
   });
 });
 
+describe("series projection rule on a series made private", () => {
+  const described =
+    "---\ntitle: Systems\nslug: systems\ngeneratedDescriptionHash: what-the-brain-wrote\n---\n## Description\n\nNot for everyone.\n";
+
+  const hidden = (content = described): BaseEntity => ({
+    ...entity({
+      id: "systems",
+      entityType: "series",
+      content,
+      metadata: { title: "Systems", slug: "systems" },
+    }),
+    visibility: "restricted",
+  });
+
+  const post = (
+    id: string,
+    series: string,
+    visibility: BaseEntity["visibility"] = "public",
+  ): BaseEntity => ({
+    ...entity({
+      id,
+      entityType: "post",
+      metadata: { title: id, series: [series] },
+    }),
+    visibility,
+  });
+
+  async function derived(entities: BaseEntity[]): Promise<{
+    intents: readonly ProjectionWriteIntent[];
+    generate: ProjectionExecutionContext["ai"]["generate"];
+  }> {
+    const rule = createSeriesProjectionRule("series:description");
+    const signal = new AbortController().signal;
+    const selected = await rule.selectInput(
+      { waveId: "wave-1", inputs: [] },
+      inputContext(entities),
+      signal,
+    );
+    const { context, generate } = executionContext();
+    return { intents: await rule.derive(selected, context, signal), generate };
+  }
+
+  it("writes nothing over it while public posts are in it", async () => {
+    const { intents, generate } = await derived([
+      post("one", "Systems"),
+      hidden(),
+    ]);
+
+    expect(intents).toEqual([]);
+    expect(generate).not.toHaveBeenCalled();
+  });
+
+  it("describes one without words for the readers it has", async () => {
+    const { intents } = await derived([
+      post("one", "Systems"),
+      hidden("---\ntitle: Systems\nslug: systems\n---\n"),
+    ]);
+
+    expect(intents).toMatchObject([
+      {
+        operation: "upsert",
+        entity: { id: "systems", visibility: "restricted" },
+        readContentHash: "hash:systems",
+      },
+    ]);
+  });
+
+  it("keeps it, and hands nothing of it over, while private posts are in it", async () => {
+    const { intents } = await derived([
+      post("one", "Systems", "restricted"),
+      post("two", "Practice"),
+      hidden(),
+    ]);
+
+    expect(intents).toMatchObject([
+      { entity: { id: "practice", visibility: "public" } },
+    ]);
+    expect(JSON.stringify(intents)).not.toContain("Not for everyone.");
+  });
+
+  it("keeps one made by hand that no post is in", async () => {
+    const { intents } = await derived([
+      post("two", "Practice"),
+      hidden(
+        "---\ntitle: Systems\nslug: systems\n---\n## Description\n\nBy hand.\n",
+      ),
+    ]);
+
+    expect(intents).toMatchObject([
+      { entity: { id: "practice", visibility: "public" } },
+    ]);
+    expect(JSON.stringify(intents)).not.toContain("By hand.");
+  });
+
+  it("removes one the brain described once no post is in it", async () => {
+    const { intents } = await derived([
+      post("one", "Practice"),
+      hidden(),
+      {
+        ...hidden(),
+        id: "other",
+      },
+    ]);
+
+    expect(
+      intents.filter(({ operation }) => operation === "delete"),
+    ).toMatchObject([{ id: "other" }, { id: "systems" }]);
+  });
+});
+
 describe("series projection rule on declared series reads", () => {
   // A declared series reads back its body alone; its stored record keeps
   // the frontmatter, as the series plugin class stored and read it.
@@ -778,6 +915,7 @@ describe("series projection rule on declared series reads", () => {
         {
           id: "systems",
           content: stored,
+          contentHash: "hash:systems",
           title: "Systems",
           slug: "systems",
           visibility: "public",
@@ -817,6 +955,7 @@ describe("series projection rule on declared series reads", () => {
           },
           visibility: "public",
         },
+        readContentHash: "hash:systems",
       },
     ]);
     expect(generate).not.toHaveBeenCalled();
