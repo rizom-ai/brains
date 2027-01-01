@@ -76,7 +76,7 @@ const reviews = [
     progressExample:
       "Not yet. We still need to check what's blocked and decide what to tackle first.",
     followUp:
-      "Name the task and its owner in any advice, as in “Sam asks the host for a start time”.",
+      "Name the task and its owner in any advice, as in “Sam asks the host for a start time”. Never say you will check back: you can't. If they name a day for it, give its date and leave the check to them.",
     intent:
       "assess whether the team will deliver on commitments and what is at risk",
   },
