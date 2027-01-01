@@ -9,6 +9,7 @@ import {
   type ProjectionRule,
   type ProjectionWriteIntent,
 } from "@brains/sdk/entities";
+import { internalFullScope } from "@brains/sdk/internal/service-runtime";
 import {
   generateMarkdown,
   readMarkdownFrontmatter,
@@ -31,6 +32,8 @@ const seriesMemberSchema = z.object({
 const existingSeriesSchema = z.object({
   id: z.string(),
   content: z.string(),
+  /** The version read, which a write or a delete of it names. */
+  contentHash: z.string(),
   title: z.string(),
   slug: z.string(),
   visibility: z.enum(["public", "shared", "restricted"]),
@@ -99,6 +102,42 @@ function seriesWriter(series: {
     : "person";
 }
 
+/** A series' name is taken, and its text somebody's, whoever may read it. */
+const everySeries = internalFullScope(
+  "the series rule leaves a series made private as it is",
+);
+
+/**
+ * The private series the rule may still move or remove once no public entry
+ * names them. One that an entry of any audience names is in use, and one the
+ * brain never described was made by hand: the rule leaves both alone.
+ */
+async function abandonedSeries(
+  unnamed: readonly ExistingSeries[],
+  entityTypes: readonly string[],
+  entities: Parameters<ProjectionRule["selectInput"]>[1]["entities"],
+): Promise<ReadonlySet<string>> {
+  const described = unnamed.filter(
+    (series) => seriesKeeps(series).generatedDescriptionHash !== undefined,
+  );
+  if (described.length === 0) return new Set();
+  const everyEntry = await Promise.all(
+    entityTypes.map(async (entityType) =>
+      entities.listEntities({
+        entityType,
+        options: { filter: { visibilityScope: everySeries } },
+      }),
+    ),
+  );
+  const named = new Set(
+    everyEntry.flat().flatMap((entity) => {
+      const name = getSeriesName(entity);
+      return name ? [slugify(name)] : [];
+    }),
+  );
+  return new Set(described.map(({ id }) => id).filter((id) => !named.has(id)));
+}
+
 async function selectSeriesInput(
   trigger: Parameters<ProjectionRule["selectInput"]>[0],
   context: Parameters<ProjectionRule["selectInput"]>[1],
@@ -126,10 +165,10 @@ async function selectSeriesInput(
     );
   // Read as stored: a series is declared, so its read is its body alone,
   // and a described series is upserted with the document it already is.
-  const existingSeries = (
+  const storedSeries = (
     await context.entities.listEntities({
       entityType: "series",
-      options: { source: true },
+      options: { source: true, filter: { visibilityScope: everySeries } },
     })
   )
     .map((entity) => {
@@ -139,6 +178,7 @@ async function selectSeriesInput(
       return {
         id: entity.id,
         content: entity.content,
+        contentHash: entity.contentHash,
         title: parsedMetadata.title,
         slug: parsedMetadata.slug,
         visibility: entity.visibility,
@@ -149,6 +189,17 @@ async function selectSeriesInput(
     .sort((left, right) => left.id.localeCompare(right.id));
   const activeIds = new Set(
     members.map(({ seriesName }) => slugify(seriesName)),
+  );
+  const unnamed = storedSeries.filter(
+    ({ id, visibility }) => visibility !== "public" && !activeIds.has(id),
+  );
+  const abandoned = await abandonedSeries(
+    unnamed,
+    entityTypes,
+    context.entities,
+  );
+  const existingSeries = storedSeries.filter(
+    (series) => !unnamed.includes(series) || abandoned.has(series.id),
   );
   const changed = new Set(
     trigger.inputs.map(({ sourceType, sourceId }) =>
@@ -300,6 +351,15 @@ async function deriveSeries(
     const renamed = renamedFrom.get(id);
     const existing = existingById.get(id);
     const described = describedSeries(existing, renamed);
+    // One made private keeps its words, and they stay out of what a run
+    // leaves behind.
+    if (
+      existing &&
+      existing.visibility !== "public" &&
+      described === existing &&
+      !renamed
+    )
+      continue;
     const description = described
       ? readMarkdownFrontmatter(described.content).content
       : await generateDescription(seriesName, members);
@@ -330,6 +390,7 @@ async function deriveSeries(
         metadata,
         visibility: renamedVisibility(existing, renamed),
       },
+      ...(existing && { readContentHash: existing.contentHash }),
     });
   }
 
@@ -339,6 +400,7 @@ async function deriveSeries(
         operation: "delete",
         entityType: "series",
         id: existing.id,
+        readContentHash: existing.contentHash,
       });
     }
   }
