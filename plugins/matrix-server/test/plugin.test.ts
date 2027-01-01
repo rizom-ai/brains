@@ -51,6 +51,14 @@ type Fetch = (
   init?: RequestInit,
 ) => Promise<Response>;
 
+/** The homeserver of a test, which has no admin room. */
+const withoutAdminRoom =
+  (answer: Fetch): Fetch =>
+  async (input, init) =>
+    decodeURIComponent(String(input)).includes("/directory/room/#admins:")
+      ? Response.json({ errcode: "M_NOT_FOUND" }, { status: 404 })
+      : answer(input, init);
+
 /** Waits for the plugin's background work, up to half a second. */
 async function until(done: () => boolean | Promise<boolean>): Promise<void> {
   for (const _ of Array.from({ length: 50 })) {
@@ -134,9 +142,10 @@ async function installed(
   );
   const plugins = instantiatePluginPackageDefinition(
     createMatrixServerPackage({
-      fetch:
+      fetch: withoutAdminRoom(
         options.fetch ??
-        (async (): Promise<Response> => Response.json({ access_token: "t" })),
+          (async (): Promise<Response> => Response.json({ access_token: "t" })),
+      ),
       devices: options.devices,
       peerRoomsRoundMs: options.peerRoomsRoundMs,
       // Real key set-up needs a homeserver; by default the bot's keys belong
@@ -840,14 +849,14 @@ describe("a homeserver that starts after the brain", () => {
     const plugins = instantiatePluginPackageDefinition(
       createMatrixServerPackage({
         botRetryDelayMs: 5,
-        fetch: async (): Promise<Response> => {
+        fetch: withoutAdminRoom(async () => {
           if (!up) throw new Error("ECONNREFUSED");
           return Response.json({
             user_id: "@_brain:brain.example.com",
             access_token: "t",
             device_id: "brain-keys-1",
           });
-        },
+        }),
         setUpBotKeys: async (input) => {
           setUps += 1;
           recoveryKey = input.recoveryKey;
@@ -896,12 +905,13 @@ describe("the bot's credentials", () => {
     const main = createMockShell({ encryptionKey: KEYS_SECRET });
     const mainPlugins = instantiatePluginPackageDefinition(
       createMatrixServerPackage({
-        fetch: async (): Promise<Response> =>
+        fetch: withoutAdminRoom(async () =>
           Response.json({
             user_id: "@_brain:brain.example.com",
             access_token: "t",
             device_id: "brain-keys-1",
           }),
+        ),
         setUpBotKeys: async (input) => {
           recoveryKey = input.recoveryKey;
           return { outcome: { status: "created" }, device: keysDevice };
@@ -1016,12 +1026,13 @@ describe("the bot's credentials", () => {
     let keysSetUp = 0;
     const plugins = instantiatePluginPackageDefinition(
       createMatrixServerPackage({
-        fetch: async (): Promise<Response> =>
+        fetch: withoutAdminRoom(async () =>
           Response.json({
             user_id: "@_brain:brain.example.com",
             access_token: "t",
             device_id: "brain-keys-1",
           }),
+        ),
         setUpBotKeys: async () => {
           keysSetUp += 1;
           return {
@@ -1066,12 +1077,13 @@ describe("the bot's credentials", () => {
     let recoveryKey = "not made yet";
     const plugins = instantiatePluginPackageDefinition(
       createMatrixServerPackage({
-        fetch: async (): Promise<Response> =>
+        fetch: withoutAdminRoom(async () =>
           Response.json({
             user_id: "@_brain:brain.example.com",
             access_token: "t",
             device_id: "brain-keys-1",
           }),
+        ),
         setUpBotKeys: async (input) => {
           await keysReady;
           recoveryKey = input.recoveryKey;

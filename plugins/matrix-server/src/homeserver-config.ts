@@ -38,6 +38,12 @@ function toml(value: string): string {
  *
  * Tuwunel puts 💕 after every new account's name by default; an account here
  * shows the name the person or brain has.
+ *
+ * Tuwunel also makes the first account to register its admin by default,
+ * which is the bot, and runs what an admin writes in its admin room as
+ * commands. The bot needs no such rights, so nobody is an admin. The admin
+ * room itself stays on: with `admin.room.create` off Tuwunel does not make
+ * its own account either, and whoever registers `@conduit` is an admin.
  */
 export function renderHomeserverConfig(input: HomeserverConfigInput): string {
   const origin = input.publicBaseUrl.replace(/\/+$/, "");
@@ -65,6 +71,7 @@ per_second = 0.05
 
 [global.registration]
 displayname_suffix = ""
+grant_admin_to_first_user = false
 
 [[global.identity_provider]]
 brand = "brain"
