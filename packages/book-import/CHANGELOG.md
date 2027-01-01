@@ -1,5 +1,14 @@
 # @brains/book-import
 
+## 0.2.0-alpha.1312
+
+### Patch Changes
+
+- Updated dependencies [[`c08b41a`](https://github.com/rizom-ai/brains/commit/c08b41acf67da2205854d4dfbd6791415ec2714c)]:
+  - @brains/plugins@0.2.0-alpha.1312
+  - @brains/book@0.2.0-alpha.1312
+  - @brains/utils@0.2.0-alpha.1312
+
 ## 0.2.0-alpha.1311
 
 ### Patch Changes
