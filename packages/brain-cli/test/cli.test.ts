@@ -218,6 +218,10 @@ describe("brain package create", () => {
     ]);
     const created = await runCommand(command, cwd);
     expect(created.success).toBeTrue();
+    expect(created.message).toContain(
+      "cd my-calendar && bun install && bun run verify",
+    );
+    expect(created.message).toContain("bun test --watch test/index.test.ts");
     expect(created.message).toContain("brain package api capabilities");
     const dir = join(cwd, "my-calendar");
     expect(readFileSync(join(dir, "package.json"), "utf8")).toContain(
@@ -227,6 +231,7 @@ describe("brain package create", () => {
       readFileSync(join(dir, "package.json"), "utf8"),
     ).scripts;
     expect(scripts.prepack).toBe("bun run build");
+    expect(scripts.verify).toBe("bun run check && bun test && bun run build");
     // Bun's own checker; --no-script keeps it from rerunning this script.
     expect(scripts.check).toBe(
       "bun check --no-script --declaration && bun check --no-script --declaration -p tsconfig.test.json",

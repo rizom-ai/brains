@@ -62,9 +62,20 @@ Before opening a PR, run:
 
 ```bash
 bun run typecheck
-bun test
+bun run test
 bun run lint
 ```
+
+Use `bun run test` at the root so Turbo runs each workspace with its own
+configuration. For a single file, run Bun inside the package. For example,
+Studio needs its StyleX and DOM preloads.
+
+```bash
+(cd plugins/studio && bun test ui-react/src/studio-collection-members.test.tsx)
+```
+
+The [development walkthroughs](docs/development-workflow.md#development-walkthroughs)
+trace an entity type, a Studio request and a durable job through working examples.
 
 Useful extras:
 

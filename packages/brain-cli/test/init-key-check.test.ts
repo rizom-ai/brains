@@ -59,5 +59,43 @@ describe("brain init and the keys its models need", () => {
 
     expect(result.success).toBe(true);
     expect(existsSync(join(cwd, "mybrain", "brain.yaml"))).toBe(true);
+    expect(result.message).toContain("bun install\nbunx brain start");
+    expect(result.message).toContain("/setup");
+    expect(result.message).not.toContain("sk-ant-test");
+    expect(result.message).not.toContain("Create .env");
+  });
+
+  it("guides a headless install through its MCP client and quotes the path", async () => {
+    const cwd = workspace();
+    const result = await runCommand(
+      parseArgs([
+        "init",
+        "Ada's notes",
+        "--recipe",
+        "headless",
+        "--no-interactive",
+      ]),
+      cwd,
+    );
+    expect(result.success).toBe(true);
+    expect(result.message).toContain(`cd '${cwd}/Ada'\\''s notes'`);
+    expect(result.message).toContain("Create .env");
+    expect(result.message).toContain("stdio");
+    expect(result.message).not.toMatch(/Studio|\/setup|bunx brain start/);
+  });
+
+  it("warns when an existing .env takes precedence on a rerun", async () => {
+    const cwd = workspace();
+    const command = parseArgs([
+      "init",
+      ".",
+      "--openai-api-key",
+      "sk-test",
+      "--no-interactive",
+    ]);
+    await runCommand(command, cwd);
+    const result = await runCommand(command, cwd);
+    expect(result.message).toContain("Kept your existing .env");
+    expect(result.message).not.toContain("/setup");
   });
 });

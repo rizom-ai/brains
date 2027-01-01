@@ -693,6 +693,8 @@ describe("brain init", () => {
         expect(readme).toContain("bunx brain start");
         expect(readme).toContain("/setup");
         expect(readme).toContain("passkey");
+        expect(readme).toContain("Choose **Restricted**");
+        expect(readme).toContain("Cite my note.");
         expect(readme).toContain(
           recipe === "team"
             ? "new notes start as **Shared**"

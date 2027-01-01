@@ -1,5 +1,5 @@
-import { mkdirSync } from "fs";
-import { resolve } from "path";
+import { existsSync, mkdirSync } from "fs";
+import { join, resolve } from "path";
 import {
   defineCommand,
   getBooleanFlag,
@@ -145,6 +145,8 @@ export const initCommand: BrainCommand = defineCommand({
       }
     }
 
+    const firstRun = !existsSync(join(dir, "brain.yaml"));
+    const keptEnv = existsSync(join(dir, ".env"));
     mkdirSync(dir, { recursive: true });
     const { scaffold } = await import("./commands/init");
     const { keptDeployFiles } = scaffold(dir, finalOptions);
@@ -153,14 +155,52 @@ export const initCommand: BrainCommand = defineCommand({
       success: true,
       message: [
         `Brain instance ready in ${dir}`,
+        ...(keptEnv && finalOptions.apiKeys
+          ? [
+              "Kept your existing .env. Add any new provider keys there before starting.",
+            ]
+          : []),
         ...keptDeployFiles.map(
           (file) =>
             `Kept ${file}: it differs from this version's file and may hold your edits. brain init ${target} --deploy --regen replaces it.`,
         ),
+        ...(firstRun ? firstRunSteps(dir, finalOptions, keptEnv) : []),
       ].join("\n"),
     };
   },
 });
+
+function firstRunSteps(
+  dir: string,
+  options: ScaffoldOptions,
+  keptEnv: boolean,
+): string[] {
+  const headless = options.recipe === "headless";
+  return [
+    "",
+    ...(!keptEnv && !options.apiKeys
+      ? [
+          "Create .env in the new directory with permissions 600 and add your model keys (OPENAI_API_KEY for the defaults).",
+        ]
+      : []),
+    ...(options.contentRepo
+      ? ["Set GIT_SYNC_TOKEN in .env for Git sync."]
+      : []),
+    `cd '${dir.replaceAll("'", "'\\''")}'`,
+    "bun install",
+    ...(headless
+      ? [
+          "",
+          "Set your MCP client to run brain start over stdio in this directory.",
+        ]
+      : [
+          "bunx brain start",
+          "",
+          "Open the one-time /setup link from the terminal or your email and register a passkey.",
+          "In Studio, check the audience before saving your first note. See README.md for a practice question.",
+        ]),
+  ];
+}
 
 function providerKeyFlag(provider: KeyProviderId): string {
   return `${provider}-api-key`;
