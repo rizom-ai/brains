@@ -149,9 +149,12 @@ describe("onboarding", () => {
     expect(guide.states[0]?.prompt).toContain("rough idea");
     // Someone without an idea is offered one, and saving it waits for a yes.
     expect(guide.states[0]?.prompt).toContain("I can suggest one");
-    expect(guide.states[0]?.instructions.join(" ")).toContain(
-      "Save nothing in that reply",
-    );
+    const capture = guide.states[0]?.instructions ?? [];
+    expect(capture.join(" ")).toContain("Save nothing in that reply");
+    // Its own instruction: without it a name alone got a greeting and no more.
+    expect(
+      capture.find((line) => line.includes("greet them by name")),
+    ).toStartWith("If they only say who they are");
     const useful = guide.states[1]?.instructions ?? [];
     expect(useful.join(" ")).toContain("Retrieve the saved item");
     // The optional question is its own instruction: folded into the one
