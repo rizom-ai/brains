@@ -1,5 +1,21 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1324
+
+### Patch Changes
+
+- [#2182](https://github.com/rizom-ai/brains/pull/2182) [`f99a013`](https://github.com/rizom-ai/brains/commit/f99a0135cf977ec6b1efe80c6f89eda0b086102e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An entry the brain derives stays as a person left it. Before, a series, skill, SWOT or social post that its owner made private was public again, with new AI text over theirs, as soon as something it is derived from changed. A skill written by hand was overwritten the same way.
+
+  - Once somebody edits a derived entry, or changes who may read it, the brain no longer rewrites it, reopens it or deletes it. An entry made by hand is never rewritten.
+  - To have the brain derive such a skill or SWOT again, delete it: a new one comes at the next change it is derived from.
+  - A series without public posts is still removed, also when its text was edited, except a private one that was made by hand or still has posts.
+  - A topic made private no longer stops the brain from finding new topics.
+  - No model is asked for a SWOT or a social post that would not be kept.
+
+- [#2185](https://github.com/rizom-ai/brains/pull/2185) [`8f27692`](https://github.com/rizom-ai/brains/commit/8f27692bfc9015f2f3d408c8c8f717a7a1f92032) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A repeat rule that no day fits no longer stops the brain. A rule such as `FREQ=DAILY;BYDAY=1MO`, easily written for "every first Monday", made the brain look for the next date forever as soon as someone opened the Calendar, and again after every restart; other rules closed the Calendar for every event, or were saved for an event that then never appeared. The brain now stops looking after a fixed amount of work, whatever the rule says. A rule without dates is refused when it is saved, in chat, in Studio or in a file, with what is wrong and how to write it. An event that already has one is shown on its first day and named on the Calendar page, where it can be corrected. An event of a followed calendar that cannot be read or followed is left out and named, and the rest of that calendar stays.
+
+- [#2186](https://github.com/rizom-ai/brains/pull/2186) [`a746268`](https://github.com/rizom-ai/brains/commit/a7462680ad4add454cdd8a1e25b9e63ac045e655) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Writing a new entry in Studio keeps the cursor in the field you are typing in. Before, in most types (a project, case study, milestone or event, among others) the cursor jumped to the first field that was still empty after the first letter: the title was stored as "Q", and the rest of it ended up in other fields. A save that is refused still takes you to the field to fix.
+
 ## 0.2.0-alpha.1323
 
 ### Patch Changes
