@@ -30,7 +30,7 @@ Confirmation generation and embeddings belong to guest settlement even on a miss
 
 ## Visibility
 
-Only public turns and site visitors are captured, so a captured FAQ is a `public` draft: the answer could only draw on public content, so the FAQ is never readable more widely than its source. The capture job still maps a level to its visibility (`admin` → `restricted`, `trusted` → `shared`) for jobs queued before this rule, and a reply never merges into a FAQ of another visibility. FAQs written by hand keep whatever visibility they are given.
+Only public turns and site visitors are captured, so a captured FAQ is a `public` draft: the answer could only draw on public content, so the FAQ is never readable more widely than its source. An answer that used what another brain said is marked with that brain, and a FAQ made from it names the brain in `fromBrains`: it stays in this brain, published or not, until an admin chooses **Allow sharing** on it. The capture job still maps a level to its visibility (`admin` → `restricted`, `trusted` → `shared`) for jobs queued before this rule, and a reply never merges into a FAQ of another visibility. FAQs written by hand keep whatever visibility they are given.
 
 ## Entity
 

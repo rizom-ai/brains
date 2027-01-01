@@ -8,6 +8,7 @@ import { mkdir, rm, utimes, writeFile } from "fs/promises";
 import { createWebChatPlugin, type WebChatPlugin } from "./web-chat-plugin";
 import { z } from "@brains/utils/zod";
 import {
+  CHAT_ID,
   createSpyAgentService,
   adminPlugin,
   trustedAuthPlugin,
@@ -511,7 +512,7 @@ describe("WebChatPlugin", () => {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          id: "test-conversation",
+          id: CHAT_ID,
           messages: [
             {
               role: "user",
@@ -560,7 +561,7 @@ describe("WebChatPlugin", () => {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          id: "test-conversation",
+          id: CHAT_ID,
           messages: [
             {
               role: "user",
@@ -598,7 +599,7 @@ describe("WebChatPlugin", () => {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          id: "test-conversation",
+          id: CHAT_ID,
           messages: [
             {
               role: "user",
@@ -631,7 +632,7 @@ describe("WebChatPlugin", () => {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          id: "test-conversation",
+          id: CHAT_ID,
           messages: [
             {
               role: "user",
@@ -677,7 +678,7 @@ describe("WebChatPlugin", () => {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          id: "test-conversation",
+          id: CHAT_ID,
           messages: [
             {
               role: "user",
@@ -720,7 +721,7 @@ describe("WebChatPlugin", () => {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          id: "test-conversation",
+          id: CHAT_ID,
           messages: [
             {
               role: "user",
@@ -760,7 +761,7 @@ describe("WebChatPlugin", () => {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          id: "test-conversation",
+          id: CHAT_ID,
           messages: [
             {
               role: "user",
@@ -796,7 +797,7 @@ describe("WebChatPlugin", () => {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          id: "test-conversation",
+          id: CHAT_ID,
           messages: [
             {
               role: "user",

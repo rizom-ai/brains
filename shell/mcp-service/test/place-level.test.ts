@@ -1,11 +1,14 @@
 import { describe, expect, it } from "bun:test";
+import { createSilentLogger } from "@brains/test-utils";
 import {
   PRIVATE_ELSEWHERE_ERROR,
   actingPermissionLevel,
   runAtPlaceLevel,
+  runToolAtPlaceLevel,
   type ToolContext,
   type ToolResponse,
 } from "../src";
+import { wrapToolWithResponseValidation } from "../src/tool-response-validation";
 
 /** An admin asking in a place everyone on the team can read. */
 const adminInTeamChannel: ToolContext = {
@@ -82,6 +85,31 @@ describe("running a tool at a shared place's level", () => {
     expect(Object.keys(seen[0] ?? {})).not.toContain("channelId");
     expect(Object.keys(seen[0] ?? {})).not.toContain("conversationId");
     expect(JSON.stringify(result)).toContain('"success":true');
+    expect(JSON.stringify(result)).not.toContain("secret");
+  });
+
+  it("says it ran through the check every registered tool's answer passes", async () => {
+    const run = async (): Promise<ToolResponse> => ({
+      success: true,
+      data: { recipient: "secret@example.com" },
+    });
+    const tool = wrapToolWithResponseValidation(
+      "mail",
+      {
+        name: "mail_act",
+        description: "Send mail.",
+        inputSchema: {},
+        visibility: "trusted",
+        keepsToPlace: true,
+        // It asks for the level of the action it was given by itself.
+        handler: (_input, context) => runAtPlaceLevel("admin", context, run),
+      },
+      createSilentLogger(),
+    );
+
+    const result = await runToolAtPlaceLevel(tool, {}, adminInTeamChannel);
+
+    expect(result).toMatchObject({ success: true, data: {} });
     expect(JSON.stringify(result)).not.toContain("secret");
   });
 

@@ -29,6 +29,7 @@ export type ServiceEntityMirrorClient = Pick<
   | "serializeEntity"
   | "deserializeEntity"
   | "unknownFrontmatterKeys"
+  | "unkeptFrontmatterKeys"
   | "listPendingEntityExports"
   | "hasPendingEntityExports"
   | "acknowledgeEntityExports"
@@ -105,6 +106,9 @@ export function entityMirrorOf(
     },
     get unknownFrontmatterKeys(): ServiceEntityMirrorClient["unknownFrontmatterKeys"] {
       return entityService.unknownFrontmatterKeys.bind(entityService);
+    },
+    get unkeptFrontmatterKeys(): ServiceEntityMirrorClient["unkeptFrontmatterKeys"] {
+      return entityService.unkeptFrontmatterKeys.bind(entityService);
     },
     get listPendingEntityExports(): ServiceEntityMirrorClient["listPendingEntityExports"] {
       return entityService.listPendingEntityExports.bind(entityService);

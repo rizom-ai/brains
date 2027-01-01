@@ -162,6 +162,13 @@ export interface EntityAdapter<
    * names. The serializer keeps from the source only fields neither names.
    */
   writtenFrontmatterSchema?: z.ZodObject<z.ZodRawShape>;
+
+  /**
+   * Optional: the header an earlier release wrote, for a type that presents
+   * a key flat which an older file states as an object. The type reads the
+   * value there, though the header it presents now refuses it.
+   */
+  earlierFrontmatterSchema?: z.ZodObject<z.ZodRawShape>;
   /**
    * The header is what a codec writes, not a schema the type states: the
    * registry cannot check it when the type registers, so each write is

@@ -1,5 +1,50 @@
 # @brains/mcp-service
 
+## 0.2.0-alpha.1332
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1332
+  - @brains/operation-context@0.2.0-alpha.1332
+  - @brains/utils@0.2.0-alpha.1332
+  - @brains/messaging-service@0.2.0-alpha.1332
+  - @brains/templates@0.2.0-alpha.1332
+
+## 0.2.0-alpha.1331
+
+### Patch Changes
+
+- [#2199](https://github.com/rizom-ai/brains/pull/2199) [`658fe5c`](https://github.com/rizom-ai/brains/commit/658fe5c5d798d3f48dfbd6e8b77ba95c953fee4f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When you ask in a channel for something you may do but not everyone there may see, the brain now says that it ran. Before, it did what you asked and then said it had failed, so you asked again. An admin who planned an event in the team's channel heard that it did not work, and a comment asked for in a public channel was posted twice. When the action itself does nothing, the brain still says that it did not work and offers to look at it in private.
+- Updated dependencies [[`3d0feee`](https://github.com/rizom-ai/brains/commit/3d0feee3ccbf26c2e31f19a5a67a9159676bf253)]:
+  - @brains/utils@0.2.0-alpha.1331
+  - @brains/contracts@0.2.0-alpha.1331
+  - @brains/messaging-service@0.2.0-alpha.1331
+  - @brains/templates@0.2.0-alpha.1331
+  - @brains/operation-context@0.2.0-alpha.1331
+
+## 0.2.0-alpha.1330
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1330
+  - @brains/operation-context@0.2.0-alpha.1330
+  - @brains/utils@0.2.0-alpha.1330
+  - @brains/messaging-service@0.2.0-alpha.1330
+  - @brains/templates@0.2.0-alpha.1330
+
+## 0.2.0-alpha.1329
+
+### Patch Changes
+
+- Updated dependencies [[`4d1b89d`](https://github.com/rizom-ai/brains/commit/4d1b89dcc0a89a1088b561afbb20a8554ddb71ba)]:
+  - @brains/contracts@0.2.0-alpha.1329
+  - @brains/utils@0.2.0-alpha.1329
+  - @brains/operation-context@0.2.0-alpha.1329
+  - @brains/messaging-service@0.2.0-alpha.1329
+  - @brains/templates@0.2.0-alpha.1329
+
 ## 0.2.0-alpha.1328
 
 ### Patch Changes

@@ -68,10 +68,23 @@ export function Composer(props: {
     const input = field.current;
     if (!input || !phone) return;
     let width = input.clientWidth;
+    let height = input.clientHeight;
     const observer = new ResizeObserver(() => {
-      if (width === input.clientWidth) return;
-      width = input.clientWidth;
-      fitMessage(input);
+      if (width !== input.clientWidth) {
+        width = input.clientWidth;
+        fitMessage(input);
+      }
+      // The keyboard can lower the height limit after focus. Follow the
+      // caret only if the writer was already at the end and reading it.
+      const nextHeight = input.clientHeight;
+      if (
+        nextHeight < height &&
+        document.activeElement === input &&
+        input.selectionStart === input.value.length &&
+        input.scrollTop + height >= input.scrollHeight - 1
+      )
+        input.scrollTop = input.scrollHeight;
+      height = nextHeight;
     });
     observer.observe(input);
     return (): void => {
@@ -89,7 +102,8 @@ export function Composer(props: {
       !event.nativeEvent.isComposing
     ) {
       event.preventDefault();
-      event.currentTarget.form?.requestSubmit();
+      // Holding Enter while opening Chat must never send the carried draft.
+      if (!event.repeat) event.currentTarget.form?.requestSubmit();
     }
   };
   const canUpload =
