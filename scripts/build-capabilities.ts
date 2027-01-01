@@ -2,18 +2,13 @@
 
 import { guideFrontmatterSchema } from "@brains/guide/frontmatter";
 import { readMarkdownFrontmatter } from "@brains/utils/markdown-frontmatter";
-import {
-  existsSync,
-  readFileSync,
-  readdirSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import {
   CATALOG_DIR,
   catalogThemes,
   parseCatalog,
+  readCatalogFiles,
   solutionsIndexSchema,
   type Capability,
   type CatalogFile,
@@ -308,16 +303,6 @@ export function renderSolutionsPage(files: readonly CatalogFile[]): string {
 
 // ---------------------------------------------------------------------------
 // CLI
-
-function readCatalogFiles(root: string): CatalogFile[] {
-  const directory = path.join(root, CATALOG_DIR);
-  return readdirSync(directory)
-    .filter((name) => statSync(path.join(directory, name)).isFile())
-    .map((name) => ({
-      name,
-      content: readFileSync(path.join(directory, name), "utf8"),
-    }));
-}
 
 function readDocLinks(root: string): Map<string, DocLink> {
   const manifest = parseDocsManifest(

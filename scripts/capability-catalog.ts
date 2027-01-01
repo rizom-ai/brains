@@ -1,3 +1,5 @@
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import path from "node:path";
 import { getErrorMessage } from "@brains/utils/error";
 import { readMarkdownFrontmatter } from "@brains/utils/markdown-frontmatter";
 import { z } from "@brains/utils/zod";
@@ -255,6 +257,16 @@ export interface CatalogFile {
   /** The file name inside docs/capabilities/. */
   name: string;
   content: string;
+}
+
+export function readCatalogFiles(root: string): CatalogFile[] {
+  const directory = path.join(root, CATALOG_DIR);
+  return readdirSync(directory)
+    .filter((name) => statSync(path.join(directory, name)).isFile())
+    .map((name) => ({
+      name,
+      content: readFileSync(path.join(directory, name), "utf8"),
+    }));
 }
 
 export type EntryKind = "capability" | "solution" | "planned";

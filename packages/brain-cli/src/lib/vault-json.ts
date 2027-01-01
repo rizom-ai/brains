@@ -179,49 +179,76 @@ export function jsonVaultIo(
       early.push(command);
       return;
     }
-    if (command.type === "unsaved") commands.unsaved(command.paths);
-    else if (command.type === "saved") commands.saved(command.path);
-    else if (command.type === "conflicts") commands.conflicts(command.id);
-    else if (command.type === "related") {
-      commands.related(command.path, command.id, command.limit, command.brains);
-    } else if (command.type === "search") {
-      commands.search(command.query, command.id, command.limit, command.brains);
-    } else if (command.type === "brains") {
-      commands.brains(command.id);
-    } else if (command.type === "resolve") {
-      commands.resolve(command.address, command.id, command.readable === true);
-    } else if (command.type === "question") {
-      const { id, question, conversation, path } = command;
-      commands.question(
-        {
-          question,
-          ...(conversation !== undefined && { conversation }),
-          ...(path !== undefined && { path }),
-        },
-        id,
-      );
-    } else if (command.type === "approval") {
-      const { type: _type, id, ...input } = command;
-      commands.approval(input, id);
-    } else if (command.type === "publish") {
-      commands.publish(command.path, command.id);
-    } else if (command.type === "shapes") {
-      commands.shapes(command.id);
-    } else if (command.type === "template") {
-      const { id, entityType, title, date } = command;
-      commands.template(
-        { entityType, title, ...(date !== undefined && { date }) },
-        id,
-      );
-    } else if (command.type === "comments") {
-      const { path, buffer } = command;
-      commands.comments({ path, buffer }, command.id);
-    } else if (command.type === "comment") {
-      const { path, action } = command;
-      commands.comment({ path, action }, command.id);
-    } else if (command.type === "settle") {
-      commands.settle(command.copy, command.keep, command.seen);
-    } else commands.sync();
+    switch (command.type) {
+      case "unsaved":
+        return commands.unsaved(command.paths);
+      case "saved":
+        return commands.saved(command.path);
+      case "sync":
+        return commands.sync();
+      case "conflicts":
+        return commands.conflicts(command.id);
+      case "settle":
+        return commands.settle(command.copy, command.keep, command.seen);
+      case "related":
+        return commands.related(
+          command.path,
+          command.id,
+          command.limit,
+          command.brains,
+        );
+      case "search":
+        return commands.search(
+          command.query,
+          command.id,
+          command.limit,
+          command.brains,
+        );
+      case "brains":
+        return commands.brains(command.id);
+      case "resolve":
+        return commands.resolve(
+          command.address,
+          command.id,
+          command.readable === true,
+        );
+      case "question": {
+        const { id, question, conversation, path } = command;
+        return commands.question(
+          {
+            question,
+            ...(conversation !== undefined && { conversation }),
+            ...(path !== undefined && { path }),
+          },
+          id,
+        );
+      }
+      case "approval": {
+        const { type: _type, id, ...input } = command;
+        return commands.approval(input, id);
+      }
+      case "publish":
+        return commands.publish(command.path, command.id);
+      case "shapes":
+        return commands.shapes(command.id);
+      case "template": {
+        const { id, entityType, title, date } = command;
+        return commands.template(
+          { entityType, title, ...(date !== undefined && { date }) },
+          id,
+        );
+      }
+      case "comments": {
+        const { path, buffer, id } = command;
+        return commands.comments({ path, buffer }, id);
+      }
+      case "comment": {
+        const { path, action, id } = command;
+        return commands.comment({ path, action }, id);
+      }
+      default:
+        return command satisfies never;
+    }
   };
 
   void (async (): Promise<void> => {

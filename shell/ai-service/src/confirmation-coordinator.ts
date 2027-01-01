@@ -15,15 +15,14 @@ import { APPROVAL_LIFETIME_MS } from "@brains/mcp-service";
 import { PermissionService } from "@brains/templates";
 import { isPeerReviewer } from "./peer-reviewer";
 import { isPeerMessageTool } from "@brains/contracts/chat";
-import type {
-  ConversationMessageActor,
-  ConversationMessageSource,
-} from "@brains/conversation-service";
+import type { ConversationMessageActor } from "@brains/conversation-service";
 import {
   actorKey,
   buildCancelledResponse,
   emptyUsage,
+  turnContext,
   type agentMachine,
+  type AgentTurnContext,
   type AgentMachineContext,
   type RuntimePendingConfirmation,
 } from "./agent-machine";
@@ -36,18 +35,8 @@ import { actingLevelOf, turnLevels, type SharedPlace } from "./shared-place";
 
 type ConversationActor = ReturnType<typeof createActor<typeof agentMachine>>;
 
-export interface ConfirmationContext {
+export interface ConfirmationContext extends AgentTurnContext {
   forPlaybook?: boolean;
-  interfaceType: string;
-  interfaceId: string | undefined;
-  channelId: string | undefined;
-  channelName: string;
-  userPermissionLevel: NonNullable<ChatContext["userPermissionLevel"]>;
-  sharedPlace: SharedPlace | undefined;
-  groupReads?: Set<string> | undefined;
-  isAnchor: boolean;
-  actor: ConversationMessageActor | null;
-  source: ConversationMessageSource | null;
 }
 
 /**
@@ -359,16 +348,7 @@ export class ConfirmationCoordinator {
     try {
       const event = {
         approvalId: pendingConfirmation.id,
-        interfaceType: confirmationContext.interfaceType,
-        interfaceId: confirmationContext.interfaceId,
-        channelId: confirmationContext.channelId,
-        channelName: confirmationContext.channelName,
-        userPermissionLevel: confirmationContext.userPermissionLevel,
-        sharedPlace: confirmationContext.sharedPlace,
-        groupReads: confirmationContext.groupReads,
-        isAnchor: confirmationContext.isAnchor,
-        actor: confirmationContext.actor,
-        source: confirmationContext.source,
+        ...turnContext(confirmationContext),
         ...(signal ? { signal } : {}),
       };
       if (confirmed) {

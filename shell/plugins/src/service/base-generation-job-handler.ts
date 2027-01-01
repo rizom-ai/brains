@@ -64,14 +64,14 @@ interface NormalizedGenericCoverImageRequest {
   prompt?: string;
 }
 
-function getPreallocatedEntityId(data: unknown): string | undefined {
+/** The entity a generation job was allocated to fill, if any. */
+export function getPreallocatedEntityId(data: unknown): string | undefined {
   if (typeof data !== "object" || data === null || !("entityId" in data)) {
     return undefined;
   }
-  const entityId = data.entityId;
-  return typeof entityId === "string" && entityId.trim().length > 0
-    ? entityId.trim()
-    : undefined;
+  const { entityId } = data;
+  if (typeof entityId !== "string") return undefined;
+  return entityId.trim() || undefined;
 }
 
 /** The placeholder a job was given to fill, when its data notes it. */
