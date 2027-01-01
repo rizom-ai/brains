@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import type { CalendarEntry } from "../src/model";
-import { isRecurrenceRule, occurrencesOf } from "../src/occurrences";
+import { occurrencesOf } from "../src/occurrences";
+import { isRecurrenceRule } from "../src/recurrence";
 
 function entry(overrides: Partial<CalendarEntry>): CalendarEntry {
   return {
