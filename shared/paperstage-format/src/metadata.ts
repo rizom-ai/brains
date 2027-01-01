@@ -15,12 +15,27 @@ export const paperstageActionSchema: z.ZodObject<{
 
 export type PaperstageAction = z.output<typeof paperstageActionSchema>;
 
+/**
+ * Whether an address leads somewhere, as the links in a text may. The player
+ * makes the action's link itself, so nothing else refuses a `javascript:`
+ * address, which would run on the site's page.
+ */
+function leadsSomewhere(address: string): boolean {
+  const site = "https://brains.invalid";
+  return (
+    URL.canParse(address, site) &&
+    /^(?:https?|mailto|tel):$/.test(new URL(address, site).protocol)
+  );
+}
+
 /** The action a paperstage's frontmatter names, when it names both its parts. */
 export function paperstageAction(metadata: {
   readonly actionLabel?: string | null | undefined;
   readonly actionHref?: string | null | undefined;
 }): PaperstageAction | null {
-  return metadata.actionLabel && metadata.actionHref
+  return metadata.actionLabel &&
+    metadata.actionHref &&
+    leadsSomewhere(metadata.actionHref)
     ? { label: metadata.actionLabel, href: metadata.actionHref }
     : null;
 }
