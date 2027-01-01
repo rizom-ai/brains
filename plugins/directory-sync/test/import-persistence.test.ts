@@ -452,6 +452,19 @@ describe("persistImportEntity with fields the brain no longer keeps", () => {
     expect(f.result.imported).toBe(1);
   });
 
+  it("leaves a file alone when its stored form would lose what it says, and names the field", async () => {
+    const f = storing(makeExistingEntity("restricted"));
+    spyOn(f.deps.entityService, "unkeptFrontmatterKeys").mockImplementation(
+      () => ["status"],
+    );
+    await f.importFile(undefined, withDropped);
+    expect(origin(f)).toBe("directory-sync");
+    expect(f.entity().visibility).toBe("restricted");
+    expect(f.result.issues).toEqual([
+      { path: "note/note-1.md", message: expect.stringContaining("status") },
+    ]);
+  });
+
   it("leaves a file alone when it differs only in form", async () => {
     const f = storing(null);
     await f.importFile(

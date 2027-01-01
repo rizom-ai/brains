@@ -1,5 +1,63 @@
 # @brains/studio
 
+## 0.2.0-alpha.1330
+
+### Patch Changes
+
+- [#2196](https://github.com/rizom-ai/brains/pull/2196) [`76744e5`](https://github.com/rizom-ai/brains/commit/76744e5e052f627dde8a8279440d7e560a3812b4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Closing Search in Studio restores focus and keeps your draft selection. Ask in Chat and New chat focus the message field. Holding Enter while opening Chat leaves your question ready for review. On phones, the end of the draft stays visible when the keyboard opens. Home explains when Chat can sync an unsent copy to your account.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1330
+  - @brains/app-ui-react@0.2.0-alpha.1330
+  - @brains/brand-rizom@0.2.0-alpha.1330
+  - @brains/console-theme@0.2.0-alpha.1330
+  - @brains/contracts@0.2.0-alpha.1330
+  - @brains/document@0.2.0-alpha.1330
+  - @brains/installable@0.2.0-alpha.1330
+  - @brains/operator-view-react@0.2.0-alpha.1330
+  - @brains/project-evidence@0.2.0-alpha.1330
+  - @brains/utils@0.2.0-alpha.1330
+
+## 0.2.0-alpha.1329
+
+### Patch Changes
+
+- [#2192](https://github.com/rizom-ai/brains/pull/2192) [`4d1b89d`](https://github.com/rizom-ai/brains/commit/4d1b89dcc0a89a1088b561afbb20a8554ddb71ba) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A newsletter or social post that may already have gone out is no longer shown as failed with a plain **Retry**. When the provider never answers, or the brain stops before it does, the entry says **May have gone out**. Queueing, retrying and publishing it are refused, also after a restart or an edit of its status. **Send again…** in Studio, or `send-again` in Chat and the CLI, sends it after a confirmation that says it may go out twice. Before that the brain asks Buttondown or Bluesky whether it went out, and sends nothing if it did. Resend and LinkedIn cannot be asked, so check there first.
+
+  Buttondown's answers are read as its API documents them. A newsletter it accepted with a status such as `in_flight`, or without a publish date, was marked failed before, and a retry mailed every subscriber again.
+
+  Mail to an SMTP relay that refuses the connection was treated as possibly delivered and held back for 24 hours. It counts as not sent now, and the next try sends it.
+
+  Package authors: a provider throws `PublishNotSentError` when a publish certainly did not go out; any other error means nobody knows. Add `unconfirmed` to the `status` values of a type that publishes elsewhere, and `findPublished` to a provider that can look up what it sent.
+
+- Updated dependencies [[`4d1b89d`](https://github.com/rizom-ai/brains/commit/4d1b89dcc0a89a1088b561afbb20a8554ddb71ba)]:
+  - @brains/contracts@0.2.0-alpha.1329
+  - @brains/sdk@0.2.0-alpha.1329
+  - @brains/utils@0.2.0-alpha.1329
+  - @brains/document@0.2.0-alpha.1329
+  - @brains/project-evidence@0.2.0-alpha.1329
+  - @brains/operator-view-react@0.2.0-alpha.1329
+  - @brains/app-ui-react@0.2.0-alpha.1329
+  - @brains/console-theme@0.2.0-alpha.1329
+  - @brains/brand-rizom@0.2.0-alpha.1329
+  - @brains/installable@0.2.0-alpha.1329
+
+## 0.2.0-alpha.1328
+
+### Patch Changes
+
+- [#2194](https://github.com/rizom-ai/brains/pull/2194) [`839107e`](https://github.com/rizom-ai/brains/commit/839107e443893552f039f8a0a062e4764e72c592) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio says what it is doing in one way everywhere: waiting, saved, failed or empty. A page that is slow to open keeps its navigation, a failure says what went wrong and offers Retry where trying again is safe, and a list that could not be read no longer claims to be empty.
+- Updated dependencies [[`839107e`](https://github.com/rizom-ai/brains/commit/839107e443893552f039f8a0a062e4764e72c592)]:
+  - @brains/operator-view-react@0.2.0-alpha.1328
+  - @brains/sdk@0.2.0-alpha.1328
+  - @brains/app-ui-react@0.2.0-alpha.1328
+  - @brains/brand-rizom@0.2.0-alpha.1328
+  - @brains/console-theme@0.2.0-alpha.1328
+  - @brains/contracts@0.2.0-alpha.1328
+  - @brains/document@0.2.0-alpha.1328
+  - @brains/installable@0.2.0-alpha.1328
+  - @brains/project-evidence@0.2.0-alpha.1328
+  - @brains/utils@0.2.0-alpha.1328
+
 ## 0.2.0-alpha.1327
 
 ### Patch Changes

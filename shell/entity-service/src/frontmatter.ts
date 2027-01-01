@@ -3,6 +3,7 @@ import {
   headerlessDocument,
   mergeMarkdownFrontmatter,
   readMarkdownFrontmatter,
+  withoutBlankEdges,
 } from "@brains/utils/markdown-frontmatter";
 import { z } from "@brains/utils/zod";
 import { objectKeys } from "@brains/utils/object-keys";
@@ -167,7 +168,7 @@ export function layFrontmatterOverDocument(
 /**
  * Helper to convert all Date objects to ISO strings recursively
  */
-function convertDatesToStrings(obj: unknown): unknown {
+export function convertDatesToStrings(obj: unknown): unknown {
   if (obj instanceof Date) {
     return obj.toISOString();
   }
@@ -202,7 +203,7 @@ export function parseMarkdownWithFrontmatter<T>(
   const normalizedData = convertDatesToStrings(data);
 
   return {
-    content: content.trim(),
+    content: withoutBlankEdges(content),
     metadata: schema.parse(normalizedData),
   };
 }
@@ -323,7 +324,9 @@ export function extractFromBrainsFromMarkdown(markdown: string): string[] {
 }
 
 function hasFrontmatterKey(markdown: string, key: string): boolean {
-  const header = markdown.match(/^---\r?\n[\s\S]*?\r?\n---/)?.[0];
+  const header = withoutBlankEdges(markdown).match(
+    /^---\r?\n[\s\S]*?\r?\n---/,
+  )?.[0];
   return header?.split(/\r?\n/u).some((line) => line.startsWith(key)) ?? false;
 }
 
@@ -384,5 +387,10 @@ function withSystemKey(markdown: string, name: string, value: unknown): string {
     frontmatter[name] = value;
   }
 
-  return generateMarkdownWithFrontmatter(parsed.content.trim(), frontmatter);
+  // Only this key changes: the rest of the header stays as its author wrote
+  // it, and the body keeps its first line's indentation.
+  const body = withoutBlankEdges(parsed.content);
+  return Object.keys(frontmatter).length === 0
+    ? headerlessDocument(body)
+    : generateMarkdown(frontmatter, body, { document: markdown });
 }

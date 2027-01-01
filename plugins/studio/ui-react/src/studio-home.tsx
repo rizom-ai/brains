@@ -391,6 +391,10 @@ function Composer(props: {
   const notes = useNoteDrafts();
   const input = useRef<HTMLTextAreaElement>(null);
   const audienceId = useId();
+  const draftNoticeId = useId();
+  const syncNotice = props.canAsk
+    ? "Ask in Chat can sync a copy to your account before you send it."
+    : undefined;
   const draft = useSyncExternalStore(
     notes.subscribe,
     notes.readHome,
@@ -472,6 +476,8 @@ function Composer(props: {
       <textarea
         ref={input}
         aria-label={prompt}
+        aria-description={text ? undefined : syncNotice}
+        aria-describedby={text ? draftNoticeId : undefined}
         rows={2}
         value={text}
         placeholder={
@@ -560,6 +566,7 @@ function Composer(props: {
             disabled={!trimmed}
             xstyle={phone && styles.captureAction}
             aria-keyshortcuts="Control+Enter Meta+Enter"
+            aria-describedby={trimmed ? draftNoticeId : undefined}
             title="Open in Chat to review before sending"
             onClick={ask}
           >
@@ -573,8 +580,9 @@ function Composer(props: {
         )}
       </div>
       {text && (
-        <p className={cx(styles.composerNote)}>
+        <p id={draftNoticeId} className={cx(styles.composerNote)}>
           This draft stays in this tab until you reload or close it.
+          {trimmed && syncNotice && ` ${syncNotice}`}
         </p>
       )}
       {receipt && receipt.kind !== "saving" && (

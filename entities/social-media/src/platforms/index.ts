@@ -1,4 +1,4 @@
-import type { PublishProvider } from "@brains/contracts";
+import { beforePublishing, type PublishProvider } from "@brains/contracts";
 import type { PublishProviderRuntime } from "@brains/sdk/internal/entity-runtime";
 import type { Logger } from "@brains/utils/logger";
 import { z } from "@brains/utils/zod";
@@ -87,27 +87,35 @@ export function platformPublisher(
       platform.provider(sectionOf(configs, platform), logger, runtime),
     ]),
   );
+  const providerFor = (metadata: Record<string, unknown>): PublishProvider => {
+    const named = platformSchema.safeParse(metadata["platform"]);
+    if (!named.success) {
+      throw new Error(
+        `Social post names no known platform: ${String(metadata["platform"])}`,
+      );
+    }
+    const provider = providers.get(named.data);
+    if (!provider) {
+      throw new Error(
+        `${socialPlatform(named.data).label} is not configured: add social-media.platforms.${named.data} to brain.yaml`,
+      );
+    }
+    return provider;
+  };
   return {
     name: "social-media",
     publish: async (
       content,
       metadata,
-      ...media
+      ...rest
     ): ReturnType<PublishProvider["publish"]> => {
-      const named = platformSchema.safeParse(metadata["platform"]);
-      if (!named.success) {
-        throw new Error(
-          `Social post names no known platform: ${String(metadata["platform"])}`,
-        );
-      }
-      const provider = providers.get(named.data);
-      if (!provider) {
-        throw new Error(
-          `${socialPlatform(named.data).label} is not configured: add social-media.platforms.${named.data} to brain.yaml`,
-        );
-      }
-      return provider.publish(content, metadata, ...media);
+      const provider = await beforePublishing(() => providerFor(metadata));
+      return provider.publish(content, metadata, ...rest);
     },
+    findPublished: async (attempt, metadata) =>
+      (await providerFor(metadata).findPublished?.(attempt, metadata)) ?? {
+        outcome: "unknown",
+      },
   };
 }
 

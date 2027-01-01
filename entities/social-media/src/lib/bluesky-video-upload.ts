@@ -1,6 +1,7 @@
 import type { AtprotoPdsClient, AtprotoSession } from "@brains/atproto-client";
 import type { AtprotoBlobRef } from "@brains/atproto-contracts";
 import type { PublishVideoData } from "@brains/contracts";
+import { byteStream } from "@brains/utils/bytes";
 import type { FetchLike } from "@brains/utils/fetch-like";
 import type { Logger } from "@brains/utils/logger";
 import { z } from "@brains/utils/zod";
@@ -106,7 +107,7 @@ export async function uploadBlueskyVideo(
       "Content-Type": video.mimeType,
       "Content-Length": String(video.sizeBytes),
     },
-    body: streamOf(await video.open()),
+    body: byteStream(await video.open()),
     // A streamed request body is sent as it is read.
     duplex: "half",
   };
@@ -131,23 +132,6 @@ export async function uploadBlueskyVideo(
     jobId: job.data.jobId,
   });
   return waitForBlob(deps, job.data.jobId, deps.now() + PROCESSING_TIMEOUT_MS);
-}
-
-/** The video's chunks as a request body, read one at a time as it is sent. */
-function streamOf(
-  chunks: AsyncIterable<Uint8Array>,
-): ReadableStream<Uint8Array> {
-  const iterator = chunks[Symbol.asyncIterator]();
-  return new ReadableStream<Uint8Array>({
-    async pull(controller): Promise<void> {
-      const next = await iterator.next();
-      if (next.done) controller.close();
-      else controller.enqueue(next.value);
-    },
-    async cancel(): Promise<void> {
-      await iterator.return?.();
-    },
-  });
 }
 
 async function waitForBlob(

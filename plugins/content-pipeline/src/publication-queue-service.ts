@@ -1,4 +1,3 @@
-import { writeOnCurrent } from "@brains/utils/write-on-current";
 import {
   internalFullScope,
   type ClassRuntimeStateStore,
@@ -7,11 +6,10 @@ import { actorRefSchema, SdkError } from "@brains/contracts";
 import {
   missingPublishFields,
   PUBLICATION_CHANGED,
+  PUBLISH_UNCONFIRMED,
   publishRequirementMessage,
 } from "./publish-requirements";
 import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
-import { updateFrontmatterField } from "@brains/utils/markdown";
-import { FRONTMATTER_BLOCK } from "@brains/utils/markdown-frontmatter";
 import { z } from "@brains/utils/zod";
 import type { QueueEntry, QueueManager } from "./queue-manager";
 import {
@@ -21,10 +19,14 @@ import {
 import type { PipelineContext } from "./lib/pipeline-context";
 import { publicationRefusal } from "./pipeline-snapshot";
 import {
-  nextPublicationStatus,
+  publicationMachine,
   type PublicationStep,
 } from "./publication-machine";
-import { PublishAttempts } from "./publish-attempts";
+import { attemptStateOf, PublishAttempts } from "./publish-attempts";
+import {
+  markEntityUnconfirmed,
+  stepPublication,
+} from "./publish-state-updater";
 import { publicationHolds, QUEUE_STATE_NAMESPACE, recordKey } from "./restore";
 
 const RANK_STEP = 1024;
@@ -32,6 +34,10 @@ const RANK_STEP = 1024;
 /** Why a queued entry with no record of its place is held, not sent. */
 const UNRECORDED_QUEUE_ENTRY =
   "Its place in the queue, and any time it was scheduled for, was lost. Retry to queue it, then set its time again if it had one.";
+
+/** Why an entry that was queued when a restored backup was made is held. */
+const UNCONFIRMED_AFTER_RESTORE =
+  "It may already have gone out before this Brain was restored. Check where it publishes before you send it again.";
 
 const publishAuthContextSchema: z.ZodObject<{
   interfaceType: z.ZodOptional<z.ZodString>;
@@ -125,6 +131,7 @@ export class PublicationQueueService {
   ): Promise<{ position: number }> {
     return this.runExclusive(async () => {
       const entity = await this.requireEntity(entityType, entityId);
+      await this.refuseUnconfirmed(entity);
       this.requirePublishFields(entity);
       await this.persistStatus(entity, "enqueue", {
         expectedContentHash,
@@ -171,6 +178,7 @@ export class PublicationQueueService {
     await this.runExclusive(async () => {
       const key = recordKey(entityType, entityId);
       const entity = await this.requireEntity(entityType, entityId);
+      await this.refuseUnconfirmed(entity);
       this.requirePublishFields(entity);
       const queue = await this.queueManager.list(entityType);
       const record = await this.store.get(key);
@@ -218,6 +226,22 @@ export class PublicationQueueService {
       });
       this.queueManager.setPublishAt(entityType, entityId, publishAt);
     });
+  }
+
+  /**
+   * What may already have gone out is sent again by a person who was told
+   * so, never by its turn, whatever its status was changed to since.
+   */
+  private async refuseUnconfirmed(entity: BaseEntity): Promise<void> {
+    const attempt = await new PublishAttempts(this.context).get(
+      entity.entityType,
+      entity.id,
+    );
+    if (
+      entity.metadata["status"] === publicationMachine.steps.doubt.to ||
+      (attempt && attemptStateOf(attempt) === "unconfirmed")
+    )
+      throw new SdkError("conflict", { publicMessage: PUBLISH_UNCONFIRMED });
   }
 
   private requirePublishFields(entity: BaseEntity): void {
@@ -412,11 +436,19 @@ export class PublicationQueueService {
             // brings its queued frontmatter back. Settle a recorded receipt
             // normally; do not report a known success as a failure.
             if ((await attempts.get(entityType, entity.id))?.result) continue;
-            await this.persistStatus(entity, "hold", {
-              error: held.has(key)
-                ? "Delivery is unconfirmed after restore. Check the provider before retrying."
-                : UNRECORDED_QUEUE_ENTRY,
-            });
+            if (!held.has(key))
+              await this.persistStatus(entity, "hold", {
+                error: UNRECORDED_QUEUE_ENTRY,
+              });
+            else if (
+              await markEntityUnconfirmed(
+                this.context,
+                entity,
+                UNCONFIRMED_AFTER_RESTORE,
+              )
+            )
+              // On record too, where no import of an older file undoes it.
+              await attempts.doubt(entityType, entity.id);
           } else queuedEntities.set(key, entity);
         }
       }
@@ -502,54 +534,22 @@ export class PublicationQueueService {
       refusal?: string;
     } = {},
   ): Promise<void> {
-    const contentForm = this.context.entityService.getEntityReadForm(
-      entity.entityType,
-    );
-    // The status is set on the current version: an edit made since the
-    // entity was read keeps its text.
-    const outcome = await writeOnCurrent({
-      from: entity,
-      read: () =>
-        this.context.entityService.getEntity({
-          entityType: entity.entityType,
-          id: entity.id,
-          visibilityScope: internalFullScope("publication queue bookkeeping"),
-        }),
-      change: (current) => {
+    const outcome = await stepPublication(this.context, entity, step, {
+      error,
+      wanted: (current) => {
         // A deliberate queue request must not follow an intervening edit
-        // when writeOnCurrent retries a competing write.
+        // when a competing write has the step made again.
         if (
           expectedContentHash !== undefined &&
           current.contentHash !== expectedContentHash
         )
-          return undefined;
-        const status = nextPublicationStatus(current.metadata, step);
-        if (!status) return undefined;
+          return false;
         if (schedulingDraft) {
-          if (publicationRefusal(current) !== undefined) return undefined;
+          if (publicationRefusal(current) !== undefined) return false;
           this.requirePublishFields(current);
         }
-        const metadata: Record<string, unknown> = {
-          ...current.metadata,
-          status,
-        };
-        if (error) metadata["error"] = error;
-        else delete metadata["error"];
-        const content =
-          contentForm === "document" && FRONTMATTER_BLOCK.test(current.content)
-            ? updateFrontmatterField(current.content, "status", status)
-            : current.content;
-        return { ...current, metadata, content };
+        return true;
       },
-      write: (changed, expectedContentHash) =>
-        this.context.entityService.updateEntity({
-          entity: changed,
-          options: {
-            expectedContentHash,
-            contentForm,
-            carriesNoReadContent: true,
-          },
-        }),
     });
     if (refusal !== undefined && outcome !== "written")
       throw new SdkError("conflict", { publicMessage: refusal });

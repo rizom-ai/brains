@@ -6,7 +6,7 @@ import {
   graduationOfRelease,
   readGraduation,
 } from "./graduation";
-import type { Git, GitResult } from "./version-commit";
+import { gitFailure, runGitOrThrow, type Git } from "./version-commit";
 
 /**
  * The nominated pair, committed with the reviewed exit state. The stable
@@ -153,7 +153,7 @@ interface SourceChecks {
 
 /** Read-only check of committed HEAD before spending time certifying an alpha. */
 export async function preflightAlphas(options: SourceChecks): Promise<string> {
-  const head = await succeed(options.git, [
+  const head = await runGitOrThrow(options.git, [
     "rev-parse",
     "--verify",
     "HEAD^{commit}",
@@ -191,7 +191,7 @@ export async function verifyStableCandidate(
   options: SourceChecks & { release: string },
 ): Promise<{ release: string; exitState: string; nomination: Nomination }> {
   const { git } = options;
-  const release = await succeed(git, [
+  const release = await runGitOrThrow(git, [
     "rev-parse",
     "--verify",
     `${options.release}^{commit}`,
@@ -273,7 +273,7 @@ async function compareSources(
       throw new Error(
         `${release} does not descend from the ${source} ${label} (${nominee.commit}).`,
       );
-    if (descends.exitCode !== 0) throw failure("git merge-base", descends);
+    if (descends.exitCode !== 0) throw gitFailure("merge-base", descends);
 
     const unexpected = (
       await unexpectedPaths(git, nominee.commit, release)
@@ -292,7 +292,7 @@ async function unexpectedPaths(
   candidate: string,
   release: string,
 ): Promise<ChangedPath[]> {
-  const listed = await succeed(git, [
+  const listed = await runGitOrThrow(git, [
     "diff",
     "--name-status",
     "--no-renames",
@@ -341,7 +341,7 @@ async function unexpectedPaths(
   ) {
     const [before, after] = await Promise.all(
       [candidate, release].map((commit) =>
-        succeed(git, ["show", `${commit}:bun.lock`]),
+        runGitOrThrow(git, ["show", `${commit}:bun.lock`]),
       ),
     );
     if (
@@ -481,14 +481,4 @@ function parseJson(text: string): unknown {
   } catch (error) {
     throw new Error(`Invalid JSON: ${String(error)}`, { cause: error });
   }
-}
-
-async function succeed(git: Git, args: readonly string[]): Promise<string> {
-  const result = await git(args);
-  if (result.exitCode !== 0) throw failure(`git ${args[0]}`, result);
-  return result.stdout;
-}
-
-function failure(command: string, result: GitResult): Error {
-  return new Error(`${command} failed (${result.exitCode}): ${result.stderr}`);
 }

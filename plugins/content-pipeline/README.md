@@ -56,7 +56,9 @@ after a rebuild from the content repo, so it appears in **Failed** instead of
 publishing, and **Retry** queues it again. That includes a new entry that
 arrives already `queued`, such as a new file with `status: queued`.
 
-On a local restore, the CLI records a hold for each queued entity, stored schedule and interrupted attempt in the private copy. Reconciliation excludes held entries from scheduling, even when a file import brings a queued status back. A saved provider answer is settled without a send. An unconfirmed queued publication appears in **Failed** for review: check the provider before using **Retry**. A fresh queue or scheduling decision releases only that entry. Ordinary restarts do not create holds.
+A publish is `sent`, `not-sent` or `unconfirmed` (`publish-attempt-machine.ts`). It is unconfirmed when its provider threw anything but a `PublishNotSentError`, or when the brain stopped before the provider answered. The attempt then stays on record, whatever the entry's status is changed to, and the entry says `unconfirmed`. No queue, retry or publish sends it. `send-again` does, after a person confirmed that it may go out twice. It asks the provider first where that has `findPublished`. A second send that fails or is cut short leaves the entry as unconfirmed as it was.
+
+On a local restore, the CLI records a hold for each queued entity, stored schedule and interrupted attempt in the private copy. Reconciliation excludes held entries from scheduling, even when a file import brings a queued status back. A saved provider answer is settled without a send. An unconfirmed queued publication appears in **May have gone out** for review: check the provider before using **Send again…**. One of a type that publishes inside the brain, or has no `unconfirmed` status, appears in **Failed**. A fresh queue or scheduling decision releases only that entry. Ordinary restarts do not create holds.
 
 ## Tools
 
@@ -64,11 +66,11 @@ The agent works Publishing as Studio's buttons do, through the same declared
 actions:
 
 - `content-pipeline_list` reads the pipeline: drafts, the queue in order, generation
-  under way, failures and what was published, for the types the caller may publish.
+  under way, failures, what may have gone out and what was published, for the types the caller may publish.
 - `content-pipeline_act` runs `queue`, `remove`, `retry`, `reorder`, `schedule`,
-  `unschedule` and `publish` on entries named by `{ entityType, entityId }`. The shell
-  holds `queue`, `remove`, `retry` and `publish` to the entry's status; `publish` asks
-  first, and an entry edited since the approval is skipped.
+  `unschedule`, `publish` and `send-again` on entries named by `{ entityType, entityId }`. The shell
+  holds `queue`, `remove`, `retry` and `publish` to the entry's status; `publish` and
+  `send-again` ask first, and an entry edited since the approval is skipped.
 
 Generated publish assets are reconciled automatically during publishing and are not exposed as an agent/MCP tool.
 

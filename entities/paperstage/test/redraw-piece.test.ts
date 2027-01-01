@@ -110,14 +110,9 @@ describe("redrawing a piece in another family", () => {
   it("fails, and saves nothing, when the piece is not there", async () => {
     const jobs = await open();
 
-    const failed = await jobs
-      .run("paperstage-piece:redraw", { from: PIECE, family: "print" })
-      .then(
-        () => undefined,
-        (error: unknown) => error,
-      );
-
-    expect(String(failed)).toContain("No picture to redraw");
+    await expect(
+      jobs.run("paperstage-piece:redraw", { from: PIECE, family: "print" }),
+    ).rejects.toThrow("No picture to redraw");
     expect(jobs.edits).toHaveLength(0);
     expect(await jobs.stored(`${PIECE}--print`)).toBeNull();
   });
@@ -126,18 +121,13 @@ describe("redrawing a piece in another family", () => {
     const jobs = await open({ canEdit: false });
     await withPiece(jobs);
 
-    const failed = await jobs
-      .run("paperstage-piece:redraw", {
+    await expect(
+      jobs.run("paperstage-piece:redraw", {
         from: PIECE,
         family: "print",
         spendLeaseId: "lease-1",
-      })
-      .then(
-        () => undefined,
-        (error: unknown) => error,
-      );
-
-    expect(String(failed)).toContain("Redrawing is not available");
+      }),
+    ).rejects.toThrow("Redrawing is not available");
     expect(jobs.edits).toHaveLength(0);
     expect(jobs.settled).toEqual([{ leaseId: "lease-1", cost: 0 }]);
   });
@@ -146,14 +136,9 @@ describe("redrawing a piece in another family", () => {
     const jobs = await open({ edited: async () => greenPicture([]) });
     await withPiece(jobs);
 
-    const failed = await jobs
-      .run("paperstage-piece:redraw", { from: PIECE, family: "flat" })
-      .then(
-        () => undefined,
-        (error: unknown) => error,
-      );
-
-    expect(String(failed)).toContain("nothing was drawn");
+    await expect(
+      jobs.run("paperstage-piece:redraw", { from: PIECE, family: "flat" }),
+    ).rejects.toThrow("nothing was drawn");
     expect(await jobs.stored(`${PIECE}--flat`)).toBeNull();
   });
 });
@@ -180,13 +165,13 @@ describe("charging a redraw to the brain's budget", () => {
     });
     await withPiece(jobs);
 
-    await jobs
-      .run("paperstage-piece:redraw", {
+    await expect(
+      jobs.run("paperstage-piece:redraw", {
         from: PIECE,
         family: "print",
         spendLeaseId: "lease-1",
-      })
-      .catch(() => undefined);
+      }),
+    ).rejects.toThrow("Image editing failed");
 
     expect(jobs.settled).toEqual([{ leaseId: "lease-1", cost: "unknown" }]);
   });

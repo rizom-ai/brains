@@ -9,6 +9,7 @@ export type StatusBadgeStatus =
   | "queued"
   | "sent"
   | "failed"
+  | "unconfirmed"
   | "published"
   | "pending"
   | "captured"
@@ -32,6 +33,7 @@ const statusBadgeVariants: VariantFunction<StatusBadgeVariantProps> = cva(
         queued: "bg-status-info text-status-info",
         sent: "bg-status-success text-status-success",
         failed: "bg-status-danger text-status-danger",
+        unconfirmed: "bg-status-warning text-status-warning",
         // Social media statuses
         published: "bg-status-success text-status-success",
         // Link statuses

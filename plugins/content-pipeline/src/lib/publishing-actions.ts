@@ -68,13 +68,22 @@ const publishResultSchema: PublishResultSchema = z.union([
 ]);
 export type PublishResult = z.output<typeof publishResultSchema>;
 
+/** Operators' actions, by the publication's step each of them takes. */
+const OPERATOR_ACTIONS = {
+  queue: "queue",
+  remove: "remove",
+  retry: "retry",
+  publish: "publish",
+  sendAgain: "send-again",
+} as const;
+
 /** A step an operator takes, as the publication's own machine has it. */
 function operatorStep(
-  action: "queue" | "remove" | "retry" | "publish",
+  step: keyof typeof OPERATOR_ACTIONS,
   label: string,
 ): EntityLifecycleInput["steps"][number] {
-  const { from, to } = publicationMachine.steps[action];
-  return { action, label, from: [...from], to };
+  const { from, to } = publicationMachine.steps[step];
+  return { action: OPERATOR_ACTIONS[step], label, from: [...from], to };
 }
 
 /**
@@ -89,12 +98,19 @@ export const PUBLICATION_LIFECYCLE: EntityLifecycleInput = {
     { id: "queued", label: "Queued", tone: "warn" },
     { id: "published", label: "Published", tone: "good" },
     { id: "failed", label: "Failed", tone: "error", aside: true },
+    {
+      id: "unconfirmed",
+      label: "Unconfirmed: may have gone out",
+      tone: "warn",
+      aside: true,
+    },
   ],
   steps: [
     operatorStep("queue", "Add to queue"),
     operatorStep("remove", "Remove from queue"),
     operatorStep("retry", "Retry"),
     { ...operatorStep("publish", "Publish now"), primary: true },
+    operatorStep("sendAgain", "Send again"),
   ],
 };
 
@@ -184,6 +200,24 @@ export const publishingPublish: ActionDefinition<
   output: publishResultSchema,
 });
 
+/**
+ * Not a step the shell holds to the lifecycle: a type may have no status for
+ * what may have gone out, and its entries are sent again all the same. What
+ * prepares it asks the publish on record instead.
+ */
+export const publishingSendAgain: ActionDefinition<
+  "send-again",
+  typeof reviewedTargetSchema,
+  PublishResultSchema
+> = defineAction({
+  name: "send-again",
+  description: `Send an entry again that is unconfirmed: it may already have gone out, and then people get it twice. Only for an entry whose publish was never confirmed, and only when the user asks to send it again after being told that it may already have gone out; never to get around a refused publish or retry. The user is asked to confirm. ${ENTRY}`,
+  permission: "trusted",
+  confirmation: { kind: "prepared" },
+  input: reviewedTargetSchema,
+  output: publishResultSchema,
+});
+
 export type ListInputSchema = z.ZodObject<{
   entityType: z.ZodOptional<z.ZodString>;
 }>;
@@ -200,7 +234,7 @@ export const publishingList: ReadDefinition<
 > = defineRead({
   name: "list",
   description:
-    "Read the publishing pipeline for the types the caller may publish: drafts, the publish queue in order with any set times, generation under way, failures, and what was published.",
+    "Read the publishing pipeline for the types the caller may publish: drafts, the publish queue in order with any set times, generation under way, failures, what may already have gone out without confirmation, and what was published.",
   permission: "trusted",
   input: listInputSchema,
   output: publicationPipelineSnapshotSchema,
