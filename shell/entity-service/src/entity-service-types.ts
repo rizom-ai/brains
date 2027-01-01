@@ -52,6 +52,7 @@ import type {
 import type { SharingRecord } from "./entity-sharing";
 import type { EntityTypeConfig } from "./entity-type-config";
 import type {
+  AddFileOriginRequest,
   ApplyEntityMutationOnceRequest,
   CreateEntityFromMarkdownRequest,
   CreateEntityRequest,
@@ -350,6 +351,12 @@ export interface EntityServiceClient extends ICoreEntityService, EntityUpdater {
     request: ReadableEntriesRequest,
   ): Promise<Pick<BaseEntity, "entityType" | "id">[]>;
   foldEntity(request: FoldEntityRequest): Promise<EntityMutationResult>;
+  /**
+   * Say that a stored file came from an entry too, such as an image that two
+   * notes name by one address: whoever may read any of its entries may read
+   * it. A file that came from no entry is on its own, and stays so.
+   */
+  addFileOrigin(request: AddFileOriginRequest): Promise<void>;
   renameEntity(request: RenameEntityRequest): Promise<RenameEntityResult>;
   getEntityMutationReceipt(
     key: EntityMutationReceiptKey,
@@ -400,6 +407,12 @@ export interface EntityServiceClient extends ICoreEntityService, EntityUpdater {
    * it, each through an ordinary update, so saves and imports are accepted.
    */
   applyFixedVisibility(): Promise<StoredRecordRepair>;
+  /**
+   * Find which entries the files and language versions came from that were
+   * stored before this was kept. Reads go by it, so it is done before any is
+   * served.
+   */
+  indexAttachments(): Promise<void>;
   /**
    * Narrow each stored language version, and each entity that quotes an
    * entry, that more people may read than that entry. Never widens one.

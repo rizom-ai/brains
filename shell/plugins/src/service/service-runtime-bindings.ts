@@ -468,6 +468,7 @@ function entityWritesOf(context: ServicePluginContext): ServiceEntityWrites {
     upsertEntity: (request) => entityService.upsertEntity(request),
     deleteEntity: (request) => entityService.deleteEntity(request),
     renameEntity: (request) => entityService.renameEntity(request),
+    addFileOrigin: (request) => entityService.addFileOrigin(request),
     stageAsset: (source, options) => entityService.stageAsset(source, options),
     discardStagedAsset: (asset) => entityService.discardStagedAsset(asset),
   } satisfies ServiceEntityWrites);

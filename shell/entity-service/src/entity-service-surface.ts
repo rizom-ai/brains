@@ -20,6 +20,7 @@ import type {
   ArtifactReview,
 } from "./entity-service-types";
 import type {
+  AddFileOriginRequest,
   BaseEntity,
   ContentVisibility,
   SearchResult,
@@ -229,6 +230,10 @@ export abstract class EntityServiceSurface implements IEntityService {
     return this.writes.foldEntity(request);
   }
 
+  public addFileOrigin(request: AddFileOriginRequest): Promise<void> {
+    return this.writes.addFileOrigin(request);
+  }
+
   public renameEntity(
     request: RenameEntityRequest,
   ): Promise<RenameEntityResult> {
@@ -332,6 +337,11 @@ export abstract class EntityServiceSurface implements IEntityService {
   public async applyFixedVisibility(): Promise<StoredRecordRepair> {
     await this.initialize();
     return this.maintenance.applyFixedVisibility();
+  }
+
+  public async indexAttachments(): Promise<void> {
+    await this.initialize();
+    return this.maintenance.indexAttachments();
   }
 
   public async holdFollowersToEntries(): Promise<StoredRecordRepair> {

@@ -1,3 +1,4 @@
+import { clearAttachments, recordAttachments } from "./entity-attachments";
 import { deleteEntityFts } from "./entity-fts";
 import type {
   EntityExportStore,
@@ -27,8 +28,9 @@ export interface EntityWriteRecorderDeps {
 
 /**
  * What every entity row write carries inside its transaction: the last
- * guards before the row is written, its search index, the export journal,
- * its receipt, and the projection dirty input that journals it.
+ * guards before the row is written, its search index, what it says belongs
+ * to which entry, the export journal, its receipt, and the projection dirty
+ * input that journals it.
  */
 export class EntityWriteRecorder {
   private readonly entityRegistry: EntityRegistry;
@@ -113,6 +115,12 @@ export class EntityWriteRecorder {
       contentHash: write.contentHash,
       metadata: write.metadata,
     });
+    await recordAttachments(transaction, this.entityRegistry, {
+      entityType,
+      id: entityId,
+      content: write.markdown,
+      metadata: write.metadata,
+    });
     await this.persistEntityExport(
       transaction,
       { entityType, entityId, operation: "upsert" },
@@ -133,6 +141,10 @@ export class EntityWriteRecorder {
     origin: EntityJobOptions["persistenceOrigin"],
   ): Promise<void> {
     await deleteEntityFts(transaction, target.entityType, target.entityId);
+    await clearAttachments(transaction, {
+      entityType: target.entityType,
+      id: target.entityId,
+    });
     await this.persistEntityExport(
       transaction,
       { ...target, operation: "delete" },

@@ -86,6 +86,8 @@ function fixture(): Fixture {
       discardStagedAsset: assets.discardStagedAsset,
       getEntity: async ({ entityType, id }) =>
         entities.get(key(entityType, id)) ?? null,
+      listEntities: async () => [],
+      addFileOrigin: async (): Promise<void> => {},
       createEntity: async ({ entity }) => {
         const id = entity.id ?? "unnamed";
         if (entities.has(key(entity.entityType, id))) {

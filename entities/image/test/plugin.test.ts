@@ -257,6 +257,55 @@ describe("ImagePlugin", () => {
     expect(entity?.visibility).toBe("shared");
   });
 
+  it.each([
+    [{ targetEntityType: "note", targetEntityId: "tea" }, "tea"],
+    [{ targetEntityType: "note" }, undefined],
+  ])(
+    "says which entry an image was uploaded into, pending and with its bytes",
+    async (target, sourceEntityId) => {
+      const store = harness
+        .getMockShell()
+        .getRuntimeUploadRegistry()
+        .scoped({
+          namespace: "upload",
+          refKind: "upload",
+          routePath: "/studio/api/upload",
+          createId: () => "upload-00000000-0000-4000-8000-000000000209",
+        });
+      const record = await store.save({
+        filename: "scan.png",
+        mediaType: "image/png",
+        content: Buffer.from(
+          "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+          "base64",
+        ),
+      });
+      await harness
+        .getEntityRegistry()
+        .getUploadSaveHandler("image/png")
+        ?.handler(
+          { upload: { kind: "upload", id: record.ref.id }, ...target },
+          {
+            interfaceType: "studio",
+            actor: { kind: "user", userId: "operator" },
+          },
+        );
+      const said = async (): Promise<unknown[]> => {
+        const image = await harness
+          .getEntityService()
+          .getEntity({ entityType: "image", id: "scan" });
+        return [
+          image?.metadata["status"],
+          image?.metadata["sourceEntityType"],
+          image?.metadata["sourceEntityId"],
+        ];
+      };
+      expect(await said()).toEqual(["pending", "note", sourceEntityId]);
+      await runQueuedUploadPromotion();
+      expect(await said()).toEqual(["draft", "note", sourceEntityId]);
+    },
+  );
+
   it("does not recreate a deleted placeholder or fill a replacement with private bytes", async () => {
     const store = harness
       .getMockShell()

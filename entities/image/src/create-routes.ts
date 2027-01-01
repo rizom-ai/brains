@@ -284,9 +284,14 @@ async function routeAttachment(
   });
 }
 
-/** An uploaded image, promoted to an image entity by its job. */
+/**
+ * An uploaded image, promoted to an image entity by its job. It came from the
+ * entry it is uploaded into, if it is uploaded into one.
+ */
 async function routeUpload(context: EntityCreateContext): Promise<Resolution> {
   const { input } = context;
+  const sourceEntityType = normalizeText(input.targetEntityType);
+  const sourceEntityId = normalizeText(input.targetEntityId);
   const uploadRef = input.from?.kind === "upload" ? input.from : undefined;
   if (!uploadRef) return { refuse: "Unsupported upload ref kind" };
 
@@ -323,6 +328,8 @@ async function routeUpload(context: EntityCreateContext): Promise<Resolution> {
         sourceUploadId: uploadId,
         sourceFilename: uploadRecord.filename,
         sourceMediaType: uploadRecord.mediaType,
+        ...(sourceEntityType && { sourceEntityType }),
+        ...(sourceEntityId && { sourceEntityId }),
         attachmentType: "uploaded",
         visibility: input.visibility,
       }),

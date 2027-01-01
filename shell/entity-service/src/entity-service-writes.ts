@@ -13,6 +13,7 @@ import type { EntityServiceGroupings } from "./entity-service-groupings";
 import type { ProjectionChangedTarget } from "./schema/projection-state";
 import type { SqliteAssetRepository } from "./sqlite-asset-repository";
 import type {
+  AddFileOriginRequest,
   ApplyEntityMutationOnceRequest,
   BaseEntity,
   CreateEntityFromMarkdownRequest,
@@ -166,6 +167,11 @@ export class EntityServiceWrites {
   }): Promise<RestatedEntity | null> {
     await this.initialize();
     return this.entityMutations.restateEntity(request);
+  }
+
+  public async addFileOrigin(request: AddFileOriginRequest): Promise<void> {
+    await this.initialize();
+    return this.entityMutations.addFileOrigin(request);
   }
 
   public async renameEntity(

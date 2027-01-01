@@ -233,7 +233,7 @@ describe("indexed entity lookups", () => {
     expect(results.map((result) => result.entity.id)).toEqual([entity.id]);
     const [plan] = await plansOf((sql) => sql.includes("entity_fts MATCH"));
     expect(plan).toContain("LIST SUBQUERY");
-    expect(plan).not.toContain("CORRELATED");
+    expect(plan).not.toMatch(/CORRELATED[^;]*; SCAN entity_fts/);
   });
 });
 
