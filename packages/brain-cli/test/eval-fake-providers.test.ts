@@ -54,6 +54,8 @@ const notFetchedByAnEvalBrain: Readonly<Record<string, string>> = {
   "jetstream2.us-east.bsky.network":
     "atproto's Jetstream socket, off unless a brain opts in",
   "rizom.ai": "an A2A extension identifier, not a URL anything fetches",
+  "docs.rizom.ai":
+    "the handbook the onboarding emails link to, opened by the reader",
   "www.w3.org": "the SVG namespace",
   "example.com": "the placeholder site URL a build without one names",
   "yeehaa.io": "an example in a doc comment",
