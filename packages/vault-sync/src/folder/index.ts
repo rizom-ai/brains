@@ -3,7 +3,6 @@ import {
   mkdir,
   readdir,
   readFile,
-  realpath,
   link,
   rename,
   rm,
@@ -12,8 +11,10 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
-import { statSync, watch } from "node:fs";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import type { Dirent } from "node:fs";
+import { lstatSync, watch } from "node:fs";
+import { dirname, join, relative, resolve, sep } from "node:path";
+import { linkOnPath } from "@brains/utils/linked-path";
 import { stampOf } from "../paths";
 import {
   emptyState,
@@ -52,17 +53,24 @@ function missing(error: unknown): boolean {
 }
 
 /**
+ * Stop before a path in the folder is read, written or moved with a symbolic
+ * link on the way to it: a link can lead to any file of the person's. The
+ * folder itself may be one.
+ */
+async function refuseLinks(root: string, path: string): Promise<void> {
+  const found = await linkOnPath(root, path);
+  if (found !== undefined)
+    throw new Error(`${found} is a symbolic link, which is not followed`);
+}
+
+/**
  * Make a folder inside the root, a level at a time, but never the root
  * itself: a root deleted while it is followed stays deleted, and what needed
- * the folder fails instead. A folder outside the root, a linked file's, is
- * made as asked.
+ * the folder fails instead.
  */
 async function makeFolder(root: string, folder: string): Promise<void> {
+  await refuseLinks(root, folder);
   const inside = relative(resolve(root), resolve(folder));
-  if (inside.startsWith("..") || isAbsolute(inside)) {
-    await mkdir(folder, { recursive: true });
-    return;
-  }
   if (inside === "") return;
   await inside.split(sep).reduce(
     async (made, part) => {
@@ -92,6 +100,7 @@ async function writeWhole(
   path: string,
   bytes: Uint8Array,
 ): Promise<void> {
+  await refuseLinks(root, path);
   await makeFolder(root, dirname(path));
   const before = await stat(path).catch((error: unknown) => {
     if (missing(error)) return undefined;
@@ -104,18 +113,11 @@ async function writeWhole(
   await rename(temporary, path);
 }
 
-/** Where a link leads, or the path itself when it is no link or not there yet. */
-async function followed(path: string): Promise<string> {
-  return realpath(path).catch((error: unknown) => {
-    if (missing(error)) return path;
-    throw error;
-  });
-}
-
 /**
  * A folder on disk as the sync engine's vault. Paths are `/`-separated from
  * the folder's top. Hidden files and folders (a name starting with `.`) are
- * not the vault's: the folder's own state, an editor's, Git's.
+ * not the vault's: the folder's own state, an editor's, Git's. Neither is
+ * what a symbolic link leads to.
  */
 export class FolderVault implements SyncVault {
   private readonly root: string;
@@ -157,38 +159,36 @@ export class FolderVault implements SyncVault {
     return at;
   }
 
-  /**
-   * Every file, following links as the rest of the vault does, so a linked
-   * note or folder is compared like any other. A folder is walked once,
-   * however many links lead to it.
-   */
+  /** Every file. A symbolic link is none, and is not followed. */
   async listFiles(): Promise<string[]> {
+    return this.walk((entry) => entry.isFile());
+  }
+
+  async links(): Promise<string[]> {
+    return this.walk((entry) => entry.isSymbolicLink());
+  }
+
+  /** What is wanted in the folder and every folder in it, hidden ones aside. */
+  private async walk(wanted: (entry: Dirent) => boolean): Promise<string[]> {
     // A folder not made yet is an empty vault: the first write makes it.
     if ((await this.statFolder()) === undefined) return [];
-    const walked = new Set<string>();
-    const walk = async (folder: string): Promise<string[]> => {
-      const onDisk = folder === "" ? this.root : this.at(folder);
-      const real = await realpath(onDisk);
-      if (walked.has(real)) return [];
-      walked.add(real);
-      const names = (await readdir(onDisk))
-        .filter((name) => !name.startsWith("."))
-        .sort();
-      // One after the other, so a folder reached twice is walked once.
-      const found: string[] = [];
-      for (const name of names) {
-        const path = folder === "" ? name : `${folder}/${name}`;
-        const entry = await stat(this.at(path)).catch((error: unknown) => {
-          // A link that leads nowhere is not a file of the vault.
-          if (missing(error)) return undefined;
-          throw error;
-        });
-        if (entry?.isDirectory()) found.push(...(await walk(path)));
-        else if (entry?.isFile()) found.push(path);
-      }
-      return found;
+    const inFolder = async (folder: string): Promise<string[]> => {
+      const entries = await readdir(
+        folder === "" ? this.root : this.at(folder),
+        { withFileTypes: true },
+      );
+      const found = await Promise.all(
+        entries
+          .filter(({ name }) => !name.startsWith("."))
+          .map(async (entry) => {
+            const path = folder === "" ? entry.name : `${folder}/${entry.name}`;
+            if (entry.isDirectory()) return inFolder(path);
+            return wanted(entry) ? [path] : [];
+          }),
+      );
+      return found.flat();
     };
-    return (await walk("")).sort();
+    return (await inFolder("")).sort();
   }
 
   private async statFolder(): Promise<true | undefined> {
@@ -204,7 +204,9 @@ export class FolderVault implements SyncVault {
     path: string,
   ): Promise<{ size: number; mtime: number } | undefined> {
     try {
-      const found = await stat(this.at(path));
+      const at = this.at(path);
+      if (await linkOnPath(this.root, at)) return undefined;
+      const found = await stat(at);
       return found.isFile()
         ? { size: found.size, mtime: found.mtimeMs }
         : undefined;
@@ -215,17 +217,18 @@ export class FolderVault implements SyncVault {
   }
 
   async read(path: string): Promise<Uint8Array> {
-    return new Uint8Array(await readFile(this.at(path)));
+    const at = this.at(path);
+    await refuseLinks(this.root, at);
+    return new Uint8Array(await readFile(at));
   }
 
-  /** Create or replace a file; a linked file is written where the link leads. */
   async write(path: string, bytes: Uint8Array): Promise<void> {
-    const target = await followed(this.at(path));
+    const target = this.at(path);
     await writeWhole(this.root, target, bytes);
     // Its time set by this vault, so it is not taken for the person's save.
     const at = new Date(this.now());
     await utimes(target, at, at);
-    this.written.set(path, (await stat(this.at(path))).mtimeMs);
+    this.written.set(path, (await stat(target)).mtimeMs);
   }
 
   /**
@@ -252,7 +255,7 @@ export class FolderVault implements SyncVault {
   isBusy(path: string): boolean {
     if (this.unsaved.has(path)) return true;
     try {
-      const { mtimeMs } = statSync(this.at(path));
+      const { mtimeMs } = lstatSync(this.at(path));
       if (this.written.get(path) === mtimeMs) return false;
       if (this.savedAt.get(path) === mtimeMs) return false;
       // Within two seconds either way: a file's time is finer than the
@@ -283,7 +286,7 @@ export class FolderVault implements SyncVault {
     // Saved: its changes are on disk, not held in the editor any more.
     this.unsaved = new Set([...this.unsaved].filter((held) => held !== path));
     try {
-      this.savedAt.set(path, statSync(this.at(path)).mtimeMs);
+      this.savedAt.set(path, lstatSync(this.at(path)).mtimeMs);
     } catch (error) {
       if (!missing(error)) throw error;
     }
@@ -303,6 +306,7 @@ export class FolderVault implements SyncVault {
   async trash(path: string): Promise<void> {
     // Checked first: the trash takes the same path inside its own folder.
     const from = this.at(path);
+    await refuseLinks(this.root, from);
     // Marked before and after: a watcher may tell of it while it happens.
     this.removing(path);
     const to = join(
@@ -324,6 +328,8 @@ export class FolderVault implements SyncVault {
 
   /** Move a file, making its folders. Links to it are the editor's to update. */
   async rename(from: string, to: string): Promise<void> {
+    await refuseLinks(this.root, this.at(from));
+    await refuseLinks(this.root, this.at(to));
     await makeFolder(this.root, dirname(this.at(to)));
     this.removing(from);
     await rename(this.at(from), this.at(to));
@@ -334,13 +340,18 @@ export class FolderVault implements SyncVault {
   }
 
   async exists(path: string): Promise<boolean> {
-    return (await this.stat(path)) !== undefined;
+    return (
+      (await linkOnPath(this.root, this.at(path))) !== undefined ||
+      (await this.stat(path)) !== undefined
+    );
   }
 
   /** Whether a folder is at a path. */
   async isFolder(path: string): Promise<boolean> {
     try {
-      return (await stat(this.at(path))).isDirectory();
+      const at = this.at(path);
+      if (await linkOnPath(this.root, at)) return false;
+      return (await stat(at)).isDirectory();
     } catch (error) {
       if (missing(error)) return false;
       throw error;
@@ -428,8 +439,7 @@ export interface FolderWatch {
  * Tell of every path in a folder that was saved, made, moved or deleted, as
  * the vault names it, and of the folder itself changing (deleted or moved),
  * when the watch can no longer name a path in it. Hidden paths are not told
- * of. A folder reached through a link is not watched: a full compare finds
- * its changes.
+ * of, nor is anything behind a link.
  */
 export function watchFolder(
   root: string,
@@ -523,6 +533,7 @@ async function takeFolder(
   const linkFile = options.link ?? link;
   const key = resolve(root);
   const path = join(root, FOLDER_STATE_DIR, "lock");
+  await refuseLinks(root, path);
   await mkdir(dirname(path), { recursive: true });
   /** Made whole with this process's id in it, or not at all. */
   const take = async (): Promise<boolean> => {

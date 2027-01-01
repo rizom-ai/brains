@@ -29,6 +29,7 @@ describe("EventHandler", () => {
         updated: new Date(),
       }),
       fileExists: mock().mockResolvedValue(false),
+      refuseLinks: mock().mockResolvedValue(undefined),
     };
   });
 

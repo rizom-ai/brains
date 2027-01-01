@@ -4,19 +4,36 @@ import {
 } from "@brains/sdk/internal/service-runtime";
 import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
 
+import { LinkedPathError } from "./content-links";
 import { EntityPlacementError } from "./entity-placement-error";
 import type {
   PendingDelete,
   PendingDeleteTarget,
 } from "./pending-delete-registry";
 
-/** Refused IDs cannot become exportable by retrying; other failures stay pending. */
+/**
+ * Whether an export was refused for where its file would go: an ID with no
+ * place of its own, or a place a symbolic link stands in front of.
+ */
+export function isRefusedExport(
+  error: unknown,
+): error is EntityPlacementError | LinkedPathError {
+  return (
+    error instanceof EntityPlacementError || error instanceof LinkedPathError
+  );
+}
+
+/**
+ * A refusal settles the intent: retrying cannot make an ID exportable, and a
+ * link someone pushed must not hold up every other export and cleanup. Other
+ * failures stay pending.
+ */
 async function materialize(effect: () => Promise<void>): Promise<boolean> {
   try {
     await effect();
     return true;
   } catch (error) {
-    if (!(error instanceof EntityPlacementError)) throw error;
+    if (!isRefusedExport(error)) throw error;
     return false;
   }
 }

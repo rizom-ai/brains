@@ -29,5 +29,10 @@ export interface Context {
    * vault changed while it was read, so this sync judges none of them.
    */
   vanished: Set<string>;
+  /**
+   * The symbolic links in the vault, which are not followed: no file at one
+   * or under it is judged, sent, fetched or deleted.
+   */
+  links: string[];
   remote?: Remote;
 }

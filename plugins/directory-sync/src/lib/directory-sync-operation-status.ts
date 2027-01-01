@@ -8,8 +8,8 @@ import {
 import { createId } from "@brains/utils/id";
 import type { Logger } from "@brains/utils/logger";
 import { z } from "@brains/utils/zod";
-import { access } from "fs/promises";
-import { isAbsolute, join, relative } from "path";
+import { isAbsolute, relative } from "path";
+import { isPresent } from "./content-links";
 import type { ExportResult, ImportResult } from "../types";
 import { DEFAULT_GIT_TIMEOUT_MS } from "./git-options";
 import {
@@ -428,9 +428,11 @@ export class DirectorySyncOperationStatusService {
       .flatMap(({ path }) => (path === undefined ? [] : [path]));
     const present = await Promise.all(
       paths.map(async (path) => {
-        const file = join(this.syncPath, path);
         // One held aside carries its file's name with a suffix.
-        return (await exists(file)) || exists(`${file}.invalid`);
+        return (
+          (await isPresent(this.syncPath, path)) ||
+          isPresent(this.syncPath, `${path}.invalid`)
+        );
       }),
     );
     return new Set(paths.filter((_, index) => !present[index]));
@@ -919,13 +921,6 @@ function isPartOf(
   if (job.batchId === undefined) return active.source === "watcher";
   // A job can end before its batch is on the run's record.
   return active.batchId === undefined || active.batchId === job.batchId;
-}
-
-function exists(file: string): Promise<boolean> {
-  return access(file).then(
-    () => true,
-    () => false,
-  );
 }
 
 function healthyGitProgress(): Omit<RuntimeHealthCheck, "name"> {
