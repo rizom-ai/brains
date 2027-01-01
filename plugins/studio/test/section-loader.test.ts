@@ -393,6 +393,24 @@ describe("a section's own page", () => {
         },
       }),
     });
+    // Without words of its own the first notice on the page says why.
+    register("mail", {
+      dataProvider: async () => ({
+        view: {
+          status: { label: "Needs attention", tone: "error" },
+          blocks: [
+            { type: "columns", id: "body" },
+            { type: "notice", id: "calm", title: "Tip", tone: "neutral" },
+            {
+              type: "notice",
+              id: "why",
+              title: "Password refused",
+              tone: "warn",
+            },
+          ],
+        },
+      }),
+    });
     register("fine", {
       dataProvider: async () => ({
         view: { status: { label: "In order", tone: "good" } },
@@ -421,9 +439,17 @@ describe("a section's own page", () => {
             href: "/studio/workspaces/sync",
             page: "sync",
           },
+          {
+            id: "mail",
+            title: "MAIL",
+            detail: "Password refused",
+            tone: "error",
+            href: "/studio/workspaces/mail",
+            page: "mail",
+          },
         ],
       },
     ]);
-    expect(Object.keys(page.states).sort()).toEqual(["fine", "sync"]);
+    expect(Object.keys(page.states).sort()).toEqual(["fine", "mail", "sync"]);
   });
 });

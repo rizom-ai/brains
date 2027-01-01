@@ -404,7 +404,6 @@ const directorySyncWorkspace = defineStudioWorkspace({
         ];
       },
     );
-    const [trouble] = [...notConnected, ...blockers];
     const blocks: SyncViewBlock[] = [
       ...notConnected,
       ...blockers,
@@ -483,8 +482,6 @@ const directorySyncWorkspace = defineStudioWorkspace({
       status: {
         label: HEALTH_WORDS[data.health],
         tone: HEALTH_TONES[data.health],
-        ...(trouble?.type === "notice" &&
-          trouble.title && { detail: trouble.title }),
       },
       primaryAction: {
         action: syncNowAction,

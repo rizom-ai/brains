@@ -39,11 +39,29 @@ const pageStatusSchema = z.object({
     status: sectionStateSchema
       .extend({ detail: z.string().min(1).optional() })
       .optional(),
+    blocks: z
+      .array(
+        z.object({
+          type: z.string(),
+          tone: z.string().optional(),
+          title: z.string().optional(),
+        }),
+      )
+      .optional(),
   }),
 });
-type PageStatus = NonNullable<
-  z.output<typeof pageStatusSchema>["view"]["status"]
->;
+type PageView = z.output<typeof pageStatusSchema>["view"];
+type PageStatus = NonNullable<PageView["status"]>;
+
+/** Without words of its own, a page's first warning says why it is so. */
+function statusOf({ status, blocks = [] }: PageView): PageStatus | undefined {
+  const warning = blocks.find(
+    ({ type, tone }) =>
+      type === "notice" && (tone === "warn" || tone === "error"),
+  );
+  const detail = status?.detail ?? warning?.title;
+  return status && { ...status, ...(detail && { detail }) };
+}
 
 type Sources = Omit<StudioHomeSources, "overview">;
 type Filter = Awaited<ReturnType<typeof ownView>>;
@@ -340,7 +358,8 @@ async function pageStatuses(
               AbortSignal.any([signal, AbortSignal.timeout(STATE_TIMEOUT_MS)]),
             ),
           );
-          return view.status ? [[id, view.status]] : [];
+          const status = statusOf(view);
+          return status ? [[id, status]] : [];
         } catch {
           // The page itself says what is wrong when it is opened.
           return [];

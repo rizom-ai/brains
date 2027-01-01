@@ -163,12 +163,8 @@ describe("directory-sync Studio workspace", () => {
         title: "Sync",
         kicker: "Durability operations",
         primaryAction: { actionId: "sync", label: "Sync now", input: {} },
-        // What Settings repeats, with the first thing to look at.
-        status: {
-          label: "Needs attention",
-          tone: "warn",
-          detail: expect.stringContaining("needs attention"),
-        },
+        // Settings repeats it, with the first notice's title as the reason.
+        status: { label: "Needs attention", tone: "warn" },
       },
     });
     expect(JSON.stringify(rendered)).not.toContain('"id":"sync"');
@@ -400,7 +396,6 @@ describe("directory-sync Studio workspace", () => {
     expect(refusedView.view.status).toEqual({
       label: "Not connected yet",
       tone: "warn",
-      detail: "Repository connection refused",
     });
     expect(
       refusedView.view.blocks.find(({ id }) => id === "sync-not-connected"),
