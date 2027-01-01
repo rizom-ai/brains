@@ -183,8 +183,8 @@ describe("htmlResponse", () => {
       "form-action 'self'",
       "connect-src 'self'",
       `script-src 'nonce-${nonce}'`,
-      `style-src 'nonce-${nonce}' https://fonts.googleapis.com`,
-      "font-src https://fonts.gstatic.com",
+      `style-src 'nonce-${nonce}'`,
+      "font-src data:",
       "img-src data:",
     ]);
   });

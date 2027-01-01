@@ -2686,6 +2686,8 @@
       "name": "@brains/auth-service",
       "version": "0.2.0-alpha.1318",
       "dependencies": {
+        "@brains/brand-rizom": "workspace:*",
+        "@brains/console-theme": "workspace:*",
         "@brains/contracts": "workspace:*",
         "@brains/db": "workspace:*",
         "@brains/notifications": "workspace:*",
