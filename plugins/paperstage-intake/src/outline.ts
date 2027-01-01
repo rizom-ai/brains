@@ -31,7 +31,10 @@ export const WRITE_PATH: string = `${PASTE_PAGE_PATH}/write`;
 export const WRITE_ASKS = "paperstage-write-asks";
 
 /** How many outlines one network may have written in an hour; the brain writes as many as its budget pays for. */
-export const WRITE_LIMITS: VisitorLimits = { perAskerPerHour: 6 };
+export const WRITE_LIMITS: VisitorLimits = {
+  perAskerPerHour: 6,
+  togetherPerHour: 30,
+};
 
 /** An outline's id: `outline-` and a random tail, never one a visitor picks. */
 const OUTLINE_ID = /^outline-[a-f0-9]{20}$/;

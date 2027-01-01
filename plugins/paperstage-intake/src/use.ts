@@ -15,7 +15,12 @@ import { sha256Hex } from "@brains/utils/hash";
 import { z } from "@brains/utils/zod";
 import { OUTLINES_NAMESPACE } from "./outline";
 import { keyOf } from "./state";
-import { HourlyCount, answer, visitorNetwork } from "./visitors";
+import {
+  HourlyCount,
+  answer,
+  visitorNetwork,
+  type VisitorLimits,
+} from "./visitors";
 import { countWaitlist, waitlistJoins } from "./waitlist";
 
 /**
@@ -35,8 +40,9 @@ export type ServerUseKind = (typeof SERVER_USE_KINDS)[number];
 export type UseKind = ServerUseKind | BrowserUseKind;
 
 /** How many events one network may send in an hour. */
-export const USE_LIMITS: { readonly perAskerPerHour: number } = {
+export const USE_LIMITS: VisitorLimits = {
   perAskerPerHour: 120,
+  togetherPerHour: 600,
 };
 
 const DAY = 86_400_000;

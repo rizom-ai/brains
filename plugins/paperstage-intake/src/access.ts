@@ -16,6 +16,7 @@ import {
   mailHeaderRow,
   renderMailFrame,
 } from "@brains/utils/mail-frame";
+import type { CountedNetwork } from "@brains/utils/network";
 import { escapeHtml } from "@brains/utils/string-utils";
 import { writeStored } from "@brains/utils/write-stored";
 import { z } from "@brains/utils/zod";
@@ -192,7 +193,11 @@ export class DrawAccess {
     this.codeTries = new HourlyCount(
       state,
       "paperstage-code-tries",
-      { perAskerPerHour: CODE_TRIES_PER_HOUR },
+      {
+        perAskerPerHour: CODE_TRIES_PER_HOUR,
+        // Every try of every link the brain mails in an hour.
+        togetherPerHour: CODE_TRIES * LINK_LIMITS.brainPerHour,
+      },
       now,
     );
     this.drawers = state.scoped({
@@ -206,7 +211,10 @@ export class DrawAccess {
     this.networks = new HourlyCount(
       state,
       "paperstage-draw-link-asks",
-      { perAskerPerHour: LINK_LIMITS.perAskerPerHour },
+      {
+        perAskerPerHour: LINK_LIMITS.perAskerPerHour,
+        togetherPerHour: LINK_LIMITS.brainPerHour,
+      },
       now,
     );
     this.addresses = new HourlyCount(
@@ -377,7 +385,7 @@ export class DrawAccess {
   private async mailLink(
     request: Request,
     transport: WebRouteTransportContext | undefined,
-    network: string,
+    network: CountedNetwork,
     link: {
       email: string;
       news: boolean;

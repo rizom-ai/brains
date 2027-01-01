@@ -1,4 +1,8 @@
-import { isPrivatePeer, peerNetwork } from "@brains/utils/network";
+import {
+  countedNetwork,
+  isPrivatePeer,
+  type CountedNetwork,
+} from "@brains/utils/network";
 import type { WebRouteTransportContext } from "@brains/sdk/internal/interface-runtime";
 import type {
   IRuntimeStateNamespace,
@@ -8,10 +12,16 @@ import { sha256Hex } from "@brains/utils/hash";
 import { z } from "@brains/utils/zod";
 import type { PaidCall, PaidCalls } from "./paid-calls";
 
-/** How many asks one asker (a network, a showing) may make in an hour. The
- * brain as a whole is bounded by its day's spend alone. */
+/** How many asks one asker (a network, a showing) may make in an hour. What
+ * the brain pays for as a whole is bounded by its budget alone. */
 export interface VisitorLimits {
   readonly perAskerPerHour: number;
+  /**
+   * How many asks visitors the brain cannot tell apart may make in an hour
+   * together: behind a proxy it was not told about, they all have one address.
+   * Every limit on a network names it; without it they count as one asker.
+   */
+  readonly togetherPerHour?: number;
 }
 
 export const HOUR = 3_600_000;
@@ -60,7 +70,7 @@ export class HourlyCount {
 
   /** Count one ask from `asker`, if its hour has room. */
   async count(
-    asker: string,
+    asker: string | CountedNetwork,
     attempts = 8,
   ): Promise<"allowed" | "rate-limited" | "busy"> {
     if (attempts === 0) return "busy";
@@ -68,10 +78,14 @@ export class HourlyCount {
     const current = await this.ledger.get("ledger");
     const base = current ?? { revision: 0, hourStart: now, askers: {} };
     const hourly = now - base.hourStart >= HOUR;
-    const key = sha256Hex(asker);
+    const { name, limited } =
+      typeof asker === "string" ? { name: asker, limited: true } : asker;
+    const { perAskerPerHour, togetherPerHour = perAskerPerHour } = this.limits;
+    const key = sha256Hex(name);
     const askers = hourly ? {} : base.askers;
     const used = askers[key] ?? 0;
-    if (used >= this.limits.perAskerPerHour) return "rate-limited";
+    if (used >= (limited ? perAskerPerHour : togetherPerHour))
+      return "rate-limited";
     const next: Ledger = {
       revision: base.revision + 1,
       hourStart: hourly ? now : base.hourStart,
@@ -103,7 +117,8 @@ export type Admission =
  * What visitors ask for that costs the brain money: every ask reserves its
  * quote in the brain's budget for calls made for other people, then is
  * counted against its asker's hour. The budget is the brain's one bound;
- * the hour keeps one asker from spending all of it.
+ * the hour keeps one asker, or everyone it cannot tell apart, from spending
+ * all of it at once.
  */
 export class VisitorLedger {
   private readonly hours: HourlyCount;
@@ -125,7 +140,10 @@ export class VisitorLedger {
    * no room (or none is set), "rate-limited" when the asker's hour is used.
    * An admitted call holds a reservation its caller settles.
    */
-  async admit(asker: string, call: PaidCall): Promise<Admission> {
+  async admit(
+    asker: string | CountedNetwork,
+    call: PaidCall,
+  ): Promise<Admission> {
     const reserved = await this.paid.reserve(call);
     if (reserved.kind === "refused")
       return { status: reserved.reason === "busy" ? "busy" : "spent" };
@@ -152,7 +170,7 @@ export function visitorNetwork(
   request: Request,
   transport: WebRouteTransportContext | undefined,
   path: string,
-): string | Response {
+): CountedNetwork | Response {
   const url = visitorUrl(request, transport);
   if (url.pathname !== path) return answer(404, { error: "not-found" });
   if (
@@ -162,7 +180,7 @@ export function visitorNetwork(
     return answer(403, { error: "denied" });
   // The address the host resolved through the brain's configured proxy.
   return (
-    peerNetwork(transport?.visitorAddress ?? transport?.remoteAddress) ??
+    countedNetwork(transport?.visitorAddress ?? transport?.remoteAddress) ??
     answer(403, { error: "denied" })
   );
 }

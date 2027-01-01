@@ -24,4 +24,6 @@ Drawing a piece or a strip, writing an outline and answering on stage are paid m
 - writing: six per network an hour;
 - answering: five per showing an hour.
 
+A network is the visitor's address as the brain's host resolved it (IPv4 /24, IPv6 /64). A local address is that of a proxy `http.proxy` does not name, so it may be anyone's: everyone behind it has one hour together, of 30 drawings and 30 outlines. The hourly limits on sign-in links, codes, saves, counted events and the waitlist follow the same rule.
+
 The hours are kept in the brain's runtime state, so a restart remembers them and every process shares them.
