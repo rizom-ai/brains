@@ -173,6 +173,49 @@ describe("undo after someone else saved the entry", () => {
     expect(text()).toBe("Notes. The meeting is on Tuesday.");
   });
 
+  it.each(["\n", " "])(
+    "leaves a changed sentence even when both versions appear elsewhere, separated by %j",
+    async (separator) => {
+      const rest = ["Bob packed tea.", "Bob packed milk."];
+      await saved(["Alice packed tea.", ...rest].join(separator));
+      await write("milk", "tea");
+      await saved();
+      const revised = ["Bob packed milk.", ...rest].join(separator);
+      await saved(revised);
+
+      await undo();
+
+      expect(text()).toBe(revised);
+      expect(told).toEqual([]);
+    },
+  );
+
+  it("does not redo a change on the strength of another sentence", async () => {
+    await saved("Alice packed tea.\nBob packed tea.\nBob packed milk.");
+    await write("milk", "tea");
+    await undo();
+    await saved();
+    const revised = "Bob packed tea.\nBob packed tea.\nBob packed milk.";
+    await saved(revised);
+
+    await redo();
+
+    expect(text()).toBe(revised);
+    expect(told).toEqual([]);
+  });
+
+  it("undoes the right copy when another writer changes a different sentence", async () => {
+    await saved("Alice packed tea. Alice packed milk. Bring lunch.");
+    await write("milk", "tea");
+    await saved();
+    await saved("Alice packed milk. Alice packed milk. Bring fruit.");
+
+    await undo();
+    expect(text()).toBe("Alice packed tea. Alice packed milk. Bring fruit.");
+    await redo();
+    expect(text()).toBe("Alice packed milk. Alice packed milk. Bring fruit.");
+  });
+
   it("takes out your sentence, and gives it back, beside one they changed", async () => {
     await write(" Bring tea.");
     await saved();

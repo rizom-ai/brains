@@ -2,6 +2,7 @@ import { history, invertedEffects, redo, undo } from "@codemirror/commands";
 import {
   StateEffect,
   Transaction,
+  type ChangeDesc,
   type Extension,
   type Text,
 } from "@codemirror/state";
@@ -15,7 +16,13 @@ import type { EditorView } from "@codemirror/view";
  */
 
 /** The writing before a step, and as the step left it. */
-const around = StateEffect.define<{ before: Text; after: Text } | undefined>();
+interface Edit {
+  before: Text;
+  after: Text;
+  changes: ChangeDesc;
+}
+
+const around = StateEffect.define<Edit | undefined>();
 
 /** An undo or a redo. */
 const isReplay = (transaction: Transaction): boolean =>
@@ -27,36 +34,56 @@ const sentences = (text: string): string[] =>
     .map(({ segment }) => segment.trim())
     .filter((sentence) => sentence !== "");
 
-/** The sentences of the lines from one place to another. */
-const sentencesAt = (doc: Text, from: number, to: number): string[] =>
-  sentences(doc.sliceString(doc.lineAt(from).from, doc.lineAt(to).to));
+/**
+ * Count what an edit adds and removes on the lines it touches. Unchanged
+ * sentences on the same line cancel out, including repeated copies.
+ */
+function countSentences(edit: Edit, counts: Map<string, number>): void {
+  const count = (doc: Text, weight: number) => {
+    let seen = 0;
+    return (from: number, to: number): void => {
+      const end = doc.lineAt(to).number;
+      for (let n = Math.max(seen + 1, doc.lineAt(from).number); n <= end; n++) {
+        for (const sentence of sentences(doc.line(n).text))
+          counts.set(sentence, (counts.get(sentence) ?? 0) + weight);
+      }
+      seen = end;
+    };
+  };
+  const remove = count(edit.before, -1);
+  const add = count(edit.after, 1);
+  edit.changes.iterChangedRanges((fromA, toA, fromB, toB) => {
+    remove(fromA, toA);
+    add(fromB, toB);
+  });
+}
 
-const holds = (doc: Text, sentence: string): boolean =>
-  [...doc.iterLines()].some(
-    (line) => line.includes(sentence) && sentences(line).includes(sentence),
-  );
-
-/** Whether a step takes out only what you left there, and gives back only
- * what was there before it. */
+/** A replay must undo the original sentence changes, even when the same
+ * words appear in another paragraph. */
 function isYours(step: Transaction): boolean {
-  // The newest change of a step comes first, and the one it began with last.
-  const changes = step.effects.flatMap((effect) =>
+  // CodeMirror stores the newest change first, including grouped keystrokes.
+  const edits = step.effects.flatMap((effect) =>
     effect.is(around) ? [effect.value] : [],
   );
-  const left = changes.at(0)?.after;
-  const given = changes.at(-1)?.before;
-  if (!left || !given || step.changes.empty) return false;
-  if (step.startState.doc.eq(left)) return true;
-  const now = new Set<string>();
-  const then = new Set<string>();
-  step.changes.iterChangedRanges((fromA, toA, fromB, toB) => {
-    sentencesAt(step.startState.doc, fromA, toA).forEach((s) => now.add(s));
-    sentencesAt(step.newDoc, fromB, toB).forEach((s) => then.add(s));
-  });
-  return (
-    [...now].every((s) => then.has(s) || holds(left, s)) &&
-    [...then].every((s) => now.has(s) || holds(given, s))
+  const last = edits.at(0);
+  const first = edits.at(-1);
+  if (!last || !first || step.changes.empty) return false;
+  if (step.startState.doc.eq(last.after)) return true;
+
+  let changes = first.changes;
+  for (let i = edits.length - 2; i >= 0; i--) {
+    const next = edits[i];
+    if (changes.newLength !== next?.changes.length) return false;
+    changes = changes.composeDesc(next.changes);
+  }
+
+  const counts = new Map<string, number>();
+  countSentences({ before: first.before, after: last.after, changes }, counts);
+  countSentences(
+    { before: step.startState.doc, after: step.newDoc, changes: step.changes },
+    counts,
   );
+  return [...counts.values()].every((total) => total === 0);
 }
 
 /** The step to take: this one, or the next one that is still yours. */
@@ -88,6 +115,7 @@ export const bodyHistory: Extension = [
               : {
                   before: transaction.startState.doc,
                   after: transaction.newDoc,
+                  changes: transaction.changes.desc,
                 },
           ),
         ]
