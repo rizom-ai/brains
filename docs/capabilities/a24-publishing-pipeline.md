@@ -6,6 +6,7 @@ id: A24
 # Reviewed at alpha.1214: a room update is not site publication.
 # Media details review at alpha.1203: saving an image's or document's details that loses a race now answers a conflict; what this capability offers is unchanged.
 # Reviewed at alpha.1203: room schedules cannot publish.
+# Publish now and scheduled publication both notify the newsletter queue. Republishing a post does not send a second issue.
 theme: Publishing and external presence
 title: Publishing pipeline
 # At alpha.1190 a LinkedIn setup link neither saves settings nor schedules a post.
