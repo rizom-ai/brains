@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { StudioStatus } from "./studio-status";
 import {
   Button,
   ConfirmDialog,
@@ -49,18 +50,24 @@ function PublicImages({
 }): ReactElement {
   const api = useStudioApi();
   const [offset, setOffset] = useState(0);
-  const { data, isError } = useQuery({
+  const { data, isError, refetch } = useQuery({
     queryKey: ["studio", "image-library", "public", offset, limit],
     queryFn: () =>
       api.media.fetchImageLibrary({ offset, limit, publicOnly: true }),
   });
-  if (isError) return <p role="alert">Could not load public images.</p>;
-  if (!data) return <p role="status">Loading public images…</p>;
+  if (isError)
+    return (
+      <StudioStatus tone="error" onRetry={() => void refetch()}>
+        Could not load public images.
+      </StudioStatus>
+    );
+  if (!data)
+    return <StudioStatus tone="busy">Loading public images…</StudioStatus>;
   if (!data.total)
     return (
-      <p role="status">
+      <StudioStatus tone="info">
         No public images yet. Add a public image in Library first.
-      </p>
+      </StudioStatus>
     );
   return (
     <div {...stylex.props(base.stack)}>
@@ -318,9 +325,7 @@ function AppearanceEditor({
           </span>
         </fieldset>
         {saving.failure && (
-          <p role="alert" {...stylex.props(base.feedback, base.feedbackError)}>
-            {saving.failure}
-          </p>
+          <StudioStatus tone="error">{saving.failure}</StudioStatus>
         )}
         <div {...stylex.props(s.buttons, s.line)}>
           <Button
@@ -343,13 +348,11 @@ function AppearanceEditor({
             Discard changes
           </Button>
         </div>
-        <span role="status" {...stylex.props(base.rowDetail)}>
-          {saving.state.kind === "done"
-            ? saving.state.said
-            : dirty
-              ? "Not yet published"
-              : ""}
-        </span>
+        {saving.state.kind === "done" ? (
+          <StudioStatus tone="good">{saving.state.said}</StudioStatus>
+        ) : dirty && saving.state.kind === "resting" ? (
+          <StudioStatus tone="info">Not yet published</StudioStatus>
+        ) : null}
       </div>
       {blocker.status === "blocked" && (
         <ConfirmDialog
@@ -378,6 +381,7 @@ export default function StudioAppearance(): ReactElement {
     DashboardAppearanceView,
     string
   >();
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
     void run(
@@ -392,14 +396,14 @@ export default function StudioAppearance(): ReactElement {
         };
       },
       {
-        failed: "Could not open Dashboard appearance. Reload to try again.",
+        failed: "Could not load Dashboard appearance.",
       },
     );
     return (): void => {
       controller.abort();
       forget();
     };
-  }, [api, run, forget]);
+  }, [api, run, forget, attempt]);
   return (
     <div {...stylex.props(base.connectionPage, s.page)}>
       <StudioPageHead
@@ -414,9 +418,17 @@ export default function StudioAppearance(): ReactElement {
       {state.kind === "done" ? (
         <AppearanceEditor initial={state.said} />
       ) : failure ? (
-        <p role="alert">{failure}</p>
+        <StudioStatus
+          tone="error"
+          placement="section"
+          onRetry={() => setAttempt((n) => n + 1)}
+        >
+          {failure}
+        </StudioStatus>
       ) : (
-        <p role="status">Loading appearance…</p>
+        <StudioStatus tone="busy" placement="section">
+          Loading appearance…
+        </StudioStatus>
       )}
     </div>
   );

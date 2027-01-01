@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { StudioStatus, type StudioFeedback } from "./studio-status";
 import { Button, Textarea } from "@brains/app-ui-react";
 import { stepped } from "@brains/utils/state-machine";
 import { useState, type ReactElement } from "react";
@@ -89,14 +90,14 @@ export function TeamPulse({
   );
 }
 /** What there is to say about an addition, wherever it has come. */
-function said(addition: BriefAddition): string | undefined {
+function said(addition: BriefAddition): StudioFeedback | undefined {
   switch (addition.kind) {
     case "preparing":
-      return "Checking the brief…";
+      return { tone: "busy", text: "Checking the brief…" };
     case "unavailable":
-      return addition.reason;
+      return { tone: "error", text: addition.reason };
     case "saving":
-      return "Saving…";
+      return { tone: "busy", text: "Saving…" };
     case "sent":
       return addition.outcome;
     default:
@@ -147,6 +148,7 @@ export function LivingBrief({
       });
     }
   }
+  const notice = said(addition);
   if (!("base" in addition))
     return (
       <div>
@@ -159,7 +161,11 @@ export function LivingBrief({
         >
           Suggest brief update
         </Button>
-        <small role="status">{said(addition)}</small>
+        {notice && (
+          <StudioStatus inline tone={notice.tone}>
+            {notice.text}
+          </StudioStatus>
+        )}
       </div>
     );
   const { base } = addition;
@@ -187,7 +193,11 @@ export function LivingBrief({
               .filter(Boolean)
               .join("\n\n"),
           });
-          move("send", { kind: "sent", base, outcome: "Appended to brief." });
+          move("send", {
+            kind: "sent",
+            base,
+            outcome: { tone: "good", text: "Appended to brief." },
+          });
           await cache.invalidateQueries({
             queryKey: ["studio", "project-home", principal],
           });
@@ -196,8 +206,10 @@ export function LivingBrief({
           move("send", {
             kind: "sent",
             base,
-            outcome:
-              "Check the latest brief before trying again. Your draft remains here.",
+            outcome: {
+              tone: "error",
+              text: "Could not confirm the save. Check the latest brief before trying again. Your draft remains here.",
+            },
           });
         }
       }}
@@ -231,7 +243,11 @@ export function LivingBrief({
           Close
         </Button>
       </div>
-      <small role="status">{said(addition)}</small>
+      {notice && (
+        <StudioStatus inline tone={notice.tone}>
+          {notice.text}
+        </StudioStatus>
+      )}
     </form>
   );
 }

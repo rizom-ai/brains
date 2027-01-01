@@ -3,6 +3,7 @@ import {
   type StateMachine,
 } from "@brains/utils/state-machine";
 import type { EntityDetail } from "./api";
+import type { StudioFeedback } from "./studio-status";
 
 export type BriefAddition =
   | { kind: "resting" }
@@ -12,7 +13,7 @@ export type BriefAddition =
   | { kind: "reviewing"; base: EntityDetail }
   | { kind: "saving"; base: EntityDetail }
   /** Saved, or perhaps saved: it is not sent a second time from here. */
-  | { kind: "sent"; base: EntityDetail; outcome: string };
+  | { kind: "sent"; base: EntityDetail; outcome: StudioFeedback };
 
 /** One addition to a project's brief, from the suggestion to the save. */
 export const briefAdditionMachine: StateMachine<

@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactElement } from "react";
 import { normalizeStudioBasePath } from "../../../src/studio-paths";
 import type { StudioApi } from "../api";
 import { useStudioApi } from "../studio-api-context";
+import { StudioStatus } from "../studio-status";
 import { AccountRow } from "./account-primitives";
 import { accountClass, accountStyles } from "../studio-account.styles";
 import { clearStudioBadge } from "../studio-install";
@@ -292,7 +293,9 @@ export function useAccountPush(
             onUnavailable={turnedOff}
           />
         )}
-        {changing.failure ? <p role="alert">{changing.failure}</p> : null}
+        {changing.failure ? (
+          <StudioStatus tone="error">{changing.failure}</StudioStatus>
+        ) : null}
       </>
     ),
   };

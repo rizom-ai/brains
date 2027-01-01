@@ -30,6 +30,7 @@ import { accountClass as css } from "./studio-account.styles";
 import { cleanupStyles as s } from "./studio-cleanup.styles";
 import { StudioPageHead, studioAccessRequirement } from "./studio-page-head";
 import { headStyles } from "./studio-page-head.styles";
+import { StudioStatus } from "./studio-status";
 
 const timestamp = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium",
@@ -413,10 +414,14 @@ function FileUses({
                 : "Show more uses"}
           </Button>
           {loading.failure === "failed" && (
-            <span role="alert">Couldn’t check more uses. Try again.</span>
+            <StudioStatus inline tone="error">
+              Couldn’t check more uses. Try again.
+            </StudioStatus>
           )}
           {loading.failure === "stale" && (
-            <span role="alert">This review is out of date.</span>
+            <StudioStatus inline tone="error">
+              This review is out of date.
+            </StudioStatus>
           )}
         </div>
       )}
@@ -758,14 +763,18 @@ export default function StudioCleanup({
         </div>
       )}
       {listing.kind === "failed" ? (
-        <p role="alert">
-          We couldn’t check every file.{" "}
-          <Button variant="outline" onClick={() => reload(0)}>
-            Check again
-          </Button>
-        </p>
+        <StudioStatus
+          tone="error"
+          placement="section"
+          retryLabel="Check again"
+          onRetry={() => reload(0)}
+        >
+          Could not check every file.
+        </StudioStatus>
       ) : !page ? (
-        <p role="status">Checking files and links…</p>
+        <StudioStatus tone="busy" placement="section">
+          Checking files and links…
+        </StudioStatus>
       ) : (
         <>
           {page.copies.length ? (

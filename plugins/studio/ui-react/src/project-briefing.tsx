@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { StudioStatus } from "./studio-status";
 import { useAction } from "@brains/app-ui-react";
 import type { ComponentProps, ReactElement } from "react";
 import { BackgroundBrief } from "./background-brief";
@@ -36,7 +37,11 @@ export function Briefing({
           </Link>
         )}
       />
-      <small role="status">{keeping.failure}</small>
+      {keeping.failure && (
+        <StudioStatus inline tone="error">
+          {keeping.failure}
+        </StudioStatus>
+      )}
     </>
   );
 }

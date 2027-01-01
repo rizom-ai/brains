@@ -108,7 +108,7 @@ it("discards the choices when a save may have landed, and reads them anew", asyn
     return Response.json({ error: "lost" }, { status: 502 });
   };
   await press("Remember: Keep answers short");
-  expect(document.body.textContent).toContain("Checking…");
+  expect(document.body.textContent).toContain("Checking preferences…");
   expect(
     [...document.querySelectorAll("button")].map((b) => [
       b.textContent,

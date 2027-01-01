@@ -6,6 +6,7 @@ import { useDraftRecovery } from "./use-draft-recovery";
 import { useRefineOutcome } from "./studio-refine";
 import { groupingQuery, groupingReturnTarget } from "./grouping-url-query";
 import { studioPrincipalId } from "./ui-utils";
+import { StudioStatus } from "./studio-status";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   lazy,
@@ -183,7 +184,6 @@ function StudioApp(): ReactElement {
     initialUrlWorkspaceQuery,
     workspaceRequestQuery,
     workspaceQuery,
-    workspaceData,
     workspaceError,
     agentTargets,
     syncStatus,
@@ -459,7 +459,8 @@ function StudioApp(): ReactElement {
     );
   }
   if (!types) {
-    return <StudioAppStatus message="Loading…" />;
+    // Keep the server's message in place until we can draw real navigation.
+    return <StudioStatus placement="page">Loading Studio…</StudioStatus>;
   }
   const palette = (
     <StudioAppPalette
@@ -564,21 +565,11 @@ function StudioApp(): ReactElement {
     );
   }
   if (
-    activeWorkspaceId
-      ? // Home loads its own data; a workspace waits for its view.
-        activeWorkspaceId !== STUDIO_OVERVIEW_WORKSPACE_ID &&
-        !workspaceData &&
-        !workspaceError
-      : entityType && !schema && !visibleLoadError
-  ) {
-    return <StudioAppStatus message="Loading…" />;
-  }
-  if (
     !activeGrouping &&
     routeTarget.kind !== "images" &&
     routeTarget.kind !== "documents" &&
     !activeWorkspaceId &&
-    (!entityType || (!schema && !visibleLoadError))
+    !entityType
   ) {
     return (
       <StudioAppStatus

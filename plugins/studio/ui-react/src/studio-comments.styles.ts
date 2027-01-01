@@ -7,8 +7,6 @@ const DISPLAY = "var(--console-display)";
 export const commentStyles: Record<
   | "count"
   | "list"
-  | "empty"
-  | "notice"
   | "card"
   | "cardActive"
   | "cardLost"
@@ -27,7 +25,6 @@ export const commentStyles: Record<
   | "input"
   | "actions"
   | "spacer"
-  | "error"
   | "resolved"
   | "resolvedHead"
   | "resolvedBy",
@@ -49,22 +46,6 @@ export const commentStyles: Record<
     flexDirection: "column",
     gap: 12,
     padding: 16,
-  },
-  empty: {
-    margin: 0,
-    fontSize: 14,
-    lineHeight: 1.5,
-    color: "var(--console-text-muted)",
-  },
-  notice: {
-    margin: 0,
-    paddingBlock: 8,
-    paddingInline: 16,
-    fontSize: 13,
-    color: "var(--console-text-muted)",
-    borderBottomWidth: 1,
-    borderBottomStyle: "solid",
-    borderBottomColor: "var(--console-rule)",
   },
   card: {
     display: "flex",
@@ -152,7 +133,6 @@ export const commentStyles: Record<
   },
   actions: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 },
   spacer: { marginInlineStart: "auto" },
-  error: { margin: 0, fontSize: 13, color: "var(--console-err)" },
   resolved: { display: "flex", flexDirection: "column", gap: 12 },
   proposals: { display: "flex", flexDirection: "column", gap: 12 },
   proposalsHead: {

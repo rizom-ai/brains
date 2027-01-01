@@ -89,7 +89,9 @@ it("says that the task was added, and does not offer it again", async () => {
 it("does not offer a task again that the board may already have", async () => {
   onAdd = (): Response => new Response("lost", { status: 500 });
   await press("New task");
-  expect(text()).toBe("Check Tasks before trying again.");
+  expect(text()).toBe(
+    "Could not confirm the task. Check Tasks before trying again.",
+  );
   expect(added).toBe(1);
 });
 

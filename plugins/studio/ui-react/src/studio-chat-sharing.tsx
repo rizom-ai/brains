@@ -20,6 +20,7 @@ import { Choice, PeoplePicker } from "./people-picker";
 import { Face, Faces, SquareFace } from "./room-face";
 import { firstName } from "./room-words";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
+import { StudioStatus } from "./studio-status";
 import { roomStyles } from "./studio-rooms.styles";
 import type { ChatReadersState } from "./use-chat-readers";
 
@@ -202,7 +203,7 @@ function ShareForm(props: {
         props.onClose();
       },
       // The brain's log has the reason; here they can try it again.
-      { failed: "This did not work. Try it again." },
+      { failed: "Could not update sharing. Try again." },
     );
   const [first] = owned.people;
   const you = readers.readers[0];
@@ -232,9 +233,7 @@ function ShareForm(props: {
         </DialogDescription>
       </DialogHeader>
       {sharingIt.failure && (
-        <p role="alert" className={chatClass("", chatLayout.error)}>
-          {sharingIt.failure}
-        </p>
+        <StudioStatus tone="error">{sharingIt.failure}</StudioStatus>
       )}
       <div
         role="radiogroup"
