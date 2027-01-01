@@ -147,8 +147,20 @@ describe("onboarding", () => {
       { id: "finish", transitions: [] },
     ]);
     expect(guide.states[0]?.prompt).toContain("rough idea");
-    expect(guide.states[1]?.instructions.join(" ")).toContain(
-      "Retrieve the saved item",
+    // Someone without an idea is offered one, and saving it waits for a yes.
+    expect(guide.states[0]?.prompt).toContain("I can suggest one");
+    expect(guide.states[0]?.instructions.join(" ")).toContain(
+      "Save nothing in that reply",
+    );
+    const useful = guide.states[1]?.instructions ?? [];
+    expect(useful.join(" ")).toContain("Retrieve the saved item");
+    // The optional question is its own instruction: folded into the one
+    // about the result, it went missing from about a third of the replies.
+    expect(
+      useful.find((line) => line.includes("remember one preference")),
+    ).toStartWith("End that same reply");
+    expect(guide.states[3]?.instructions.join(" ")).toContain(
+      "one question they can ask in any new chat",
     );
   });
 
