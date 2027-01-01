@@ -21,6 +21,7 @@ import {
   sentenceLabel,
   singularLabel,
 } from "./ui-utils";
+import { startsInForm } from "./new-entry";
 import type { StudioAppViewProps } from "./app-view-props";
 import type { GroupingValueRules } from "../../src/grouping-definitions-contract";
 import {
@@ -88,7 +89,7 @@ export function deriveEditorCapabilities(
     (mode.kind === "create"
       ? !mode.prefix
       : props.collectionQuery.prefix === null);
-  const canCreate = capabilities?.canCreate === true && atCreatableLevel;
+  const canCreate = startsInForm(activeType) && atCreatableLevel;
   const frozen = mode.kind === "edit" && mode.entity.frozen;
   const canEdit =
     mode.kind === "create"

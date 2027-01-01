@@ -21,9 +21,19 @@ export function parsePlaybookBody(bodyMarkdown: string): PlaybookBody {
     ? compileGuide(markdown)
     : hasAuthoredSteps(markdown)
       ? parseAuthoredStepsBody(markdown)
-      : playbookBodyFormatter.parse(markdown);
+      : parseWrittenBody(markdown);
   assertValidPlaybookBody(body);
   return body;
+}
+
+const INCOMPLETE_GUIDE =
+  "A guide needs a purpose, a step and a final ## Finish section.";
+
+/** The sections the formatter writes; text with none of them is a guide begun. */
+function parseWrittenBody(markdown: string): PlaybookBody {
+  if (!/^##[ \t]+States[ \t]*$/im.test(markdown))
+    throw new Error(INCOMPLETE_GUIDE);
+  return playbookBodyFormatter.parse(markdown);
 }
 
 /** A playbook file: its frontmatter, with its defaults, and its body. */
@@ -116,10 +126,7 @@ function guideProof(
 function compileGuide(markdown: string): PlaybookBody {
   const [intro, ...sections] = markdown.split(/^##[ \t]+/m);
   const purpose = intro?.replace(/^#[ \t]+.*$/m, "").trim();
-  if (!purpose || sections.length < 2)
-    throw new Error(
-      "A guide needs a purpose, a step and a final ## Finish section.",
-    );
+  if (!purpose || sections.length < 2) throw new Error(INCOMPLETE_GUIDE);
   const steps = sections.map((section, index): AuthoredStep => {
     const [heading, ...lines] = section.split(/\r?\n/);
     const title = heading?.trim() ?? "";

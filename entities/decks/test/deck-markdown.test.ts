@@ -22,6 +22,15 @@ describe("the deck adapter", () => {
     adapter = harness.getEntityRegistry().getAdapter("deck");
   });
 
+  it("starts a new deck from two slides, which is a deck already", () => {
+    const body = adapter.getBodyTemplate();
+    expect(
+      adapter
+        .fromMarkdown(`---\ntitle: Harbor\nstatus: draft\n---\n\n${body}`)
+        .content?.trim(),
+    ).toBe("# First slide\n\n---\n\n# Second slide");
+  });
+
   describe("create fields", () => {
     it("take where the slides break, which a deck does not store", () => {
       expect(

@@ -25,6 +25,25 @@ describe("the skill type's content", () => {
     expect((await skillTypeAdapter()).entityType).toBe("skill");
   });
 
+  it("starts a new skill from the headings its body keeps fields under", async () => {
+    const adapter = await skillTypeAdapter();
+    const body = adapter.getBodyTemplate();
+    const header = "---\nname: Flood mapping\ntags: []\n---\n\n";
+    expect(adapter.fromMarkdown(header + body).metadata).toEqual({
+      name: "Flood mapping",
+      description: "",
+      tags: [],
+      examples: [],
+    });
+    const written = body
+      .replace("## Description\n", "## Description\n\nReads elevation data.\n")
+      .replace("## Examples\n", "## Examples\n\n- Map the harbor.\n");
+    expect(adapter.fromMarkdown(header + written).metadata).toMatchObject({
+      description: "Reads elevation data.",
+      examples: ["Map the harbor."],
+    });
+  });
+
   describe("skillFromMarkdown", () => {
     it("should parse frontmatter into metadata with name", () => {
       const markdown = `---

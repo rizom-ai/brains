@@ -14,5 +14,6 @@ applications:
   - note/juniper-cartography-fund-submission
 sources:
   - '@atlas.example.org/note/community-map-calls'
+visibility: restricted
 ---
 A field guide to the footpaths between three fictional island villages.

@@ -21,6 +21,7 @@ import {
   hasUnsavedEditorChanges,
   initialEditorWorkflowState,
   type EditorWorkflowAction,
+  type EditorWorkflowState,
 } from "./editor-workflow";
 import { studioKeys } from "./queries";
 import { createStudioQueryClient } from "./query-client";
@@ -212,6 +213,79 @@ it("starts a new entry from the starter its route names, filed under the starter
       mode: { kind: "create", segment: "" },
       draft: { visibility: "public" },
     });
+});
+
+describe("a new entry", () => {
+  const started = async (
+    schema: Record<string, unknown>,
+    overrides: Partial<EntityOpenerInput> = {},
+  ): Promise<{
+    state: EditorWorkflowState;
+    error: string | null;
+  }> => {
+    const harness = createHarness(createTransport(), "/studio/entities/memo");
+    await harness.render({
+      api: new StudioApi({
+        basePath: "/studio",
+        fetch: watch(async (input): Promise<Response> => {
+          const url = new URL(String(input), "http://brain.test");
+          return url.pathname.endsWith("/schema")
+            ? Response.json({
+                entityType: "memo",
+                format: "frontmatter",
+                isSingleton: false,
+                hasBody: true,
+                fields: [{ name: "title", label: "Title", widget: "string" }],
+                ...schema,
+              })
+            : Response.json({}, { status: 404 });
+        }),
+      }),
+      createMode: true,
+      entityType: "memo",
+      routeTarget: { kind: "collection", entityType: "memo" },
+      activeType: { ...noteType, entityType: "memo" },
+      ...overrides,
+    });
+    return {
+      state: harness.dispatches.reduce(
+        editorWorkflowReducer,
+        initialEditorWorkflowState,
+      ),
+      error: harness.opener().loadError,
+    };
+  };
+
+  it("opens with the body its type starts from, which is nothing unsaved", async () => {
+    const { state } = await started({
+      bodyTemplate: "## Context\n\n## Result\n",
+    });
+    expect(state.body).toBe("## Context\n\n## Result\n");
+    expect(hasUnsavedEditorChanges(state)).toBe(false);
+  });
+
+  it("asks for no file name where its fields give it its address", async () => {
+    const named = await started({});
+    expect(named.state.mode).toMatchObject({ kind: "create", prefix: null });
+    const { state } = await started({ addressedByFields: true });
+    expect(state.mode.kind).toBe("create");
+    expect(state.mode).not.toHaveProperty("segment");
+  });
+
+  it("does not open for a type that is made elsewhere", async () => {
+    const { state, error } = await started(
+      {},
+      {
+        activeType: {
+          ...noteType,
+          entityType: "memo",
+          createdElsewhere: true,
+        },
+      },
+    );
+    expect(state.mode.kind).toBe("browse");
+    expect(error).toBe("Creating memo is not allowed.");
+  });
 });
 
 function createTransport(schemaGate?: Deferred): Transport {

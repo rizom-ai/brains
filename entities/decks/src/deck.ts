@@ -2,6 +2,7 @@ import { deckFrontmatterSchema } from "./schemas/deck";
 import { defineEntity, type EntityDefinition } from "@brains/sdk/entities";
 import {
   restatingMetadata,
+  withBodyTemplate,
   withFrontmatterSchema,
 } from "@brains/sdk/internal/entity-runtime";
 import { deckAtproto } from "./atproto-projection";
@@ -35,56 +36,60 @@ import { internalPublishProvider } from "@brains/contracts";
  * as the deck adapter wrote it.
  */
 export const deck: EntityDefinition<"deck", typeof deckMetadataSchema> =
-  withFrontmatterSchema(
-    restatingMetadata(
-      defineEntity({
-        type: "deck",
-        purpose: "A slide-deck presentation.",
-        metadata: deckMetadataSchema,
-        markdown: deckMarkdown,
-        config: { weight: 1.5, projectionSourceRole: "primary" },
-        coverImage: true,
-        // A title slide before the separator: a body that is only "---" reads
-        // as an opening frontmatter fence and is dropped, and the stub then
-        // fails slide validation every time it is stored.
-        stub: ({ id, title }) => ({
-          content: `# ${title}\n\n---\n`,
-          metadata: {
-            title,
-            slug: id,
-            authoredSlug: true,
-            status: "generating",
+  withBodyTemplate(
+    withFrontmatterSchema(
+      restatingMetadata(
+        defineEntity({
+          type: "deck",
+          purpose: "A slide-deck presentation.",
+          metadata: deckMetadataSchema,
+          markdown: deckMarkdown,
+          config: { weight: 1.5, projectionSourceRole: "primary" },
+          coverImage: true,
+          // A title slide before the separator: a body that is only "---" reads
+          // as an opening frontmatter fence and is dropped, and the stub then
+          // fails slide validation every time it is stored.
+          stub: ({ id, title }) => ({
+            content: `# ${title}\n\n---\n`,
+            metadata: {
+              title,
+              slug: id,
+              authoredSlug: true,
+              status: "generating",
+            },
+          }),
+          templates: {
+            "deck-detail": deckTemplate,
+            "deck-list": deckListTemplate,
+            generation: deckGenerationTemplate,
+            description: deckDescriptionTemplate,
+            "og-image": deckOgImageTemplate,
+            carousel: deckCarouselTemplate,
           },
+          create: { fromContent: deckFromText, fields: deckCreateFieldsSchema },
+          generation: deckGeneration,
+          attachments: [
+            {
+              type: DECK_CAROUSEL_ATTACHMENT_TYPE,
+              provider: (context) => createDeckCarouselProvider(context),
+            },
+            {
+              type: DECK_OG_IMAGE_ATTACHMENT_TYPE,
+              provider: (context) => createDeckOgImageProvider(context),
+            },
+          ],
+          // Decks publish to the site itself, so the provider records the outcome
+          // and nothing more.
+          publish: {
+            provider: internalPublishProvider,
+          },
+          atproto: deckAtproto,
+          evals: deckEvals,
         }),
-        templates: {
-          "deck-detail": deckTemplate,
-          "deck-list": deckListTemplate,
-          generation: deckGenerationTemplate,
-          description: deckDescriptionTemplate,
-          "og-image": deckOgImageTemplate,
-          carousel: deckCarouselTemplate,
-        },
-        create: { fromContent: deckFromText, fields: deckCreateFieldsSchema },
-        generation: deckGeneration,
-        attachments: [
-          {
-            type: DECK_CAROUSEL_ATTACHMENT_TYPE,
-            provider: (context) => createDeckCarouselProvider(context),
-          },
-          {
-            type: DECK_OG_IMAGE_ATTACHMENT_TYPE,
-            provider: (context) => createDeckOgImageProvider(context),
-          },
-        ],
-        // Decks publish to the site itself, so the provider records the outcome
-        // and nothing more.
-        publish: {
-          provider: internalPublishProvider,
-        },
-        atproto: deckAtproto,
-        evals: deckEvals,
-      }),
-      (stored) => ({ ...stored, authoredSlug: true }),
+        (stored) => ({ ...stored, authoredSlug: true }),
+      ),
+      deckFrontmatterSchema,
     ),
-    deckFrontmatterSchema,
+    // Two slides, as a deck is its slides with a line between them.
+    "# First slide\n\n---\n\n# Second slide\n",
   );

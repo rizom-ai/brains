@@ -1,6 +1,7 @@
 import { STUDIO_CHAT_WORKSPACE_ID } from "../../src/chat-workspace";
 import { studioCreatePath, studioWorkspacePath } from "../../src/studio-paths";
 import type { EntityTypeInfo } from "./api";
+import { startsInForm } from "./new-entry";
 import type { NavigationProps } from "./studio-navigation-model";
 import { getStudioRouterBasePath } from "./studio-router";
 
@@ -41,7 +42,7 @@ export function nextStep(
     case "queued":
       return startOf(
         named("post") ??
-          creatable.find(({ publishRequires }) => publishRequires),
+          creatable.find((type) => type.publishRequires && startsInForm(type)),
       );
     case "entries":
       return startOf(named("note"));

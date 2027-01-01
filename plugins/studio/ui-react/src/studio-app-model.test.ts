@@ -390,6 +390,18 @@ describe("deriveEditorCapabilities", () => {
     });
   });
 
+  it("starts no entry of a type that is made elsewhere", () => {
+    expect(deriveEditorCapabilities(viewProps(), typeInfo()).canCreate).toBe(
+      true,
+    );
+    expect(
+      deriveEditorCapabilities(
+        viewProps(),
+        typeInfo({ createdElsewhere: true }),
+      ).canCreate,
+    ).toBe(false);
+  });
+
   it("allows reading but not mutating a frozen note, even for an editor", () => {
     const props = {
       ...viewProps(),

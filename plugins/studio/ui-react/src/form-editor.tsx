@@ -7,6 +7,7 @@ import { useState, type ReactElement } from "react";
 import type { FieldDescriptor, ValidationIssue } from "./api";
 import { Field } from "./entity-fields";
 import { isFieldVisible } from "./field-visibility";
+import { isDestinationIssue } from "./new-entry";
 import { StudioStatus } from "./studio-status";
 import { textAt } from "@brains/utils/translation-path";
 import { translatableTexts } from "../../src/translation-texts";
@@ -615,10 +616,9 @@ export function FormEditor(props: FormEditorProps): ReactElement {
       .map((descriptor) => (
         <div key={descriptor.name}>{own([descriptor.name])}</div>
       ));
-  const located = (issues ?? []).map((issue) => ({
-    issue,
-    place: issuePlace(draft, issue.path),
-  }));
+  const located = (issues ?? [])
+    .filter((issue) => !isDestinationIssue(issue))
+    .map((issue) => ({ issue, place: issuePlace(draft, issue.path) }));
   const label = (id: FormEditorPart): string =>
     FORM_EDITOR_PARTS.find((candidate) => candidate.id === id)?.label ?? id;
   return (
