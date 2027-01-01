@@ -22,18 +22,7 @@ export interface SyncVault {
   trash(path: string): Promise<void>;
   /** Move a file, making its folders, and update links to it. */
   rename(from: string, to: string): Promise<void>;
-  /** Whether anything is at a path; a link there, or on the way, counts. */
   exists(path: string): Promise<boolean>;
-  /**
-   * The symbolic links in a vault that does not follow them: what is at one,
-   * or under it, is no file of the vault. Absent where the editor decides.
-   */
-  links?(): Promise<string[]>;
-}
-
-/** Whether a path is one of these links, or under one. */
-export function isBehindLink(links: readonly string[], path: string): boolean {
-  return links.some((link) => path === link || path.startsWith(`${link}/`));
 }
 
 /** A vault held in memory, for the tests and for planning. */

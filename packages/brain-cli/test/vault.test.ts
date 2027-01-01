@@ -8,7 +8,6 @@ import {
   readFileSync,
   rmSync,
   statSync,
-  symlinkSync,
   utimesSync,
   writeFileSync,
 } from "node:fs";
@@ -166,19 +165,6 @@ describe("brain vault <folder> --once", () => {
       "Three minutes.",
     );
     expect(printed()).toContain("Sent up");
-  });
-
-  it("names a symbolic link as not synced, and sends nothing it leads to", async () => {
-    await vault({ address: ADDRESS, yes: true });
-    writeFileSync(join(home, "secret.env"), "KEY=1\n");
-    symlinkSync(join(home, "secret.env"), join(folder, "leak.md"));
-
-    const result = await vault();
-
-    expect(result.success).toBe(true);
-    expect(printed()).toContain("Not synced (1):\n  leak.md: A symbolic link");
-    expect(printed()).not.toContain("Sent up");
-    expect(await brain.get("note", "leak")).toBeFalsy();
   });
 
   it("asks for the app password on a terminal and keeps it for next time, for its owner only", async () => {

@@ -2,15 +2,14 @@ import { afterEach, describe, expect, it } from "bun:test";
 import {
   existsSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
-  symlinkSync,
-  unlinkSync,
   utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 import { DriveClient, SyncEngine } from "../src";
 import { FOLDER_STATE_DIR, FolderVault, folderStateStore } from "../src/folder";
 import { openBrain, PASSWORD, USERNAME, type TestBrain } from "../src/test";
@@ -76,59 +75,60 @@ describe("a folder synced with a brain", () => {
     expect(await synced.vault.listFiles()).toEqual(["tea.md"]);
   });
 
-  it("leaves a note whose file became a link alone in the brain, and names the link", async () => {
-    const synced = await folderOnBrain();
-    await synced.brain.write("note", "tea", "# Tea\n");
-    await synced.engine.sync();
-    await synced.engine.applyFirstSync();
-    const secret = join(synced.root, "../", `${basename(synced.root)}-secret`);
-    writeFileSync(secret, "the server's\n");
-    unlinkSync(join(synced.root, "tea.md"));
-    symlinkSync(secret, join(synced.root, "tea.md"));
-    symlinkSync(secret, join(synced.root, "new.md"));
-    await synced.brain.write("note", "tea", "# Tea\n\nFrom the brain.\n");
-
-    synced.vault.settled("tea.md");
-    const save = await synced.engine.syncFile("tea.md");
-    const published = await synced.engine.publish("tea.md");
-    const report = await synced.engine.sync();
-
-    expect(save.issues.map(({ path }) => path)).toEqual(["tea.md"]);
-    expect(published).toEqual({
-      status: "unsent",
-      reason: expect.stringContaining("symbolic link"),
-    });
-    expect(report).toMatchObject({
-      status: "synced",
-      uploaded: [],
-      downloaded: [],
-      deletedInBrain: [],
-      issues: ["new.md", "tea.md"].map((path) => ({
-        path,
-        reason: expect.stringContaining("symbolic link"),
-      })),
-    });
-    expect(report.decision).toBeUndefined();
-    expect(readFileSync(secret, "utf8")).toBe("the server's\n");
-    expect((await synced.brain.get("note", "tea"))?.content).toContain(
-      "From the brain.",
+  it("writes nothing outside the folder for names the brain sends, and syncs the rest", async () => {
+    brain = await openBrain();
+    root = mkdtempSync(join(tmpdir(), "folder-sync-"));
+    const opened = brain;
+    await opened.write("note", "tea", "# Tea\n");
+    const named = [
+      "%2E%2E%2Fevil.md",
+      "%2Ftmp%2Fevil.md",
+      "document/%2E%2E%2F%2E%2E%2Fevil.pdf",
+      "document/%2Fevil.pdf",
+    ].map(
+      (path) =>
+        `<response><href>/dav/${path}</href><getetag>"evil"</getetag></response>`,
     );
-    expect(await synced.brain.get("note", "new")).toBeFalsy();
-    rmSync(secret);
-  });
+    const engine = new SyncEngine({
+      vault: new FolderVault(root),
+      drive: new DriveClient(
+        {
+          address: "https://brain.example",
+          username: USERNAME,
+          password: PASSWORD,
+        },
+        async (request) => {
+          if (request.url.includes("evil"))
+            return { status: 200, headers: {}, body: new Uint8Array([120]) };
+          const answer = await opened.fetch(request);
+          if (request.method !== "PROPFIND") return answer;
+          const listing = new TextDecoder()
+            .decode(answer.body)
+            .replace(/<\/(?:[A-Za-z]+:)?multistatus>/, `${named.join("")}$&`);
+          return { ...answer, body: new TextEncoder().encode(listing) };
+        },
+      ),
+      store: folderStateStore(root),
+    });
 
-  it("plans a first sync that fetches nothing into a link", async () => {
-    const synced = await folderOnBrain();
-    await synced.brain.write("note", "tea", "# Tea\n");
-    await synced.brain.write("note", "milk", "# Milk\n");
-    symlinkSync(join(synced.root, "nowhere"), join(synced.root, "tea.md"));
+    await engine.sync();
+    const first = await engine.applyFirstSync();
+    const next = await engine.sync();
 
-    const planned = await synced.engine.sync();
-    const report = await synced.engine.applyFirstSync();
-
-    expect(planned.firstSync?.download).toEqual(["milk.md"]);
-    expect(report.downloaded).toEqual(["milk.md"]);
-    expect(report.issues.map(({ path }) => path)).toEqual(["tea.md"]);
+    expect(first.downloaded).toEqual(["tea.md"]);
+    for (const report of [first, next])
+      expect(report).toMatchObject({
+        status: "synced",
+        issues: [
+          {
+            path: "document//evil.pdf",
+            reason: "document//evil.pdf is not in the folder",
+          },
+        ],
+      });
+    expect(readdirSync(root).sort()).toEqual([FOLDER_STATE_DIR, "tea.md"]);
+    expect(existsSync(join(root, "..", "evil.md"))).toBe(false);
+    expect(existsSync("/tmp/evil.md")).toBe(false);
   });
 
   it("sends up a note saved in the folder", async () => {

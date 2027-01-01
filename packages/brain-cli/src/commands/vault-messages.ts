@@ -76,7 +76,7 @@ export function showReport(io: VaultIo, report: SyncReport): void {
   listed(io, "Deleted in the brain", report.deletedInBrain);
   listed(io, "Moved to .rizom-brain/trash", report.trashed);
   for (const notice of report.notices) io.out(describeNotice(notice));
-  listed(io, "Not synced", withReasons(report.issues));
+  listed(io, "Refused by the brain", withReasons(report.issues));
   if (report.localOnly.length > 0) {
     io.out(`${report.localOnly.length} files stay in this folder only.`);
   }

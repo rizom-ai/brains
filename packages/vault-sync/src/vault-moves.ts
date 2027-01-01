@@ -3,7 +3,7 @@ import { isRenaming } from "./file-state";
 import { extensionOf, type Placement } from "./paths";
 import type { StateStore, SyncState } from "./state";
 import type { Context, LocalFile, Remote } from "./sync-context";
-import { isBehindLink, type SyncVault } from "./vault";
+import type { SyncVault } from "./vault";
 
 /**
  * Follows the vault's renames in the brain: those the editor told of, in
@@ -64,7 +64,6 @@ export class VaultMoves {
             !isRenaming(state, path) &&
             !local.has(path) &&
             !context.vanished.has(path) &&
-            !isBehindLink(context.links, path) &&
             remote.files.get(path) === known.etag,
         )
         .map(([path, known]) => [path, known.hash] as const),
@@ -176,7 +175,7 @@ export class VaultMoves {
     reason: string,
   ): Promise<void> {
     if (
-      (await this.vault.stat(rename.to)) &&
+      (await this.vault.exists(rename.to)) &&
       !(await this.vault.exists(rename.from))
     ) {
       await this.vault.rename(rename.to, rename.from);

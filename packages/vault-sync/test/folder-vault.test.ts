@@ -5,7 +5,6 @@ import {
   lstatSync,
   mkdirSync,
   mkdtempSync,
-  readdirSync,
   readFileSync,
   rmSync,
   statSync,
@@ -16,12 +15,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { emptyState } from "../src";
-import {
-  FOLDER_STATE_DIR,
-  FolderVault,
-  folderStateStore,
-  lockFolder,
-} from "../src/folder";
+import { FOLDER_STATE_DIR, FolderVault, folderStateStore } from "../src/folder";
 
 let root: string;
 beforeEach(() => {
@@ -188,70 +182,28 @@ describe("a folder as a vault", () => {
 });
 
 describe("a folder as a vault, at its edges", () => {
-  describe("where symbolic links lead elsewhere", () => {
-    let elsewhere: string;
-    beforeEach(() => {
-      elsewhere = mkdtempSync(join(tmpdir(), "folder-vault-elsewhere-"));
-      writeFileSync(join(elsewhere, "tea.md"), "# Mine\n");
-    });
-    afterEach(() => rmSync(elsewhere, { recursive: true, force: true }));
+  it("follows a linked note: listed, and written through to where it points", async () => {
+    const elsewhere = mkdtempSync(join(tmpdir(), "folder-vault-elsewhere-"));
+    writeFileSync(join(elsewhere, "tea.md"), "# Mine\n");
+    symlinkSync(join(elsewhere, "tea.md"), join(root, "tea.md"));
+    const vault = new FolderVault(root);
 
-    it("lists the links apart, and nothing they lead to", async () => {
-      edit("post/first.md", "# First\n");
-      symlinkSync(elsewhere, join(root, "document"));
-      symlinkSync(root, join(root, "post/loop"));
-      symlinkSync(join(elsewhere, "tea.md"), join(root, "tea.md"));
-      symlinkSync(join(elsewhere, "gone.md"), join(root, "gone.md"));
-      const vault = new FolderVault(root);
+    expect(await vault.listFiles()).toEqual(["tea.md"]);
+    await vault.write("tea.md", bytes("# Brain\n"));
 
-      expect(await vault.listFiles()).toEqual(["post/first.md"]);
-      expect(await vault.links()).toEqual([
-        "document",
-        "gone.md",
-        "post/loop",
-        "tea.md",
-      ]);
-      expect(await vault.stat("tea.md")).toBeUndefined();
-      expect(await vault.stat("document/tea.md")).toBeUndefined();
-      expect(await vault.isFolder("document")).toBe(false);
-      // Something is there, so nothing takes it for deleted.
-      expect(await vault.exists("gone.md")).toBe(true);
-      expect(await vault.exists("document/none.md")).toBe(true);
-    });
+    expect(lstatSync(join(root, "tea.md")).isSymbolicLink()).toBe(true);
+    expect(readFileSync(join(elsewhere, "tea.md"), "utf8")).toBe("# Brain\n");
+    rmSync(elsewhere, { recursive: true, force: true });
+  });
 
-    it("reads, writes, moves and deletes nothing through a link", async () => {
-      edit("mine.md", "# Mine\n");
-      symlinkSync(elsewhere, join(root, "post"));
-      symlinkSync(join(elsewhere, "tea.md"), join(root, "tea.md"));
-      const vault = new FolderVault(root);
+  it("follows a linked folder once, even when it links back to itself", async () => {
+    const papers = mkdtempSync(join(tmpdir(), "folder-vault-papers-"));
+    writeFileSync(join(papers, "x.pdf"), "MINE");
+    symlinkSync(papers, join(root, "document"));
+    symlinkSync(root, join(papers, "loop"));
 
-      for (const attempt of [
-        (): Promise<unknown> => vault.read("tea.md"),
-        (): Promise<unknown> => vault.write("tea.md", bytes("# Brain\n")),
-        (): Promise<unknown> => vault.write("post/a/new.md", bytes("x")),
-        (): Promise<unknown> => vault.trash("post/tea.md"),
-        (): Promise<unknown> => vault.rename("post/tea.md", "b.md"),
-        (): Promise<unknown> => vault.rename("mine.md", "post/mine.md"),
-      ])
-        expect(await attempt().catch(String)).toContain("is a symbolic link");
-
-      expect(lstatSync(join(root, "tea.md")).isSymbolicLink()).toBe(true);
-      expect(readdirSync(elsewhere)).toEqual(["tea.md"]);
-      expect(readFileSync(join(elsewhere, "tea.md"), "utf8")).toBe("# Mine\n");
-      expect(text("mine.md")).toBe("# Mine\n");
-    });
-
-    it("keeps its own state and lock behind no link", async () => {
-      symlinkSync(elsewhere, join(root, FOLDER_STATE_DIR));
-
-      expect(await lockFolder(root).catch(String)).toContain(
-        "is a symbolic link",
-      );
-      expect(
-        await folderStateStore(root).save(emptyState()).catch(String),
-      ).toContain("is a symbolic link");
-      expect(readdirSync(elsewhere)).toEqual(["tea.md"]);
-    });
+    expect(await new FolderVault(root).listFiles()).toEqual(["document/x.pdf"]);
+    rmSync(papers, { recursive: true, force: true });
   });
 
   it("keeps a file's permissions when it writes a new version", async () => {

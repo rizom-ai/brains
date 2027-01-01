@@ -9,11 +9,7 @@ import {
   type Placement,
 } from "./paths";
 import type { Context, LocalFile, Remote } from "./sync-context";
-import { isBehindLink, type SyncVault } from "./vault";
-
-/** Why nothing at a symbolic link, or under it, is synced. */
-const LINK_REASON =
-  "A symbolic link, which is not followed: put the file or the folder itself here.";
+import type { SyncVault } from "./vault";
 
 /** The type of the files at the vault's root. */
 export const NOTE_TYPE = "note";
@@ -83,33 +79,8 @@ export class SyncListing {
     return context.remote;
   }
 
-  /**
-   * Note the vault's links, and report each one once: only the one on the way
-   * to `asked`, when one file is asked about.
-   */
-  async findLinks(context: Context, asked?: string): Promise<void> {
-    const before = new Set(context.links);
-    context.links = (await this.vault.links?.()) ?? [];
-    const found = context.links.filter(
-      (link) =>
-        !before.has(link) &&
-        (asked === undefined || isBehindLink([link], asked)),
-    );
-    for (const path of found) {
-      const placement = this.place(path, context.types);
-      if (placement.kind === "ignored") continue;
-      const [first = ""] = path.split("/");
-      const placed = placement.kind === "synced" || context.types.has(first);
-      context.report[placed ? "issues" : "localOnly"].push({
-        path,
-        reason: LINK_REASON,
-      });
-    }
-  }
-
   /** The vault's synced files with their hashes, and the ones the brain has no place for. */
   async scanLocal(context: Context): Promise<Map<string, LocalFile>> {
-    await this.findLinks(context);
     const local = new Map<string, LocalFile>();
     for (const path of await this.vault.listFiles()) {
       const placement = this.place(path, context.types);

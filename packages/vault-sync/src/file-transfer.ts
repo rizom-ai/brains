@@ -201,7 +201,7 @@ export class FileTransfer {
     if (context.state.paths[path] || context.remote?.files.has(path)) {
       return undefined;
     }
-    if (!(await this.vault.stat(path))) return "It is not in the vault.";
+    if (!(await this.vault.exists(path))) return "It is not in the vault.";
     const bytes = await this.vault.read(path);
     const result = await this.drive.put(path, bytes, { ifAbsent: true });
     if ((result.status === 201 || result.status === 204) && result.etag) {

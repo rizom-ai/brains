@@ -46,7 +46,7 @@ import {
 import { NOTE_TYPE, SyncListing, isWanted, localFile } from "./sync-listing";
 import { VaultFilesWriter } from "./vault-files-writer";
 import { VaultMoves, movedConflicts } from "./vault-moves";
-import { isBehindLink, type SyncVault } from "./vault";
+import type { SyncVault } from "./vault";
 
 /** How many files are fetched at once: a far brain answers each one slowly. */
 export const DOWNLOADS_AT_ONCE = 6;
@@ -227,8 +227,9 @@ export class SyncEngine {
           // The person chooses between the two when they have a moment.
           await this.transfer.setAside(context, path, file, undefined);
         }
-        await this.together(plan.download, (path) =>
-          this.transfer.download(context, path, undefined),
+        await this.downloadEach(
+          context,
+          plan.download.map((path) => ({ path, file: undefined })),
         );
         for (const path of plan.upload) {
           const file = local.get(path);
@@ -264,12 +265,7 @@ export class SyncEngine {
     const placement = this.place(path, context.types);
     if (placement.kind !== "synced" || isReadOnlyPath(path)) return;
     const stat = await this.vault.stat(path);
-    if (!stat) {
-      // There, and no file: a link, which is named as a full sync names it.
-      if (await this.vault.exists(path))
-        await this.listing.findLinks(context, path);
-      return;
-    }
+    if (!stat) return;
     const bytes = await this.vault.read(path);
     const file = localFile(placement.flavor, stat, bytes);
     const hash = await sha256Hex(bytes);
@@ -380,15 +376,15 @@ export class SyncEngine {
           answer = { status: "conflict" };
           return;
         }
-        const refused = [...issues, ...localOnly].find((note) =>
-          isBehindLink([note.path], path),
+        const refused = [...issues, ...localOnly].find(
+          (note) => note.path === path,
         );
         if (refused) {
           answer = { status: "unsent", reason: refused.reason };
           return;
         }
         // Typed in while it went up: the brain holds an earlier text.
-        const now = (await this.vault.stat(path))
+        const now = (await this.vault.exists(path))
           ? await sha256Hex(await this.vault.read(path))
           : undefined;
         if (now !== known.hash) {
@@ -458,9 +454,9 @@ export class SyncEngine {
       const open = await Promise.all(
         state.conflicts.map(
           async ({ path, copy }): Promise<OpenConflict | undefined> => {
-            if (!(await this.vault.stat(copy))) return undefined;
+            if (!(await this.vault.exists(copy))) return undefined;
             const flavor = extensionOf(path) === ".md" ? "text" : "file";
-            const current = (await this.vault.stat(path))
+            const current = (await this.vault.exists(path))
               ? await this.vault.read(path)
               : undefined;
             return {
@@ -509,7 +505,7 @@ export class SyncEngine {
       const { path, copy } = conflict;
       const hasCopy = await this.vault.exists(copy);
       if (keep === "mine" && hasCopy) {
-        const current = (await this.vault.stat(path))
+        const current = (await this.vault.exists(path))
           ? await sha256Hex(await this.vault.read(path))
           : undefined;
         if (current !== shown.seen) {
@@ -673,7 +669,6 @@ export class SyncEngine {
       imageFiles: imageFilesOf(Object.keys(state.paths)),
       vaultImages: new Set(),
       vanished: new Set(),
-      links: [],
     };
     try {
       // An older brain would hold saves back and refuse renames: nothing is
@@ -715,7 +710,6 @@ export class SyncEngine {
       localOnly: context.report.localOnly,
     };
     for (const path of remote.files.keys()) {
-      if (isBehindLink(context.links, path)) continue;
       const file = local.get(path);
       if (!file) {
         plan.download.push(path);
@@ -779,7 +773,6 @@ export class SyncEngine {
       if (isRenaming(state, path)) continue;
       // Gone while the vault was read: what became of it is not known yet.
       if (context.vanished.has(path)) continue;
-      if (isBehindLink(context.links, path)) continue;
       const known = state.paths[path];
       const etag = remote.files.get(path);
       const file = local.get(path);
@@ -833,13 +826,7 @@ export class SyncEngine {
       }
     }
 
-    await this.together(downloads, async ({ path, file }) => {
-      try {
-        await this.transfer.download(context, path, file);
-      } catch (error) {
-        this.fileFailed(context, path, error);
-      }
-    });
+    await this.downloadEach(context, downloads);
 
     const decision: DeleteDecision = { localMissing, remoteGone: [] };
     if (seenDeletes.length > DELETE_LIMIT) {
@@ -893,6 +880,20 @@ export class SyncEngine {
     if (file?.hash !== known?.hash || etag !== known?.etag) {
       downloads.push({ path, file });
     }
+  }
+
+  /** Fetch files, several at once; one that fails is listed. */
+  private downloadEach(
+    context: Context,
+    downloads: readonly { path: string; file: LocalFile | undefined }[],
+  ): Promise<void> {
+    return this.together(downloads, async ({ path, file }) => {
+      try {
+        await this.transfer.download(context, path, file);
+      } catch (error) {
+        this.fileFailed(context, path, error);
+      }
+    });
   }
 
   /**
