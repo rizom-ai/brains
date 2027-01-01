@@ -16,7 +16,7 @@ Ask a question and it searches what you've saved. Give it a fragment of thinking
 
 ## Getting in
 
-We'll send you a personal URL such as `https://<handle>.rizom.ai/`.
+We'll send you a personal URL such as `https://<handle>.example.com/`.
 
 The first time you open it, you will be asked to set a passkey. No password is required after that.
 
@@ -48,8 +48,8 @@ Chat is primary. Your configured posture may also enable Discord, Slack, MCP cli
 
 With permission, you can save another participant's brain as a contact and call it by its shared address:
 
-- _Add jane.rizom.ai to my contacts._
-- _Call jane.rizom.ai and ask [your question]._
+- _Add jane.example.com to my contacts._
+- _Call jane.example.com and ask [your question]._
 
 ## Connecting other tools
 
@@ -80,9 +80,9 @@ A built-in wishlist can record unsupported requests as product feedback.
 We will send details in this shape:
 
 ```text
-Chat URL: https://<handle>.rizom.ai/chat
-Dashboard URL: https://<handle>.rizom.ai/
-Studio URL: https://<handle>.rizom.ai/studio
+Chat URL: https://<handle>.example.com/chat
+Dashboard URL: https://<handle>.example.com/
+Studio URL: https://<handle>.example.com/studio
 Discord: yes/no — setup steps if enabled
 MCP: enabled/not enabled — setup details if enabled
 ```
