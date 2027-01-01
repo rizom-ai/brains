@@ -94,7 +94,7 @@ describe("conversation memory in Studio", () => {
     expect(
       decision.displayTitle?.({
         // Read as its body, the header in metadata.
-        content: "# Launch the hub in November\n\nWe will.",
+        content: "# Launch the **hub** in November\n\nWe will.",
         metadata: {
           conversationId: "conv-1",
           channelId: "events",

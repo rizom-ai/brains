@@ -13,10 +13,10 @@ import { isPlainLinkClick } from "./link-click";
 import { drawerStyles as s } from "./studio-navigation-drawer.styles";
 import {
   openNavigationPage,
-  sectionAttention,
   waitingElsewhere,
   type NavigationModel,
   type NavigationProps,
+  type WaitingPage,
 } from "./studio-navigation-model";
 import {
   navigationClassName as navClass,
@@ -50,13 +50,8 @@ export function StudioNavigationDrawer(props: {
   };
   usePickerBack(open, close);
   // The page you are on says itself what it needs.
-  const attention = model.sections
-    .filter(({ id }) => id !== model.place?.section.id)
-    .reduce(
-      (sum, section) =>
-        sum + sectionAttention(section, navigation.workspaceBadges),
-      0,
-    );
+  const waiting = waitingElsewhere(model, navigation.workspaceBadges);
+  const attention = waiting.reduce((sum, { count }) => sum + count, 0);
   return (
     <Dialog
       open={open}
@@ -109,7 +104,7 @@ export function StudioNavigationDrawer(props: {
           </header>
           <nav {...stylex.props(s.list)} aria-label="Studio navigation">
             <WaitingList
-              model={model}
+              waiting={waiting}
               navigation={navigation}
               onPicked={close}
             />
@@ -129,13 +124,12 @@ export function StudioNavigationDrawer(props: {
 
 /** What waits on other pages, each opened from here, above the sections. */
 function WaitingList(props: {
-  model: NavigationModel;
+  waiting: readonly WaitingPage[];
   navigation: NavigationProps;
   onPicked: () => void;
 }): ReactElement | null {
-  const { model, navigation } = props;
+  const { waiting, navigation } = props;
   const headingId = useId();
-  const waiting = waitingElsewhere(model, navigation.workspaceBadges);
   if (waiting.length === 0) return null;
   return (
     <section

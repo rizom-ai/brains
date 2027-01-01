@@ -69,7 +69,7 @@ Studio's sidebar has seven sections, always in the same order: **Home**, **Work*
 
 Every page has one place and one name, in the sidebar, in the path and in search. Use the sidebar icon beside the path to fold the sidebar to its icons. It also folds while an entry is open.
 
-On a phone or tablet, tap **☰** to open the same menu over the page. A dot on it means something waits for you in another section. The menu then starts with **Waiting for you**: each page where something waits, with its section and how much. Tap one to open it. Tap beside the menu, or go Back, to close it. While you edit an entry on a phone, the back button takes its place.
+On a phone or tablet, tap **☰** to open the same menu over the page. A dot on it means something waits for you on another page. The menu then starts with **Waiting for you**: each page where something waits, with its section and how much. Tap one to open it. Tap beside the menu, or go Back, to close it. While you edit an entry on a phone, the back button takes its place.
 
 The phone header fits on one row. Tap the magnifying glass to search or **Ask** to open the Chat composer. In a Library collection, **+** starts an entry. In an editor or conversation, **•••** opens more actions, including **Search and commands** and **Account**.
 

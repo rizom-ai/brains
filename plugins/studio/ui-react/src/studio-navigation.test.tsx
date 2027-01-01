@@ -496,7 +496,7 @@ describe("the phone's menu", () => {
     expect(document.querySelector("[data-studio-waiting]")).toBeNull();
   });
 
-  it("says that something elsewhere waits, not what this section says", async () => {
+  it("says that something elsewhere waits, not what this page says", async () => {
     const available = workspaces.map((workspace) =>
       workspace.id === "admin:administration"
         ? { ...workspace, badge: 1 }
@@ -509,6 +509,12 @@ describe("the phone's menu", () => {
     await renderChrome({
       label: "Account",
       workspace: "studio:account",
+      available,
+    });
+    expect(name()).toBe("Menu, 1 waiting elsewhere");
+    await renderChrome({
+      label: "People",
+      workspace: "admin:administration",
       available,
     });
     expect(name()).toBe("Menu");
