@@ -305,7 +305,9 @@ rather than prose, such as a form definition, is stored as a YAML file with
 Every path writes the same bytes for the same entity. Keys keep the order of
 the file they replace, and a key the type does not name is kept as written and
 reported. For a type whose header is its metadata, a key that holds its
-default is left out unless the file stated it.
+default is left out unless the file stated it. The file of a public record
+says nothing of its visibility, unless its type sets `defaultVisibility` to a
+narrower one: it then states `visibility: public`.
 
 The body is written under the header exactly as the codec's `encode` returns
 it and is never read for a header of its own, so a body may open with a

@@ -1,11 +1,11 @@
 import { canWriteVisibility } from "@brains/sdk/internal/entity-runtime";
 import { contentVisibilitySchema } from "@brains/sdk/internal/presentation";
 import {
+  defaultVisibility,
   makingPublicDenied,
   recordStudioMutationAudit,
   requireEntityAction,
 } from "./editor-access";
-import { defaultVisibility } from "./editor-entity-create";
 import { readWorkEntity } from "./group-notes";
 import { z } from "@brains/utils/zod";
 import type {

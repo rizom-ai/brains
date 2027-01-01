@@ -12,6 +12,7 @@ decidedByAliases:
   - 'external:discord_mira'
 mentionedBy:
   - 'agent:team-brain'
+visibility: shared
 ---
 # Add summaries to Team Brain's core preset
 

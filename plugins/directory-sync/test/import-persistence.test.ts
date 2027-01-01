@@ -28,7 +28,10 @@ function makeExistingEntity(
     contentHash: "old-hash",
   };
 }
-function setup(existing: BaseEntity | null = null): {
+function setup(
+  existing: BaseEntity | null = null,
+  config: ReturnType<EntityServiceClient["getEntityTypeConfig"]> = {},
+): {
   deps: ImportPersistenceDeps;
   upsert: Mock<EntityServiceClient["upsertEntity"]>;
   result: ImportResult;
@@ -40,6 +43,7 @@ function setup(existing: BaseEntity | null = null): {
 } {
   const entityService = createMockShell().getEntityService();
   const upsert = spyOn(entityService, "upsertEntity");
+  spyOn(entityService, "getEntityTypeConfig").mockReturnValue(config);
   spyOn(entityService, "serializeEntity").mockImplementation(
     (entity) => `canonical:${entity.visibility}:${entity.content}`,
   );
@@ -204,12 +208,12 @@ describe("persistImportEntity visibility", () => {
     const debug = spyOn(f.deps.logger, "debug");
     await f.importFile();
     expect(debug).toHaveBeenCalledWith(
-      "Retained stored visibility; imported file declared none",
+      "Imported file declared no visibility; kept the entity's own",
       {
         path: "note/note-1.md",
         entityType: "note",
         id: "note-1",
-        retained: "restricted",
+        visibility: "restricted",
       },
     );
   });
@@ -488,6 +492,22 @@ describe("persistImportEntity with a retained visibility", () => {
       f.upsert.mock.calls[0]?.[0].options?.replaceInstance,
     ).toBeUndefined();
     expect(f.result.imported).toBe(1);
+  });
+
+  it("starts a new entity where its type does, and says so in its file", async () => {
+    const f = setup(null, { defaultVisibility: "restricted" });
+    await f.importFile();
+    expect(f.entity().visibility).toBe("restricted");
+    expect(origin(f)).toBe("ordinary");
+  });
+
+  it("keeps a public entity public where its type starts narrower, and says so in its file", async () => {
+    const f = setup(makeExistingEntity("public"), {
+      defaultVisibility: "restricted",
+    });
+    await f.importFile();
+    expect(f.entity().visibility).toBe("public");
+    expect(origin(f)).toBe("ordinary");
   });
 
   it("imports as directory sync when the file and stored tier agree", async () => {

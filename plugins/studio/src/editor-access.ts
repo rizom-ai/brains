@@ -1,6 +1,12 @@
 import type { StudioWorkspaceActor } from "@brains/sdk/internal/service-runtime";
 import { jsonResponse } from "./editor-response";
-import { makingPublicRefusal } from "@brains/sdk/internal/entity-runtime";
+import {
+  canWriteVisibility,
+  makesPublic,
+  makingPublicRefusal,
+  startingVisibilityFrom,
+  type BaseEntity,
+} from "@brains/sdk/internal/entity-runtime";
 import { getErrorMessage } from "@brains/utils/error";
 import type {
   StudioRequestAccess,
@@ -152,6 +158,25 @@ export async function makingPublicDenied(
       403,
     ),
   };
+}
+
+/**
+ * Who reads a new entry that names no level: where its type starts. One that
+ * starts public is so from someone who may publish its type, and otherwise
+ * goes to everyone invited in.
+ */
+export async function defaultVisibility(
+  context: StudioContext,
+  access: StudioRequestAccess,
+  entityType: string,
+): Promise<BaseEntity["visibility"]> {
+  const { entityService } = context;
+  const level = access.permissionLevel;
+  return makesPublic(entityType, undefined, {}, entityService) &&
+    canWriteVisibility(level, "shared") &&
+    (await makingPublicDenied(context, entityType, access))
+    ? "shared"
+    : startingVisibilityFrom(level, entityType, entityService);
 }
 
 export async function deriveTypeCapabilities(

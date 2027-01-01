@@ -119,22 +119,27 @@ describe("a decision recorded by hand", () => {
     );
   });
 
-  it.each([undefined, "public"] as const)(
-    "is refused at %p visibility",
-    async (visibility) => {
-      const result = await create({
-        title: "Drop the company field",
-        content: "The sign-up form no longer asks for a company name.",
-        ...(visibility && { visibility }),
-      });
+  it("is shared when the request names nobody", async () => {
+    await create({
+      title: "Drop the company field",
+      content: "The sign-up form no longer asks for a company name.",
+    });
+    expect((await decisions())[0]?.visibility).toBe("shared");
+  });
 
-      expect(result).toMatchObject({
-        kind: "handled",
-        result: { success: false },
-      });
-      expect(await decisions()).toHaveLength(0);
-    },
-  );
+  it("is refused as public", async () => {
+    const result = await create({
+      title: "Drop the company field",
+      content: "The sign-up form no longer asks for a company name.",
+      visibility: "public",
+    });
+
+    expect(result).toMatchObject({
+      kind: "handled",
+      result: { success: false },
+    });
+    expect(await decisions()).toHaveLength(0);
+  });
 
   it("is refused when what was said names nothing", async () => {
     const result = await create({ content: "…", visibility: "shared" });

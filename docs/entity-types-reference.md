@@ -387,7 +387,7 @@ People see it in Studio: tasks on the **Tasks** page under Work (with the `actio
 
 ### `decision`
 
-Decision entities store decisions a conversation settled, or one recorded by hand through `system_create` at `shared` or `restricted` visibility; a decision is never public. The body is a heading and its text.
+Decision entities store decisions a conversation settled, or one recorded by hand, in Studio or through `system_create`, at `shared` or `restricted` visibility; it starts `shared`, and a decision is never public. The body is a heading and its text.
 
 Key metadata:
 
@@ -401,7 +401,7 @@ When a later message overturns a decision the brain picked up and nobody has edi
 
 ### `insight`
 
-Insight entities store what a conversation learned or concluded, or one recorded by hand through `system_create` at `shared` or `restricted` visibility; an insight is never public. The body is a heading and its text.
+Insight entities store what a conversation learned or concluded, or one recorded by hand, in Studio or through `system_create`, at `shared` or `restricted` visibility; it starts `shared`, and an insight is never public. The body is a heading and its text.
 
 Key metadata:
 
@@ -997,7 +997,7 @@ The body holds the turns in the order they were taken, then the chair's closing.
 
 ### `event`
 
-An event is something planned on the brain's calendar, from the `calendar` add-on. `calendar_act` plans and moves events from a day and clock times; `calendar_list` reads them as the times they happen. An event is restricted unless its creator says shared or public; a site lists the public ones. See [Calendar](./calendar.md).
+An event is something planned on the brain's calendar, from the `calendar` add-on. `calendar_act` plans and moves events from a day and clock times; `calendar_list` reads them as the times they happen. An event is restricted unless its creator says shared or public, in a file too; a site lists the public ones. See [Calendar](./calendar.md).
 
 Key frontmatter:
 

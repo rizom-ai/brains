@@ -181,6 +181,16 @@ of such a type that states no membership is placed by the runtime: the brain
 chooses one grouping and one value, from `values` for a closed grouping or the
 values in use for an open one, read at the run's own visibility.
 
+## Types that start narrower than public
+
+A record created with no visibility is stored at its type's
+`defaultVisibility`, and `public` when the type names none. The same answer,
+`startingVisibility`, is what Studio's form, the drive, `system_create` and the
+importer start from. A document leaves `visibility` out for a public record,
+except one of a type that starts narrower: there absence means the narrower
+level, so a public record states it. Rows such a type stored before it had a
+default are brought to that form at startup, at the visibility they have.
+
 ## Types with one visibility
 
 A type registered with `fixedVisibility: <visibility>` stores every record at

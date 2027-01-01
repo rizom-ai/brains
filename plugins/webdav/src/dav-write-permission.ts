@@ -5,6 +5,7 @@ import {
   makesPublic,
   makingPublicRefusal,
   sameGroups,
+  startingVisibilityFrom,
   type BaseEntity,
 } from "@brains/sdk/internal/entity-runtime";
 import type { ContentVisibility } from "@brains/sdk/internal/service-runtime";
@@ -42,8 +43,9 @@ export const publicForGroup = (): WriteOutcome => ({
 });
 
 /**
- * Who reads a new file that names no visibility: everyone, from someone who
- * may publish its type, and otherwise everyone invited in.
+ * Who reads a new file that names no visibility: where its type starts. One
+ * that starts public is so from someone who may publish its type, and
+ * otherwise goes to everyone invited in.
  */
 export async function defaultVisibility(
   { writes, reader, memberGroupNames }: WriteDeps,
@@ -55,7 +57,7 @@ export async function defaultVisibility(
     !makesPublic(entityType, undefined, {}, reader) ||
     !canWriteVisibility(level, "shared")
   )
-    return "public";
+    return startingVisibilityFrom(level, entityType, reader);
   const groups = await memberGroupNames();
   return attempt(() =>
     writes.permissions.assertEntityActionAllowed(entityType, "publish", {

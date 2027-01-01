@@ -230,13 +230,13 @@ Create and generate requests use the standard confirmation flow before anything 
 
 ## <a name="visibility"></a>Visibility
 
-New Studio notes default to **Shared** on Team brains and **Public** elsewhere. Files imported by sync without an explicit audience still default to **Public**. Everywhere else, someone who may not publish a type creates it as **Shared** by default, and cannot make it Public. [Check the audience in Studio](/docs/visibility#check-a-note) or [prepare files before sync](/docs/visibility#before-sync). Some entry types have fixed visibility, such as Restricted quiz results.
+New Studio notes default to **Shared** on Team brains and **Public** elsewhere. Files imported by sync without an explicit audience still default to **Public**. Some entry types start narrower wherever they are made, imported files included: events and opportunities start **Restricted**, decisions and insights **Shared**. Everywhere else, someone who may not publish a type creates it as **Shared** by default, and cannot make it Public. [Check the audience in Studio](/docs/visibility#check-a-note) or [prepare files before sync](/docs/visibility#before-sync). Some entry types have fixed visibility, such as Restricted quiz results.
 
-| Visibility   | Who can read it                                                                                                                                              |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `public`     | Everyone, including site visitors, guest chat, and public A2A callers. The default for new notes without `visibility`. A public website uses public content. |
-| `shared`     | Trusted and Admin callers. Peer brains you trust at `trusted` can also ask for a shared entity and take a signed copy of it.                                 |
-| `restricted` | Admin callers only.                                                                                                                                          |
+| Visibility   | Who can read it                                                                                                                                                                                        |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `public`     | Everyone, including site visitors, guest chat, and public A2A callers. The default for new notes without `visibility`; some types start [narrower](#visibility). A public website uses public content. |
+| `shared`     | Trusted and Admin callers. Peer brains you trust at `trusted` can also ask for a shared entity and take a signed copy of it.                                                                           |
+| `restricted` | Admin callers only.                                                                                                                                                                                    |
 
 A caller can only write at a visibility they can read, so a Trusted caller cannot create `restricted` content. Visibility is a sibling of `source`; do not add policy frontmatter to exact source text merely to select access. If both are given and they disagree, the create is refused.
 

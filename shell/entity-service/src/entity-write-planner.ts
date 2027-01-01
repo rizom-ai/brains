@@ -31,6 +31,7 @@ import {
 import type { EntityWritePrecondition } from "./entity-write-state";
 import { withheldFields, withStoredFields } from "./frontmatter-extensions";
 import { takenOver, writesUngenerated } from "./generation-take-over";
+import { startingVisibility } from "./publish-policy";
 import {
   isSchemaPhaseValidationError,
   toEntityValidationError,
@@ -329,7 +330,8 @@ export class EntityWritePlanner {
 
     const assertGroupingsCurrent =
       this.entityRegistry.captureGroupingWriteGuard(entity.entityType);
-    // A missing ID or timestamp is filled; the content hash is always recomputed.
+    // A missing ID, timestamp or visibility is filled; the content hash is
+    // always recomputed.
     const now = new Date().toISOString();
     // The document is framed first: a body is never read for a header, so
     // a retired key is dropped from a header the writer stated, never from
@@ -345,6 +347,9 @@ export class EntityWritePlanner {
       id: entity.id ?? createId(),
       created: entity.created ?? now,
       updated: entity.updated ?? now,
+      visibility:
+        entity.visibility ??
+        startingVisibility(entity.entityType, this.entityRegistry),
       contentHash: computeContentHash(current.content),
     };
 

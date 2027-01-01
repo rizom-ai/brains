@@ -166,14 +166,13 @@ describe("creating an event", () => {
     expect((await stored())[0]?.id).toBe("late-call-2027-03-16");
   });
 
-  it("is kept only once the request says who sees it", async () => {
-    const result = await create({
-      title: "Kickoff",
-      content: "Bring the plan.",
-      fields: { start: "2027-03-15T10:00:00+01:00" },
+  it("is restricted when the request names nobody", async () => {
+    await create({
+      title: "Dentist",
+      prompt: "Add my dentist appointment",
+      fields: { start: "2027-02-01T09:00:00+01:00" },
     });
-    expect(JSON.stringify(result)).toContain("restricted");
-    expect(await stored()).toHaveLength(0);
+    expect((await stored())[0]?.visibility).toBe("restricted");
   });
 
   it("can be public, with how its date reads while it is not fixed", async () => {

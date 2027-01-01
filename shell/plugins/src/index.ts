@@ -653,6 +653,8 @@ export {
   preserveSourceFrontmatter,
   getPublishBoundaryState,
   makesPublic,
+  startingVisibility,
+  startingVisibilityFrom,
   makingPublicRefusal,
   requiredUpdateActions,
   parseMarkdownWithFrontmatter,

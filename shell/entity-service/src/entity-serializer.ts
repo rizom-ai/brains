@@ -27,6 +27,7 @@ import {
   applyVisibilityToMarkdown,
   extractVisibilityFromMarkdown,
 } from "./frontmatter";
+import { startingVisibility } from "./publish-policy";
 import type { Logger } from "@brains/utils/logger";
 import type { EntityData } from "./entity-data";
 import type { EntityContentForm } from "./entity-write-contracts";
@@ -325,7 +326,11 @@ export class EntitySerializer {
       ? markdown
       : applyFromBrainsToMarkdown(
           applyGroupsToMarkdown(
-            applyVisibilityToMarkdown(markdown, entity.visibility),
+            applyVisibilityToMarkdown(
+              markdown,
+              entity.visibility,
+              startingVisibility(entity.entityType, this.entityRegistry),
+            ),
             groupsAtVisibility(entity.groups, entity.visibility),
           ),
           entity.fromBrains ?? [],

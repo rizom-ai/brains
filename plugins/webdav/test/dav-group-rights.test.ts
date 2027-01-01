@@ -113,6 +113,12 @@ describe("what a group may do on the drive", () => {
         createTestEntityAdapter(type, { hasBody: true }),
       );
     registry.registerEntityType(
+      "appointment",
+      baseEntitySchema,
+      createTestEntityAdapter("appointment", { hasBody: true }),
+      { defaultVisibility: "restricted" },
+    );
+    registry.registerEntityType(
       "image",
       baseEntitySchema,
       createTestEntityAdapter("image"),
@@ -273,6 +279,23 @@ describe("what a group may do on the drive", () => {
         .status,
     ).toBe(204);
     expect((await put(admin, "letter/new.md", open)).status).toBe(201);
+  });
+
+  it("a new file that names no visibility starts where its type does", async () => {
+    await start(rights);
+    await add("appointment", "first", "restricted");
+    await put(admin, "appointment/mine.md", doc("Mine"));
+    const mine = await stored("appointment", "mine");
+    expect(mine?.visibility).toBe("restricted");
+    expect(mine?.content).toContain("visibility: restricted");
+    await add("appointment", "team", "shared");
+    await put(carol, "appointment/hers.md", doc("Hers"));
+    expect((await stored("appointment", "hers"))?.visibility).toBe("shared");
+    const open = doc("Open", "visibility: public\n");
+    await put(admin, "appointment/open.md", open);
+    const opened = await stored("appointment", "open");
+    expect(opened?.visibility).toBe("public");
+    expect(opened?.content).toContain("visibility: public");
   });
 
   it("a new file that names no visibility is public only from who may publish it", async () => {

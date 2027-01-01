@@ -2,6 +2,7 @@ import {
   canWriteVisibility,
   permissionToVisibilityScope,
   makesPublic,
+  startingVisibilityFrom,
   type CreateInput,
 } from "@brains/entity-service";
 import {
@@ -78,9 +79,9 @@ export async function admitCreate(
 }
 
 /**
- * A create at a level its caller may put it on. Public takes the right to
- * publish the type: asked for without it, it is refused; a level nobody
- * named is shared instead.
+ * A create at a level its caller may put it on. A level nobody named is the
+ * one the type starts at. Public takes the right to publish the type: asked
+ * for without it, it is refused; one nobody named is shared instead.
  */
 export async function atAllowedVisibility(
   services: SystemServices,
@@ -88,8 +89,19 @@ export async function atAllowedVisibility(
   context: ToolContext,
 ): Promise<Guarded<CreateInput>> {
   const { entityType } = createInput;
-  if (!makesPublic(entityType, undefined, createInput, services.entityRegistry))
-    return { kind: "ok", value: createInput };
+  const level = actingPermissionLevel(context);
+  if (
+    !makesPublic(entityType, undefined, createInput, services.entityRegistry)
+  ) {
+    const visibility =
+      createInput.visibility ??
+      startingVisibilityFrom(level, entityType, services.entityRegistry);
+    return {
+      kind: "ok",
+      value:
+        visibility === "public" ? createInput : { ...createInput, visibility },
+    };
+  }
   const refusal = await entityActionRefusal(
     services,
     entityType,
@@ -99,7 +111,7 @@ export async function atAllowedVisibility(
   );
   if (!refusal) return { kind: "ok", value: createInput };
   return createInput.visibility === undefined &&
-    canWriteVisibility(actingPermissionLevel(context), "shared")
+    canWriteVisibility(level, "shared")
     ? { kind: "ok", value: { ...createInput, visibility: "shared" } }
     : guardError(refusal.error);
 }

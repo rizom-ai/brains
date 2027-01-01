@@ -33,7 +33,7 @@ A group can have guests, such as an advisor or a partner: people in it with a Pu
 
 To let more people read a group's entry, a member who may edit it chooses **Shared** instead of the group under **Access** and saves. Everyone invited in then reads it, and the group goes on working on it. This waits for **Save**: only an Admin can move it back, give it to another group or take it from this one.
 
-Making an entry **Public** is publishing it. It takes the right to publish that kind of entry, which Admins have unless the brain says otherwise and which a brain can [give to a group](../packages/brain-cli/docs/brain-yaml-reference.md#groupactions). Without it, **Public** is not among the choices and a new entry starts at **Shared**: ask an Admin to set its visibility to Public. A group's entry made public is no longer kept for the group. You can still edit an entry that is public already.
+Making an entry **Public** is publishing it. It takes the right to publish that kind of entry, which Admins have unless the brain says otherwise and which a brain can [give to a group](../packages/brain-cli/docs/brain-yaml-reference.md#groupactions). Without it, **Public** is not among the choices and a new entry starts at **Shared**, unless its type starts narrower, as [an event](./calendar.md#events) does: ask an Admin to set its visibility to Public. A group's entry made public is no longer kept for the group. You can still edit an entry that is public already.
 
 A Public account’s Library also lists the brain’s published public content by type, read-only. Drafts and records that are not public never appear there.
 

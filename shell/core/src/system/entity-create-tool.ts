@@ -1,7 +1,12 @@
 import {
+  isVisibleWithinScope,
+  type ContentVisibility,
+} from "@brains/contracts";
+import {
   canWriteVisibility,
   extractGroupsFromMarkdown,
   extractVisibilityFromMarkdown,
+  startingVisibilityFrom,
   type CreateCheckResult,
   type CreateInput,
   type EntityContentForm,
@@ -131,6 +136,8 @@ function buildCreateCompletionSummary(createInput: CreateInput): string {
 function resolveCreateVisibility(
   requested: CreateToolInput["visibility"],
   document: string | undefined,
+  /** Who reads the entry when neither names a visibility. */
+  starts: ContentVisibility,
   toolContext: CreateToolContext,
 ): Guarded<CreateInput["visibility"] | undefined> {
   const fromSource = document
@@ -147,7 +154,7 @@ function resolveCreateVisibility(
   }
 
   const declared = requested ?? fromSource;
-  const effective = declared ?? "public";
+  const effective = declared ?? starts;
   const acting = actingPermissionLevel(toolContext);
   if (!canWriteVisibility(acting, effective)) {
     return guardError(
@@ -275,6 +282,7 @@ const UNHANDLED_SOURCE_ERROR =
  * their fields, and titled as they say or as the source names itself.
  */
 function stateCreateInput(
+  services: SystemServices,
   input: CreateToolInput,
   { url, entitySource }: ResolvedCreateSource,
   { entityType, content, from, transform, upload }: CreateContent,
@@ -287,12 +295,25 @@ function stateCreateInput(
     entitySource && entitySource.visibility !== "public"
       ? entitySource.visibility
       : undefined;
-  const visibility = resolveCreateVisibility(
+  const starts = startingVisibilityFrom(
+    actingPermissionLevel(toolContext),
+    entityType,
+    services.entityRegistry,
+  );
+  const resolved = resolveCreateVisibility(
     input.visibility ?? inheritedVisibility,
     contentForm === "document" ? content : undefined,
+    starts,
     toolContext,
   );
-  if (visibility.kind === "error") return visibility;
+  if (resolved.kind === "error") return resolved;
+  // A shared source does not open a type that starts narrower.
+  const visibility =
+    input.visibility === undefined &&
+    inheritedVisibility &&
+    isVisibleWithinScope(inheritedVisibility, starts)
+      ? starts
+      : resolved.value;
 
   if (input.fields && "visibility" in input.fields) {
     return guardError(
@@ -319,9 +340,7 @@ function stateCreateInput(
     value: {
       entityType,
       ...(title && { title }),
-      ...(visibility.value !== undefined
-        ? { visibility: visibility.value }
-        : {}),
+      ...(visibility !== undefined ? { visibility } : {}),
       ...(content && { content }),
       ...(content && contentForm === "document" && { contentForm }),
       ...(url && { url }),
@@ -425,6 +444,7 @@ async function prepareCreate(
     delete fields["section"];
   }
   const stated = stateCreateInput(
+    services,
     { ...input, fields },
     source,
     resolved.value,
@@ -709,7 +729,7 @@ export function createEntityCreateTool(services: SystemServices): Tool {
       visibility: "trusted",
       sideEffects: "writes",
       keepsToPlace: true,
-      localDescription: `Save existing material. Call without confirmed to request confirmation, not prose approval. Use visibility shared for team/collaborators, restricted for private/admin only, public only when asked for. Omit otherwise: saved public when the caller may publish the type, else shared. Trusted cannot write restricted. Ask which non-public scope if ambiguous. Keep visibility separate from exact source. Edit even pending imports with system_update, never duplicate. Follow explicit proactive capture instructions.
+      localDescription: `Save existing material. Call without confirmed to request confirmation, not prose approval. Use visibility shared for team/collaborators, restricted for private/admin only, public only when asked for. Omit otherwise: saved where the type starts, mostly public when the caller may publish it, else shared. Trusted cannot write restricted. Ask which non-public scope if ambiguous. Keep visibility separate from exact source. Edit even pending imports with system_update, never duplicate. Follow explicit proactive capture instructions.
 For text in the request, even a fragment, use source.kind user-message (omit messageId for latest). Never ask for another copy or retype it. For inline text after an instruction use only startAfter with the exact prefix; keep the final punctuation. Use endBefore only for a unique suffix to exclude. For standalone markers use boundaryMode lines with exact marker text excluding newlines. For pasted --- frontmatter use boundaryMode frontmatter, no boundaries. Omit boundaries only for whole messages. Clarify ambiguous boundaries.
 “Save it” after an upload summary/answer, even partial: note from prior-response unless explicitly saving the file. After a bare receipt preserve the latest file with upload transform preserve. Use upload for real refs, user-message for pasted transcripts. Images use entityType image. Generation, covers, PDFs and OG renders: system_generate.`,
       outputSchema: createOutputSchema.loose(),

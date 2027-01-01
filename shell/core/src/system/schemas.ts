@@ -617,7 +617,7 @@ export const createInputSchema: StrictObjectSchema<{
     visibility: canonicalContentVisibilitySchema
       .optional()
       .describe(
-        "Content visibility. Omit unless the user says who may read it: the entry is then public when the caller may publish the type, and shared when not. Use shared for team/collaborator content readable by Trusted and Admin callers. Use restricted for private/admin-only content.",
+        "Content visibility. Omit unless the user says who may read it: the entry then starts where its type does, which is public for most types when the caller may publish them, and shared when not. Use shared for team/collaborator content readable by Trusted and Admin callers. Use restricted for private/admin-only content.",
       ),
     source: createPreferredSourceInputSchema.describe(
       "Concrete source selector. Use exactly one source branch. For AI generation or source-derived artifacts, use system_generate instead.",

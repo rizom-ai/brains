@@ -40,15 +40,14 @@ function firstLine(text: string): string {
  * A decision or an insight recorded by hand: a heading and what was said,
  * active, and from the conversation it was said in when it was said in one.
  * It names nobody: whoever records one need not have decided or found it.
- * A create route cannot set visibility and an unstated one is public, so a
- * request that states none, or public, is refused.
+ * One asked for as public is refused.
  */
 async function resolveMemory(
   words: MemoryWords,
   context: EntityCreateContext,
 ): Promise<MemoryResolution> {
   const { input } = context;
-  if (input.visibility === undefined || input.visibility === "public") {
+  if (input.visibility === "public") {
     return {
       refuse: `${words.named} is the team's memory and is never public: state its visibility as shared or restricted.`,
     };

@@ -473,7 +473,7 @@ permissions:
       publish: admin
 ```
 
-`publish` also decides who may make an entry `public`, whatever its status. Someone without it saves a new entry as `shared` unless they choose another level they may set, and goes on editing one that is public already. A file imported by directory sync keeps the visibility it states.
+`publish` also decides who may make an entry `public`, whatever its status. Someone without it saves a new entry as `shared`, or narrower where its type starts so, unless they choose another level they may set, and goes on editing one that is public already. A file imported by directory sync keeps the visibility it states.
 
 Principal seeds are unioned. Effective policy follows plugin, definition, bundle, then instance precedence, subject to validation that publishing cannot be looser than updating.
 

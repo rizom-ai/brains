@@ -3,7 +3,11 @@ import {
   canWriteVisibility,
   type BaseEntity,
 } from "@brains/sdk/internal/entity-runtime";
-import { canPerformEntityAction, makingPublicDenied } from "./editor-access";
+import {
+  canPerformEntityAction,
+  defaultVisibility,
+  makingPublicDenied,
+} from "./editor-access";
 import type {
   EditorRouteOptions,
   StudioRequestAccess,
@@ -71,17 +75,16 @@ export async function typeAccessFields(
       // A Public account has no other level to show.
       writable.length === 1,
   );
+  const starts =
+    entityType === "note" && defaultNoteVisibility === "shared"
+      ? "shared"
+      : await defaultVisibility(context, access, entityType);
   const visibility: AccessField = {
     name: "visibility",
     label: "Visibility",
     widget: "select",
     required: true,
-    default:
-      entityType === "note" &&
-      defaultNoteVisibility === "shared" &&
-      offered.includes("shared")
-        ? "shared"
-        : (offered[0] ?? "public"),
+    default: offered.includes(starts) ? starts : (offered[0] ?? "public"),
     ...(note !== undefined && { description: note }),
     options: offered,
   };

@@ -4,7 +4,7 @@ The brain's calendar: events kept as `event` records, a Calendar page in Studio,
 
 ## How it works
 
-- **Events.** `src/entity` declares the `event` type. A start is an instant with its offset; an all-day event starts at midnight UTC of its day; a repeating event carries an RFC 5545 rule and the IANA zone its clock time follows. An event is restricted, shared or, only when asked for, public.
+- **Events.** `src/entity` declares the `event` type. A start is an instant with its offset; an all-day event starts at midnight UTC of its day; a repeating event carries an RFC 5545 rule and the IANA zone its clock time follows. An event is restricted, shared or, only when asked for, public: the type's `defaultVisibility` is `restricted`, so every way of making one starts there.
 - **Reading.** `calendar_list` expands repeating events over the asked days (`src/occurrences.ts`, with `ical.js`) and merges the brain's events with the other calendars (`src/agenda.ts`). Members read the brain's events at their visibility; the other calendars are Admin-only.
 - **Planning.** `calendar_act` `add` and `reschedule` take a day and clock times and work out the offsets (`src/planning.ts`).
 - **The feed.** `GET /calendar/feed/<token>.ics` serves iCalendar text (`src/ics-write.ts`) for one of two capability addresses: every event, or the shared ones. Tokens are kept as hashes in runtime state and can be replaced. `GET /calendar/public.ics` serves the public events to anyone.

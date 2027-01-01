@@ -231,6 +231,7 @@ describe("the quiet rewrite of stored rows", () => {
       embeddable?: boolean;
       bus?: EntityEventBus;
       adapter?: CardAdapter;
+      defaultVisibility?: EntityTypeConfig["defaultVisibility"];
     } = {},
   ): Promise<EntityServiceTestContext> {
     ctx = await setupEntityService(
@@ -239,7 +240,12 @@ describe("the quiet rewrite of stored rows", () => {
           name: "card",
           schema: cardSchema,
           adapter: options.adapter ?? new CardAdapter(),
-          config: { embeddable: options.embeddable ?? false },
+          config: {
+            embeddable: options.embeddable ?? false,
+            ...(options.defaultVisibility && {
+              defaultVisibility: options.defaultVisibility,
+            }),
+          },
         },
       ],
       {
@@ -308,6 +314,23 @@ describe("the quiet rewrite of stored rows", () => {
       contentHash: computeContentHash(canonical),
       updated: Date.UTC(2026, 0, 1),
     });
+  });
+
+  it("states public in a public row of a type that starts narrower, and keeps it public", async () => {
+    const context = await opened({ defaultVisibility: "restricted" });
+    await storedAsBefore(context, canonical);
+
+    expect(await context.entityService.rewriteStoredForms()).toMatchObject({
+      rewritten: 1,
+    });
+
+    const stated = await row(context);
+    expect(stated.content).toContain("visibility: public");
+    expect(stated.updated).toBe(Date.UTC(2026, 0, 1));
+    expect(
+      (await context.entityService.getEntity({ entityType: "card", id: "one" }))
+        ?.visibility,
+    ).toBe("public");
   });
 
   it("sends no entity event and marks the row for export", async () => {
