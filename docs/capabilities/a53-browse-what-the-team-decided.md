@@ -8,6 +8,7 @@ id: A53
 # Media details review at alpha.1203: saving an image's or document's details that loses a race now answers a conflict; what this capability offers is unchanged.
 # Reviewed at alpha.1203: a proposed decision is not a standing decision.
 theme: Shared team memory
+# The selected section count stays readable while browsing decisions. Filters are unchanged.
 title: Browse what the team decided
 # New decisions and insights start shared. Their existing audiences stay in place.
 # Connection setup at alpha.1190 does not read or change team decisions.

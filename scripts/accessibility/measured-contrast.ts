@@ -15,22 +15,28 @@ type Rgb = readonly [number, number, number];
 const RGB =
   /^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s/]+([\d.]+%?))?\s*\)$/;
 
+// Chromium returns color-mix(in srgb, …) as normalized sRGB channels.
+const SRGB =
+  /^color\(srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)(?:\s*\/\s*([\d.]+%?))?\)$/;
+
 /** A computed CSS color as RGBA, or undefined for a color space it cannot read. */
 export function parseCssColor(value: string): Rgba | undefined {
   if (value === "transparent") return [0, 0, 0, 0];
-  const match = RGB.exec(value.trim());
+  const input = value.trim();
+  const normalized = SRGB.exec(input);
+  const match = normalized ?? RGB.exec(input);
   if (!match) return undefined;
-  const alpha = match[4];
-  return [
-    Number(match[1]),
-    Number(match[2]),
-    Number(match[3]),
-    alpha === undefined
-      ? 1
-      : alpha.endsWith("%")
-        ? Number(alpha.slice(0, -1)) / 100
-        : Number(alpha),
+  const scale = normalized ? 255 : 1;
+  const alpha = match[4] ?? "1";
+  const color: Rgba = [
+    Number(match[1]) * scale,
+    Number(match[2]) * scale,
+    Number(match[3]) * scale,
+    alpha.endsWith("%") ? Number(alpha.slice(0, -1)) / 100 : Number(alpha),
   ];
+  return color.every((value, i) => value >= 0 && value <= (i === 3 ? 1 : 255))
+    ? color
+    : undefined;
 }
 
 function channel(value: number): number {

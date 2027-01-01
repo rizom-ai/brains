@@ -8,6 +8,7 @@ id: A45
 # Media details review at alpha.1203: saving an image's or document's details that loses a race now answers a conflict; what this capability offers is unchanged.
 # Reviewed at alpha.1203: project rooms share evidence-linked reviews.
 theme: Find answers and ask questions
+# The selected section style applies to Studio alone. Questions from other clients are unchanged.
 title: Ask where you work
 # Questions about an open entry still use its saved audience. Editing that entry retains the audience.
 # At alpha.1190 shared-place guidance distinguishes account details from saved content.

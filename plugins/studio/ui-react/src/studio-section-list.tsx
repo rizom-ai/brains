@@ -158,7 +158,12 @@ function Section(
             {section.label}
             {attention > 0 && (
               <small
-                className={navClass("", nav.count, touch && nav.areaCountTouch)}
+                className={navClass(
+                  "",
+                  nav.count,
+                  touch && nav.areaCountTouch,
+                  here && nav.countActive,
+                )}
               >
                 {attention}
               </small>

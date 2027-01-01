@@ -8,6 +8,7 @@ id: A24
 # Reviewed at alpha.1203: room schedules cannot publish.
 # Publish now and scheduled publication both notify the newsletter queue. Republishing a post does not send a second issue.
 theme: Publishing and external presence
+# Publishing uses the active text color for its section total. The underlying queue is unchanged.
 title: Publishing pipeline
 # The starting audiences for events, opportunities, decisions and insights leave post scheduling unchanged.
 # At alpha.1190 a LinkedIn setup link neither saves settings nor schedules a post.

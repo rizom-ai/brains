@@ -13,7 +13,23 @@ describe("measured contrast", () => {
       255, 255, 255, 0.5,
     ]);
     expect(parseCssColor("transparent")).toEqual([0, 0, 0, 0]);
-    expect(parseCssColor("color(srgb 1 0 0)")).toBeUndefined();
+    expect(parseCssColor("color(display-p3 1 0 0)")).toBeUndefined();
+  });
+
+  it("measures a computed sRGB mix against the selected navigation background", () => {
+    expect(parseCssColor("color(srgb 1 0 0)")).toEqual([255, 0, 0, 1]);
+    expect(parseCssColor("color(srgb 0 0.5 1 / 50%)")).toEqual([
+      0, 127.5, 255, 0.5,
+    ]);
+    expect(parseCssColor("color(srgb 0 1 0 / 0.25)")).toEqual([
+      0, 255, 0, 0.25,
+    ]);
+    expect(parseCssColor("color(srgb 1.2 0 0)")).toBeUndefined();
+    expect(parseCssColor("color(srgb 0..2 0 1)")).toBeUndefined();
+    const count = parseCssColor("color(srgb 0.805137 0.814588 0.764)");
+    expect(count).toBeDefined();
+    if (count)
+      expect(worstContrast(count, [[218, 237, 118]])).toBeLessThan(1.3);
   });
 
   it("computes WCAG contrast", () => {

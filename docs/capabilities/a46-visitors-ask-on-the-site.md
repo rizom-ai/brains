@@ -8,6 +8,7 @@ id: A46
 # Media details review at alpha.1203: saving an image's or document's details that loses a race now answers a conflict; what this capability offers is unchanged.
 # Reviewed at alpha.1203: no guest access to schedules or private views.
 theme: Find answers and ask questions
+# The visitor question form does not use Studio’s section counts.
 title: Let visitors ask on the site
 # The public read rules still apply. A new event with no audience is excluded from public content.
 # At alpha.1190 setup links remain Admin-only; visitor access and spending limits are unchanged.

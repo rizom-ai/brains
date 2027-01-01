@@ -7,6 +7,7 @@ id: A12
 # Media details review at alpha.1203: saving an image's or document's details that loses a race now answers a conflict; what this capability offers is unchanged.
 # Reviewed at alpha.1203: explicit watches and schedules use private room analysis.
 theme: Find answers and ask questions
+# Selecting Chat uses the same active count color as the other sections.
 title: Ask it in the browser
 # Browser questions still use the reader’s access. New decisions and insights start shared.
 # At alpha.1190 the agent asks which service to connect when unclear; citations are unchanged.

@@ -9,6 +9,7 @@ id: A26
 # Local preview review at alpha.1203: the preview framed in Studio on localhost signs in with a frame-bound cookie; who may open it is unchanged.
 # Reviewed at alpha.1203: no change to Admin-only Inbox access.
 theme: Multiple people on one brain
+# When Settings is selected, its count remains distinct from the background and the expand button.
 title: Passkey login + admin console
 # Entry defaults apply after sign-in and leave passkey enrollment and account management unchanged.
 # At alpha.1190 loading an authorized Administration form does not perform its action or grant access.

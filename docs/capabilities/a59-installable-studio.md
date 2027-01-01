@@ -8,6 +8,7 @@ id: A59
 # Media details review at alpha.1203: saving an image's or document's details that loses a race now answers a conflict; what this capability offers is unchanged.
 # Reviewed at alpha.1203: personal notifications do not change system push subscriptions.
 theme: Ownership and control
+# Installed Studio uses the same selected count and button spacing.
 title: Install Studio as an app
 # The installed Studio uses the same starting audience for a new event as the browser editor.
 # Connection setup at alpha.1190 leaves installation and passkey sign-in unchanged.

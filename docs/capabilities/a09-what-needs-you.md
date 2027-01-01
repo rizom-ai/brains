@@ -7,6 +7,7 @@ id: A9
 # Media details review at alpha.1203: saving an image's or document's details that loses a race now answers a conflict; what this capability offers is unchanged.
 # Reviewed at alpha.1203: For you adds a private view without altering Admin Inbox access or counts.
 theme: Capture and retain what people know
+# The selected section uses its active text color for the waiting count and leaves the arrow clear.
 title: See what needs you at a glance
 # The new event default limits what a public reader can see. It leaves the Home actions unchanged.
 # At alpha.1190 connection links do not change Home or the public Dashboard.

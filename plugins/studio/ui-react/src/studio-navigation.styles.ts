@@ -141,7 +141,8 @@ export const navigationStyles: Record<NavigationStyle, stylex.StyleXStyles> =
     areaLink: {
       position: "relative",
       display: "grid",
-      gridTemplateColumns: "22px minmax(0, 1fr) 14px",
+      // Leave the full 32px disclosure target clear of the count.
+      gridTemplateColumns: "22px minmax(0, 1fr) 18px",
       alignItems: "center",
       gap: "6px",
       minHeight: "38px",
