@@ -17,6 +17,7 @@ canDo: Connect the knowledge base to any AI assistant that supports MCP (the ope
 feature: MCP chat and individual approvals over stdio and HTTP, OAuth; Studio → Account → Apps & devices → AI tools for the HTTP address and setup
 # MCP review: basic is conversational for every caller; direct tools and resources require an Admin in debug mode.
 # Guide review: MCP caller routing cannot supply the server's guide step identifier.
+# Focus handling in entry panels leaves assistant tool calls unchanged.
 packages:
   - "@brains/mcp"
   - "@brains/auth-service"

@@ -15,6 +15,7 @@ canDo: Ask the brain questions from a web page and get answers that cite their s
 feature: Studio Chat (`/chat`) with editable questions from Home, synced drafts and bookmarks, saving individual replies as notes or post drafts after audience review, text-only branches, linked footnotes, a document canvas, uploads, browser dictation, memory review, draft playbooks, tracked tasks and grouped approval review. Messages to other Brains require individual review. For guides that check saved content, batch approval saves only. Submit a record to the guide from its individual approval.
 note: Studio matches unambiguous inline record IDs to cited entries. It does not verify every URL in a reply.
 # Public Ask accepts one unsent question without using Studio drafts.
+# Tab and Shift+Tab stay inside full-screen Ask. Escape returns to the entry.
 packages:
   - "@brains/studio"
   - "@brains/web-chat"

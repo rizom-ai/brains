@@ -14,6 +14,7 @@ title: See what needs you at a glance
 canDo: Open Studio Home to see what needs a decision, what to continue and what was recently published; share a public Dashboard with an overview of knowledge, skills and connections in the site’s colors and fonts
 feature: Studio Home (tap through Needs you, Resume unfinished work in this browser, Continue, Recently published); public Dashboard (Knowledge, Network, Skills and Follow a word, with featured records in Publishing → Site → ••• → Dashboard appearance)
 # Guide review: submission belongs to the approval in the conversation, not the Home queue.
+# Opening Ask from an entry keeps focus in the full-screen panel. Home ordering is unchanged.
 packages:
   - "@brains/studio"
   - "@brains/dashboard"

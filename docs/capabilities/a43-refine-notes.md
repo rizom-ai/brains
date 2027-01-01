@@ -15,6 +15,7 @@ title: Refine notes
 canDo: Combine rough notes into one refined note that stays at least as private as its sources. Keep unchanged originals as history, with existing links intact.
 feature: "`refined-note` entity, Studio Library → Notes → select notes → Refine, or chat"
 # Guide review: the new choice targets create/update proposals, not the Refine action.
+# A full-screen question about a passage keeps focus while the writer reviews the suggestion.
 packages:
   - "@brains/refined-note"
   - "@brains/studio"

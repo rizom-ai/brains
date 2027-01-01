@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { StudioBesidePanel } from "./studio-beside-panel";
 import { ROOM_NAME_MAX_LENGTH, type Room } from "@brains/contracts";
 import { Button, useAction } from "@brains/app-ui-react";
 import * as stylex from "@stylexjs/stylex";
@@ -130,7 +131,11 @@ export function StudioAskBeside(
         />
       )}
       {view.kind === "room" && (
-        <aside {...stylex.props(s.panel)} aria-label="Talk about this entry">
+        <StudioBesidePanel
+          {...stylex.props(s.panel)}
+          onDismiss={close}
+          aria-label="Talk about this entry"
+        >
           <Head
             title="Ask"
             sub={room ? whoReads(room) : undefined}
@@ -191,7 +196,7 @@ export function StudioAskBeside(
               )}
             </div>
           )}
-        </aside>
+        </StudioBesidePanel>
       )}
     </>
   );
@@ -291,7 +296,11 @@ function BringIn(
       { failed: "Could not start the conversation. Try again." },
     );
   return (
-    <aside {...stylex.props(s.panel)} aria-label="Bring in people">
+    <StudioBesidePanel
+      {...stylex.props(s.panel)}
+      onDismiss={props.onBack}
+      aria-label="Bring in people"
+    >
       <Head
         title="Bring in people"
         sub={`To talk about ${name}`}
@@ -355,6 +364,6 @@ function BringIn(
           {opening.running ? "Starting…" : "Start talking"}
         </Button>
       </div>
-    </aside>
+    </StudioBesidePanel>
   );
 }

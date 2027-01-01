@@ -17,6 +17,7 @@ canDo: Sign in with a passkey or through your own brain, and manage people, invi
 feature: "`web` bundle — passkey sign-in and sign-in through a linked brain at `/login`, Account → Security for passkeys, sessions and linked brains, Studio → Settings → People; app passwords for the brain's drive"
 # Guide review: a guide choice does not replace sign-in or grant admin access.
 # At alpha.1190 setup links list only eligible fields. An Admin still saves in Studio.
+# Keyboard focus changes only inside entry panels. Passkey prompts are unchanged.
 packages:
   - "@brains/auth-service"
   - "@brains/admin"

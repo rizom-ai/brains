@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { StudioBesidePanel } from "./studio-beside-panel";
 import { stepped } from "@brains/utils/state-machine";
 import * as stylex from "@stylexjs/stylex";
 import {
@@ -700,8 +701,10 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
     ? "About the selection"
     : `About this ${props.typeLabel}`;
   return (
-    <aside
+    <StudioBesidePanel
       ref={panelRef}
+      onDismiss={props.onClose}
+      inactive={props.hidden}
       {...stylex.props(s.panel, props.hidden && s.away)}
       aria-label="Ask"
       data-studio-ask-panel=""
@@ -882,7 +885,7 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
           typeLabel: props.typeLabel,
         })}
       />
-    </aside>
+    </StudioBesidePanel>
   );
 }
 

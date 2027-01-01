@@ -6,6 +6,8 @@ import {
   evaluatePageWith,
   fillLabel,
   pointerDownSelector,
+  ESCAPE_KEY,
+  TAB_KEY,
   pressKey,
   waitForPage,
   waitForSelector,
@@ -51,7 +53,19 @@ export async function exerciseStudioAsk({
         false,
     ),
   );
-  await clickSelector(page, '[aria-label="Close Ask"]');
+  if (viewport.width <= 900) {
+    // A full-screen Ask covers the editor and the Studio header.
+    for (const modifiers of [0, 8]) {
+      await pressKey(page, { ...TAB_KEY, modifiers });
+      await evaluatePage(page, () => {
+        if (!document.activeElement?.closest("[data-studio-ask-panel]"))
+          throw Error("Tab moved behind full-screen Ask");
+      });
+    }
+    await pressKey(page, ESCAPE_KEY);
+  } else {
+    await clickSelector(page, '[aria-label="Close Ask"]');
+  }
   await waitForPage("Ask gives focus back to its toggle", () =>
     evaluatePageWith(
       page,

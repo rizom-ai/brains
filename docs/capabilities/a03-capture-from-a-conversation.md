@@ -18,6 +18,7 @@ feature: Chat + `system_create` (text, URL, upload, prior reply); Studio Home sa
 # Guide review: Save only captures a separate note without submitting it for an outcome check.
 # Ask review at alpha.1181: looking for a requested source does not capture search hits as notes.
 # Projection cancellation at alpha.1190 does not cancel the original save.
+# A conversation opened beside an entry keeps keyboard focus while it covers the editor.
 packages:
   - "@brains/core"
   - "@brains/chat"
