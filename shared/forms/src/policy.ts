@@ -23,12 +23,12 @@ export interface FormEnginePolicy {
   delivery: FormDeliveryPolicy;
 }
 
-/** What a form runs on unless the owner says otherwise. A deployment
- * serves through a proxy or a CDN, so the "network" the plugin sees is the
- * proxy's and every visitor shares it: the network limits equal the global
- * ones, and requests and forms take their bound's maximum, so honest traffic
- * is never refused; a hundred submissions an hour, half-hour form tokens,
- * and a few alert attempts within the transport's idempotency window.
+/** What a form runs on unless the owner says otherwise. Requests and forms
+ * take their bound's maximum and submissions a hundred an hour, across all
+ * visitors. One network, which the host names behind the deployment's proxy,
+ * takes a quarter of each at most: room for a class or an office on one
+ * connection, and never the whole form. Then half-hour form tokens, and a few
+ * alert attempts within the transport's idempotency window.
  * Submissions are kept until the owner deletes them. The brain supplies the
  * origin. */
 export const FORM_POLICY_DEFAULTS: {
@@ -40,11 +40,11 @@ export const FORM_POLICY_DEFAULTS: {
   admission: {
     windowSeconds: 3600,
     globalRequests: 1000,
-    networkRequests: 1000,
+    networkRequests: 250,
     globalForms: 1000,
-    networkForms: 1000,
+    networkForms: 250,
     globalSubmissions: 100,
-    networkSubmissions: 100,
+    networkSubmissions: 25,
     tokenTtlSeconds: 1800,
     receiptTtlSeconds: 600,
     maxEntries: 1000,

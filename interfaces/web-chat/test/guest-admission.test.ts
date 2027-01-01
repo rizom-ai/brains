@@ -142,7 +142,7 @@ describe("guest admission", () => {
     let now = start;
     const policy = {
       ...testGuestPolicy,
-      budget: { dailyUsd: 0.2, maxTurnUsd: 0.1 },
+      budget: { ...testGuestPolicy.budget, dailyUsd: 0.2, maxTurnUsd: 0.1 },
     };
     const admission = new GuestAdmission(
       createMemoryRuntimeStateNamespace(),
@@ -181,7 +181,7 @@ describe("guest admission", () => {
     let now = start;
     const policy = {
       ...testGuestPolicy,
-      budget: { dailyUsd: 0.1, maxTurnUsd: 0.1 },
+      budget: { ...testGuestPolicy.budget, dailyUsd: 0.1, maxTurnUsd: 0.1 },
     };
     const admission = new GuestAdmission(
       createMemoryRuntimeStateNamespace(),
@@ -320,7 +320,11 @@ describe("guest admission", () => {
   it("rounds spend conservatively and rejects unrepresentable money limits", async () => {
     const policy = {
       ...testGuestPolicy,
-      budget: { dailyUsd: 0.0000019, maxTurnUsd: 0.0000001 },
+      budget: {
+        ...testGuestPolicy.budget,
+        dailyUsd: 0.0000019,
+        maxTurnUsd: 0.0000001,
+      },
     };
     const admission = new GuestAdmission(
       createMemoryRuntimeStateNamespace(),
@@ -344,7 +348,7 @@ describe("guest admission", () => {
       () =>
         new GuestAdmission(createMemoryRuntimeStateNamespace(), {
           ...policy,
-          budget: { dailyUsd: 1e20, maxTurnUsd: 1 },
+          budget: { ...testGuestPolicy.budget, dailyUsd: 1e20, maxTurnUsd: 1 },
         }),
     ).toThrow("Guest budget is not representable safely");
     expect(first.lease.execution.maxCostMicroUsd).toBe(1);
@@ -476,7 +480,10 @@ describe("guest admission", () => {
     await first.settle(active.lease, "completed");
     const changed = new GuestAdmission(
       state,
-      { ...testGuestPolicy, budget: { dailyUsd: 0.1, maxTurnUsd: 0.1 } },
+      {
+        ...testGuestPolicy,
+        budget: { ...testGuestPolicy.budget, dailyUsd: 0.1, maxTurnUsd: 0.1 },
+      },
       { now: (): number => start },
     );
     const fresh = visitor();
@@ -650,7 +657,7 @@ describe("guest admission", () => {
     const second = RuntimeStateService.createFresh(config);
     const policy = {
       ...testGuestPolicy,
-      budget: { dailyUsd: 0.2, maxTurnUsd: 0.1 },
+      budget: { ...testGuestPolicy.budget, dailyUsd: 0.2, maxTurnUsd: 0.1 },
     };
     try {
       await Promise.all([first.initialize(), second.initialize()]);

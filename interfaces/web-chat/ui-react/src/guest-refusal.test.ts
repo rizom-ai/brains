@@ -14,6 +14,8 @@ describe("guestRefusalOutcome", () => {
     ["deployment-busy", "still running"],
     ["visitor-rate-limit", "Too many questions"],
     ["deployment-rate-limit", "Too many questions"],
+    ["network-busy", "from your network are still running"],
+    ["network-rate-limit", "Too many questions came from your network"],
   ] as const)("pauses for %s until the time the brain gave", (error, words) => {
     const outcome = guestRefusalOutcome({ error, retryAfterSeconds: 90 });
     expect(outcome.state).toBe("paused");

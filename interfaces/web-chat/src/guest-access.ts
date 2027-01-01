@@ -53,6 +53,15 @@ const storedVisitorSchema = z
   );
 type StoredVisitor = z.output<typeof storedVisitorSchema>;
 
+/** One network holds as many credentials as it may: others still get theirs. */
+export class GuestNetworkFullError extends Error {
+  readonly retryAfterSeconds: number;
+  constructor(retryAfterSeconds: number) {
+    super("Guest network limit reached");
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+}
+
 /**
  * Credential/ownership foundation only. It grants no agent execution authority.
  * Routes must reserve shared quota and enforce runtime isolation before use.
@@ -78,8 +87,10 @@ export class GuestVisitorStore {
     });
   }
 
+  /** The network is the host's to name; without one, only the site's limits hold. */
   async issue(
     request: Request,
+    network?: string,
   ): Promise<{ cookie: string; visitor: GuestVisitor }> {
     const policy = this.requireMutation(request);
     const createdAt = this.now();
@@ -96,16 +107,22 @@ export class GuestVisitorStore {
     // Never reuse a browser-provided token; only its digest reaches persistence.
     const token = randomBytes(32).toString("base64url");
     const key = this.key(token, policy);
+    if (!visitorSchema.safeParse(visitor).success)
+      throw new Error("Guest access unavailable");
+    const reserved = await this.issuance.reserve(
+      key,
+      visitor,
+      policy.issuance,
+      async (): Promise<boolean> =>
+        (await this.store.list({ limit: 1 })).length === 0,
+      network,
+    );
+    if (reserved.kind === "network-full")
+      throw new GuestNetworkFullError(reserved.retryAfterSeconds);
+    if (reserved.kind !== "reserved")
+      throw new Error("Guest access unavailable");
+    const { ticket } = reserved;
     try {
-      visitorSchema.parse(visitor);
-      const ticket = await this.issuance.reserve(
-        key,
-        visitor,
-        policy.issuance,
-        async (): Promise<boolean> =>
-          (await this.store.list({ limit: 1 })).length === 0,
-      );
-      if (!ticket) throw new Error("Guest access unavailable");
       // Exactly one materialization attempt. Neither errors nor expiry release
       // pending capacity: a remote statement may still commit after a timeout.
       if (

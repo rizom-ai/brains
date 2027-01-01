@@ -89,15 +89,18 @@ export type GuestChatSubmissionStatus = z.output<
 >;
 
 /**
- * A guest question turned away before anything ran. `retryAfterSeconds` is
- * present only where the refusal ends by itself and the brain knows when.
+ * A guest question, or a guest's session, turned away before anything ran.
+ * `retryAfterSeconds` is present only where the refusal ends by itself and the
+ * brain knows when.
  */
 export const guestChatRefusalSchema: Strict<{
   error: z.ZodEnum<{
     unavailable: "unavailable";
     "visitor-busy": "visitor-busy";
     "deployment-busy": "deployment-busy";
+    "network-busy": "network-busy";
     "visitor-rate-limit": "visitor-rate-limit";
+    "network-rate-limit": "network-rate-limit";
     "deployment-rate-limit": "deployment-rate-limit";
     "conversation-limit": "conversation-limit";
     "budget-exhausted": "budget-exhausted";
@@ -108,7 +111,9 @@ export const guestChatRefusalSchema: Strict<{
     "unavailable",
     "visitor-busy",
     "deployment-busy",
+    "network-busy",
     "visitor-rate-limit",
+    "network-rate-limit",
     "deployment-rate-limit",
     "conversation-limit",
     "budget-exhausted",

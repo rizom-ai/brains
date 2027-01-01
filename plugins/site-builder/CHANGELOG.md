@@ -1,5 +1,20 @@
 # @brains/site-builder-plugin
 
+## 0.2.0-alpha.1326
+
+### Patch Changes
+
+- Updated dependencies [[`49c0851`](https://github.com/rizom-ai/brains/commit/49c0851032ecbc048f08aa3975628b7d7dedf709)]:
+  - @brains/contracts@0.2.0-alpha.1326
+  - @brains/utils@0.2.0-alpha.1326
+  - @brains/sdk@0.2.0-alpha.1326
+  - @rizom/brain-ui@0.2.0-alpha.1326
+  - @brains/site-composition@0.2.0-alpha.1326
+  - @brains/site-engine@0.2.0-alpha.1326
+  - @brains/image@0.2.0-alpha.1326
+  - @brains/webfonts@0.2.0-alpha.1326
+  - @brains/installable@0.2.0-alpha.1326
+
 ## 0.2.0-alpha.1325
 
 ### Patch Changes

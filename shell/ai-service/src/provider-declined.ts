@@ -1,4 +1,4 @@
-import { APICallError, type FinishReason } from "ai";
+import { APICallError, RetryError, type FinishReason } from "ai";
 import { z } from "@brains/utils/zod";
 import { AIProviderDeclinedError, aiProviderDeclinedMessage } from "./errors";
 
@@ -36,6 +36,23 @@ export function isContentPolicyRejection(error: unknown): boolean {
     providerErrorCode(error.data) ??
     providerErrorCode(parseJson(error.responseBody));
   return code !== undefined && contentPolicyErrorCodes.has(code);
+}
+
+/**
+ * The provider answered a model call with an error status, every time it was
+ * tried: it generated nothing, and bills nothing. A call that was cut off or
+ * never answered is not this: what it cost is not known.
+ */
+export function refusedByProvider(error: unknown): boolean {
+  if (error instanceof AIProviderDeclinedError)
+    return refusedByProvider(error.cause);
+  if (RetryError.isInstance(error))
+    return error.errors.every(refusedByProvider);
+  return (
+    APICallError.isInstance(error) &&
+    error.statusCode !== undefined &&
+    error.statusCode >= 400
+  );
 }
 
 interface TurnStep {

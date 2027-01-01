@@ -7,6 +7,7 @@ import {
   guestInterfaceType,
   getGuestSourceCards,
   RELATED_READING_ID,
+  type GuestTurnSettlement,
 } from "@brains/contracts/chat";
 import {
   consultationInterfaceType,
@@ -27,7 +28,8 @@ import {
 } from "../src/errors";
 import { EmbeddingUsageMeter } from "../src/embedding-usage-meter";
 import { GenerationUsageMeter } from "../src/generation-usage-meter";
-import { noModelCallPricing } from "../src/openai-guest-pricing";
+import { GuestTurnFailedError } from "../src/guest-turn-failure";
+import { noModelCallPricing, nothingCalled } from "../src/openai-guest-pricing";
 import { filterToolsForCallOptions } from "../src/brain-agent";
 import { convertToSDKTools } from "../src/sdk-tools";
 import type { AgentConversationStore } from "../src/turn-message-recorder";
@@ -356,17 +358,86 @@ describe("guest runtime boundary", () => {
     h.generate.mockImplementationOnce(async () => {
       throw new Error("PRIVATE execution details");
     });
-    await expect(
-      h.service.chat("Question", conversation.id, guestContext),
-    ).rejects.toThrow("Guest execution unavailable");
+    const response = await h.service.chat(
+      "Question",
+      conversation.id,
+      guestContext,
+    );
+    expect(response).toMatchObject({
+      text: "",
+      error: "Guest execution unavailable",
+      // The model was asked, and never said what that took.
+      guestSettlement: { cost: { state: "unknown" } },
+    });
+    expect(JSON.stringify(response)).not.toContain("PRIVATE");
   });
 
-  it("tells a guest the provider declined, as a failed turn with no settlement and no provider detail", async () => {
+  describe("settles a failed turn at what it had cost by then", () => {
+    const answered: GuestTurnSettlement = {
+      usage: {
+        modelCalls: 1,
+        inputTokens: 10,
+        cachedInputTokens: 0,
+        outputTokens: 4,
+        reasoningTokens: 0,
+        embeddingTokens: 0,
+      },
+      cost: { state: "known", microUsd: 9, pricing: "test-revision" },
+    };
+    const failing = async (h: GuestRuntimeHarness): Promise<unknown> => {
+      const response = await h.service.chat(
+        "Question",
+        conversation.id,
+        guestContext,
+      );
+      expect(response.text).toBe("");
+      expect(response.error).toBe("Guest execution unavailable");
+      return response.guestSettlement?.cost;
+    };
+
+    it("nothing, when the question could not be stored", async () => {
+      const h = harness();
+      h.conversations.addMessage.mockImplementationOnce(async () => {
+        throw new Error("The database is locked");
+      });
+      expect(await failing(h)).toMatchObject({ state: "known", microUsd: 0 });
+      expect(h.generate).not.toHaveBeenCalled();
+    });
+
+    it("the calls that finished before one failed, with their embeddings", async () => {
+      const embeddingUsage = EmbeddingUsageMeter.createFresh();
+      const h = harness(conversation, [], { embeddingUsage });
+      h.generate.mockImplementationOnce(async () => {
+        embeddingUsage.record("openai:text-embedding-3-small", 1_000);
+        throw new GuestTurnFailedError(new Error("Provider failed"), answered);
+      });
+      expect(await failing(h)).toMatchObject({ state: "known", microUsd: 29 });
+    });
+
+    it("the whole answer, when the reply could not be stored", async () => {
+      const h = harness();
+      h.generate.mockImplementationOnce(async () => {
+        h.conversations.addMessage.mockImplementationOnce(async () => {
+          throw new Error("The database is locked");
+        });
+        return {
+          text: "Public answer",
+          steps: [],
+          usage: { inputTokens: 10, outputTokens: 4, totalTokens: 14 },
+          guestSettlement: answered,
+        };
+      });
+      expect(await failing(h)).toMatchObject({ state: "known", microUsd: 9 });
+    });
+  });
+
+  it("tells a guest the provider declined, as a failed turn with its cost and no provider detail", async () => {
     const h = harness();
     // A second decline after the one retry reaches the service as this error.
     h.generate.mockImplementationOnce(async () => {
-      throw new AIProviderDeclinedError(
-        new Error("PRIVATE flagged prompt detail"),
+      throw new GuestTurnFailedError(
+        new AIProviderDeclinedError(new Error("PRIVATE flagged prompt detail")),
+        nothingCalled,
       );
     });
     const response = await h.service.chat(
@@ -378,6 +449,7 @@ describe("guest runtime boundary", () => {
       text: aiProviderDeclinedMessage,
       error: aiProviderDeclinedMessage,
       usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+      guestSettlement: nothingCalled,
     });
     expect(JSON.stringify(response)).not.toContain("PRIVATE");
   });
@@ -391,9 +463,9 @@ describe("guest runtime boundary", () => {
     h.generate.mockImplementationOnce(async () => {
       throw new Error("PRIVATE execution details");
     });
-    await expect(
-      h.service.chat("Another", conversation.id, guestContext),
-    ).rejects.toThrow("Guest execution unavailable");
+    expect(
+      await h.service.chat("Another", conversation.id, guestContext),
+    ).toMatchObject({ text: "", error: "Guest execution unavailable" });
   });
 
   it("never creates a missing guest conversation or reads an operator conversation", async () => {

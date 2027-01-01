@@ -191,6 +191,32 @@ describe("AIService", () => {
     });
   });
 
+  it("charges nothing for an auxiliary call the provider refused", async () => {
+    const meter = GenerationUsageMeter.createFresh();
+    const service = AIService.createFresh(
+      { model: "gpt-5.6-luna", providerKeys: { openai: "local-test-only" } },
+      logger,
+      meter,
+    );
+    const refusal = new ai.APICallError({
+      message: "Too many requests",
+      url: "https://provider.test",
+      requestBodyValues: {},
+      statusCode: 429,
+    });
+    generateTextSpy.mockRejectedValue(refusal);
+    const measured = await meter.measure(async () => {
+      await service.generateText("system", "question").catch(caughtError);
+      await service
+        .generateObject("system", "question", z.object({ result: z.string() }))
+        .catch(caughtError);
+    });
+    expect(measured.settlement.cost).toMatchObject({
+      state: "known",
+      microUsd: 0,
+    });
+  });
+
   beforeEach(() => {
     logger = createSilentLogger();
 
