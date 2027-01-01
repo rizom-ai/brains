@@ -311,6 +311,11 @@ describe("operational reviews", () => {
       expect(handoff[0]?.includes("Name the task and its owner")).toBe(
         playbookId === "board-review",
       );
+      // Nothing makes the brain return on a day: "I'll check back on Thursday"
+      // left someone waiting for a message that never comes.
+      expect(handoff[0]?.includes("Never say you will check back")).toBe(
+        playbookId === "board-review",
+      );
       expect(await context("trusted")).toEqual([]);
       expect(await context("admin", "unrelated")).toEqual([]);
       expect(await context("admin", conversationId, "confirmation")).toEqual(

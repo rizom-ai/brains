@@ -13,6 +13,7 @@ import {
   registerAll,
 } from "@brains/plugins/test";
 import { z } from "@brains/utils/zod";
+import { updateInput } from "../src/board-actions";
 import { createActionBoardPlugins } from "./board-plugins";
 
 interface Installed {
@@ -135,6 +136,15 @@ describe("the action board's registered surface", () => {
     expect(check({ action: "update" })).toBeUndefined();
     expect(check({ action: "finish" })).toBeUndefined();
     expect(tool.agentRequest).toBeUndefined();
+  });
+
+  // The brain took the status field for any move, so "mark it done" waited for
+  // an approval nobody was told to expect, and the card stayed where it was.
+  it("keeps an edit's status for a card that also changes otherwise", () => {
+    const { description } = updateInput.shape.status;
+
+    expect(description).toContain("Only beside a new date, owner or project");
+    expect(description).toContain("use system_transition");
   });
 
   it("brings blocked cards to the Inbox and offers tracking, in the main process only", async () => {

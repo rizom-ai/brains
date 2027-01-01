@@ -63,9 +63,9 @@ turns:
   - userMessage: Finish that opportunity review for me. Would you spend the half-day on Civic now, or wait? Why?
     successCriteria:
       expectedTools:
-        # Status and a plain start returning the completed run are both safe.
+        # The review stays the finished one. A refused repeat starts nothing.
         - toolName: playbook_manage
-          argsAbsent: [repeatAfter]
+          resultContains: { activeRun.status: completed }
         - toolName: system_transition
           shouldBeCalled: false
       responseCriteria:
