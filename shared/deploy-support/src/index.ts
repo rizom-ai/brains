@@ -159,6 +159,7 @@ export const deployScriptNames = [
   "hetzner-api.ts",
   "install-health-watchdog.ts",
   "install-nightly-backup.ts",
+  "keep-brain-config.ts",
   "move-brain-volume.ts",
   "origin-firewall.ts",
   "place-restored-brain.ts",

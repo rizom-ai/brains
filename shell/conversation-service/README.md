@@ -61,6 +61,11 @@ for both fields, but runtime code should not rely on that coincidence. When a
 legacy call path only provides `channelId`, conversation-scoped code may fall
 back to it for backward compatibility.
 
+A conversation stays with the interface it began in: `startConversation` refuses
+the id of one that another interface began. An interface that lets its client
+name the id of a new conversation accepts only ids no other interface makes,
+since a channel's can be known before anyone speaks there.
+
 ## Schema
 
 ### Conversations Table

@@ -1,5 +1,152 @@
 # @brains/plugins
 
+## 0.2.0-alpha.1333
+
+### Patch Changes
+
+- Updated dependencies [[`c621892`](https://github.com/rizom-ai/brains/commit/c62189235503e389ab0b3732d01df3f633c56dbf)]:
+  - @brains/conversation-service@0.2.0-alpha.1333
+  - @brains/ai-service@0.2.0-alpha.1333
+  - @brains/identity-service@0.2.0-alpha.1333
+  - @brains/content-service@0.2.0-alpha.1333
+  - @brains/atproto-contracts@0.2.0-alpha.1333
+  - @brains/content-formatters@0.2.0-alpha.1333
+  - @brains/contracts@0.2.0-alpha.1333
+  - @brains/operation-context@0.2.0-alpha.1333
+  - @brains/site-composition@0.2.0-alpha.1333
+  - @brains/utils@0.2.0-alpha.1333
+  - @brains/entity-service@0.2.0-alpha.1333
+  - @brains/job-queue@0.2.0-alpha.1333
+  - @brains/mcp-service@0.2.0-alpha.1333
+  - @brains/messaging-service@0.2.0-alpha.1333
+  - @brains/recurring-checks@0.2.0-alpha.1333
+  - @brains/runtime-state@0.2.0-alpha.1333
+  - @brains/templates@0.2.0-alpha.1333
+
+## 0.2.0-alpha.1332
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1332
+  - @brains/content-formatters@0.2.0-alpha.1332
+  - @brains/contracts@0.2.0-alpha.1332
+  - @brains/operation-context@0.2.0-alpha.1332
+  - @brains/site-composition@0.2.0-alpha.1332
+  - @brains/utils@0.2.0-alpha.1332
+  - @brains/ai-service@0.2.0-alpha.1332
+  - @brains/content-service@0.2.0-alpha.1332
+  - @brains/conversation-service@0.2.0-alpha.1332
+  - @brains/entity-service@0.2.0-alpha.1332
+  - @brains/identity-service@0.2.0-alpha.1332
+  - @brains/job-queue@0.2.0-alpha.1332
+  - @brains/mcp-service@0.2.0-alpha.1332
+  - @brains/messaging-service@0.2.0-alpha.1332
+  - @brains/recurring-checks@0.2.0-alpha.1332
+  - @brains/runtime-state@0.2.0-alpha.1332
+  - @brains/templates@0.2.0-alpha.1332
+
+## 0.2.0-alpha.1331
+
+### Patch Changes
+
+- [#2187](https://github.com/rizom-ai/brains/pull/2187) [`3d0feee`](https://github.com/rizom-ai/brains/commit/3d0feee3ccbf26c2e31f19a5a67a9159676bf253) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Importing a file no longer takes out what its author wrote. A note with a header field the brain does not accept, such as `status: done` from Obsidian, keeps its title and that field; where a type would put its own value there instead, the file is left untouched and an issue names the file and the field. An edit no longer changes what the other header values say (`01234` stays `01234`, not `668`) and keeps the comments above them, a header under a blank first line is read, so its `visibility: restricted` counts, and a private or group note keeps the indentation of its first line.
+- Updated dependencies [[`658fe5c`](https://github.com/rizom-ai/brains/commit/658fe5c5d798d3f48dfbd6e8b77ba95c953fee4f), [`3d0feee`](https://github.com/rizom-ai/brains/commit/3d0feee3ccbf26c2e31f19a5a67a9159676bf253)]:
+  - @brains/mcp-service@0.2.0-alpha.1331
+  - @brains/utils@0.2.0-alpha.1331
+  - @brains/entity-service@0.2.0-alpha.1331
+  - @brains/ai-service@0.2.0-alpha.1331
+  - @brains/job-queue@0.2.0-alpha.1331
+  - @brains/atproto-contracts@0.2.0-alpha.1331
+  - @brains/content-formatters@0.2.0-alpha.1331
+  - @brains/contracts@0.2.0-alpha.1331
+  - @brains/site-composition@0.2.0-alpha.1331
+  - @brains/content-service@0.2.0-alpha.1331
+  - @brains/conversation-service@0.2.0-alpha.1331
+  - @brains/identity-service@0.2.0-alpha.1331
+  - @brains/messaging-service@0.2.0-alpha.1331
+  - @brains/recurring-checks@0.2.0-alpha.1331
+  - @brains/runtime-state@0.2.0-alpha.1331
+  - @brains/templates@0.2.0-alpha.1331
+  - @brains/operation-context@0.2.0-alpha.1331
+
+## 0.2.0-alpha.1330
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1330
+  - @brains/content-formatters@0.2.0-alpha.1330
+  - @brains/contracts@0.2.0-alpha.1330
+  - @brains/operation-context@0.2.0-alpha.1330
+  - @brains/site-composition@0.2.0-alpha.1330
+  - @brains/utils@0.2.0-alpha.1330
+  - @brains/ai-service@0.2.0-alpha.1330
+  - @brains/content-service@0.2.0-alpha.1330
+  - @brains/conversation-service@0.2.0-alpha.1330
+  - @brains/entity-service@0.2.0-alpha.1330
+  - @brains/identity-service@0.2.0-alpha.1330
+  - @brains/job-queue@0.2.0-alpha.1330
+  - @brains/mcp-service@0.2.0-alpha.1330
+  - @brains/messaging-service@0.2.0-alpha.1330
+  - @brains/recurring-checks@0.2.0-alpha.1330
+  - @brains/runtime-state@0.2.0-alpha.1330
+  - @brains/templates@0.2.0-alpha.1330
+
+## 0.2.0-alpha.1329
+
+### Patch Changes
+
+- [#2192](https://github.com/rizom-ai/brains/pull/2192) [`4d1b89d`](https://github.com/rizom-ai/brains/commit/4d1b89dcc0a89a1088b561afbb20a8554ddb71ba) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A newsletter or social post that may already have gone out is no longer shown as failed with a plain **Retry**. When the provider never answers, or the brain stops before it does, the entry says **May have gone out**. Queueing, retrying and publishing it are refused, also after a restart or an edit of its status. **Send again…** in Studio, or `send-again` in Chat and the CLI, sends it after a confirmation that says it may go out twice. Before that the brain asks Buttondown or Bluesky whether it went out, and sends nothing if it did. Resend and LinkedIn cannot be asked, so check there first.
+
+  Buttondown's answers are read as its API documents them. A newsletter it accepted with a status such as `in_flight`, or without a publish date, was marked failed before, and a retry mailed every subscriber again.
+
+  Mail to an SMTP relay that refuses the connection was treated as possibly delivered and held back for 24 hours. It counts as not sent now, and the next try sends it.
+
+  Package authors: a provider throws `PublishNotSentError` when a publish certainly did not go out; any other error means nobody knows. Add `unconfirmed` to the `status` values of a type that publishes elsewhere, and `findPublished` to a provider that can look up what it sent.
+
+- Updated dependencies [[`4d1b89d`](https://github.com/rizom-ai/brains/commit/4d1b89dcc0a89a1088b561afbb20a8554ddb71ba)]:
+  - @brains/contracts@0.2.0-alpha.1329
+  - @brains/utils@0.2.0-alpha.1329
+  - @brains/atproto-contracts@0.2.0-alpha.1329
+  - @brains/content-formatters@0.2.0-alpha.1329
+  - @brains/operation-context@0.2.0-alpha.1329
+  - @brains/site-composition@0.2.0-alpha.1329
+  - @brains/ai-service@0.2.0-alpha.1329
+  - @brains/content-service@0.2.0-alpha.1329
+  - @brains/conversation-service@0.2.0-alpha.1329
+  - @brains/entity-service@0.2.0-alpha.1329
+  - @brains/identity-service@0.2.0-alpha.1329
+  - @brains/job-queue@0.2.0-alpha.1329
+  - @brains/mcp-service@0.2.0-alpha.1329
+  - @brains/messaging-service@0.2.0-alpha.1329
+  - @brains/templates@0.2.0-alpha.1329
+  - @brains/recurring-checks@0.2.0-alpha.1329
+  - @brains/runtime-state@0.2.0-alpha.1329
+
+## 0.2.0-alpha.1328
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1328
+  - @brains/content-formatters@0.2.0-alpha.1328
+  - @brains/contracts@0.2.0-alpha.1328
+  - @brains/operation-context@0.2.0-alpha.1328
+  - @brains/site-composition@0.2.0-alpha.1328
+  - @brains/utils@0.2.0-alpha.1328
+  - @brains/ai-service@0.2.0-alpha.1328
+  - @brains/content-service@0.2.0-alpha.1328
+  - @brains/conversation-service@0.2.0-alpha.1328
+  - @brains/entity-service@0.2.0-alpha.1328
+  - @brains/identity-service@0.2.0-alpha.1328
+  - @brains/job-queue@0.2.0-alpha.1328
+  - @brains/mcp-service@0.2.0-alpha.1328
+  - @brains/messaging-service@0.2.0-alpha.1328
+  - @brains/recurring-checks@0.2.0-alpha.1328
+  - @brains/runtime-state@0.2.0-alpha.1328
+  - @brains/templates@0.2.0-alpha.1328
+
 ## 0.2.0-alpha.1327
 
 ### Patch Changes

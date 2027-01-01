@@ -1,5 +1,83 @@
 # @brains/auth-service
 
+## 0.2.0-alpha.1333
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/plugins@0.2.0-alpha.1333
+  - @brains/notifications@0.2.0-alpha.1333
+  - @brains/brand-rizom@0.2.0-alpha.1333
+  - @brains/console-theme@0.2.0-alpha.1333
+  - @brains/contracts@0.2.0-alpha.1333
+  - @brains/db@0.2.0-alpha.1333
+  - @brains/utils@0.2.0-alpha.1333
+
+## 0.2.0-alpha.1332
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1332
+  - @brains/brand-rizom@0.2.0-alpha.1332
+  - @brains/console-theme@0.2.0-alpha.1332
+  - @brains/contracts@0.2.0-alpha.1332
+  - @brains/db@0.2.0-alpha.1332
+  - @brains/utils@0.2.0-alpha.1332
+  - @brains/plugins@0.2.0-alpha.1332
+
+## 0.2.0-alpha.1331
+
+### Patch Changes
+
+- Updated dependencies [[`3d0feee`](https://github.com/rizom-ai/brains/commit/3d0feee3ccbf26c2e31f19a5a67a9159676bf253)]:
+  - @brains/utils@0.2.0-alpha.1331
+  - @brains/plugins@0.2.0-alpha.1331
+  - @brains/contracts@0.2.0-alpha.1331
+  - @brains/db@0.2.0-alpha.1331
+  - @brains/notifications@0.2.0-alpha.1331
+  - @brains/console-theme@0.2.0-alpha.1331
+  - @brains/brand-rizom@0.2.0-alpha.1331
+
+## 0.2.0-alpha.1330
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1330
+  - @brains/brand-rizom@0.2.0-alpha.1330
+  - @brains/console-theme@0.2.0-alpha.1330
+  - @brains/contracts@0.2.0-alpha.1330
+  - @brains/db@0.2.0-alpha.1330
+  - @brains/utils@0.2.0-alpha.1330
+  - @brains/plugins@0.2.0-alpha.1330
+
+## 0.2.0-alpha.1329
+
+### Patch Changes
+
+- Updated dependencies [[`4d1b89d`](https://github.com/rizom-ai/brains/commit/4d1b89dcc0a89a1088b561afbb20a8554ddb71ba)]:
+  - @brains/contracts@0.2.0-alpha.1329
+  - @brains/plugins@0.2.0-alpha.1329
+  - @brains/utils@0.2.0-alpha.1329
+  - @brains/notifications@0.2.0-alpha.1329
+  - @brains/db@0.2.0-alpha.1329
+  - @brains/console-theme@0.2.0-alpha.1329
+  - @brains/brand-rizom@0.2.0-alpha.1329
+
+## 0.2.0-alpha.1328
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1328
+  - @brains/brand-rizom@0.2.0-alpha.1328
+  - @brains/console-theme@0.2.0-alpha.1328
+  - @brains/contracts@0.2.0-alpha.1328
+  - @brains/db@0.2.0-alpha.1328
+  - @brains/utils@0.2.0-alpha.1328
+  - @brains/plugins@0.2.0-alpha.1328
+
 ## 0.2.0-alpha.1327
 
 ### Patch Changes

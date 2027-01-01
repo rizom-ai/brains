@@ -1,5 +1,66 @@
 # @brains/conversation-service
 
+## 0.2.0-alpha.1333
+
+### Patch Changes
+
+- [#2200](https://github.com/rizom-ai/brains/pull/2200) [`c621892`](https://github.com/rizom-ai/brains/commit/c62189235503e389ab0b3732d01df3f633c56dbf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A person with Trusted access can no longer get a channel's or room's conversation into their own Chat. Before, someone who sent Chat the id that conversation would get, before anyone had spoken there, became its owner. They could then read everything said to the brain in that channel, answers for admins included. Chat and the remote agent now start a conversation only under an id of their own, and a conversation stays with the place it began in. A program that calls `/api/agent/chat` with ids it makes itself must use a UUID for a new conversation.
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1333
+  - @brains/db@0.2.0-alpha.1333
+  - @brains/utils@0.2.0-alpha.1333
+  - @brains/messaging-service@0.2.0-alpha.1333
+
+## 0.2.0-alpha.1332
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1332
+  - @brains/db@0.2.0-alpha.1332
+  - @brains/utils@0.2.0-alpha.1332
+  - @brains/messaging-service@0.2.0-alpha.1332
+
+## 0.2.0-alpha.1331
+
+### Patch Changes
+
+- Updated dependencies [[`3d0feee`](https://github.com/rizom-ai/brains/commit/3d0feee3ccbf26c2e31f19a5a67a9159676bf253)]:
+  - @brains/utils@0.2.0-alpha.1331
+  - @brains/contracts@0.2.0-alpha.1331
+  - @brains/db@0.2.0-alpha.1331
+  - @brains/messaging-service@0.2.0-alpha.1331
+
+## 0.2.0-alpha.1330
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1330
+  - @brains/db@0.2.0-alpha.1330
+  - @brains/utils@0.2.0-alpha.1330
+  - @brains/messaging-service@0.2.0-alpha.1330
+
+## 0.2.0-alpha.1329
+
+### Patch Changes
+
+- Updated dependencies [[`4d1b89d`](https://github.com/rizom-ai/brains/commit/4d1b89dcc0a89a1088b561afbb20a8554ddb71ba)]:
+  - @brains/contracts@0.2.0-alpha.1329
+  - @brains/utils@0.2.0-alpha.1329
+  - @brains/messaging-service@0.2.0-alpha.1329
+  - @brains/db@0.2.0-alpha.1329
+
+## 0.2.0-alpha.1328
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1328
+  - @brains/db@0.2.0-alpha.1328
+  - @brains/utils@0.2.0-alpha.1328
+  - @brains/messaging-service@0.2.0-alpha.1328
+
 ## 0.2.0-alpha.1327
 
 ### Patch Changes

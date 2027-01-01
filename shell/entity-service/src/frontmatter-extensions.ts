@@ -1,15 +1,73 @@
 import {
   generateMarkdown,
+  rewordedFields,
   headerlessDocument,
   readMarkdownFrontmatter,
 } from "@brains/utils/markdown-frontmatter";
 import { isRecord } from "@brains/utils/is-record";
 import { z } from "@brains/utils/zod";
-import { ENTITY_SYSTEM_FIELDS } from "./frontmatter";
+import { ENTITY_SYSTEM_FIELDS, convertDatesToStrings } from "./frontmatter";
+import { nestedHeaderKeys, nestedHeaderValueKeys } from "./flat-header";
 import type { FrontmatterSchema } from "./types";
 
 const recordSchema = z.record(z.string(), z.unknown());
 const policyKeys: ReadonlySet<string> = new Set(ENTITY_SYSTEM_FIELDS);
+/** The system fields the record writes into a header itself. */
+const recordWrittenKeys: ReadonlySet<string> = new Set([
+  "visibility",
+  "groups",
+  "fromBrains",
+]);
+
+/** The record's dates, which a file may state. */
+const recordDates: ReadonlySet<string> = new Set(["created", "updated"]);
+
+/** The header schemas a type states: the one it presents, and what else it writes and reads. */
+export interface HeaderSchemas {
+  readonly frontmatterSchema?: FrontmatterSchema | undefined;
+  readonly writtenFrontmatterSchema?: FrontmatterSchema | undefined;
+  readonly earlierFrontmatterSchema?: FrontmatterSchema | undefined;
+}
+
+/** Whether a property is one its author left empty. */
+export function isEmptyProperty(value: unknown): boolean {
+  return (
+    value === null ||
+    (Array.isArray(value) && value.length === 0) ||
+    (typeof value === "string" && value.trim() === "")
+  );
+}
+
+/**
+ * Whether a field a type presents says nothing the type reads: a value it
+ * accepts in no form, as `status: done` is for a note, or a property its
+ * author left empty.
+ */
+export function isUnreadField(
+  schemas: HeaderSchemas,
+  key: string,
+  value: unknown,
+): boolean {
+  const presented = schemas.frontmatterSchema?.shape ?? {};
+  if (!Object.hasOwn(presented, key)) return false;
+  if (isEmptyProperty(value)) return true;
+  const text = convertDatesToStrings(value);
+  const fields = [
+    presented,
+    schemas.writtenFrontmatterSchema?.shape,
+    schemas.earlierFrontmatterSchema?.shape,
+  ].flatMap((shape) => {
+    const field: unknown = shape?.[key];
+    return field instanceof z.ZodType ? [field] : [];
+  });
+  // An object where the type holds one is the form an older release wrote,
+  // which the type reads, whatever its schemas say of it now.
+  if (nestedHeaderValueKeys({ [key]: value }).length > 0)
+    return fields.every(
+      (field) => nestedHeaderKeys(z.object({ [key]: field })).length === 0,
+    );
+  return fields.every((field) => !field.safeParse(text).success);
+}
 
 /** How a registered field whose stored value fails its own schema is treated. */
 export type InvalidFieldPolicy = "reject" | "omit";
@@ -49,7 +107,11 @@ export function projectFrontmatterExtensions(
   return projected;
 }
 
-/** Preserve unclaimed source fields even after their extension is disabled.
+/** Preserve unclaimed source fields even after their extension is disabled,
+ * and, given the `schemas` the type states, a field it reads nothing from:
+ * a person's file never loses a line to a value the type does not accept.
+ * What a file states under another system field's name, such as the `id` a
+ * vault gives its notes, is its author's text too; nothing reads it.
  * Export deliberately does not validate/repair malformed persisted values.
  */
 export function preserveSourceFrontmatter(
@@ -59,6 +121,7 @@ export function preserveSourceFrontmatter(
   extensions: readonly FrontmatterSchema[],
   groupingFields: readonly string[] = [],
   retiredFields: readonly string[] = [],
+  schemas: HeaderSchemas = {},
 ): string {
   if (!ownerSchema) return serializedContent;
   // A nested path retires a key inside its object, never the object itself.
@@ -73,9 +136,12 @@ export function preserveSourceFrontmatter(
   ]);
   const additions = Object.entries(sourceFields).filter(
     ([key, value]) =>
-      !policyKeys.has(key) &&
+      !recordWrittenKeys.has(key) &&
       !retired.has(key) &&
-      (!Object.hasOwn(ownerSchema.shape, key) || extensionKeys.has(key)) &&
+      (!Object.hasOwn(ownerSchema.shape, key) ||
+        extensionKeys.has(key) ||
+        (!Object.hasOwn(serializedFields, key) &&
+          isUnreadField(schemas, key, value))) &&
       (!Object.hasOwn(serializedFields, key) ||
         JSON.stringify(serializedFields[key]) !== JSON.stringify(value)),
   );
@@ -89,7 +155,14 @@ export function preserveSourceFrontmatter(
   ];
   const merged = { ...serializedFields };
   for (const key of removals) delete merged[key];
-  for (const [key, value] of additions) merged[key] = value;
+  // Text that YAML would say in other words stays as its author wrote it. A
+  // record date given as a timestamp is written quoted.
+  const reworded = rewordedFields(sourceContent);
+  for (const [key, value] of additions)
+    merged[key] =
+      recordDates.has(key) && value instanceof Date && !reworded.has(key)
+        ? value.toISOString()
+        : value;
   // An object the type owns keeps a key inside it the type does not name,
   // as the top level keeps one: an author's `cta.subtitle` is not deleted
   // because the schema strips it on read.
@@ -117,8 +190,12 @@ export function preserveSourceFrontmatter(
   )
     return serializedContent;
   // Unlike the domain formatter, preserve explicit null in unclaimed fields.
+  const added = new Set(additions.map(([key]) => key));
   return Object.keys(result).length > 0
-    ? generateMarkdown(result, serialized.content)
+    ? generateMarkdown(result, serialized.content, {
+        document: sourceContent,
+        keepsText: (key) => added.has(key) && reworded.has(key),
+      })
     : headerlessDocument(serialized.content);
 }
 
@@ -239,7 +316,9 @@ export function withFields<
     ...(kept && {
       content:
         Object.keys(kept).length > 0
-          ? generateMarkdown(kept, document.content)
+          ? generateMarkdown(kept, document.content, {
+              document: written.content,
+            })
           : headerlessDocument(document.content),
     }),
   };
@@ -267,6 +346,6 @@ export function withoutFrontmatterFields(
   const kept = dropFields(data.data, fields);
   if (!kept) return content;
   return Object.keys(kept).length > 0
-    ? generateMarkdown(kept, parsed.content)
+    ? generateMarkdown(kept, parsed.content, { document: content })
     : headerlessDocument(parsed.content);
 }

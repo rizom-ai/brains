@@ -6,6 +6,7 @@ Paperstage's try-it page, on the forms engine (`@brains/forms`). A brain with th
 - `/paperstage/<key>`: the pasted paperstage, rendered at request time, text only, `noindex`. Its record is a restricted `paperstage` entity (`paperstage-paste-<key>`), so no site build lists it.
 - `/paperstage/claim`: a visitor leaves an email to keep their paperstage, from the browser they made it in: its link is no secret, so the claim also takes the form token it was made with, which only that browser kept. The email then owns the paperstage and edits it from any browser it signs in with. A claim stored before this was asked for counts when it was the paperstage's first. The claim is a restricted `paperstage-claim` record, an Inbox to-do that alerts the owner, and the paperstage no longer expires.
 - Signing in by email (`/paperstage/mine`, and the email that drawing takes) works over https and on this machine's own `http://localhost`. At any other plain http address it is refused with a page that says why, and no link or code is mailed or accepted.
+- Links to sign in and to draw share their limits (`LINK_LIMITS` in `src/access.ts`): in an hour 5 for one network, 3 for one address and 300 from the brain. At most 60 of the 300 go to networks that had one already, so it takes 240 networks to stop the links of everyone else. Each link is a mail to an address that anybody can type; the brain's limit bounds what those mails cost and what they do to its sender's name.
 - Unclaimed paperstage expire after 30 days; the engine's daily maintenance deletes them.
 
 Two form services: `paperstage-paste` (target `paperstage`, owned by `@brains/paperstage`, so it runs after it) and `paperstage-claims` (owns `paperstage-claim`).
@@ -24,6 +25,6 @@ Drawing a piece or a strip, writing an outline and answering on stage are paid m
 - writing: six per network an hour;
 - answering: five per showing an hour.
 
-A network is the visitor's address as the brain's host resolved it (IPv4 /24, IPv6 /64). A local address is that of a proxy `http.proxy` does not name, so it may be anyone's: everyone behind it has one hour together, of 30 drawings and 30 outlines. The hourly limits on sign-in links, codes, saves, counted events and the waitlist follow the same rule.
+A network is the visitor's address as the brain's host resolved it (IPv4 /24, IPv6 /64). A local address is that of a proxy `http.proxy` does not name, so it may be anyone's: everyone behind it has one hour together, of 30 drawings and 30 outlines. The hourly limits on sign-in links (the 60 above), codes, saves, counted events and the waitlist follow the same rule.
 
 The hours are kept in the brain's runtime state, so a restart remembers them and every process shares them.

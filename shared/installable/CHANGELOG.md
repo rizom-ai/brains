@@ -1,5 +1,29 @@
 # @brains/installable
 
+## 0.2.0-alpha.1333
+
+No changes in this release.
+
+## 0.2.0-alpha.1332
+
+No changes in this release.
+
+## 0.2.0-alpha.1331
+
+No changes in this release.
+
+## 0.2.0-alpha.1330
+
+No changes in this release.
+
+## 0.2.0-alpha.1329
+
+No changes in this release.
+
+## 0.2.0-alpha.1328
+
+No changes in this release.
+
 ## 0.2.0-alpha.1327
 
 No changes in this release.
