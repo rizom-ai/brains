@@ -94,7 +94,9 @@ async function visibleMembers(
   );
   const scope = sourceScope(request.visibilityScope);
   for (const [entityType, ids] of candidates) {
-    for (const page of chunk([...ids], LOOKUP_SIZE)) {
+    // The index yields keys in hash order. Keep nearby IDs in the same
+    // SQLite reads, then rank the visible results by update time as usual.
+    for (const page of chunk([...ids].sort(), LOOKUP_SIZE)) {
       const [entities, votes] = await Promise.all([
         context.entityService.listEntities({
           entityType,
