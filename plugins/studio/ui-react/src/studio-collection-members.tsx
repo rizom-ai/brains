@@ -1,5 +1,5 @@
 /** @jsxImportSource react */
-import { Button } from "@brains/app-ui-react";
+import { StudioStatus } from "./studio-status";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type ReactElement } from "react";
 import { GROUPING_PAGE_LIMIT } from "../../src/grouping-query";
@@ -55,12 +55,9 @@ export function CollectionMembersList(props: {
         )}
       </div>
       {retry && (
-        <p role="alert">
-          Could not load members.{" "}
-          <Button type="button" onClick={retry}>
-            Retry
-          </Button>
-        </p>
+        <StudioStatus tone="error" onRetry={retry}>
+          Could not load members.
+        </StudioStatus>
       )}
       {page?.entities.map((entity, index) => (
         <a

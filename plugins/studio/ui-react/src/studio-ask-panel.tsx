@@ -63,7 +63,7 @@ import { Composer } from "./studio-chat-composer";
 import { usePanelFocus } from "./use-panel-focus";
 import { studioChatDraftKey } from "./studio-chat-draft-key";
 import type { StudioChatDraftStore } from "./studio-chat-drafts";
-import { chatClass, chatLayout } from "./studio-chat-layout.styles";
+import { StudioStatus } from "./studio-status";
 import { resolvedApprovalRequests } from "./chat-workspace-model";
 import { ChatTurn } from "./studio-chat-thread";
 import { useStudioApi } from "./studio-api-context";
@@ -297,13 +297,14 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
           : undefined,
     }),
   });
-  const { visibleMessages, historyFailed, retryHistory } = useChatThread({
-    chatClient,
-    sessionId,
-    sending,
-    pendingMessages,
-    stream,
-  });
+  const { visibleMessages, historyFailed, historyOpening, retryHistory } =
+    useChatThread({
+      chatClient,
+      sessionId,
+      sending,
+      pendingMessages,
+      stream,
+    });
 
   useEffect(() => {
     mountedRef.current = true;
@@ -761,29 +762,15 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
         aria-live="polite"
       >
         {opening === "failed" ? (
-          <p {...stylex.props(s.notice)}>
-            Chat could not open a conversation about this {props.typeLabel}.{" "}
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => setAttempt((n) => n + 1)}
-            >
-              Try again
-            </Button>
-          </p>
+          <StudioStatus tone="error" onRetry={() => setAttempt((n) => n + 1)}>
+            Chat could not open a conversation about this {props.typeLabel}.
+          </StudioStatus>
         ) : historyFailed ? (
-          <p {...stylex.props(s.notice)}>
-            The conversation could not be read.{" "}
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={retryHistory}
-            >
-              Try again
-            </Button>
-          </p>
+          <StudioStatus tone="error" onRetry={retryHistory}>
+            Could not load the conversation.
+          </StudioStatus>
+        ) : opening === "opening" || (historyOpening && turns.length === 0) ? (
+          <StudioStatus tone="busy">Loading conversation…</StudioStatus>
         ) : turns.length === 0 ? (
           <p {...stylex.props(s.notice)}>
             {props.selection
@@ -805,20 +792,20 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
             </p>
           )}
         {selectionFailed && (
-          <p {...stylex.props(s.notice)} role="status">
-            The selection could not be attached.{" "}
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={forgetFailure}
-            >
-              Try again
-            </Button>
-          </p>
+          <StudioStatus
+            tone="error"
+            retryLabel="Try again"
+            onRetry={forgetFailure}
+          >
+            The selection could not be attached.
+          </StudioStatus>
         )}
         {(error ?? notice) && (
-          <p {...stylex.props(s.notice)} role="status">
+          <StudioStatus
+            tone={
+              error ? "error" : applied?.notice === notice ? "good" : "info"
+            }
+          >
             {error ?? notice}
             {!error && applied?.notice === notice && (
               <>
@@ -833,7 +820,7 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
                 </Button>
               </>
             )}
-          </p>
+          </StudioStatus>
         )}
       </div>
       {props.selection && (
@@ -938,21 +925,15 @@ function PeerExchange(props: {
         onApproval={noAction}
       />
       {turn.error ? (
-        <p className={chatClass("", chatLayout.error)} role="alert">
-          {turn.agent.label} did not answer: {turn.error}{" "}
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={props.onRetry}
-          >
-            Ask again
-          </Button>
-        </p>
+        <StudioStatus
+          tone="error"
+          onRetry={props.onRetry}
+          retryLabel="Ask again"
+        >
+          {turn.agent.label} did not answer: {turn.error}
+        </StudioStatus>
       ) : turn.answer === undefined ? (
-        <p className={chatClass("", chatLayout.empty)}>
-          Asking {turn.agent.label}…
-        </p>
+        <StudioStatus tone="busy">Asking {turn.agent.label}…</StudioStatus>
       ) : (
         <ChatTurn
           message={answer}

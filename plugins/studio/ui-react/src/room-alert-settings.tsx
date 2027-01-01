@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { StudioActionStatus } from "./studio-status";
 import type { Room } from "@brains/contracts";
 import { Button, useAction } from "@brains/app-ui-react";
 import { useState, type ReactElement } from "react";
@@ -91,7 +92,7 @@ export function RoomAlertSettings({ room }: { room: Room }): ReactElement {
           Save phrase
         </Button>
       </form>
-      <small role="status">{saving.said}</small>
+      <StudioActionStatus inline state={saving.state} />
     </section>
   );
 }

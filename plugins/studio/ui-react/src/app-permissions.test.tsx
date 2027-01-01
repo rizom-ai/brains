@@ -367,6 +367,43 @@ describe("capability-aware Studio controls", () => {
     );
   });
 
+  it("keeps the navigation while a collection or an entry opens", () => {
+    for (const mode of ["browse", "edit"] as const) {
+      const html = renderCapabilityView(allowedCapabilities, mode, {
+        opening: true,
+      });
+      expect(html).toContain('aria-label="Studio navigation"');
+      expect(html.match(/Loading Posts…/g)).toHaveLength(1);
+      const failed = renderCapabilityView(allowedCapabilities, mode, {
+        opening: true,
+        readError: "Collection unavailable",
+      });
+      expect(failed).toContain('aria-label="Studio navigation"');
+      expect(failed).not.toContain("Loading Posts…");
+      expect(failed).toContain("Collection unavailable");
+    }
+  });
+
+  it("announces a pending or failed read once, without reporting an empty collection", () => {
+    const pending = renderCapabilityView(allowedCapabilities, "browse", {
+      loading: true,
+      total: 0,
+    });
+    expect(pending.match(/Loading entries…/g)).toHaveLength(1);
+    expect(pending).toContain('data-studio-status="busy" role="status"');
+    const failed = renderCapabilityView(allowedCapabilities, "browse", {
+      readError: "Collection unavailable",
+      total: 0,
+    });
+    expect(failed.match(/Collection unavailable/g)).toHaveLength(1);
+    expect(failed).toContain('data-studio-status="error" role="alert"');
+    for (const html of [pending, failed]) {
+      expect(html).not.toContain("start the first entry");
+      expect(html).not.toContain("0 entries");
+      expect(html).not.toContain("0 posts");
+    }
+  });
+
   it("retains collection navigation and the open document when a read fails", () => {
     for (const mode of ["browse", "edit"] as const) {
       const html = renderCapabilityView(allowedCapabilities, mode, {

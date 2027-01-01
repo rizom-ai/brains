@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { StudioStatus } from "./studio-status";
 import { messageUploadAccept } from "@brains/sdk/internal/message-display";
 import { Button } from "@brains/app-ui-react";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
@@ -495,13 +496,15 @@ function AttachingItem({
       <div className={chatClass("", chatLayout.uploadName)}>
         {failure === undefined ? (
           <>
-            <span role="status">Attaching “{label}”…</span>
+            <StudioStatus inline tone="busy">
+              Attaching “{label}”…
+            </StudioStatus>
             <progress aria-label={`Attaching ${label}`} />
           </>
         ) : (
-          <span role="alert">
+          <StudioStatus inline tone="error">
             “{label}” is not attached: {failure}
-          </span>
+          </StudioStatus>
         )}
       </div>
       {failure !== undefined && (

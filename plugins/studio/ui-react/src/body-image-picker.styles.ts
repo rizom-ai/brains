@@ -8,8 +8,7 @@ type PickerStyle =
   | "actions"
   | "action"
   | "file"
-  | "phoneOnly"
-  | "note";
+  | "phoneOnly";
 
 const PHONE = "@media (max-width: 640px)";
 
@@ -85,10 +84,4 @@ export const pickerStyles: Record<PickerStyle, stylex.StyleXStyles> =
       cursor: "pointer",
     },
     phoneOnly: { display: { default: "none", [PHONE]: "flex" } },
-    note: {
-      margin: "8px 0 0",
-      color: "var(--console-text-dim)",
-      fontFamily: "var(--console-ui)",
-      fontSize: 13,
-    },
   });

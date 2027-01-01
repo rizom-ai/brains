@@ -22,14 +22,14 @@ import {
   isGeneratedWorkflow,
   renderProvisionWorkflow,
   renderPublishImageWorkflow,
-  type DeployScriptName,
+  parseEnvSchema,
 } from "@brains/deploy-support";
-import { parseEnvSchema } from "@brains/deploy-support";
 import {
   resolveBrainPackageName,
   resolveHostDefaults,
 } from "@brains/app/instance-overrides";
 import { parseBrainYaml } from "../lib/brain-yaml";
+import { scaffoldDeployScripts } from "../lib/deploy-scripts";
 import {
   BITWARDEN_BOOTSTRAP_TOKEN_NAMES,
   buildInstanceEnvSchema,
@@ -497,30 +497,6 @@ function resolvePackageDeployScriptsDir(): string {
   throw new Error("Missing package-local deploy scripts for brain init");
 }
 
-const SHARED_DEPLOY_SCRIPTS: readonly DeployScriptName[] = [
-  "create-predeploy-backup.ts",
-  "predeploy-backup-capture.ts",
-  "predeploy-backup-remote-steps.ts",
-  "predeploy-backup-report.ts",
-  "prepare-brain-volume.ts",
-  "move-brain-volume.ts",
-  "place-restored-brain.ts",
-  "cloudflare-api.ts",
-  "hetzner-api.ts",
-  "install-health-watchdog.ts",
-  "install-nightly-backup.ts",
-  "origin-firewall.ts",
-  "provision-server.ts",
-  "verify-host.ts",
-  "verify-origin.ts",
-  "pull-local-models.ts",
-  "reload-homeserver.ts",
-  "restore-homeserver.ts",
-  "update-dns.ts",
-  "write-kamal-secrets.ts",
-  "write-ssh-key.ts",
-];
-
 const DEPLOY_HELPERS_SHIM = `export {
   prepareDeployHost,
   readJsonResponse,
@@ -574,7 +550,7 @@ function renderDeployFiles(dir: string): DeployFile[] {
       passesSecrets: true,
     },
     { path: "deploy/scripts/helpers.ts", content: DEPLOY_HELPERS_SHIM },
-    ...SHARED_DEPLOY_SCRIPTS.map((script) => ({
+    ...scaffoldDeployScripts.map((script) => ({
       path: `deploy/scripts/${script}`,
       content: readFileSync(join(packageDeployScriptsDir, script), "utf-8"),
     })),

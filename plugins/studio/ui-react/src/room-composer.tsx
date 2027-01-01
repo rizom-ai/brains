@@ -26,6 +26,7 @@ import {
 import { Quote } from "./room-message-text";
 import { firstName, othersIn, withQuote } from "./room-words";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
+import { StudioStatus } from "./studio-status";
 import { StudioPhoneIcon } from "./studio-phone-icon";
 import type { RoomDraft } from "./room-outbox";
 
@@ -161,9 +162,9 @@ export function RoomComposer(props: {
   return (
     <div hidden={props.browsing} className={chatClass("", chatLayout.composer)}>
       {props.thread && files.length > 0 && (
-        <small role="alert">
+        <StudioStatus inline tone="error">
           Files go to the main room. Remove them to reply here.
-        </small>
+        </StudioStatus>
       )}
       {kind !== "brain" && (
         <RoomActivity
@@ -250,10 +251,10 @@ export function RoomComposer(props: {
         </div>
       )}
       {tooLarge.length > 0 && (
-        <p role="alert" className={chatClass("", chatLayout.error)}>
+        <StudioStatus tone="error">
           {tooLarge.join(", ")}: too large. The limit is{" "}
           {ROOM_FILE_MAX_BYTES / 1024 / 1024} MB.
-        </p>
+        </StudioStatus>
       )}
       <form
         ref={form}

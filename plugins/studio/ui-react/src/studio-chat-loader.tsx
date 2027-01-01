@@ -40,6 +40,6 @@ export function LazyStudioChatWorkspace(
   return Chat ? (
     <Chat {...props} />
   ) : (
-    <StudioAppStatus message="Opening Chat…" />
+    <StudioAppStatus busy message="Loading Chat…" />
   );
 }

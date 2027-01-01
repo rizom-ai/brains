@@ -447,7 +447,7 @@ describe("the plan of my task", () => {
     const saving = hold("POST", "/workspace");
     await reading.reply(stored(card["updated"]));
     await saving.reply(refused(500, "lost"));
-    expect(said("status")).toEqual([
+    expect(said("alert")).toEqual([
       "Could not confirm this plan. Refresh and check the task, shared links and dependencies.",
     ]);
     expect(button("Save task plan").disabled).toBe(true);
@@ -459,7 +459,7 @@ describe("the plan of my task", () => {
     const saving = hold("POST", "/workspace");
     await reading.reply(stored("2026-12-02T00:00:00.000Z"));
     expect(saving.asked()).toBe(0);
-    expect(said("status")).toEqual([
+    expect(said("alert")).toEqual([
       "Task changed. Refresh the project before saving.",
     ]);
     expect(button("Save task plan").disabled).toBe(true);
@@ -516,8 +516,8 @@ describe("a suggested addition to the brief", () => {
     const saving = hold("PUT", "/entities");
     await press("Append to brief");
     await saving.reply(refused(500, "lost"));
-    expect(said("status")).toEqual([
-      "Check the latest brief before trying again. Your draft remains here.",
+    expect(said("alert")).toEqual([
+      "Could not confirm the save. Check the latest brief before trying again. Your draft remains here.",
     ]);
     expect(addition().value).toBe(text);
     expect(addition().disabled).toBe(true);
@@ -537,7 +537,7 @@ describe("a suggested addition to the brief", () => {
       const reading = hold("GET", "id=harbor");
       await press("Suggest brief update");
       await reading.reply(reply);
-      expect(said("status")).toEqual([text]);
+      expect(said("alert")).toEqual([text]);
       await review();
     },
   );

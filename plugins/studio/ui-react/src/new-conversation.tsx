@@ -20,7 +20,8 @@ import { useState, type FormEvent, type ReactElement } from "react";
 import { Choice, PeoplePicker } from "./people-picker";
 import { Face, SquareFace } from "./room-face";
 import { TeamPicker, unreachedText } from "./team-picker";
-import { chatClass, chatLayout } from "./studio-chat-layout.styles";
+import { chatClass } from "./studio-chat-layout.styles";
+import { StudioStatus } from "./studio-status";
 import { roomStyles } from "./studio-rooms.styles";
 
 type Step = "what" | "person" | "room";
@@ -64,7 +65,7 @@ export function NewConversation(props: {
         return undefined;
       },
       // The brain's log has the reason; here they can try it again.
-      { failed: "This did not work. Try it again." },
+      { failed: "Could not start the conversation. Try again." },
     );
   const isReady = name.trim() !== "" && (chosen.length > 0 || hasTeams);
   const submit = (event: FormEvent): void => {
@@ -106,9 +107,7 @@ export function NewConversation(props: {
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         {opening.failure && (
-          <p role="alert" className={chatClass("", chatLayout.error)}>
-            {opening.failure}
-          </p>
+          <StudioStatus tone="error">{opening.failure}</StudioStatus>
         )}
         {step === "what" && (
           <div className={chatClass("", roomStyles.choices)}>
