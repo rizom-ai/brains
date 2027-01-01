@@ -28,6 +28,7 @@ const policy = {
     requestsPerMinute: 2,
     requestsPerDay: 3,
     maxStoredCredentials: 2,
+    networkCredentials: 2,
   },
 };
 function request(cookie?: string, origin = policy.origin): Request {
@@ -390,6 +391,7 @@ describe("guest credential issuance", () => {
         ...policy.issuance,
         requestsPerMinute: 3,
         maxStoredCredentials: 3,
+        networkCredentials: 3,
       },
     };
     // A release that changes session limits never locks sessions out.

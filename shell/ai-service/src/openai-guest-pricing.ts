@@ -165,6 +165,12 @@ export function guestTurnSettlement(
   };
 }
 
+/** Work that made no model call: a known cost of nothing. */
+export const nothingCalled: GuestTurnSettlement = guestTurnSettlement(
+  [],
+  () => ({ state: "known", microUsd: 0, pricing: noModelCallPricing }),
+);
+
 /** Combine independently measured work without converting missing usage to zero cost. */
 export function sumGuestSettlements(
   left: GuestTurnSettlement,
