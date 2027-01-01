@@ -425,6 +425,15 @@ ${installKamal}
           fi
           BRAIN_DOMAIN="$PREVIEW_DOMAIN" bun deploy/scripts/update-dns.ts
 
+      # Before the backup, which reads it: a deploy whose runner was lost left
+      # its own configuration beside the brain that still runs.
+      - name: Keep the running brain's configuration
+        id: keep_config
+        env:
+          SERVER_IP: \${{ steps.provision.outputs.server_ip }}
+          SERVICE_NAME: brain
+        run: bun deploy/scripts/keep-brain-config.ts
+
       - name: Create verified predeploy backup
 ${predeployBackupSkipCondition}
         env:
@@ -461,6 +470,14 @@ ${predeployBackupSkipCondition}
           VERSION: \${{ github.event.workflow_run.head_sha || github.sha }}
           PREVIEW_DOMAIN: \${{ env.PREVIEW_DOMAIN }}
         run: bundle exec kamal setup --skip-push
+
+      # A failed or cancelled deploy leaves the old brain running.
+      - name: Put the configuration back unless the new brain runs
+        if: \${{ always() && steps.keep_config.outcome == 'success' }}
+        env:
+          SERVER_IP: \${{ steps.provision.outputs.server_ip }}
+          SERVICE_NAME: brain
+        run: bun deploy/scripts/keep-brain-config.ts --settle
 
       - name: Restart the homeserver on a new configuration
         if: env.MATRIX_ENABLED == 'true'

@@ -51,6 +51,7 @@ copyDeployScripts(join(packageDir, "templates", "deploy", "scripts"), [
   "hetzner-api.ts",
   "install-health-watchdog.ts",
   "install-nightly-backup.ts",
+  "keep-brain-config.ts",
   "origin-firewall.ts",
   "provision-server.ts",
   "verify-host.ts",

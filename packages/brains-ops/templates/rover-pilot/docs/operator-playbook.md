@@ -100,9 +100,13 @@ They are scaffolded from `@rizom/ops`, then versioned in this repo like any othe
 
 ## Verified pre-deploy rollback snapshots
 
-Deploy creates and verifies one target-scoped rollback snapshot after SSH and image readiness, immediately before optional stale-lock release and `kamal setup`. A snapshot failure stops the workflow before container replacement. The current runtime must be ready with an idle job queue; degradation a plugin reports is named in the log and backed up, not refused, because a deploy is often its fix. A genuinely new server with no runtime or persistent state reports `not applicable`; persistent state without an identifiable runtime fails closed.
+Deploy creates and verifies one target-scoped rollback snapshot after SSH and image readiness, immediately before optional stale-lock release and `kamal setup`. A snapshot failure stops the workflow before container replacement. The current runtime must be ready with an idle job queue; degradation a plugin reports is named in the log and backed up, not refused, because a deploy is often its fix. A server where no brain ever wrote anything reports `not applicable`, also after a failed first deploy. Two brains running on one server stop the deploy.
 
 Each snapshot contains transaction-consistent online captures of the six canonical SQLite databases, database hashes and `quick_check` results, the deployed `brain.yaml`, sanitized container and mount metadata, and the Directory Sync checkout. Git capture includes all refs, an observed remote head, staged and unstaged binary patches, and mode-preserving archives of untracked and ignored files. Capture performs no checkout mutation or remote write.
+
+A brain that is stopped, restarting, unhealthy or not ready cannot make that snapshot. The deploy then stops it if it runs, archives its durable directories as they are in `state.tar`, compares the archive with the files, and starts it again. The log names what it found. So a deploy can repair such a brain, and a failed deploy can be run again, without skipping the snapshot.
+
+Deploy also keeps the running brain's `brain.yaml` in `/opt/brain-before-deploy` and puts it back when the new brain does not start. If the runner was lost, the next deploy for the handle puts it back first.
 
 Verified snapshots are finalized atomically under:
 
@@ -110,7 +114,7 @@ Verified snapshots are finalized atomically under:
 /opt/brain-state/backups/predeploy-<handle>-<target>-<UTC timestamp>/
 ```
 
-Files use mode `0600` and the directory uses `0700`. A `.incomplete` directory is diagnostic evidence, never a rollback point. Checksums and the versioned manifest must verify before finalization. The default retention is five verified snapshots per target; incomplete or unverified directories do not count, and the snapshot created by the current deployment is never pruned.
+Files use mode `0600` and the directory uses `0700`. A `.incomplete` directory is diagnostic evidence, never a rollback point. Checksums and the versioned manifest must verify before finalization. The default retention is five verified snapshots per target; incomplete or unverified directories do not count, and neither the snapshot created by the current deployment nor the newest one a healthy brain made is ever pruned.
 
 These are same-server rollback snapshots, not off-host disaster recovery. Push, reconcile and ordinary manual deploys always take one, and there is no automatic restore.
 

@@ -4,7 +4,9 @@ import {
   captureConfigFromEnvironment,
 } from "./predeploy-backup-capture";
 import {
+  PREDEPLOY_NOT_READY_EXIT,
   RESTORED_RECORD,
+  renderColdCaptureFunctions,
   renderHomeserverBackupStep,
   renderPredeployReadinessProgram,
   renderRestoredPointFunction,
@@ -54,74 +56,125 @@ state_root="\${host_root}/brain-state"
 runtime_root="\${host_root}/brain-runtime"
 content_root="\${host_root}/brain-data"
 backup_root="\${state_root}/backups"
+fail() {
+  echo "pre-deploy snapshot: $1" >&2
+  exit 1
+}
 
 ${renderRestoredPointFunction()}
 
-mapfile -t containers < <(docker ps --filter "label=service=\${SERVICE_NAME}" --filter label=role=web --format '{{.ID}}')
+${renderColdCaptureFunctions()}
+
+# A new server has no Docker yet. A Docker that does not answer may run a brain.
+up=""
+if command -v docker >/dev/null 2>&1; then
+  up="$(web_containers)" || fail "Docker does not say whether a brain runs here"
+fi
+mapfile -t containers < <(printf '%s' "$up")
 if [ "\${#containers[@]}" -gt 1 ]; then
   echo "pre-deploy snapshot: ambiguous runtime" >&2
   exit 1
 fi
-if [ "\${#containers[@]}" -eq 0 ]; then
+# Why the brain cannot make the snapshot itself; empty when it can.
+cold=""
+container="\${containers[0]:-}"
+if [ -z "$container" ]; then
+  # A deploy copies brain.yaml before its brain starts, so that file alone is
+  # not a brain's state.
   has_state=false
-  for path in "$state_root" "$runtime_root" "$content_root" "$host_root/brain.yaml" "$host_root/brain-dist"; do
-    if [ -f "$path" ] || { [ -d "$path" ] && find "$path" -mindepth 1 -print -quit 2>/dev/null | grep -q .; }; then
+  for name in "\${directories[@]}"; do
+    path="$host_root/$name"
+    if [ -d "$path" ] && find "$path" -mindepth 1 -path "$backup_root" -prune -o -print -quit 2>/dev/null | grep -q .; then
       has_state=true
       break
     fi
   done
-  if [ "$has_state" = true ]; then
-    # Nothing ran on it yet, so the recovery point still holds all of it.
-    if point="$(restored_point)"; then
-      echo "pre-deploy snapshot: not applicable (restored from $point)"
-      exit 0
+  if [ "$has_state" = false ]; then
+    echo "pre-deploy snapshot: not applicable (new server)"
+    exit 0
+  fi
+  # Nothing ran on it yet, so the recovery point still holds all of it.
+  if point="$(restored_point)"; then
+    echo "pre-deploy snapshot: not applicable (restored from $point)"
+    exit 0
+  fi
+  cold="no brain runs here; its files were copied as they are"
+  container="$(last_stopped)"
+else
+  rm -f "$host_root/${RESTORED_RECORD}"
+  # A brain that is starting soon turns out healthy, unhealthy or restarting.
+  for attempt in $(seq 1 60); do
+    status="$(docker inspect "$container" --format '{{.State.Status}}')"
+    health="$(docker inspect "$container" --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}')"
+    [ "$status $health" = "running starting" ] || break
+    sleep 2
+  done
+  found="$status and $health"
+  if [ "$found" = "running and healthy" ]; then
+    readiness=0
+    docker exec "$container" bun -e '
+${renderPredeployReadinessProgram()}' || readiness=$?
+    if [ "$readiness" -eq ${PREDEPLOY_NOT_READY_EXIT} ]; then
+      found="not ready"
+    elif [ "$readiness" -ne 0 ]; then
+      exit 1
     fi
-    echo "pre-deploy snapshot: persistent state exists without an identifiable runtime" >&2
+  fi
+  if [ "$found" != "running and healthy" ]; then
+    cold="the brain here is $found; it was stopped while its files were copied as they are"
+  fi
+fi
+
+back_up_homeserver() {
+${renderHomeserverBackupStep({ dir: `${hostRoot}/brain-matrix` })}
+}
+if [ -z "$cold" ]; then
+  back_up_homeserver
+elif homeserver_answers; then
+  # One that restarts all the time can run for a moment and make no backup.
+  set +e
+  (set -e; back_up_homeserver)
+  if [ "$?" -ne 0 ]; then
+    copies_homeserver=true
+    # Docker does not restart a container by itself once it was sent a signal.
+    stopped+=("\${SERVICE_NAME}-matrix")
+  fi
+  set -e
+else
+  copies_homeserver=true
+fi
+
+if [ -z "$cold" ]; then
+  required_databases=(
+    "$state_root/brain.db"
+    "$state_root/brain-jobs.db"
+    "$state_root/conversations.db"
+    "$state_root/embeddings.db"
+    "$state_root/runtime-state.db"
+    "$runtime_root/auth/auth.db"
+  )
+  for database in "\${required_databases[@]}"; do
+    if [ ! -f "$database" ]; then
+      echo "pre-deploy snapshot: required database missing" >&2
+      exit 1
+    fi
+  done
+  if [ ! -d "$content_root" ]; then
+    echo "pre-deploy snapshot: content directory missing" >&2
     exit 1
   fi
-  echo "pre-deploy snapshot: not applicable (new server)"
-  exit 0
-fi
-container="\${containers[0]}"
-status="$(docker inspect "$container" --format '{{.State.Status}}')"
-health="$(docker inspect "$container" --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}')"
-if [ "$status" != running ] || [ "$health" != healthy ]; then
-  echo "pre-deploy snapshot: current runtime is not healthy" >&2
-  exit 1
-fi
-rm -f "$host_root/${RESTORED_RECORD}"
-
-${renderHomeserverBackupStep()}
-docker exec "$container" bun -e '
-${renderPredeployReadinessProgram()}'
-
-required_databases=(
-  "$state_root/brain.db"
-  "$state_root/brain-jobs.db"
-  "$state_root/conversations.db"
-  "$state_root/embeddings.db"
-  "$state_root/runtime-state.db"
-  "$runtime_root/auth/auth.db"
-)
-for database in "\${required_databases[@]}"; do
-  if [ ! -f "$database" ]; then
-    echo "pre-deploy snapshot: required database missing" >&2
-    exit 1
-  fi
-done
-if [ ! -d "$content_root" ]; then
-  echo "pre-deploy snapshot: content directory missing" >&2
-  exit 1
 fi
 
 # Oldest first by capture time: a name ends in the capture's UTC stamp, after
 # a target label that is usually a commit hash, so the whole name does not
 # sort by age. A name without a stamp is never counted or removed.
+# The newest snapshot a healthy brain made stays: repairs that fail one after
+# the other must not push it out.
 prune_verified() {
   local limit="$1"
   local preserve="\${2:-}"
   local candidates=()
-  local candidate captured
+  local candidate captured healthy=""
   shopt -s nullglob
   for candidate in "$backup_root"/predeploy-"$TARGET_HANDLE"-*; do
     case "$candidate" in *.incomplete) continue ;; esac
@@ -136,10 +189,14 @@ prune_verified() {
   shopt -u nullglob
   if [ "\${#candidates[@]}" -le "$limit" ]; then return; fi
   mapfile -t candidates < <(printf '%s\n' "\${candidates[@]}" | sort | cut -d' ' -f2-)
+  for candidate in "\${candidates[@]}"; do
+    grep -q '"method": "cold"' "$candidate/manifest.json" || healthy="$candidate"
+  done
   local remove_count=$((\${#candidates[@]} - limit))
   for candidate in "\${candidates[@]}"; do
     [ "$remove_count" -gt 0 ] || break
     [ "$candidate" != "$preserve" ] || continue
+    [ "$candidate" != "$healthy" ] || continue
     rm -rf -- "$candidate"
     remove_count=$((remove_count - 1))
   done
@@ -159,12 +216,16 @@ for abandoned in "$backup_root"/predeploy-*.incomplete; do
 done
 shopt -u nullglob
 prune_verified "$DEFAULT_RETENTION_COUNT"
-state_bytes=0
-for database in "\${required_databases[@]}"; do
-  state_bytes=$((state_bytes + $(stat -c %s "$database")))
-done
-content_bytes="$(du -sb "$content_root" | cut -f1)"
-base_bytes=$((state_bytes + content_bytes))
+if [ -n "$cold" ]; then
+  base_bytes="$(cold_bytes)"
+else
+  state_bytes=0
+  for database in "\${required_databases[@]}"; do
+    state_bytes=$((state_bytes + $(stat -c %s "$database")))
+  done
+  content_bytes="$(du -sb "$content_root" | cut -f1)"
+  base_bytes=$((state_bytes + content_bytes))
+fi
 required_bytes=$((base_bytes + base_bytes / 2 + 1073741824))
 available_bytes="$(df --output=avail -B1 "$state_root" | tail -1 | tr -d ' ')"
 if [ "$available_bytes" -lt "$required_bytes" ]; then
@@ -183,36 +244,49 @@ test ! -e "$incomplete"
 test ! -e "$final"
 # A failed or interrupted run removes its own half-written copy; once the
 # snapshot is finalized there is nothing left to remove.
-trap 'rm -rf -- "$incomplete"' EXIT
+trap 'start_again; rm -rf -- "$incomplete"' EXIT
 trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 install -d -m 700 "$incomplete"
 
-source_version="$(docker exec "$container" bun -e 'const pkg = await Bun.file("/app/node_modules/@rizom/brain/package.json").json(); process.stdout.write(pkg.version)')"
-source_image_id="$(docker inspect "$container" --format '{{.Image}}')"
-source_image_digest="$(docker image inspect "$source_image_id" --format '{{join .RepoDigests ","}}')"
 host_identifier="$(hostname)"
-docker inspect "$container" --format '{{json .State}}' > "$incomplete/container-state.json"
-docker inspect "$container" --format '{{json .Mounts}}' > "$incomplete/container-mounts.json"
-printf '%s\n' "$container" > "$incomplete/container-id.txt"
-printf '%s\n' "$source_image_id" > "$incomplete/container-image-id.txt"
-printf '%s\n' "$source_image_digest" > "$incomplete/container-image-digest.txt"
-cp "$host_root/brain.yaml" "$incomplete/brain.yaml"
+source_version=unknown
+source_image_id=""
+source_image_digest=""
+if [ -n "$container" ]; then
+  if [ -n "$cold" ]; then
+    source_version="$(stopped_version "$container")"
+  else
+    source_version="$(docker exec "$container" bun -e 'const pkg = await Bun.file("/app/node_modules/@rizom/brain/package.json").json(); process.stdout.write(pkg.version)')"
+  fi
+  source_image_id="$(docker inspect "$container" --format '{{.Image}}')"
+  source_image_digest="$(docker image inspect "$source_image_id" --format '{{join .RepoDigests ","}}' || [ -n "$cold" ])"
+  docker inspect "$container" --format '{{json .State}}' > "$incomplete/container-state.json"
+  docker inspect "$container" --format '{{json .Mounts}}' > "$incomplete/container-mounts.json"
+  printf '%s\n' "$container" > "$incomplete/container-id.txt"
+  printf '%s\n' "$source_image_id" > "$incomplete/container-image-id.txt"
+  printf '%s\n' "$source_image_digest" > "$incomplete/container-image-digest.txt"
+fi
+[ -n "$cold" ] && [ ! -f "$host_root/brain.yaml" ] || cp "$host_root/brain.yaml" "$incomplete/brain.yaml"
 
-printf '%s' "$CAPTURE_PROGRAM_BASE64" | base64 -d | docker exec -i \
-  -e BACKUP_DIR="$container_backup" \
-  -e SNAPSHOT_ID="$snapshot_id" \
-  -e TARGET_HANDLE="$TARGET_HANDLE" \
-  -e HOST_IDENTIFIER="$host_identifier" \
-  -e STARTED_AT="$started_at" \
-  -e SOURCE_VERSION="$source_version" \
-  -e TARGET_VERSION="$TARGET_VERSION" \
-  -e TOOL_VERSION="$TOOL_VERSION" \
-  -e CONTAINER_ID="$container" \
-  -e SOURCE_IMAGE_ID="$source_image_id" \
-  -e SOURCE_IMAGE_DIGEST="$source_image_digest" \
-  "$container" bun run - --capture
+if [ -n "$cold" ]; then
+  copy_stopped_brain
+else
+  printf '%s' "$CAPTURE_PROGRAM_BASE64" | base64 -d | docker exec -i \
+    -e BACKUP_DIR="$container_backup" \
+    -e SNAPSHOT_ID="$snapshot_id" \
+    -e TARGET_HANDLE="$TARGET_HANDLE" \
+    -e HOST_IDENTIFIER="$host_identifier" \
+    -e STARTED_AT="$started_at" \
+    -e SOURCE_VERSION="$source_version" \
+    -e TARGET_VERSION="$TARGET_VERSION" \
+    -e TOOL_VERSION="$TOOL_VERSION" \
+    -e CONTAINER_ID="$container" \
+    -e SOURCE_IMAGE_ID="$source_image_id" \
+    -e SOURCE_IMAGE_DIGEST="$source_image_digest" \
+    "$container" bun run - --capture
+fi
 
 chmod 600 "$incomplete"/*
 (
@@ -238,6 +312,7 @@ prune_verified "$DEFAULT_RETENTION_COUNT" "$final"
 
 duration_seconds=$(( $(date -u +%s) - $(date -u -d "$started_at" +%s) ))
 total_bytes="$(du -sb "$final" | cut -f1)"
+[ -z "$cold" ] || echo "pre-deploy snapshot: $cold" >&2
 echo "SNAPSHOT_ID=$snapshot_id"
 echo "BACKUP=$final"
 echo "SOURCE_VERSION=$source_version"
