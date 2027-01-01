@@ -262,7 +262,6 @@ export async function handleCLI(
     // List CLI-enabled tools for dynamic help
     await listCliCommands(cli, config);
   } else if (args[0] === "diagnostics") {
-    // Diagnostics mode: boot brain, run diagnostics, exit
     await runDiagnostics(cli, config, args.slice(1));
   } else if (args.includes("--cli-command")) {
     // Headless mode via CLI command name: boot, find tool by cli.name, invoke, exit
@@ -409,7 +408,7 @@ async function runTool(io: CliIo, config: AppConfig): Promise<void> {
 }
 
 /**
- * Run diagnostics: boot brain (full, with daemons disabled), analyze, exit.
+ * Inspect the relevant store or log without starting any workers.
  */
 async function runDiagnostics(
   io: CliIo,
@@ -427,8 +426,46 @@ async function runDiagnostics(
     return;
   }
 
+  if (subcommand === "reconciliation") {
+    // Inspect the configured queue only. Starting the app here could claim
+    // the very work the operator is investigating.
+    const { JobQueueService } = await import("@brains/job-queue");
+    const { resolveStandardConfig } = await import("./standard-paths");
+    const database =
+      config.shellConfig?.jobQueueDatabase ??
+      resolveStandardConfig(io.env).jobQueueDatabase;
+    // Opening an absent file with libSQL would create an empty database.
+    if (database.url.startsWith("file:")) {
+      const path = decodeURIComponent(
+        database.url.slice("file:".length).replace(/[?#].*$/u, ""),
+      );
+      if (!(await Bun.file(path).exists())) {
+        io.error(
+          "No job queue database found. Check the brain's data directory.",
+        );
+        io.exit(1);
+      }
+    }
+    const queue = JobQueueService.createFresh(database);
+    try {
+      let count = 0;
+      for await (const job of queue.listForReconciliation()) {
+        io.log(JSON.stringify(job));
+        count++;
+      }
+      io.log(
+        count === 0
+          ? "No retained jobs require reconciliation."
+          : `${count} flagged. Check each job ID and time against the destination before retrying. No jobs were changed.`,
+      );
+    } finally {
+      queue.close();
+    }
+    io.exit(0);
+  }
+
   if (subcommand !== "search") {
-    io.error("Usage: brain diagnostics <search|usage>");
+    io.error("Usage: brain diagnostics <search|usage|reconciliation>");
     io.exit(1);
   }
 

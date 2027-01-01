@@ -128,7 +128,7 @@ const pinCommand: BrainCommand = defineCommand({
 
 const diagnosticsCommand: BrainCommand = defineCommand({
   name: "diagnostics",
-  usage: "<search|usage>",
+  usage: "<search|usage|reconciliation>",
   description: "Run deployment diagnostics via the brain runner",
   run: async ({ args }, dir): Promise<CommandResult> =>
     (await import("./commands/diagnostics")).diagnostics(dir, args[0] ?? ""),

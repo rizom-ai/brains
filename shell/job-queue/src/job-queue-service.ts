@@ -570,6 +570,20 @@ export class JobQueueService implements IJobQueueService {
     return this.repository.fail(jobId, error, attemptId);
   }
 
+  public flagForReconciliation(
+    jobId: string,
+    attemptId: string,
+    error: Error,
+  ): Promise<boolean> {
+    return this.repository.flagForReconciliation(jobId, attemptId, error);
+  }
+
+  public listForReconciliation(): AsyncIterable<
+    Pick<JobInfo, "id" | "type" | "completedAt">
+  > {
+    return this.repository.listForReconciliation();
+  }
+
   /** Return an interrupted attempt's job to the queue, its retries intact. */
   public release(jobId: string, attemptId: string): Promise<boolean> {
     return this.repository.release(jobId, attemptId);

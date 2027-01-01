@@ -11,6 +11,7 @@ export type JobStep =
   | "retry"
   | "complete"
   | "fail"
+  | "reconcile"
   | "expire"
   | "replace";
 
@@ -37,6 +38,8 @@ export const jobMachine: StateMachine<JobStatusType, JobStep> =
       /** A job without an attempt may be settled before anything claims it. */
       complete: { from: ["pending", "processing"], to: "completed" },
       fail: { from: ["pending", "processing"], to: "failed" },
+      /** Handler effects succeeded but the result could not be recorded. */
+      reconcile: { from: ["processing"], to: "failed" },
       /** A reclaim that has no retry left. */
       expire: { from: ["processing"], to: "failed" },
       /** A newer job of the same key takes its place in the queue. */

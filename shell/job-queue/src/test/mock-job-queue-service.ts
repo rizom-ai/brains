@@ -174,6 +174,9 @@ export function createMockJobQueueService(
       }
       return Promise.resolve(true);
     }),
+    flagForReconciliation(jobId, attemptId, error): Promise<boolean> {
+      return this.fail(jobId, error, attemptId);
+    },
     release: mock((jobId: string) => {
       const job = jobs.get(jobId);
       if (job) jobs.set(jobId, { ...job, status: "pending", attemptId: null });

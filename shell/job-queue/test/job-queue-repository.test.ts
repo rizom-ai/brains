@@ -1125,6 +1125,44 @@ describe("JobQueueRepository fenced attempts", () => {
     }
   });
 
+  it("pages through retained reconciliation flags once, with only operator-safe fields", async () => {
+    const ids = Array.from(
+      { length: 103 },
+      (_, i) => `flag-${String(i).padStart(3, "0")}`,
+    );
+    for (const id of [...ids].reverse()) {
+      await repository.insert(
+        createTestJob({
+          id,
+          status: "failed",
+          lastErrorPublic: {
+            code: "conflict",
+            message: "check",
+            reconciliationRequired: true,
+          },
+          completedAt: 2000,
+        }),
+      );
+    }
+    // A look-alike message or a non-boolean flag is not a reconciliation request.
+    await repository.insert(
+      createTestJob({
+        status: "failed",
+        lastErrorPublic: {
+          code: "conflict",
+          message: "check",
+          reconciliationRequired: 1,
+        },
+      }),
+    );
+    const report = [];
+    for await (const job of repository.listForReconciliation())
+      report.push(job);
+    expect(report).toEqual(
+      ids.map((id) => ({ id, type: "test:job", completedAt: 2000 })),
+    );
+  });
+
   it("finds a batch's jobs through the root-job index, not by reading the queue", async () => {
     const plan = await client.execute({
       sql: `EXPLAIN QUERY PLAN

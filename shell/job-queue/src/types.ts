@@ -392,6 +392,13 @@ export interface IJobQueueService {
   /** Mark job as failed, fenced when an attempt token is supplied. */
   fail(jobId: string, error: Error, attemptId?: string): Promise<boolean>;
 
+  /** Terminally flag a successful handler whose result could not be recorded. */
+  flagForReconciliation(
+    jobId: string,
+    attemptId: string,
+    error: Error,
+  ): Promise<boolean>;
+
   /**
    * Hand a current attempt's job back to the queue without spending a retry:
    * the worker stopped it, not the job itself.

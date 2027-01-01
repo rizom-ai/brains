@@ -278,6 +278,68 @@ export class JobQueueRepository {
     return applied;
   }
 
+  /**
+   * Never schedule a second execution for a result we could not store. Like
+   * completion, this keeps the attempt token so a lost acknowledgement can
+   * be distinguished from a different attempt's outcome.
+   */
+  public async flagForReconciliation(
+    jobId: string,
+    attemptId: string,
+    error: Error,
+  ): Promise<boolean> {
+    if (!attemptId) return false;
+    const step = jobMachine.steps.reconcile;
+    const now = Date.now();
+    const updated = await this.write("flag for reconciliation", async () =>
+      this.db
+        .update(jobQueue)
+        .set({
+          status: step.to,
+          lastError: error.message,
+          // Status readers parse just the SDK code and message. Diagnostics
+          // use the explicit flag, never the human-readable failure text.
+          lastErrorPublic: {
+            ...toSdkError(error).toJSON(),
+            reconciliationRequired: true,
+          },
+          completedAt: now,
+          runtimeUpdatedAt: nextRuntimeUpdatedAt(now),
+        })
+        .where(attemptWriteGuard(jobId, attemptId, step.from))
+        .returning({ id: jobQueue.id }),
+    );
+    return updated.length === 1;
+  }
+
+  /** Page only operator-safe fields, without loading job inputs or results. */
+  public async *listForReconciliation(): AsyncGenerator<
+    Pick<JobInfo, "id" | "type" | "completedAt">
+  > {
+    let after: string | undefined;
+    const pageSize = 100;
+    do {
+      const rows = await this.db
+        .select({
+          id: jobQueue.id,
+          type: jobQueue.type,
+          completedAt: jobQueue.completedAt,
+        })
+        .from(jobQueue)
+        .where(
+          and(
+            eq(jobQueue.status, JOB_STATUS.FAILED),
+            sql`CASE WHEN json_valid(${jobQueue.lastErrorPublic}) THEN json_type(${jobQueue.lastErrorPublic}, '$.reconciliationRequired') = 'true' ELSE 0 END`,
+            after === undefined ? undefined : gt(jobQueue.id, after),
+          ),
+        )
+        .orderBy(asc(jobQueue.id))
+        .limit(pageSize);
+      yield* rows;
+      after = rows.length === pageSize ? rows.at(-1)?.id : undefined;
+    } while (after !== undefined);
+  }
+
   /** Update job data only if the supplied attempt still owns it. */
   public async update(
     jobId: string,
