@@ -1200,6 +1200,33 @@ describe("JobQueueRepository fenced attempts", () => {
     expect(jobs.map((job) => job.id)).toEqual(["first", "second"]);
   });
 
+  it.each(["skip", "once"] as const)(
+    "%s does not match a non-string key by its JSON representation",
+    async (strategy) => {
+      const existing = createTestJob();
+      await repository.insert(existing);
+      await client.execute({
+        sql: `UPDATE job_queue SET metadata = json_set(metadata, '$.deduplicationKey', json_array('a')) WHERE id = ?`,
+        args: [existing.id],
+      });
+      const key = '["a"]';
+      const fresh = createAtomicTestJob({
+        metadata: {
+          operationType: "data_processing",
+          rootJobId: "fresh",
+          deduplicationKey: key,
+        },
+      });
+      expect(
+        await repository.enqueueAtomic({
+          jobData: fresh,
+          strategy,
+          deduplicationKey: key,
+        }),
+      ).toEqual({ kind: "inserted", jobId: fresh.id });
+    },
+  );
+
   it("deduplicates by key among many other keys' active jobs", async () => {
     await Promise.all(
       Array.from({ length: 50 }, (_, index) =>

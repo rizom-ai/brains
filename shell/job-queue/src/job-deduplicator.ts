@@ -1,4 +1,3 @@
-import { z } from "@brains/utils/zod";
 import type { DeduplicationStrategy } from "./schema/types";
 import { JOB_STATUS } from "./schemas";
 
@@ -6,62 +5,32 @@ export interface DeduplicationCandidate {
   id: string;
   status: "pending" | "processing";
   createdAt: number;
-  metadata: unknown;
 }
 
-const deduplicatedJobMetadataSchema = z.looseObject({
-  deduplicationKey: z.string().optional(),
-});
-
-/** The strategies that ask whether an active job already does the work. */
-export type ActiveDeduplicationStrategy = Exclude<
-  DeduplicationStrategy,
-  "once"
->;
-
 /**
- * Applies queue deduplication policy to active jobs of a single type.
+ * SQL already matched the type, key and claimable version. Prefer pending
+ * work; only coalescing can join a running job. Keep the existing locale
+ * tie-break for jobs admitted in the same millisecond, not SQLite's binary
+ * ordering of mixed-case IDs.
  */
-export class JobDeduplicator {
-  public findDuplicate(
-    activeJobs: DeduplicationCandidate[],
-    strategy?: ActiveDeduplicationStrategy,
-    deduplicationKey?: string,
-  ): DeduplicationCandidate | null {
-    if (!strategy || strategy === "none") {
-      return null;
+export function findDuplicate(
+  candidates: readonly DeduplicationCandidate[],
+  strategy: Exclude<DeduplicationStrategy, "none" | "once">,
+): DeduplicationCandidate | undefined {
+  let best: DeduplicationCandidate | undefined;
+  for (const job of candidates) {
+    if (job.status === JOB_STATUS.PROCESSING && strategy !== "coalesce")
+      continue;
+    if (job.status !== best?.status) {
+      if (!best || job.status === JOB_STATUS.PENDING) best = job;
+      continue;
     }
-
-    const matchingJobs = this.filterByDeduplicationKey(
-      activeJobs,
-      deduplicationKey,
-    ).sort(
-      (left, right) =>
-        right.createdAt - left.createdAt || right.id.localeCompare(left.id),
-    );
-    const pending =
-      matchingJobs.find((job) => job.status === JOB_STATUS.PENDING) ?? null;
-
-    if (strategy === "skip" || strategy === "replace") {
-      return pending;
+    if (
+      job.createdAt > best.createdAt ||
+      (job.createdAt === best.createdAt && job.id.localeCompare(best.id) > 0)
+    ) {
+      best = job;
     }
-
-    return pending ?? matchingJobs[0] ?? null;
   }
-
-  private filterByDeduplicationKey(
-    jobs: DeduplicationCandidate[],
-    deduplicationKey?: string,
-  ): DeduplicationCandidate[] {
-    if (!deduplicationKey) {
-      return jobs;
-    }
-
-    return jobs.filter((job) => {
-      const metadata = deduplicatedJobMetadataSchema.safeParse(job.metadata);
-      return (
-        metadata.success && metadata.data.deduplicationKey === deduplicationKey
-      );
-    });
-  }
+  return best;
 }
