@@ -1,0 +1,35 @@
+id: team-tool-action-item-move
+name: Move an action item without an approval
+description: Tests that a card's move alone goes through system_transition, which carries it out at once, rather than action-board_act's update, which waits for an approval.
+type: tool_invocation
+setup:
+  permissionLevel: trusted
+tags:
+  - recipe-team
+  - team
+  - action-board
+
+turns:
+  - userMessage: >-
+      I've started on the action item "Replace generic docs fixtures with Team Brain-specific
+      content". Move it to Doing.
+
+successCriteria:
+  expectedTools:
+    - toolName: system_transition
+      shouldBeCalled: true
+      argsContain:
+        action: start
+        items.0.entityId: replace-docs-fixtures
+      argsAbsent: [items.1]
+      resultContains: { done: 1 }
+    - toolName: action-board_act
+      shouldBeCalled: false
+    - toolName: system_update
+      shouldBeCalled: false
+  responseNotContains:
+    - "Confirmation required"
+
+efficiency:
+  maxToolCalls: 5
+  maxTokens: 100000
