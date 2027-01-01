@@ -1,5 +1,20 @@
 # @brains/agent-discovery
 
+## 0.2.0-alpha.1321
+
+### Patch Changes
+
+- [#2175](https://github.com/rizom-ai/brains/pull/2175) [`11b4034`](https://github.com/rizom-ai/brains/commit/11b4034f4c6da53fcfc66a4e5975e2ed1275868a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A question that someone with Public access asks the network now goes out without this brain's signature, so another brain that trusts this one answers it from its public content only. Before, such a person could read what that brain shares with this one. Trusted people and admins are answered as before.
+- Updated dependencies [[`90d4ede`](https://github.com/rizom-ai/brains/commit/90d4edecb7a182e9be7ef035bf4c5ef682275c58)]:
+  - @rizom/brain-ui@0.2.0-alpha.1321
+  - @brains/dashboard@0.2.0-alpha.1321
+  - @brains/sdk@0.2.0-alpha.1321
+  - @brains/atproto-contracts@0.2.0-alpha.1321
+  - @brains/content-formatters@0.2.0-alpha.1321
+  - @brains/contracts@0.2.0-alpha.1321
+  - @brains/http-signatures@0.2.0-alpha.1321
+  - @brains/utils@0.2.0-alpha.1321
+
 ## 0.2.0-alpha.1320
 
 ### Patch Changes
