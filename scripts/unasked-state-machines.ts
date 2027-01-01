@@ -84,8 +84,13 @@ export function unaskedMachines(files: readonly SourceFile[]): string[] {
 }
 
 /** The repository's own code, its tests and what is built from it left out. */
-export function productionSources(root: string): Promise<SourceFile[]> {
-  const files = [...new Glob(`${ROOTS}/**/*.{ts,tsx}`).scanSync({ cwd: root })];
+export function productionSources(
+  root: string,
+  endings = "ts,tsx",
+): Promise<SourceFile[]> {
+  const files = [
+    ...new Glob(`${ROOTS}/**/*.{${endings}}`).scanSync({ cwd: root }),
+  ];
   return Promise.all(
     files
       .filter(

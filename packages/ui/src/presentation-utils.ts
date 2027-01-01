@@ -1,9 +1,37 @@
+import { escapeHtml } from "@brains/utils/string-utils";
+
 export interface SlideDirectiveResult {
   attributes: Record<string, string>;
   markdown: string;
 }
 
 const SLIDE_DIRECTIVE_PATTERN = /<!--\s*\.slide:\s*(.*?)\s*-->/g;
+
+/** Whether an address is a web page, on this site or another. */
+function isWebPage(address: string): boolean {
+  const site = "https://brains.invalid";
+  return (
+    URL.canParse(address, site) &&
+    /^https?:$/.test(new URL(address, site).protocol)
+  );
+}
+
+/**
+ * A directive's value as a slide may carry it. Reveal.js runs two of them:
+ * it frames `data-background-iframe`, where a `javascript:` address acts on
+ * the deck's own page, and writes `data-notes` into the page as HTML. So only
+ * a web page is framed, and notes stay text.
+ */
+function slideValue(name: string, value: string): string | undefined {
+  switch (name.toLowerCase()) {
+    case "data-background-iframe":
+      return isWebPage(value) ? value : undefined;
+    case "data-notes":
+      return escapeHtml(value);
+    default:
+      return value;
+  }
+}
 
 /**
  * Parse Reveal.js-compatible slide directives from a markdown chunk.
@@ -21,7 +49,7 @@ export function parseSlideDirectives(markdown: string): SlideDirectiveResult {
       /([\w-]+)=["']([^"']*?)["']/g,
     )) {
       const key = attrMatch[1];
-      const value = attrMatch[2];
+      const value = slideValue(key ?? "", attrMatch[2] ?? "");
       if (key && value !== undefined) {
         attributes[key] = value;
       }
