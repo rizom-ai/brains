@@ -30,6 +30,7 @@ import type {
 } from "./publishing-actions";
 import {
   destinationLabel,
+  emptyQueue,
   publishAction,
   publishingWorkspace,
   queueAction,
@@ -57,28 +58,39 @@ function toToolContext(caller: OperatorCaller): ToolContext {
   };
 }
 
+function permits(
+  context: PipelineContext,
+  toolContext: ToolContext,
+  entityType: string,
+  action: "create" | "update" | "publish",
+): boolean {
+  try {
+    context.permissions.assertEntityActionAllowed(
+      entityType,
+      action,
+      toolContext,
+    );
+    return true;
+  } catch {
+    // A refusal or an unavailable permission service must hide this option.
+    // The write itself checks permission again and reports a refusal to the caller.
+    return false;
+  }
+}
+
 function getWorkspaceEntityTypes(
   context: PipelineContext,
   providerRegistry: ProviderRegistry,
   caller: OperatorCaller,
 ): string[] {
   const toolContext = toToolContext(caller);
-  return providerRegistry.getRegisteredTypes().filter((entityType) => {
-    const workspaceActions: Array<"update" | "publish"> = ["update", "publish"];
-    for (const action of workspaceActions) {
-      try {
-        context.permissions.assertEntityActionAllowed(
-          entityType,
-          action,
-          toolContext,
-        );
-        return true;
-      } catch {
-        // Try the other workspace capability.
-      }
-    }
-    return false;
-  });
+  return providerRegistry
+    .getRegisteredTypes()
+    .filter(
+      (type) =>
+        permits(context, toolContext, type, "update") ||
+        permits(context, toolContext, type, "publish"),
+    );
 }
 
 async function requirePublicationEntity(
@@ -369,10 +381,21 @@ export async function registerStudioWorkspace(
           caller
             ? getWorkspaceEntityTypes(context, deps.providerRegistry, caller)
             : [],
-        load: async ({ caller, query }) => ({
-          ...(await handlers.list(caller, {})),
-          ...query.get(queueQuerySchema),
-        }),
+        load: async ({ caller, query }) => {
+          const data = await handlers.list(caller, {});
+          const page = { ...data, ...query.get(queueQuerySchema) };
+          if (page.view || !emptyQueue(data)) return page;
+          const types = data.publishableEntityTypes;
+          const toolContext = toToolContext(signedIn(caller));
+          // Someone who can review deliveries may not be able to write a draft.
+          const canCreate = (type: string): boolean =>
+            permits(context, toolContext, type, "create");
+          const draftType =
+            types.includes("post") && canCreate("post")
+              ? "post"
+              : types.find(canCreate);
+          return { ...page, draftType };
+        },
         actions: [
           queueAction.bind(bindingContext, ({ input, caller }) =>
             handlers.queue(caller, input),

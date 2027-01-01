@@ -7,6 +7,8 @@ import type * as stylex from "@stylexjs/stylex";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   useEffect,
+  useId,
+  useRef,
   useState,
   useSyncExternalStore,
   type KeyboardEvent,
@@ -43,6 +45,7 @@ import {
   errorMessage,
   formatUpdated,
   studioPrincipalId,
+  studioShortcut,
 } from "./ui-utils";
 
 /** How often Home asks again while it stays open. */
@@ -382,15 +385,23 @@ function Composer(props: {
   onAsk: (text: string) => void;
   onNavigate: (href: string) => void;
   canAsk: boolean;
+  empty: boolean;
 }): ReactElement {
   const api = useStudioApi();
   const notes = useNoteDrafts();
+  const input = useRef<HTMLTextAreaElement>(null);
+  const audienceId = useId();
   const draft = useSyncExternalStore(
     notes.subscribe,
     notes.readHome,
     notes.readHome,
   );
-  const { text, visibility } = draft;
+  const { text } = draft;
+  const audiences = noteAudiences(props.role, props.noPublicNotes);
+  const visibility = audiences.find(
+    ({ value }) => value === draft.visibility,
+  )?.value;
+  const canRestrict = audiences.some(({ value }) => value === "restricted");
   const receipt = useSyncExternalStore(
     notes.subscribe,
     notes.readHomeSave,
@@ -459,6 +470,7 @@ function Composer(props: {
   return (
     <div data-home-composer="" className={cx(styles.composer)}>
       <textarea
+        ref={input}
         aria-label={prompt}
         rows={2}
         value={text}
@@ -473,45 +485,73 @@ function Composer(props: {
         onChange={(event) => notes.updateHome({ text: event.target.value })}
         onKeyDown={onKeyDown}
       />
-      <div className={cx(styles.composerBar)}>
-        <span className={cx(styles.audienceField)}>
-          {phone && (
-            <span aria-hidden="true" className={cx(styles.audienceValue)}>
-              {visibility}
-              <StudioPhoneIcon name="down" size={12} />
-            </span>
-          )}
-          <NativeSelect
-            aria-label="Who can read this note"
-            xstyle={styles.audience}
-            value={visibility}
-            disabled={saving}
-            onChange={(event) =>
-              notes.updateHome({ visibility: event.currentTarget.value })
-            }
-          >
-            {noteAudiences(props.role, props.noPublicNotes).map(
-              ({ value, label }) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ),
-            )}
-          </NativeSelect>
-        </span>
-        <Button
-          xstyle={phone && styles.captureAction}
-          type="button"
-          variant={trimmed ? "default" : "secondary"}
-          size="sm"
-          disabled={!trimmed || saving}
-          onClick={() => {
-            const submitted = notes.beginHomeSave();
-            if (submitted) save.mutate(submitted);
-          }}
+      {trimmed && visibility && (
+        <p
+          id={audienceId}
+          className={cx(styles.composerNote)}
+          aria-live="polite"
         >
-          {saving ? "Saving…" : `Save ${visibility} note`}
-        </Button>
+          {visibility === "public"
+            ? "Everyone can read this note once you save it."
+            : visibility === "restricted"
+              ? "Only admins can read this note."
+              : "Trusted members and admins can read this note."}
+          {visibility === "public" &&
+            canRestrict &&
+            " Choose Restricted for admins only."}
+        </p>
+      )}
+      <div className={cx(styles.composerBar)}>
+        {audiences.length > 0 && (
+          <>
+            <span className={cx(styles.audienceField)}>
+              {phone && (
+                <span aria-hidden="true" className={cx(styles.audienceValue)}>
+                  {visibility ?? "Audience"}
+                  <StudioPhoneIcon name="down" size={12} />
+                </span>
+              )}
+              <NativeSelect
+                aria-label="Who can read this note"
+                xstyle={styles.audience}
+                value={visibility ?? ""}
+                disabled={saving}
+                onChange={(event) =>
+                  notes.updateHome({ visibility: event.currentTarget.value })
+                }
+              >
+                {!visibility && (
+                  <option value="" disabled>
+                    Choose who can read
+                  </option>
+                )}
+                {audiences.map(({ value, label }) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </NativeSelect>
+            </span>
+            <Button
+              xstyle={phone && styles.captureAction}
+              type="button"
+              variant={trimmed ? "default" : "secondary"}
+              size="sm"
+              disabled={!trimmed || saving || !visibility}
+              aria-describedby={trimmed && visibility ? audienceId : undefined}
+              onClick={() => {
+                const submitted = notes.beginHomeSave();
+                if (submitted) save.mutate(submitted);
+              }}
+            >
+              {saving
+                ? "Saving…"
+                : visibility
+                  ? `Save ${visibility} note`
+                  : "Save note"}
+            </Button>
+          </>
+        )}
         {props.canAsk && (
           <Button
             type="button"
@@ -523,15 +563,20 @@ function Composer(props: {
             title="Open in Chat to review before sending"
             onClick={ask}
           >
-            Ask
+            Ask in Chat
           </Button>
         )}
         {props.canAsk && (
           <span className={cx(styles.composerHint)}>
-            Ctrl/⌘+Enter opens Chat
+            {studioShortcut("Enter")} opens Chat
           </span>
         )}
       </div>
+      {text && (
+        <p className={cx(styles.composerNote)}>
+          This draft stays in this tab until you reload or close it.
+        </p>
+      )}
       {receipt && receipt.kind !== "saving" && (
         <p
           role={receipt.kind === "error" ? "alert" : "status"}
@@ -568,7 +613,77 @@ function Composer(props: {
           )}
         </p>
       )}
+      {props.empty && !text && !saving && audiences.length > 0 && (
+        <Practice
+          canAsk={props.canAsk}
+          onTry={(example) => {
+            notes.updateHome({ text: example });
+            input.current?.focus();
+          }}
+        />
+      )}
     </div>
+  );
+}
+
+function Practice(props: {
+  canAsk: boolean;
+  onTry: (example: string) => void;
+}): ReactElement | null {
+  const key = `studio:home-practice:${studioPrincipalId() ?? ""}`;
+  const [dismissed, setDismissed] = useState(() => {
+    try {
+      return window.localStorage.getItem(key) === "dismissed";
+    } catch {
+      return false;
+    }
+  });
+  if (dismissed) return null;
+  return (
+    <aside className={cx(styles.practice)} aria-label="Practice">
+      <p>
+        Try saving a note about the Lantern project. Check who can read it
+        first.
+        {props.canAsk && " Then ask Chat about the meeting."}
+      </p>
+      <div className={cx(styles.composerBar)}>
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          onClick={() => props.onTry("The Lantern project meets on Tuesdays.")}
+        >
+          Try a note
+        </Button>
+        {props.canAsk && (
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            onClick={() =>
+              props.onTry("When does the Lantern project meet? Cite my note.")
+            }
+          >
+            Try a question
+          </Button>
+        )}
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          onClick={() => {
+            setDismissed(true);
+            try {
+              window.localStorage.setItem(key, "dismissed");
+            } catch {
+              // Storage may be disabled.
+            }
+          }}
+        >
+          Dismiss
+        </Button>
+      </div>
+    </aside>
   );
 }
 
@@ -579,6 +694,7 @@ function Composer(props: {
 function useConversations(apiPath: string | undefined): {
   conversations: readonly ChatSession[];
   unavailable: boolean;
+  empty: boolean;
 } {
   const appFetch = useAppFetch();
   const { data, isError } = useQuery({
@@ -612,7 +728,11 @@ function useConversations(apiPath: string | undefined): {
     enabled: apiPath !== undefined,
     refetchInterval: HOME_REFRESH_MS,
   });
-  return { conversations: data ?? [], unavailable: isError || data === null };
+  return {
+    conversations: data ?? [],
+    unavailable: isError || data === null,
+    empty: apiPath === undefined || (!isError && data?.length === 0),
+  };
 }
 
 /**
@@ -626,7 +746,9 @@ export function StudioHomeView(props: StudioHomeProps): ReactElement {
     queryFn: () => api.fetchHome(),
     refetchInterval: HOME_REFRESH_MS,
   });
-  const { conversations, unavailable } = useConversations(props.chatApiPath);
+  const { conversations, unavailable, empty } = useConversations(
+    props.chatApiPath,
+  );
   const owner = studioPrincipalId();
   if (!data) {
     return (
@@ -655,6 +777,12 @@ export function StudioHomeView(props: StudioHomeProps): ReactElement {
         </h1>
       </header>
       <Composer
+        empty={
+          data.needsYouCount === 0 &&
+          data.drafts.length === 0 &&
+          data.published.length === 0 &&
+          empty
+        }
         role={props.role}
         noPublicNotes={props.noPublicNotes}
         onAsk={props.onAsk}

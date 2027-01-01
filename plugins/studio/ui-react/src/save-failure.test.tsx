@@ -14,7 +14,7 @@ const issue = (
 });
 
 describe("a refused save says so in plain words", () => {
-  it("names how many fields need a change, and that the changes are kept", () => {
+  it("names the save failure once and counts multiple errors", () => {
     const text = (count: number): string =>
       renderToStaticMarkup(
         createElement(SaveStateNotice, {
@@ -27,11 +27,9 @@ describe("a refused save says so in plain words", () => {
           },
         }),
       );
-    expect(text(1)).toContain(
-      "1 field needs a change; your edits are still here.",
-    );
+    expect(text(1)).toContain("Not saved. Your edits are still here.");
     expect(text(2)).toContain(
-      "2 fields need a change; your edits are still here.",
+      "Not saved. Review 2 errors. Your edits are still here.",
     );
     // The server's generic label is not glued to it.
     expect(text(1)).not.toContain("Validation failed");

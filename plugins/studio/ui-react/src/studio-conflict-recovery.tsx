@@ -179,7 +179,6 @@ export function StudioConflictRecovery(props: {
         <span ref={trigger}>
           <Button
             type="button"
-            variant="ghost"
             onClick={() => {
               setOpen(true);
               void load("compare");
@@ -205,10 +204,11 @@ export function StudioConflictRecovery(props: {
         )}
         <Button
           type="button"
+          variant="secondary"
           disabled={loading || resolving}
           onClick={() => void load("latest")}
         >
-          Use latest version
+          Replace my draft with latest…
         </Button>
       </div>
       {copying.state.kind === "done" && (
@@ -293,13 +293,14 @@ export function StudioConflictRecovery(props: {
             )}
             <Button
               type="button"
+              variant="secondary"
               disabled={!latest || loading || error !== null}
               onClick={() => {
                 if (latest)
                   move("askLatest", { kind: "confirming-latest", latest });
               }}
             >
-              Use latest version
+              Replace my draft with latest…
             </Button>
           </div>
         </DialogContent>

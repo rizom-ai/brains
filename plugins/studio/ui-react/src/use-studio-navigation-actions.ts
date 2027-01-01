@@ -266,6 +266,9 @@ export function useStudioNavigationActions(
           );
           return;
         }
+        case "create-entry":
+          history.push(studioCreatePath(studioBasePath, launch.entityType));
+          return;
         case "publishing":
           history.push(
             studioWorkspacePath(studioBasePath, "content-pipeline:publishing"),

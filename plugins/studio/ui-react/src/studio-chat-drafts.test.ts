@@ -59,6 +59,12 @@ test("a new question never inherits the previous attachments, even after switchi
     ],
   });
   const original = store.read(key);
+  store.offerQuestion(key, "");
+  expect(store.read(key)).toEqual({ text: "", uploads: [] });
+  expect(store.hasOtherDrafts(key)).toBe(true);
+  store.switchDraft(key);
+  expect(store.read(key)).toEqual(original);
+  expect(store.hasOtherDrafts(key)).toBe(false);
   store.offerQuestion(key, "A different question");
   expect(store.read(key)).toEqual({
     text: "A different question",

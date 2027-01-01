@@ -42,6 +42,7 @@ export type RuntimeOperatorLaunchIntent =
         "high-priority" | "needs-reply" | "unclassified" | undefined;
     }
   | { readonly target: "publishing" }
+  | { readonly target: "create-entry"; readonly entityType: string }
   | { readonly target: "site" }
   | { readonly target: "traffic" }
   | { readonly target: "board"; readonly project?: string | undefined }

@@ -244,16 +244,21 @@ export async function createDeliveryViewFixtures(
 
   const context = createServicePluginContext(shell, "content-pipeline");
   const providers = ProviderRegistry.createFresh();
-  for (const [entityType, name] of [
-    ["post", "Newsletter"],
-    ["note", "Site"],
-  ] as const) {
+  // The empty queue opens the fixture editor, registered under "posts".
+  const destinations =
+    state === "empty"
+      ? ([["posts", "Newsletter"]] as const)
+      : ([
+          ["post", "Newsletter"],
+          ["note", "Site"],
+        ] as const);
+  for (const [entityType, name] of destinations) {
     // A post needs its excerpt to go out; a note needs nothing.
     context.entities.register(
       entityType,
       baseEntitySchema,
       new FixtureAdapter(entityType),
-      entityType === "post"
+      entityType !== "note"
         ? {
             publish: {
               publishStatuses: ["queued", "published"],

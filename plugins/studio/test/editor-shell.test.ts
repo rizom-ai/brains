@@ -92,6 +92,15 @@ describe("renderEditorShellHtml", () => {
     );
   });
 
+  it("advertises room preferences only when the private store is available", () => {
+    expect(renderEditorShellHtml(SHELL_OPTIONS)).not.toContain(
+      "data-studio-room-plan",
+    );
+    expect(
+      renderEditorShellHtml({ ...SHELL_OPTIONS, roomPlanAvailable: true }),
+    ).toContain('data-studio-room-plan="enabled"');
+  });
+
   it("passes the brain's MCP address to the Account view only when given", () => {
     expect(
       renderEditorShellHtml({

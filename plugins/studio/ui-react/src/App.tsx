@@ -115,7 +115,10 @@ function StudioApp(): ReactElement {
     routeTarget.kind === "workspace" ? routeTarget.workspaceId : null,
   );
   const hasUnsavedChanges = hasUnsavedEditorChanges(editor);
-  const { pendingAsk, questionHandled, askInChat } = useAskInChat(router);
+  const { pendingAsk, questionHandled, askInChat } = useAskInChat(
+    router,
+    activeWorkspaceId === STUDIO_OVERVIEW_WORKSPACE_ID,
+  );
   const {
     notes,
     chatDraftStore,
@@ -479,6 +482,10 @@ function StudioApp(): ReactElement {
     );
   }
   if (activeChat && activeWorkspace) {
+    const ask =
+      pendingAsk && Reflect.get(routeState, "studioAsk") === pendingAsk.id
+        ? pendingAsk
+        : null;
     return (
       <>
         {palette}
@@ -507,11 +514,8 @@ function StudioApp(): ReactElement {
           types={types}
           workspaces={workspaces}
           handoff={readStudioChatHandoffState(routeState)}
-          question={
-            pendingAsk && Reflect.get(routeState, "studioAsk") === pendingAsk.id
-              ? pendingAsk.text
-              : readStudioChatQuestionState(routeState)
-          }
+          question={ask?.text ?? readStudioChatQuestionState(routeState)}
+          newChat={ask?.newChat === true}
           onQuestionHandled={questionHandled}
           navigate={(href, options) => {
             // Acknowledged internal transitions keep drafts intact; work is not abandoned.

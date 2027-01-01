@@ -158,8 +158,12 @@ const NOT_SYNCING_TITLES: Record<NotSyncing["state"], string> = {
 function changeLabel(status: string): string {
   const exact = workingTreeStatusLabels.get(status);
   if (exact !== undefined) return exact;
-  const letter = status.replace(/\s/g, "").charAt(0);
-  return workingTreeStatusLabels.get(letter) ?? "Changed";
+  const code = status.replace(/\s/g, "");
+  if (/^[MADRCU]{1,2}$/.test(code)) {
+    const label = workingTreeStatusLabels.get(code.charAt(0));
+    if (label) return label;
+  }
+  return `Changed (${status})`;
 }
 
 const HEALTH_WORDS: Record<DirectorySyncWorkspaceSnapshot["health"], string> = {

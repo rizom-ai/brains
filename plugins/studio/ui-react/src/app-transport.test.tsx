@@ -1776,6 +1776,45 @@ describe("Studio App transport", () => {
     expect(document.activeElement).toBe(slug);
   });
 
+  it("reveals a hidden property before returning focus to a rejected field", async () => {
+    const issues = [{ path: ["slug"], message: "Choose a shorter slug" }];
+    await act(async () =>
+      root.render(
+        <form>
+          <section data-studio-properties="" hidden>
+            <Field
+              descriptor={{ name: "slug", label: "Slug", widget: "string" }}
+              value="my-very-long-slug"
+              issues={issues}
+              onChange={() => {}}
+            />
+          </section>
+          <SaveStateNotice
+            state={{ kind: "error", message: "Invalid record", issues }}
+            onRevealField={(field) =>
+              field
+                .closest("[data-studio-properties]")
+                ?.removeAttribute("hidden")
+            }
+          />
+        </form>,
+      ),
+    );
+    const review = document.querySelector<HTMLButtonElement>("button");
+    expect(review?.textContent).toBe("Review field");
+    expect(document.querySelector("details")).toBeNull();
+    review?.focus();
+    await act(async () => review?.click());
+    await waitFor(() => document.activeElement?.tagName === "INPUT");
+    expect(
+      document.querySelector("[data-studio-properties][hidden]"),
+    ).toBeNull();
+    expect(document.activeElement?.getAttribute("aria-invalid")).toBe("true");
+    expect(
+      document.body.textContent.match(/Choose a shorter slug/g),
+    ).toHaveLength(1);
+  });
+
   it("reveals and focuses validation errors that have no editable field", async () => {
     await act(async () =>
       root.render(

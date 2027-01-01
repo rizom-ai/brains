@@ -89,6 +89,8 @@ export type OperatorLaunchIntent =
         "high-priority" | "needs-reply" | "unclassified" | undefined;
     }
   | { readonly target: "publishing" }
+  /** Open Studio's new-entry editor without saving anything. */
+  | { readonly target: "create-entry"; readonly entityType: string }
   | { readonly target: "site" }
   | { readonly target: "traffic" }
   | { readonly target: "board"; readonly project?: string | undefined }

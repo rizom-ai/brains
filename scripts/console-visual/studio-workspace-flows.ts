@@ -449,9 +449,18 @@ export async function exerciseStudioSite(page: Bun.WebView): Promise<void> {
       throw new Error("Technical lost the bounded routes and their remainder");
   });
   await clickText(page, "summary", "Technical");
+  await verifySitePublishConfirmation(page);
+}
+
+export async function verifySitePublishConfirmation(
+  page: Bun.WebView,
+): Promise<void> {
   // Publishing is the head's one action, and it asks first.
   await clickText(page, "button", "Publish site");
-  await waitForText(page, "Build and publish the production site now?");
+  await waitForText(
+    page,
+    "Publish a new live version from current eligible public entries? Studio builds it separately from the preview and excludes drafts.",
+  );
   await clickText(
     page,
     '[role="dialog"] button, [role="alertdialog"] button',

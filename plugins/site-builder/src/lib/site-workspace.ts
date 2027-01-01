@@ -189,7 +189,8 @@ export const buildProduction: BuildAction<"build-production"> = defineAction({
   permission: "admin",
   confirmation: {
     kind: "static",
-    message: "Build and publish the production site now?",
+    message:
+      "Publish a new live version from current eligible public entries? Studio builds it separately from the preview and excludes drafts.",
   },
   input: z.object({}),
   output: actionOutputSchema,
@@ -272,6 +273,16 @@ function activeBuildProgress(
   };
 }
 
+function buildTime(iso: string): string {
+  return (
+    new Date(iso).toLocaleString("en-GB", {
+      dateStyle: "medium",
+      timeStyle: "medium",
+      timeZone: "UTC",
+    }) + " UTC"
+  );
+}
+
 function buildFailureNotice(
   environment: SiteWorkspaceSnapshot["environments"][number],
 ): SiteRegionBlock[] {
@@ -283,23 +294,27 @@ function buildFailureNotice(
     Date.parse(environment.lastSuccess.completedAt) >= failedAt
   )
     return [];
-  if (
-    environment.lastCancellation &&
-    Date.parse(environment.lastCancellation.completedAt) >= failedAt
-  )
-    return [];
+  // A cancelled retry leaves the failure unresolved and the same version on display.
+  const preview = environment.environment === "preview";
+  const { publication } = environment;
+  const version = preview ? "preview" : "live site";
   return [
     {
       type: "notice",
       id: `${environment.environment}-failure`,
       tone: "warn",
-      title: "The latest completed build failed",
+      title: `${preview ? "Preview" : "Production"} build failed on ${buildTime(failure.completedAt)}`,
       text:
-        environment.publication.state === "published"
-          ? "The published generation is shown separately below."
-          : "Review the build diagnostics before trying again.",
+        publication.state === "published"
+          ? `The ${version} still shows the earlier build from ${buildTime(publication.publishedAt)}.`
+          : publication.state === "unreadable"
+            ? `The current ${version} version could not be verified.`
+            : `No ${version} has been published yet.`,
       details: [
         `Completed: ${failure.completedAt}\nJob: ${failure.jobId}`,
+        ...(publication.state === "published"
+          ? [`Serving build: ${publication.buildId}`]
+          : []),
         failure.message,
       ],
     },
@@ -328,14 +343,28 @@ function defineSiteWorkspace(
       const active = data.environments.some(
         (environment) => environment.active,
       );
-      const hasPreview = data.environments.some(
+      const preview = data.environments.find(
         (environment) => environment.environment === "preview",
       );
       const hasProduction = data.environments.some(
         (environment) => environment.environment === "production",
       );
-      const previewUrl = hasPreview ? data.site.previewUrl : undefined;
-      const shown = previewUrl ?? data.site.liveUrl;
+      const failures = data.environments.flatMap(buildFailureNotice);
+      const previewFailed = failures.some(
+        (notice) => notice.id === "preview-failure",
+      );
+      const previewUrl =
+        preview && (!previewFailed || preview.publication.state === "published")
+          ? data.site.previewUrl
+          : undefined;
+      const live = data.environments.find(
+        (environment) => environment.environment === "production",
+      )?.publication;
+      const liveUrl =
+        failures.length && live?.state !== "published"
+          ? undefined
+          : data.site.liveUrl;
+      const shown = previewUrl ?? liveUrl;
       const headline = siteHeadline(
         data.environments.map((environment) => ({
           environment: environment.environment,
@@ -346,9 +375,6 @@ function defineSiteWorkspace(
         })),
         data.changes.total,
       );
-      const live = data.environments.find(
-        (environment) => environment.environment === "production",
-      )?.publication;
       // When the live site last changed, under the sentence that compares it.
       const liveSince =
         live?.state === "published"
@@ -363,11 +389,11 @@ function defineSiteWorkspace(
               },
             ]
           : []),
-        ...(data.site.liveUrl
+        ...(liveUrl
           ? [
               {
                 label: "Open live site",
-                target: { external: data.site.liveUrl },
+                target: { external: liveUrl },
               },
             ]
           : []),
@@ -406,6 +432,7 @@ function defineSiteWorkspace(
             }
           : {}),
         blocks: [
+          ...failures,
           {
             type: "columns",
             id: "site-hero",
@@ -417,7 +444,11 @@ function defineSiteWorkspace(
                     title: `${previewUrl ? "Preview" : "Live site"} of ${data.site.title}`,
                     url: shown,
                     caption: new URL(shown).hostname,
-                    tag: previewUrl ? "Preview" : "Live",
+                    tag: previewUrl
+                      ? previewFailed
+                        ? "Previous preview"
+                        : "Preview"
+                      : "Live",
                   },
                 ]
               : [],
@@ -425,7 +456,10 @@ function defineSiteWorkspace(
               {
                 type: "notice",
                 id: "site-headline",
-                title: headline,
+                title:
+                  previewFailed && live?.state === "published"
+                    ? "Changes since the last publication"
+                    : headline,
                 text: liveSince,
               },
               ...(data.changes.entries.length > 0
@@ -457,7 +491,7 @@ function defineSiteWorkspace(
                   ]
                 : []),
               { type: "links", id: "site-links", items: links },
-              ...(hasPreview
+              ...(preview
                 ? [
                     {
                       type: "actions" as const,
@@ -474,10 +508,9 @@ function defineSiteWorkspace(
                 : []),
             ],
           },
-          ...data.environments.flatMap((environment) => [
-            ...buildFailureNotice(environment),
-            ...(environment.active ? [activeBuildProgress(environment)] : []),
-          ]),
+          ...data.environments.flatMap((environment) =>
+            environment.active ? [activeBuildProgress(environment)] : [],
+          ),
           {
             type: "card",
             id: "site-builds",

@@ -9,7 +9,8 @@ import {
   DropdownMenuTrigger,
 } from "@brains/app-ui-react";
 import { useEffect, useRef, type ReactElement } from "react";
-import { studioRootAttribute } from "./ui-utils";
+import { studioRootAttribute, studioShortcut } from "./ui-utils";
+import { STUDIO_OVERVIEW_WORKSPACE_ID } from "../../src/overview-constants";
 import { DropdownMenu as MenuPrimitive } from "radix-ui";
 import { openStudioAsk, openStudioPalette } from "./palette-events";
 import { useStudioCanAsk } from "./studio-ask-availability";
@@ -530,7 +531,7 @@ function TopBar(props: StudioChromeProps): ReactElement {
               {canAsk ? ", open, or ask" : " or open"}
             </span>
           </span>
-          <kbd className={navClass("", chrome.key)}>⌘K</kbd>
+          <kbd className={navClass("", chrome.key)}>{studioShortcut("K")}</kbd>
         </button>
         {canAsk && (
           <button
@@ -544,7 +545,11 @@ function TopBar(props: StudioChromeProps): ReactElement {
             data-studio-ask-toggle="top"
             onClick={openStudioAsk}
           >
-            <span className={navClass("", chrome.primaryFace)}>Ask</span>
+            <span className={navClass("", chrome.primaryFace)}>
+              {navigation?.activeWorkspace === STUDIO_OVERVIEW_WORKSPACE_ID
+                ? "New chat"
+                : "Ask"}
+            </span>
           </button>
         )}
       </div>

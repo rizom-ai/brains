@@ -90,6 +90,8 @@ export interface StudioChatWorkspaceProps extends ChatPageProps {
 
   /** A question carried in from another page, to put in the composer. */
   question?: string | null;
+  /** Home's New chat starts blank, with any unfinished draft available to resume. */
+  newChat?: boolean;
   onQuestionHandled?: () => void;
   selectEntityType: (entityType: string) => void;
 }
@@ -191,7 +193,8 @@ export function StudioChatWorkspace(
     question: props.question,
     sessionId: props.sessionId,
     setDraft: (question) => {
-      if (question) draftStore.offerQuestion(draftKey, question);
+      if (question || props.newChat)
+        draftStore.offerQuestion(draftKey, question);
       chatSessions.setConversationsOpen(false);
       props.onQuestionHandled?.();
     },

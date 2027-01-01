@@ -287,7 +287,9 @@ export function StudioEditorPane(
       formId={formId}
       saveState={saveState}
       hasUnsavedChanges={hasUnsavedChanges}
-      autosaving={autosaving}
+      autosaving={
+        autosaving && !(saveState.kind === "error" && saveState.issues?.length)
+      }
       creating={creating}
       publishing={publishing}
       docked={docked}
@@ -825,6 +827,13 @@ export function StudioEditorPane(
         <StudioEditorSaveBar
           {...props}
           autosaving={autosaving}
+          onRevealField={(field) => {
+            if (field.closest("[data-studio-properties]")) {
+              if (formRef.current) revealStudioProperties(formRef.current);
+              if (inspecting && inspectorHidden) setInspectorHidden(false);
+              if (inspecting && docked) setMobilePane("details");
+            } else if (docked) setMobilePane("write");
+          }}
           draftOffer={docked && draftOffer}
         >
           {docked && (

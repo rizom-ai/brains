@@ -352,6 +352,19 @@ describe("useStudioNavigationActions", () => {
     });
   });
 
+  it("opens the new entry editor from a workspace without saving", async () => {
+    const harness = await renderActions();
+    await act(async () =>
+      harness.actions().openWorkspaceLaunch({
+        target: "create-entry",
+        entityType: "social-post",
+      }),
+    );
+    expect(harness.history.location.href).toBe(
+      "/studio/entities/social-post?mode=create",
+    );
+  });
+
   it("routes launch intents to their workspaces", async () => {
     const harness = await renderActions();
 
