@@ -363,6 +363,11 @@ export type AnyEntityService = Pick<
 /** Where an untyped view reads, and the scope it reads each type at. */
 export interface AnyEntityBinding {
   readonly service: AnyEntityService;
+  /** Named generation inputs already read at this call's scope, including misses. */
+  readonly sources?: {
+    entityType: string;
+    entries: ReadonlyMap<string, BaseEntity | null>;
+  };
   /** Unset, the service is already scoped, as a build's is. */
   readonly scope?: ((entityType: string) => ContentVisibility) | undefined;
 }
@@ -553,6 +558,7 @@ function unavailableLogger(where: string): Logger {
 function scopedAnyEntities({
   service,
   scope,
+  sources,
 }: AnyEntityBinding): AnyEntityReads {
   const visibility = (
     entityType: string,
@@ -581,12 +587,14 @@ function scopedAnyEntities({
     },
     getEntity: (
       request: Parameters<AnyEntityReads["getEntity"]>[0],
-    ): Promise<BaseEntity | null> =>
-      service.getEntity({
-        entityType: request.entityType,
-        id: request.id,
-        ...visibility(request.entityType),
-      }),
+    ): Promise<BaseEntity | null> => {
+      const { entityType, id } = request;
+      if (sources?.entityType === entityType) {
+        const input = sources.entries.get(id);
+        if (input !== undefined) return Promise.resolve(input);
+      }
+      return service.getEntity({ entityType, id, ...visibility(entityType) });
+    },
     find: (
       entityType: string,
       identifier: string,

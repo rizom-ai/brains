@@ -64,7 +64,14 @@ async function addVisualInitScript(
 ): Promise<void> {
   await page.cdp("Page.addScriptToEvaluateOnNewDocument", {
     source: `(() => {
-      Date.now = () => ${FIXED_NOW};
+      // The whole clock: a page also reads the time as new Date() or Date().
+      const now = ${FIXED_NOW};
+      Date.now = () => now;
+      globalThis.Date = new Proxy(Date, {
+        construct: (target, args, newTarget) =>
+          Reflect.construct(target, args.length > 0 ? args : [now], newTarget),
+        apply: target => new target(now).toString(),
+      });
       // Keep Account snapshots in the normal browser-tab state. Prompt timing
       // varies by profile; studio-install.test.ts covers the installable state.
       window.addEventListener("beforeinstallprompt", event => {

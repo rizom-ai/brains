@@ -9,6 +9,7 @@ import {
 import type { EntityGrouping, EntityRegistry } from "@brains/entity-service";
 import notePackage from "@brains/note";
 import refinedNotePackage from "@brains/refined-note";
+import { PermissionService } from "@brains/templates";
 import { createMockProgressReporter } from "@brains/test-utils";
 import {
   declaredEntityStore,
@@ -93,8 +94,9 @@ async function imported(
 /** A generation the package queued for itself, as the runtime queues it. */
 async function generate(
   opened: DeclaredEntityStore,
-  input: unknown,
+  input: { sourceEntityType: string; sourceEntityIds: string[] },
   entityId?: string,
+  queuedIds = input.sourceEntityIds,
 ): Promise<unknown> {
   const handler = opened.shell
     .getJobQueueService()
@@ -104,10 +106,12 @@ async function generate(
     handler.validateAndParse({
       authority: {
         actor: { kind: "service", serviceId: "refined-note" },
-        permissionCeiling: "public",
+        permissionCeiling: opened.shell
+          .getPermissionService()
+          .determineUserLevel("service", "refined-note"),
       },
       input,
-      source: { entityType: "note", ids: ["dashboard"] },
+      source: { entityType: input.sourceEntityType, ids: queuedIds },
       byPackage: true,
       ...(entityId !== undefined && { entityId }),
     }),
@@ -309,7 +313,217 @@ describe("the declared refined note generation on the entity store", () => {
     ).toHaveLength(1);
   });
 
-  test("a retry finishes interrupted history updates just once, using the saved source hash", async () => {
+  test("refuses a queued source list that differs from the prompt", async () => {
+    const opened = await store();
+    await looseNote(opened);
+    const model = spyOn(opened.shell, "generateContent");
+    expect(
+      await generate(
+        opened,
+        { sourceEntityType: "note", sourceEntityIds: ["dashboard"] },
+        undefined,
+        ["another-note"],
+      ),
+    ).toMatchObject({
+      success: false,
+      error: expect.stringContaining("source list"),
+    });
+    expect(model).not.toHaveBeenCalled();
+  });
+
+  test("does not put an unreadable note in the prompt or the result", async () => {
+    const opened = await store();
+    const source = { entityType: "note", id: "dashboard" };
+    await opened.service.createEntityFromMarkdown({
+      input: {
+        ...source,
+        markdown: "Private input.",
+        visibility: "restricted",
+      },
+    });
+    const model = spyOn(opened.shell, "generateContent");
+    expect(
+      await generate(opened, {
+        sourceEntityType: "note",
+        sourceEntityIds: [source.id],
+      }),
+    ).toMatchObject({
+      success: false,
+      error: "Note not found: dashboard",
+    });
+    expect(model).not.toHaveBeenCalled();
+    expect(await opened.stored("refined-note", "push-beats-pull")).toBeNull();
+  });
+
+  test("honors a tighter source visibility set while placing the new note", async () => {
+    const opened = await store([projects]);
+    await looseNote(opened);
+    reply = written;
+    const source = { entityType: "note", id: "dashboard" };
+    opened.shell.generateObject = async <T>(
+      _prompt: string,
+      schema: { parse(input: unknown): T },
+    ): Promise<{ object: T }> => {
+      const note = await opened.service.getEntity(source);
+      if (!note) throw new Error("Missing note");
+      await opened.service.updateEntity({
+        entity: { ...note, visibility: "restricted" },
+      });
+      return {
+        object: schema.parse({ grouping: "projects", value: "Harbour" }),
+      };
+    };
+    expect(
+      await generate(opened, {
+        sourceEntityType: "note",
+        sourceEntityIds: [source.id],
+      }),
+    ).toMatchObject({ success: false });
+    const target = { entityType: "refined-note", id: "push-beats-pull" };
+    expect(await opened.service.getEntity(target)).toBeNull();
+    expect(
+      await opened.service.getEntity({
+        ...target,
+        visibilityScope: "restricted",
+      }),
+    ).toMatchObject({ visibility: "restricted" });
+  });
+
+  test.each(["removed", "made public"] as const)(
+    "keeps the result restricted when the private input is %s during generation",
+    async (change) => {
+      const opened = await store();
+      const { service, shell } = opened;
+      shell.getPermissionService = (): PermissionService =>
+        new PermissionService({ admins: ["service:refined-note"] });
+      await looseNote(opened);
+      const secret = "Nobody opens the weekly digest.";
+      const source = { entityType: "note", id: "digest" };
+      await service.createEntityFromMarkdown({
+        input: { ...source, markdown: secret, visibility: "restricted" },
+      });
+      const target = {
+        entityType: "refined-note",
+        id: change === "removed" ? "allocated" : "push-beats-pull",
+      };
+      if (change === "removed") {
+        const stub = shell
+          .getEntityRegistry()
+          .getAdapter(target.entityType)
+          .buildStub?.({ id: target.id, title: "Dashboard" });
+        if (!stub) throw new Error("Missing stub");
+        await service.createEntity({
+          entity: { ...target, ...stub },
+          options: { generationStub: "generation" },
+        });
+      }
+      shell.generateContent = async ({ prompt }): Promise<unknown> => {
+        expect(prompt).toContain(secret);
+        if (change === "removed") await service.deleteEntity(source);
+        else {
+          const note = await service.getEntity({
+            ...source,
+            visibilityScope: "restricted",
+          });
+          if (!note) throw new Error("Missing private note");
+          await service.updateEntity({
+            entity: {
+              ...note,
+              visibility: "public",
+              content: "Public replacement.",
+            },
+          });
+        }
+        return { ...written, body: secret };
+      };
+      const result = await generate(
+        opened,
+        {
+          sourceEntityType: "note",
+          sourceEntityIds: ["dashboard", "digest"],
+        },
+        change === "removed" ? target.id : undefined,
+      );
+      expect(result).toMatchObject({
+        success: false,
+        error: expect.stringContaining("changed since it was read"),
+      });
+      expect(await service.getEntity(target)).toBeNull();
+      expect(
+        await service.getEntity({ ...target, visibilityScope: "shared" }),
+      ).toBeNull();
+      expect(
+        await service.getEntity({ ...target, visibilityScope: "restricted" }),
+      ).toMatchObject({ visibility: "restricted", content: secret });
+      const original = await service.getEntity({
+        entityType: "note",
+        id: "dashboard",
+      });
+      expect(original?.metadata["superseded"]).toBe(true);
+      expect(original?.metadata).not.toHaveProperty("supersededBy");
+    },
+  );
+
+  test.each([
+    "during generation",
+    "at the history write",
+    "before retry",
+  ] as const)("keeps an identical note recreated %s current", async (when) => {
+    const opened = await store();
+    const { service, shell } = opened;
+    const source = { entityType: "note", id: "dashboard" };
+    const input = { sourceEntityType: "note", sourceEntityIds: [source.id] };
+    await looseNote(opened);
+    await opened.setCreated(source.entityType, source.id, Date.now() - 1000);
+    const before = await service.getEntityWriteSnapshot(source);
+    const recreate = async (): Promise<void> => {
+      await service.deleteEntity(source);
+      await looseNote(opened);
+      const after = await service.getEntityWriteSnapshot(source);
+      expect(after?.revision).toBe(before?.revision);
+      expect(after?.entity.created).not.toBe(before?.entity.created);
+    };
+    shell.generateContent = async (): Promise<unknown> => {
+      if (when === "during generation") await recreate();
+      return written;
+    };
+    const apply = service.applyEntityMutationOnce.bind(service);
+    const write = spyOn(service, "applyEntityMutationOnce").mockImplementation(
+      async (mutation) => {
+        if (mutation.receipt.namespace === "generation.source-superseded") {
+          if (when === "before retry") throw new Error("interrupted");
+          if (when === "at the history write") await recreate();
+        }
+        return apply(mutation);
+      },
+    );
+    let result: unknown;
+    try {
+      result = await generate(opened, input);
+    } finally {
+      write.mockRestore();
+    }
+    if (when === "before retry") {
+      expect(result).toMatchObject({
+        success: false,
+        error: expect.stringContaining("interrupted"),
+      });
+      await recreate();
+      result = await generate(opened, input);
+    }
+    expect(result).toMatchObject({
+      success: false,
+      error: expect.stringContaining("could not mark as history"),
+    });
+    expect((await service.getEntity(source))?.metadata).not.toHaveProperty(
+      "superseded",
+    );
+    expect(
+      (await opened.stored("refined-note", "push-beats-pull"))?.content,
+    ).toBe(refined);
+  });
+
+  test("a retry finishes interrupted history updates just once, using the saved source version", async () => {
     const opened = await store();
     await looseNote(opened);
     reply = written;
