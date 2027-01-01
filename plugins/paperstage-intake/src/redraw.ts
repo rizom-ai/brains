@@ -20,6 +20,7 @@ import type {
   WebRouteDefinition,
   WebRouteTransportContext,
 } from "@brains/sdk/internal/interface-runtime";
+import type { CountedNetwork } from "@brains/utils/network";
 import { z } from "@brains/utils/zod";
 import { DRAW_LIMITS, type DrawGate } from "./draw";
 import { DrawRecords } from "./draw-records";
@@ -303,7 +304,7 @@ export class PieceRedrawing {
 
   /** One asked redraw through the gate and into the queue; why it stopped, if it did, for the caller to refuse the ask. */
   private async queueOne(
-    network: string,
+    network: CountedNetwork,
     person: string | undefined,
     from: string,
     family: DrawnFamily,

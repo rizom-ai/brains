@@ -15,7 +15,6 @@ import {
   type CheckedPublicUrl,
 } from "@brains/utils/safe-public-fetch";
 import type { ResolvedAddress } from "./public-destination";
-import { peerNetwork } from "@brains/utils/network";
 import { getCookie, hostCookieName } from "./host-cookies";
 import { AttemptLimiter, type AttemptLimits } from "./attempt-limiter";
 
@@ -32,14 +31,13 @@ const PENDING_TTL_SECONDS = 10 * 60;
  * overall limit is also how many wait at once.
  */
 const START_LIMITS: AttemptLimits = {
-  perSource: 30,
+  perNetwork: 30,
   overall: 1_000,
   windowSeconds: PENDING_TTL_SECONDS,
 };
 /** What a refused start is told to wait. */
 export const BRAIN_SIGN_IN_RETRY_AFTER_SECONDS: number =
   START_LIMITS.windowSeconds;
-const UNKNOWN_NETWORK = "unknown";
 /** How long a brain's configuration serves the next starts. */
 const DISCOVERY_TTL_MS = 60_000;
 /** How long a brain that could not be read is not asked again. */
@@ -384,7 +382,7 @@ export class BrainSignIn {
     starts: AttemptLimiter,
     visitorAddress: string | undefined,
   ): void {
-    if (starts.admit(peerNetwork(visitorAddress) ?? UNKNOWN_NETWORK)) return;
+    if (starts.admit(visitorAddress)) return;
     throw new BrainSignInError(
       "Too many sign-ins were started. Try again in a few minutes",
       429,

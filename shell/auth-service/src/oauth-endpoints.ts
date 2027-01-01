@@ -50,11 +50,10 @@ import type { SignInApprovalStore } from "./sign-in-approval-store";
 
 const AUTHORIZATION_APPROVAL_TOKEN_TTL_SECONDS = 10 * 60;
 const CLIENT_REGISTRATION_LIMITS: AttemptLimits = {
-  perSource: 30,
+  perNetwork: 30,
   overall: 300,
   windowSeconds: 60,
 };
-const UNKNOWN_CLIENT_REGISTRATION_SOURCE = "unknown";
 const UNCONSENTED_CLIENT_RETENTION_SECONDS = 7 * 24 * 60 * 60;
 const DEFAULT_CLIENT_PRUNE_INTERVAL_MS = 60 * 60 * 1000;
 
@@ -157,12 +156,6 @@ function bearerError(
   return jsonResponse({ error, error_description: description }, status, {
     "WWW-Authenticate": `Bearer error="${error}", error_description="${description}"`,
   });
-}
-
-/** The host-resolved visitor address picks the bucket; headers never do.
- * Callers without one share a conservative fallback bucket. */
-function clientRegistrationSource(visitorAddress: string | undefined): string {
-  return visitorAddress?.toLowerCase() ?? UNKNOWN_CLIENT_REGISTRATION_SOURCE;
 }
 
 /**
@@ -539,9 +532,7 @@ export class OAuthEndpoints {
     issuer: string,
     visitorAddress?: string,
   ): Promise<Response> {
-    if (
-      !this.clientRegistrations.admit(clientRegistrationSource(visitorAddress))
-    ) {
+    if (!this.clientRegistrations.admit(visitorAddress)) {
       return jsonResponse(
         {
           error: "temporarily_unavailable",
