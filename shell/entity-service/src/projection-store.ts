@@ -43,6 +43,7 @@ import {
 } from "./projection-wave-contracts";
 import {
   ProjectionWriteIntentApplier,
+  isOwnedByRule,
   type ProjectionEntityStoragePolicy,
 } from "./projection-write-intent-applier";
 import {
@@ -225,17 +226,7 @@ export class ProjectionStore {
     input: ProjectionOwnedEntityInput,
   ): Promise<boolean> {
     const parsed = projectionOwnedEntitySchema.parse(input);
-    const owners = await this.db
-      .select({ entityId: projectionEntityOwners.entityId })
-      .from(projectionEntityOwners)
-      .where(
-        and(
-          eq(projectionEntityOwners.entityType, parsed.entityType),
-          eq(projectionEntityOwners.entityId, parsed.id),
-        ),
-      )
-      .limit(1);
-    return owners.length > 0;
+    return isOwnedByRule(this.db, parsed.entityType, parsed.id);
   }
 
   public async releaseProjectionOwnership(

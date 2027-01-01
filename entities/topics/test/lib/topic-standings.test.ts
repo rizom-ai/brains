@@ -33,6 +33,7 @@ function setup(titles: Record<string, string>): {
     deps: {
       topics: {
         listTopics: async () => [...topics].map((entry) => stored(...entry)),
+        listTopicIds: async () => [...topics.keys()],
         createTopic: async ({ title }): Promise<TopicEntity> => {
           topics.set(title.toLowerCase(), title);
           return stored(title.toLowerCase(), title);

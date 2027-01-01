@@ -1,6 +1,6 @@
 import { z } from "@brains/utils/zod";
 import { DAY_MS } from "../model";
-import { isRecurrenceRule } from "../occurrences";
+import { isRecurrenceRule, readingProblem } from "../recurrence";
 import { isTimeZone } from "../zone";
 
 export const EVENT_ENTITY_TYPE = "event";
@@ -58,8 +58,7 @@ export const eventMetadataSchema: EventMetadataSchema = z
     recurrence: z
       .string()
       .refine(isRecurrenceRule, {
-        message:
-          "An iCalendar recurrence rule, such as FREQ=WEEKLY;BYDAY=MO or FREQ=MONTHLY;COUNT=6",
+        error: ({ input }) => readingProblem(String(input)),
       })
       .optional()
       .describe(
