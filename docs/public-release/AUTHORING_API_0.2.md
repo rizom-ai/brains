@@ -153,6 +153,7 @@ Definitions and schema vocabulary:
 - `ProjectionJsonObjectSchema`
 - `defineProjection`
 - `defineProjectionRule`
+- `PublishNotSentError`
 - `z`
 
 Types:
@@ -238,7 +239,9 @@ Types:
 - `ProjectionRule`
 - `ProjectionRuleDefinition`
 - `ProjectionWriteIntent`
+- `PublishAttemptInfo`
 - `PublishImageData`
+- `PublishLookup`
 - `PublishMediaData`
 - `PublishProvider`
 - `PublishResult`
@@ -348,6 +351,8 @@ Operator slots on `defineEntity`:
 Publishing on `defineEntity`:
 
 - `publish` (`EntityPublishDeclaration`) hands the brain's publish pipeline the `PublishProvider` that publishes the type, once every plugin is registered. When a record goes out, the pipeline calls `provider.publish(content, metadata, imageData, documentData, videoData)` with the record's body, its metadata, its cover image (`PublishImageData`), attached documents (`PublishMediaData`, bytes as `Uint8Array`) and, when the record names one, a video (`PublishVideoData`: an MP4 whose `open()` streams its bytes, never held whole; it is passed alone, without the image and documents), and records the outcome on the record: its `status` becomes `published`, the time goes in `timestampField` (`publishedAt` by default) and the `PublishResult` id in `resultIdField` when one is named. Both fields are metadata fields of the type.
+- A publish ends in one of three ways, and the provider says which. It returns a `PublishResult` when the record went out. It throws `PublishNotSentError` when the record certainly did not: for anything that goes wrong before the call that cannot be taken back, and when that call is refused. The record's `status` becomes `failed` and **Retry** sends it. Every other error, such as a timeout, means nobody knows. The record becomes `unconfirmed` ("It may already have gone out"), and only a person who confirms that warning sends it again. Declare `unconfirmed` in the type's `status` values. A type without it gets `failed` with the same warning, and **Retry** is refused.
+- The sixth argument of `publish`, `attempt` (`PublishAttemptInfo`), names the publish: its `key` is the same each time an unconfirmed publish is sent again, so a service that takes an idempotency key can have it. A provider that can look up what it sent adds `findPublished(attempt, metadata)`. The pipeline asks it before it sends an unconfirmed record again. It returns a `PublishLookup`: `sent` with the result, after which nothing is sent; `not-sent`; or `unknown`. When it throws, nothing is sent either.
 - `publishAssets` (`EntityPublishAssetDeclaration`) names images the pipeline renders before a record goes out, such as a social card: each renders from one of the type's `attachments` through the brain's image job and records the image's id in `field` — `ogImageId`, or `coverImageId` on a type that declares `coverImage`. `requiredWhen` limits it to records with a given `status` or `visibility`; a record whose field is already set keeps it. An asset that names an attachment the type does not declare, or a cover on a type without one, is refused when the entity is defined.
 
 Publishing to AT Protocol on `defineEntity`:

@@ -9,9 +9,9 @@ import { SdkError } from "@brains/contracts";
 import { slugify } from "@brains/utils/string-utils";
 import { z } from "@brains/utils/zod";
 import { startOfDay } from "./agenda";
+import { repeatProblem } from "./entity/entry";
 import { eventEntity } from "./entity/event-entity";
 import { eventMetadataSchema, type EventMetadata } from "./entity/schema";
-import { isRecurrenceRule } from "./occurrences";
 import { instantOf, isTimeZone, offsetAt } from "./zone";
 
 export const clockTime: z.ZodString = z
@@ -98,12 +98,7 @@ export const calendarAdd: ActionDefinition<"add", AddInput, PlannedOutput> =
       location: z.string().trim().min(1).max(300).optional(),
       url: z.string().url().optional(),
       notes: z.string().max(10_000).optional(),
-      recurrence: z
-        .string()
-        .refine(isRecurrenceRule, {
-          message: "An iCalendar rule, such as FREQ=WEEKLY;BYDAY=MO",
-        })
-        .optional(),
+      recurrence: z.string().trim().optional(),
       dateLabel: z.string().trim().min(1).max(80).optional(),
       visibility: visibilitySchema.optional(),
     }),
@@ -126,6 +121,12 @@ export const calendarReschedule: ActionDefinition<
 
 export function refuse(publicMessage: string): never {
   throw new SdkError("invalid_input", { publicMessage });
+}
+
+/** Refuse an event whose repeat rule could not be followed, saying why. */
+function checkRepeats(metadata: EventMetadata): void {
+  const problem = repeatProblem(metadata);
+  if (problem) refuse(`The event was not saved: ${problem}`);
 }
 
 /** An instant as its zone writes it: 2027-07-05T10:00:00+02:00. */
@@ -193,14 +194,16 @@ export function plannedEvent(
   metadata: EventMetadata;
   visibility: z.output<VisibilitySchema>;
 } {
-  const metadata = eventMetadataSchema.parse({
+  const fields: EventMetadata = {
     title: input.title,
     ...timesOf(input, calendarZone),
     ...(input.location ? { location: input.location } : {}),
     ...(input.url ? { url: input.url } : {}),
     ...(input.recurrence ? { recurrence: input.recurrence } : {}),
     ...(input.dateLabel ? { dateLabel: input.dateLabel } : {}),
-  });
+  };
+  checkRepeats(fields);
+  const metadata = eventMetadataSchema.parse(fields);
   return {
     id: `${slugify(input.title)}-${input.date}`,
     content: input.notes ?? "",
@@ -274,6 +277,7 @@ export async function changeEvent(
 ): Promise<z.output<PlannedOutput>> {
   const event = (await entities.get(eventEntity, id)) ?? noEvent(id);
   const next = change(event);
+  checkRepeats(next.metadata);
   try {
     await entities.update(eventEntity, event, next);
   } catch (error) {

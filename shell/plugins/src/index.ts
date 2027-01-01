@@ -650,6 +650,7 @@ export {
   findEntityByIdentifier,
   resolveEntityOrError,
   generateMarkdownWithFrontmatter,
+  isUnreadField,
   preserveSourceFrontmatter,
   getPublishBoundaryState,
   makesPublic,

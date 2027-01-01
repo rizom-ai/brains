@@ -42,13 +42,13 @@ class CardAdapter extends BaseEntityAdapter<Card, Card["metadata"]> {
   // As a moved type carries its old header: `link` is a nested key an
   // older file states, written back and read, never presented as a field.
   public readonly writtenFrontmatterSchema = cardFields;
-  constructor() {
+  constructor(presented: z.ZodObject = cardFields.omit({ link: true })) {
     super({
       entityType: "card",
       purpose: "Stored-form fixture",
       schema: cardSchema,
       frontmatterSchema: cardFields,
-      presentedFrontmatterSchema: cardFields.omit({ link: true }),
+      presentedFrontmatterSchema: presented,
     });
   }
   public override toMarkdown(entity: Card): string {
@@ -80,10 +80,13 @@ function card(content: string, metadata: Card["metadata"]): Card {
   };
 }
 
-function serializer(config: EntityTypeConfig = {}): EntitySerializer {
+function serializer(
+  config: EntityTypeConfig = {},
+  adapter = new CardAdapter(),
+): EntitySerializer {
   const logger = createSilentLogger();
   const registry = EntityRegistry.createFresh(logger);
-  registry.registerEntityType("card", cardSchema, new CardAdapter(), config);
+  registry.registerEntityType("card", cardSchema, adapter, config);
   return new EntitySerializer(registry, logger);
 }
 
@@ -203,6 +206,66 @@ describe("a stored document's unknown keys", () => {
         "card",
       ),
     ).toEqual([]);
+  });
+});
+
+describe("a header field the type reads nothing from", () => {
+  it("stays as its author left it, empty", () => {
+    const empty = (tags: string): string =>
+      `---\ntitle: One\ntags:${tags}\n---\nBody\n`;
+    ["", " []", " ''"].forEach((tags) => {
+      expect(
+        serializer().serializeEntity(
+          card(empty(tags), { title: "One", status: "draft" }),
+        ),
+      ).toBe(empty(tags));
+    });
+  });
+
+  it("keeps the text of its value, and its comments, when another changes", () => {
+    expect(
+      serializer().serializeEntity(
+        card(
+          "---\ntitle: One\n# The door\ncode: 01234\nversion: 1.10\nday: 2026-03-04\n---\nBody\n",
+          { title: "Two", status: "draft" },
+        ),
+      ),
+    ).toBe(
+      "---\ntitle: Two\n# The door\ncode: 01234\nversion: 1.10\nday: 2026-03-04\n---\nBody\n",
+    );
+  });
+
+  it("is named when the stored form drops it or says another thing", () => {
+    expect(
+      serializer().unkeptFrontmatterKeys(
+        "---\ntitle: One\nstatus: done\ntags: [a]\npinned: true\n---\nBody\n",
+        "---\ntitle: One\nstatus: draft\n---\nBody\n",
+        "card",
+      ),
+    ).toEqual(["status", "tags"]);
+  });
+
+  it("is not named when the type writes the same words its own way, or fills an empty one", () => {
+    expect(
+      serializer().unkeptFrontmatterKeys(
+        "---\ntitle: One\ntags: a\nstatus:\n---\nBody\n",
+        "---\ntitle: One\ntags:\n  - a\nstatus: draft\n---\nBody\n",
+        "card",
+      ),
+    ).toEqual([]);
+  });
+
+  it("is named inside an object of a YAML file, unless the type has retired it there", () => {
+    const file =
+      "---\ntitle: One\nlink:\n  label: Home\n  note: dropped\n---\nBody\n";
+    const stored = "---\ntitle: One\nlink:\n  label: Home\n---\nBody\n";
+    const unkept = (config: EntityTypeConfig): string[] =>
+      serializer(
+        { storage: "yaml", ...config },
+        new CardAdapter(cardFields),
+      ).unkeptFrontmatterKeys(file, stored, "card");
+    expect(unkept({})).toEqual(["link.note"]);
+    expect(unkept({ retiredFields: ["link.note"] })).toEqual([]);
   });
 });
 

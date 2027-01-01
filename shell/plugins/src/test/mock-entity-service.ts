@@ -595,6 +595,7 @@ export function createMockEntityService(
     hasEntityType: (type: string) => store.types.has(type),
     serializeEntity: (entity: BaseEntity) => JSON.stringify(entity),
     unknownFrontmatterKeys: () => [],
+    unkeptFrontmatterKeys: () => [],
     deserializeEntity: (markdown: string, entityType: string) =>
       store.adapters.get(entityType)?.fromMarkdown(markdown) ?? {
         content: markdown,

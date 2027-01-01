@@ -608,9 +608,17 @@ describe("initPilotRepo", () => {
     const operationalVerifyIndex = deployWorkflow.indexOf(
       'bunx brains-ops verify-user "$GITHUB_WORKSPACE" "$HANDLE"',
     );
-    expect(backupIndex).toBeGreaterThan(-1);
+    const keepIndex = deployWorkflow.indexOf(
+      "bun deploy/scripts/keep-brain-config.ts\n",
+    );
+    const settleIndex = deployWorkflow.indexOf(
+      "bun deploy/scripts/keep-brain-config.ts --settle\n",
+    );
+    expect(keepIndex).toBeGreaterThan(-1);
+    expect(backupIndex).toBeGreaterThan(keepIndex);
     expect(lockIndex).toBeGreaterThan(backupIndex);
     expect(deployIndex).toBeGreaterThan(lockIndex);
+    expect(settleIndex).toBeGreaterThan(deployIndex);
     expect(watchdogIndex).toBeGreaterThan(deployIndex);
     expect(operationalVerifyIndex).toBeGreaterThan(watchdogIndex);
     expect(deployWorkflow).not.toContain("repository: rizom-ai/brains");
@@ -833,9 +841,9 @@ describe("initPilotRepo", () => {
       "utf8",
     );
     expect(userOnboarding).toContain("Welcome to your brain");
-    expect(userOnboarding).toContain("https://<handle>.rizom.ai/chat");
-    expect(userOnboarding).toContain("https://<handle>.rizom.ai/");
-    expect(userOnboarding).toContain("https://<handle>.rizom.ai/studio");
+    expect(userOnboarding).toContain("https://<handle>.example.com/chat");
+    expect(userOnboarding).toContain("https://<handle>.example.com/");
+    expect(userOnboarding).toContain("https://<handle>.example.com/studio");
     expect(userOnboarding).toContain("asked to set a passkey");
     expect(userOnboarding).toContain("## What it is");
     expect(userOnboarding).toContain("## Your first five minutes");

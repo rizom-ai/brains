@@ -154,6 +154,7 @@ export function createMockEntityStore(): MockEntityStore {
             [],
             [],
             [...(typeConfigs.get(entity.entityType)?.retiredFields ?? [])],
+            adapter,
           ),
         ),
         metadata,

@@ -429,11 +429,12 @@ async function sectionBands(
   }
   if (section === "publish") {
     const read = (
-      status: "queued" | "failed" | "published",
+      status: "unconfirmed" | "failed" | "queued" | "published",
       field: "updated" | "publishedAt",
     ): Promise<SectionEntry[]> =>
       newest(sources, view, readable, { field, limit: MOVED_LIMIT, status });
-    const [failed, queued, published] = await Promise.all([
+    const [unconfirmed, failed, queued, published] = await Promise.all([
+      read("unconfirmed", "updated"),
       read("failed", "updated"),
       read("queued", "updated"),
       read("published", "publishedAt"),
@@ -444,7 +445,10 @@ async function sectionBands(
           id: "queued",
           title: "On its way",
           empty: "Nothing is waiting to go out.",
-          entries: [...failed, ...queued].slice(0, SECTION_PAGE),
+          entries: [...unconfirmed, ...failed, ...queued].slice(
+            0,
+            SECTION_PAGE,
+          ),
         },
         {
           id: "published",

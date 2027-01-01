@@ -52,7 +52,7 @@ Existing projects are not rewritten. See [upgrading a generated starter](../../.
 
 ### `brain init <directory>`
 
-Scaffold a new brain instance. Interactive setup asks for a production domain unless you supply `--domain`. Leave it blank for local use. Set `domain` in `brain.yaml` before deploying. For Git sync, set `GIT_SYNC_TOKEN` in `.env` to a token with read and write access to the content repository.
+Scaffold a new brain instance. Interactive setup asks for a production domain unless you supply `--domain`. Leave it blank for local use. Set `domain` in `brain.yaml` before deploying; for a subdomain, read [what works there](./deployment-guide.md#subdomain) first. For Git sync, set `GIT_SYNC_TOKEN` in `.env` to a token with read and write access to the content repository.
 
 ```bash
 brain init mybrain
@@ -105,7 +105,7 @@ brain init mybrain --no-interactive
 | `.github/workflows/deploy.yml`          | —                                     | Yes                                   |
 | `.github/workflows/provision.yml`       | —                                     | Yes                                   |
 
-The `deploy/scripts/` helpers are the ones the deploy and provision workflows run: `create-predeploy-backup.ts` with its parts `predeploy-backup-capture.ts`, `predeploy-backup-remote-steps.ts` and `predeploy-backup-report.ts`, `install-health-watchdog.ts`, `install-nightly-backup.ts` (run by hand), `origin-firewall.ts`, `place-restored-brain.ts` (run by hand, to [restore a deployed brain](./deployment-guide.md#restore-deployed-brain)), `prepare-brain-volume.ts` (run by hand), `provision-server.ts`, `pull-local-models.ts`, `reload-homeserver.ts`, `restore-homeserver.ts` (run by hand), `update-dns.ts`, `verify-host.ts`, `write-ssh-key.ts`, the shared Hetzner and Cloudflare clients `hetzner-api.ts` and `cloudflare-api.ts`, and the shared `helpers.ts`.
+The `deploy/scripts/` helpers are the ones the deploy and provision workflows run: `create-predeploy-backup.ts` with its parts `predeploy-backup-capture.ts`, `predeploy-backup-remote-steps.ts` and `predeploy-backup-report.ts`, `install-health-watchdog.ts`, `install-nightly-backup.ts` (run by hand), `keep-brain-config.ts`, `origin-firewall.ts`, `place-restored-brain.ts` (run by hand, to [restore a deployed brain](./deployment-guide.md#restore-deployed-brain)), `prepare-brain-volume.ts` (run by hand), `provision-server.ts`, `pull-local-models.ts`, `reload-homeserver.ts`, `restore-homeserver.ts` (run by hand), `update-dns.ts`, `verify-host.ts`, `write-ssh-key.ts`, the shared Hetzner and Cloudflare clients `hetzner-api.ts` and `cloudflare-api.ts`, and the shared `helpers.ts`.
 
 Running `brain init` on an existing directory creates only missing files, and refreshes generated deployment files it recognizes as stale; an existing `brain.yaml` keeps its selection and domain.
 
@@ -234,10 +234,10 @@ Inspect the actual files, index and history. Check binary files, sidecars, YAML,
 
 Two kinds of delivery stay suspended individually **after** startup approval:
 
-- Restored queued publications, including newsletters, do not enter the send queue. The pipeline records a saved provider receipt without sending again. Otherwise the queued item moves to **Failed**. Check the provider before choosing **Retry** for that item in Publishing.
+- Restored queued publications, including newsletters, do not enter the send queue. The pipeline records a saved provider receipt without sending again. Otherwise the queued item moves to **May have gone out**. Check the provider before choosing **Send again…** for that item in Publishing. An item that publishes inside the brain, such as a post, moves to **Failed**, and **Retry** queues it again.
 - Pending or interrupted account invitations move to **Failed**. Even after a restart, the delivery supervisor will not automatically issue a new setup link for them. After verifying the recipient and delivery history, an Admin can **Resend** one invitation.
 
-Here **Failed** can mean the outcome is unknown. It does not prove that nothing was sent. These holds do not cover arbitrary jobs, new account setup emails or third-party integrations.
+For an invitation, **Failed** can mean the outcome is unknown. It does not prove that nothing was sent. These holds do not cover arbitrary jobs, new account setup emails or third-party integrations.
 
 For an approved replacement only, run this from the restored directory with the same CLI version:
 

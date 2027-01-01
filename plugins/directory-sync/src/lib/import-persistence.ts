@@ -42,6 +42,7 @@ export interface ImportPersistenceDeps {
     ServiceEntityMirrorClient,
     | "serializeEntity"
     | "unknownFrontmatterKeys"
+    | "unkeptFrontmatterKeys"
     | "upsertEntity"
     | "getEntityTypeConfig"
     | "stageAsset"
@@ -295,16 +296,30 @@ export async function persistImportEntity(
         { path: filePath, keys: unknownKeys },
       );
     }
-    // The brain keeps none of a field its stored form drops, such as one the
-    // type has retired. Such a file is written back in its stored form, so it
-    // stops showing what the brain no longer holds.
-    // A tier or group the file does not declare is written back too, so it
-    // stops understating it.
+    // What a person wrote and the brain does not hold stays in their file:
+    // it is never written back without it, and its author is told.
+    const unkeptKeys = deps.entityService.unkeptFrontmatterKeys(
+      rawEntity.content,
+      stored,
+      rawEntity.entityType,
+    );
+    if (unkeptKeys.length > 0)
+      recordImportIssue(
+        result,
+        filePath,
+        `The brain does not keep what this file says under ${unkeptKeys.join(", ")}. The file is left as written.`,
+      );
+    // The brain keeps none of a field the type has retired or now states
+    // elsewhere. Such a file is written back in its stored form, so it stops
+    // showing what the brain no longer holds.
+    // Write back an undeclared audience or group only when the file can
+    // retain all the fields its author supplied.
     const writeBack =
       binary.writeBack === true ||
-      undeclared !== undefined ||
-      retainedGroups ||
-      dropsFrontmatterFields(rawEntity.content, stored);
+      (unkeptKeys.length === 0 &&
+        (undeclared !== undefined ||
+          retainedGroups ||
+          dropsFrontmatterFields(rawEntity.content, stored)));
 
     if (
       entity.entityType !== rawEntity.entityType ||

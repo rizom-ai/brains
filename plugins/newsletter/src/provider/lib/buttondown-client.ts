@@ -54,16 +54,11 @@ export interface CreateSubscriberInput {
 }
 
 /**
- * Buttondown email status
+ * An email's status, in Buttondown's own word. It has many ("in_flight",
+ * "throttled", "paused") and can add more, so any is taken: an issue it took
+ * may not read as refused over a word.
  */
-const emailStatusSchema: z.ZodEnum<{
-  draft: "draft";
-  about_to_send: "about_to_send";
-  scheduled: "scheduled";
-  sent: "sent";
-}> = z.enum(["draft", "about_to_send", "scheduled", "sent"]);
-
-export type EmailStatus = z.output<typeof emailStatusSchema>;
+export type EmailStatus = string;
 
 /**
  * Input for creating an email
@@ -73,7 +68,15 @@ export interface CreateEmailInput {
   body: string;
   status?: EmailStatus;
   publish_date?: string;
+  /**
+   * The issue's own name. Buttondown answers a second request with the same
+   * one as it did the first, and keeps it with the email to find it by.
+   */
+  key?: string | undefined;
 }
+
+/** Where an email keeps the name its issue was sent under. */
+const ISSUE_KEY = "brain_publication";
 
 /**
  * Paginated list response
@@ -130,26 +133,33 @@ const DUPLICATE_CODES: ReadonlySet<string | undefined> = new Set([
 ]);
 
 /**
- * Buttondown email
+ * Buttondown email. `publish_date` is null on one with no date set.
  */
 const buttondownEmailSchema: z.ZodObject<
   {
     id: z.ZodString;
     subject: z.ZodString;
     body: z.ZodOptional<z.ZodString>;
-    status: typeof emailStatusSchema;
-    publish_date: z.ZodOptional<z.ZodString>;
+    status: z.ZodString;
+    publish_date: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+    metadata: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
   },
   z.core.$loose
 > = z.looseObject({
   id: z.string(),
   subject: z.string(),
   body: z.string().optional(),
-  status: emailStatusSchema,
-  publish_date: z.string().optional(),
+  status: z.string(),
+  publish_date: z.string().nullable().optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
 });
 
 export type ButtondownEmail = z.output<typeof buttondownEmailSchema>;
+
+const emailPageSchema = z.looseObject({
+  results: z.array(buttondownEmailSchema),
+  next: z.string().nullish(),
+});
 
 const listSubscribersResponseSchema = z.looseObject({
   results: z.array(z.unknown().transform(readSubscriber)),
@@ -410,6 +420,7 @@ export class ButtondownClient {
       body: string;
       status: EmailStatus;
       publish_date?: string;
+      metadata?: Record<string, string>;
     } = {
       subject: input.subject,
       body: input.body,
@@ -418,6 +429,9 @@ export class ButtondownClient {
 
     if (input.publish_date) {
       body.publish_date = input.publish_date;
+    }
+    if (input.key) {
+      body.metadata = { [ISSUE_KEY]: input.key };
     }
 
     this.logger.info("Creating email", {
@@ -429,8 +443,30 @@ export class ButtondownClient {
       await this.request("/emails", {
         method: "POST",
         body: JSON.stringify(body),
+        ...(input.key && { headers: { "X-Idempotency-Key": input.key } }),
       }),
     );
+  }
+
+  /** The email an issue was sent as, if any, among those made since a time. */
+  async findEmail(
+    key: string,
+    since: string,
+    page = 1,
+  ): Promise<ButtondownEmail | undefined> {
+    const params = new URLSearchParams({
+      // It takes a date, and may leave out that day itself.
+      creation_date__start: daysBefore(since, 2),
+      ordering: "-creation_date",
+      excluded_fields: "body",
+      page: String(page),
+    });
+    const { results, next } = emailPageSchema.parse(
+      await this.request(`/emails?${params.toString()}`),
+    );
+    const found = results.find((email) => email.metadata?.[ISSUE_KEY] === key);
+    if (found || !next) return found;
+    return this.findEmail(key, since, page + 1);
   }
 
   /**
@@ -451,4 +487,11 @@ export class ButtondownClient {
       return false;
     }
   }
+}
+
+/** The date so many days before a time, as YYYY-MM-DD. */
+function daysBefore(time: string, days: number): string {
+  return new Date(Date.parse(time) - days * 24 * 60 * 60 * 1000)
+    .toISOString()
+    .slice(0, 10);
 }

@@ -14,6 +14,7 @@ import { watchVisiblePage } from "./watch-visible-page";
 import type { SharedChatRequest } from "../../../src/shared-chat";
 import { ApiError } from "../api";
 import { useStudioApi } from "../studio-api-context";
+import { StudioStatus } from "../studio-status";
 import {
   accountClass as cx,
   accountStyles as s,
@@ -157,8 +158,12 @@ export function PrivateChat({ close }: { close: () => void }): ReactElement {
         title="Private chat"
         description="Only you can open this chat. The brain’s AI provider receives your question, the last eight exchanges and text from the items you choose. Nothing goes into regular Chat or shared memory."
       >
-        {problem && <p role="alert">{problem}</p>}
-        {chat.kind === "loading" && <p role="status">Loading…</p>}
+        {problem && <StudioStatus tone="error">{problem}</StudioStatus>}
+        {chat.kind === "loading" && (
+          <StudioStatus tone="busy" placement="section">
+            Loading private chat…
+          </StudioStatus>
+        )}
         {view && (
           <>
             {view.turns.map((turn) => (
@@ -273,7 +278,11 @@ export function PrivateChat({ close }: { close: () => void }): ReactElement {
                   >
                     Ask privately
                   </AccountButton>
-                  {busy && <span role="status">Working…</span>}
+                  {busy && (
+                    <StudioStatus tone="busy" inline>
+                      Working…
+                    </StudioStatus>
+                  )}
                 </div>
                 <AccountNote>
                   Long texts may be shortened. Losing access to a source hides

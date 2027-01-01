@@ -425,6 +425,15 @@ ${installKamal}
           fi
           BRAIN_DOMAIN="$PREVIEW_DOMAIN" bun deploy/scripts/update-dns.ts
 
+      # Before the backup, which reads it: a deploy whose runner was lost left
+      # its own configuration beside the brain that still runs.
+      - name: Keep the running brain's configuration
+        id: keep_config
+        env:
+          SERVER_IP: \${{ steps.provision.outputs.server_ip }}
+          SERVICE_NAME: brain
+        run: bun deploy/scripts/keep-brain-config.ts
+
       - name: Create verified predeploy backup
 ${predeployBackupSkipCondition}
         env:
@@ -456,11 +465,20 @@ ${predeployBackupSkipCondition}
         run: bundle exec kamal lock release
 
       - name: Deploy
+        id: deploy
         env:
           SERVER_IP: \${{ steps.provision.outputs.server_ip }}
           VERSION: \${{ github.event.workflow_run.head_sha || github.sha }}
           PREVIEW_DOMAIN: \${{ env.PREVIEW_DOMAIN }}
         run: bundle exec kamal setup --skip-push
+
+      # A failed or cancelled deploy leaves the old brain running.
+      - name: Put the configuration back unless the new brain runs
+        if: \${{ always() && steps.keep_config.outcome == 'success' }}
+        env:
+          SERVER_IP: \${{ steps.provision.outputs.server_ip }}
+          SERVICE_NAME: brain
+        run: bun deploy/scripts/keep-brain-config.ts --settle
 
       - name: Restart the homeserver on a new configuration
         if: env.MATRIX_ENABLED == 'true'
@@ -495,9 +513,10 @@ ${predeployBackupSkipCondition}
           fi
           check "https://$PREVIEW_DOMAIN/"
 
-      # Last: a wrong bucket setting must not hide the checks above.
+      # Last: a wrong bucket setting must not hide the checks above. A check
+      # that fails must not leave a deployed brain without backups either.
       - name: Install nightly backups off the server
-        if: vars.BRAIN_NIGHTLY_BACKUP == 'true'
+        if: \${{ !cancelled() && steps.deploy.outcome == 'success' && vars.BRAIN_NIGHTLY_BACKUP == 'true' }}
         run: bun deploy/scripts/install-nightly-backup.ts
 
       - name: Dump remote proxy diagnostics

@@ -44,8 +44,8 @@ export const configureMountsShell: string = `configure_mounts() {
  * - Running it again on a server it prepared changes nothing.
  * - A disk that does not mount leaves the server reachable (`nofail`) and
  *   Docker stopped: a brain must not start on the empty directories beneath.
- * - `brain.yaml` is a link, not a file: the predeploy backup reads an existing
- *   file as a brain without a runtime. The first deploy's copy creates it.
+ * - `brain.yaml` is a link to a file in the volume, so that the snapshot holds
+ *   it. The first deploy's copy creates the file.
  */
 export function renderPrepareBrainVolumeScript(): string {
   return `#!/usr/bin/env bash

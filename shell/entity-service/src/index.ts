@@ -308,6 +308,7 @@ export {
 } from "./publish-policy";
 
 export {
+  isUnreadField,
   preserveSourceFrontmatter,
   withheldFields,
   withStoredFields,

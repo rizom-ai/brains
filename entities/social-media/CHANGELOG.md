@@ -1,5 +1,141 @@
 # @brains/social-media
 
+## 0.2.0-alpha.1333
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1333
+  - @rizom/brain-ui@0.2.0-alpha.1333
+  - @brains/atproto-client@0.2.0-alpha.1333
+  - @brains/atproto-contracts@0.2.0-alpha.1333
+  - @brains/contracts@0.2.0-alpha.1333
+  - @brains/utils@0.2.0-alpha.1333
+
+## 0.2.0-alpha.1332
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1332
+  - @rizom/brain-ui@0.2.0-alpha.1332
+  - @brains/atproto-client@0.2.0-alpha.1332
+  - @brains/atproto-contracts@0.2.0-alpha.1332
+  - @brains/contracts@0.2.0-alpha.1332
+  - @brains/utils@0.2.0-alpha.1332
+
+## 0.2.0-alpha.1331
+
+### Patch Changes
+
+- Updated dependencies [[`3d0feee`](https://github.com/rizom-ai/brains/commit/3d0feee3ccbf26c2e31f19a5a67a9159676bf253)]:
+  - @brains/utils@0.2.0-alpha.1331
+  - @brains/sdk@0.2.0-alpha.1331
+  - @rizom/brain-ui@0.2.0-alpha.1331
+  - @brains/atproto-client@0.2.0-alpha.1331
+  - @brains/atproto-contracts@0.2.0-alpha.1331
+  - @brains/contracts@0.2.0-alpha.1331
+
+## 0.2.0-alpha.1330
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1330
+  - @rizom/brain-ui@0.2.0-alpha.1330
+  - @brains/atproto-client@0.2.0-alpha.1330
+  - @brains/atproto-contracts@0.2.0-alpha.1330
+  - @brains/contracts@0.2.0-alpha.1330
+  - @brains/utils@0.2.0-alpha.1330
+
+## 0.2.0-alpha.1329
+
+### Patch Changes
+
+- [#2192](https://github.com/rizom-ai/brains/pull/2192) [`4d1b89d`](https://github.com/rizom-ai/brains/commit/4d1b89dcc0a89a1088b561afbb20a8554ddb71ba) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A newsletter or social post that may already have gone out is no longer shown as failed with a plain **Retry**. When the provider never answers, or the brain stops before it does, the entry says **May have gone out**. Queueing, retrying and publishing it are refused, also after a restart or an edit of its status. **Send again…** in Studio, or `send-again` in Chat and the CLI, sends it after a confirmation that says it may go out twice. Before that the brain asks Buttondown or Bluesky whether it went out, and sends nothing if it did. Resend and LinkedIn cannot be asked, so check there first.
+
+  Buttondown's answers are read as its API documents them. A newsletter it accepted with a status such as `in_flight`, or without a publish date, was marked failed before, and a retry mailed every subscriber again.
+
+  Mail to an SMTP relay that refuses the connection was treated as possibly delivered and held back for 24 hours. It counts as not sent now, and the next try sends it.
+
+  Package authors: a provider throws `PublishNotSentError` when a publish certainly did not go out; any other error means nobody knows. Add `unconfirmed` to the `status` values of a type that publishes elsewhere, and `findPublished` to a provider that can look up what it sent.
+
+- Updated dependencies [[`4d1b89d`](https://github.com/rizom-ai/brains/commit/4d1b89dcc0a89a1088b561afbb20a8554ddb71ba)]:
+  - @rizom/brain-ui@0.2.0-alpha.1329
+  - @brains/contracts@0.2.0-alpha.1329
+  - @brains/sdk@0.2.0-alpha.1329
+  - @brains/utils@0.2.0-alpha.1329
+  - @brains/atproto-contracts@0.2.0-alpha.1329
+  - @brains/atproto-client@0.2.0-alpha.1329
+
+## 0.2.0-alpha.1328
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @rizom/brain-ui@0.2.0-alpha.1328
+  - @brains/sdk@0.2.0-alpha.1328
+  - @brains/atproto-client@0.2.0-alpha.1328
+  - @brains/atproto-contracts@0.2.0-alpha.1328
+  - @brains/contracts@0.2.0-alpha.1328
+  - @brains/utils@0.2.0-alpha.1328
+
+## 0.2.0-alpha.1327
+
+### Patch Changes
+
+- Updated dependencies [[`90e364f`](https://github.com/rizom-ai/brains/commit/90e364f323e6aecf3e1e1720e57646ad4d92dcb5)]:
+  - @brains/utils@0.2.0-alpha.1327
+  - @brains/contracts@0.2.0-alpha.1327
+  - @brains/sdk@0.2.0-alpha.1327
+  - @rizom/brain-ui@0.2.0-alpha.1327
+  - @brains/atproto-client@0.2.0-alpha.1327
+  - @brains/atproto-contracts@0.2.0-alpha.1327
+
+## 0.2.0-alpha.1326
+
+### Patch Changes
+
+- Updated dependencies [[`49c0851`](https://github.com/rizom-ai/brains/commit/49c0851032ecbc048f08aa3975628b7d7dedf709)]:
+  - @brains/contracts@0.2.0-alpha.1326
+  - @brains/utils@0.2.0-alpha.1326
+  - @brains/sdk@0.2.0-alpha.1326
+  - @rizom/brain-ui@0.2.0-alpha.1326
+  - @brains/atproto-contracts@0.2.0-alpha.1326
+  - @brains/atproto-client@0.2.0-alpha.1326
+
+## 0.2.0-alpha.1325
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1325
+  - @rizom/brain-ui@0.2.0-alpha.1325
+  - @brains/atproto-client@0.2.0-alpha.1325
+  - @brains/atproto-contracts@0.2.0-alpha.1325
+  - @brains/contracts@0.2.0-alpha.1325
+  - @brains/utils@0.2.0-alpha.1325
+
+## 0.2.0-alpha.1324
+
+### Patch Changes
+
+- [#2182](https://github.com/rizom-ai/brains/pull/2182) [`f99a013`](https://github.com/rizom-ai/brains/commit/f99a0135cf977ec6b1efe80c6f89eda0b086102e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An entry the brain derives stays as a person left it. Before, a series, skill, SWOT or social post that its owner made private was public again, with new AI text over theirs, as soon as something it is derived from changed. A skill written by hand was overwritten the same way.
+
+  - Once somebody edits a derived entry, or changes who may read it, the brain no longer rewrites it, reopens it or deletes it. An entry made by hand is never rewritten.
+  - To have the brain derive such a skill or SWOT again, delete it: a new one comes at the next change it is derived from.
+  - A series without public posts is still removed, also when its text was edited, except a private one that was made by hand or still has posts.
+  - A topic made private no longer stops the brain from finding new topics.
+  - No model is asked for a SWOT or a social post that would not be kept.
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1324
+  - @rizom/brain-ui@0.2.0-alpha.1324
+  - @brains/atproto-client@0.2.0-alpha.1324
+  - @brains/atproto-contracts@0.2.0-alpha.1324
+  - @brains/contracts@0.2.0-alpha.1324
+  - @brains/utils@0.2.0-alpha.1324
+
 ## 0.2.0-alpha.1323
 
 ### Patch Changes

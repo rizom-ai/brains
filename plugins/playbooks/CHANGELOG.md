@@ -1,5 +1,126 @@
 # @brains/playbooks
 
+## 0.2.0-alpha.1333
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1333
+  - @brains/action-items@0.2.0-alpha.1333
+  - @brains/content-formatters@0.2.0-alpha.1333
+  - @brains/contracts@0.2.0-alpha.1333
+  - @brains/opportunity-pipeline@0.2.0-alpha.1333
+  - @brains/utils@0.2.0-alpha.1333
+
+## 0.2.0-alpha.1332
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1332
+  - @brains/action-items@0.2.0-alpha.1332
+  - @brains/content-formatters@0.2.0-alpha.1332
+  - @brains/contracts@0.2.0-alpha.1332
+  - @brains/opportunity-pipeline@0.2.0-alpha.1332
+  - @brains/utils@0.2.0-alpha.1332
+
+## 0.2.0-alpha.1331
+
+### Patch Changes
+
+- Updated dependencies [[`3d0feee`](https://github.com/rizom-ai/brains/commit/3d0feee3ccbf26c2e31f19a5a67a9159676bf253)]:
+  - @brains/utils@0.2.0-alpha.1331
+  - @brains/sdk@0.2.0-alpha.1331
+  - @brains/action-items@0.2.0-alpha.1331
+  - @brains/content-formatters@0.2.0-alpha.1331
+  - @brains/contracts@0.2.0-alpha.1331
+  - @brains/opportunity-pipeline@0.2.0-alpha.1331
+
+## 0.2.0-alpha.1330
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1330
+  - @brains/action-items@0.2.0-alpha.1330
+  - @brains/content-formatters@0.2.0-alpha.1330
+  - @brains/contracts@0.2.0-alpha.1330
+  - @brains/opportunity-pipeline@0.2.0-alpha.1330
+  - @brains/utils@0.2.0-alpha.1330
+
+## 0.2.0-alpha.1329
+
+### Patch Changes
+
+- Updated dependencies [[`4d1b89d`](https://github.com/rizom-ai/brains/commit/4d1b89dcc0a89a1088b561afbb20a8554ddb71ba)]:
+  - @brains/contracts@0.2.0-alpha.1329
+  - @brains/sdk@0.2.0-alpha.1329
+  - @brains/utils@0.2.0-alpha.1329
+  - @brains/action-items@0.2.0-alpha.1329
+  - @brains/content-formatters@0.2.0-alpha.1329
+  - @brains/opportunity-pipeline@0.2.0-alpha.1329
+
+## 0.2.0-alpha.1328
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1328
+  - @brains/action-items@0.2.0-alpha.1328
+  - @brains/content-formatters@0.2.0-alpha.1328
+  - @brains/contracts@0.2.0-alpha.1328
+  - @brains/opportunity-pipeline@0.2.0-alpha.1328
+  - @brains/utils@0.2.0-alpha.1328
+
+## 0.2.0-alpha.1327
+
+### Patch Changes
+
+- Updated dependencies [[`90e364f`](https://github.com/rizom-ai/brains/commit/90e364f323e6aecf3e1e1720e57646ad4d92dcb5)]:
+  - @brains/utils@0.2.0-alpha.1327
+  - @brains/contracts@0.2.0-alpha.1327
+  - @brains/sdk@0.2.0-alpha.1327
+  - @brains/action-items@0.2.0-alpha.1327
+  - @brains/content-formatters@0.2.0-alpha.1327
+  - @brains/opportunity-pipeline@0.2.0-alpha.1327
+
+## 0.2.0-alpha.1326
+
+### Patch Changes
+
+- [#2173](https://github.com/rizom-ai/brains/pull/2173) [`d046a6b`](https://github.com/rizom-ai/brains/commit/d046a6bebf406e6dcc4331ac158c7e0525f6e527) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Onboarding now helps someone who has nothing in mind: it suggests one idea they can accept with a yes. What they ask for, such as a short post, is written in chat instead of being offered for saving as a copy of their note. It ends with a question they can ask later to get their idea back. An onboarding guide you edited stays as it is.
+- Updated dependencies [[`49c0851`](https://github.com/rizom-ai/brains/commit/49c0851032ecbc048f08aa3975628b7d7dedf709)]:
+  - @brains/contracts@0.2.0-alpha.1326
+  - @brains/utils@0.2.0-alpha.1326
+  - @brains/sdk@0.2.0-alpha.1326
+  - @brains/action-items@0.2.0-alpha.1326
+  - @brains/content-formatters@0.2.0-alpha.1326
+  - @brains/opportunity-pipeline@0.2.0-alpha.1326
+
+## 0.2.0-alpha.1325
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1325
+  - @brains/action-items@0.2.0-alpha.1325
+  - @brains/content-formatters@0.2.0-alpha.1325
+  - @brains/contracts@0.2.0-alpha.1325
+  - @brains/opportunity-pipeline@0.2.0-alpha.1325
+  - @brains/utils@0.2.0-alpha.1325
+
+## 0.2.0-alpha.1324
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1324
+  - @brains/action-items@0.2.0-alpha.1324
+  - @brains/content-formatters@0.2.0-alpha.1324
+  - @brains/contracts@0.2.0-alpha.1324
+  - @brains/opportunity-pipeline@0.2.0-alpha.1324
+  - @brains/utils@0.2.0-alpha.1324
+
 ## 0.2.0-alpha.1323
 
 ### Patch Changes

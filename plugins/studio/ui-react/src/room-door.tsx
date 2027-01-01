@@ -24,6 +24,7 @@ import { Choice } from "./people-picker";
 import { Face, SquareFace } from "./room-face";
 import { Part } from "./room-part";
 import { useStudioApi } from "./studio-api-context";
+import { StudioStatus } from "./studio-status";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
 import { roomStyles } from "./studio-rooms.styles";
 
@@ -293,7 +294,7 @@ function Ask(props: {
         return undefined;
       },
       // The brain's log has the reason; here they can try it again.
-      { failed: "This did not work. Try it again." },
+      { failed: "Could not make this change. Try again." },
     );
   };
   return (
@@ -305,9 +306,7 @@ function Ask(props: {
         </DialogHeader>
         {props.children}
         {changing.failure && (
-          <p role="alert" className={chatClass("", chatLayout.error)}>
-            {changing.failure}
-          </p>
+          <StudioStatus tone="error">{changing.failure}</StudioStatus>
         )}
         {what && props.first && (
           <p className={chatClass("", roomStyles.asideText)}>{props.first}</p>

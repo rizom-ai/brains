@@ -1,12 +1,24 @@
 import type { AuthPrincipal } from "@brains/contracts";
 import type { UserPermissionLevel } from "@brains/sdk/interfaces";
 import type { InterfaceRuntime } from "@brains/sdk/internal/interface-runtime";
+import { z } from "@brains/utils/zod";
 import { webChatInterfaceType } from "./config";
 import {
   canAccessBrowserConversation,
   ownsConversation,
   type WebChatConversationAccess,
 } from "./conversation-access";
+
+/**
+ * The ids a conversation is made under: `web-` from Chat, `ask-` for a question
+ * from elsewhere in the brain, none from the remote agent. The browser names
+ * the first and the last, and the ids of other interfaces, such as a channel's,
+ * can be known before anyone speaks there.
+ */
+const newConversationIdSchema = z.templateLiteral([
+  z.enum(["", "web-", "ask-"]),
+  z.uuid(),
+]);
 
 type AuthSessionResolver = (request: Request) => Promise<boolean>;
 type BrowserPrincipalResolver = (
@@ -132,6 +144,9 @@ export class BrowserAccessResolver {
         ? undefined
         : new Response("Conversation not found", { status: 404 });
     }
+    // Answered as one that is taken, so it does not tell whether it is.
+    if (!newConversationIdSchema.safeParse(conversationId).success)
+      return new Response("Conversation not found", { status: 404 });
     if (access.permissionLevel === "trusted" && !access.personId) {
       return new Response("Forbidden", { status: 403 });
     }

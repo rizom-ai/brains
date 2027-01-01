@@ -5,7 +5,7 @@ import type {
   EntityDefinition,
 } from "@brains/sdk/entities";
 import { slugify } from "@brains/utils/string-utils";
-import { startDay } from "./entry";
+import { repeatProblem, startDay } from "./entry";
 import { eventMetadataSchema } from "./schema";
 
 type EventDefinition = EntityDefinition<"event", typeof eventMetadataSchema>;
@@ -33,6 +33,8 @@ async function resolveEvent(
       refuse: `The event was not saved: ${problems.join("; ")}. Pass its times in fields, such as start "2027-03-15T10:00:00+01:00".`,
     };
   }
+  const problem = repeatProblem(parsed.data);
+  if (problem) return { refuse: `The event was not saved: ${problem}` };
   const id = `${slugify(title)}-${startDay(parsed.data)}`;
   if (await context.entities.get(definition, id)) return { existing: { id } };
   return {

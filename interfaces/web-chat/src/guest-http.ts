@@ -24,10 +24,13 @@ import type {
   InterfaceRuntime,
   ClassRuntimeState,
   WebRouteDefinition,
+  WebRouteTransportContext,
 } from "@brains/sdk/internal/interface-runtime";
 import { z } from "@brains/utils/zod";
 import { deferred } from "@brains/utils/deferred";
+import { isLocalAddress, peerNetwork } from "@brains/utils/network";
 import {
+  GuestNetworkFullError,
   GuestVisitorStore,
   canAccessGuestConversation,
   type GuestVisitor,
@@ -136,11 +139,47 @@ export const GUEST_DENIAL_STATUS: Record<GuestAdmissionDenial, number> = {
   "submission-conflict": 409,
   "visitor-busy": 429,
   "deployment-busy": 429,
+  "network-busy": 429,
   "visitor-rate-limit": 429,
+  "network-rate-limit": 429,
   "deployment-rate-limit": 429,
   "conversation-limit": 429,
   "budget-exhausted": 429,
 };
+
+/**
+ * Whose limits a visitor draws on, as the host resolved it. None for a local
+ * address: it is that of a proxy the brain was not told about, or of somebody
+ * beside it, so one network's limits would be everyone's. Visitors the host
+ * could not resolve at all share one.
+ */
+function limitedNetwork(
+  transport: WebRouteTransportContext | undefined,
+): string | undefined {
+  const address = transport?.visitorAddress ?? transport?.remoteAddress;
+  return isLocalAddress(address)
+    ? undefined
+    : (peerNetwork(address) ?? "unknown");
+}
+
+/** A refusal that ends by itself says when, in the header and the body. */
+function denial(
+  reason: GuestAdmissionDenial,
+  retryAfterSeconds: number | undefined,
+): Response {
+  return Response.json(
+    {
+      error: reason,
+      ...(retryAfterSeconds !== undefined ? { retryAfterSeconds } : {}),
+    },
+    {
+      status: GUEST_DENIAL_STATUS[reason],
+      ...(retryAfterSeconds !== undefined
+        ? { headers: { "Retry-After": String(retryAfterSeconds) } }
+        : {}),
+    },
+  );
+}
 
 /** A visitor's question, validated, with the conversation it belongs to. */
 interface GuestSendRequest {
@@ -250,13 +289,15 @@ export class GuestHttpHandlers {
       `${createChatApiPaths(apiPath).stream}/guest`,
     );
     return [
-      this.route(`${paths.stream}/session`, "POST", (request, policy) =>
-        this.session(request, policy),
+      this.route(
+        `${paths.stream}/session`,
+        "POST",
+        (request, policy, network) => this.session(request, policy, network),
       ),
       this.route(
         paths.stream,
         "POST",
-        (request, policy) => this.send(request, policy),
+        (request, policy, network) => this.send(request, policy, network),
         { recordsRefusals: true },
       ),
       this.route(paths.messages, "GET", (request, policy) =>
@@ -286,6 +327,8 @@ export class GuestHttpHandlers {
     handler: (
       request: Request,
       policy: EnabledGuestPolicy,
+      /** Whose limits apply beside the visitor's and the site's, if any. */
+      network: string | undefined,
     ) => Promise<Response>,
     options: { recordsRefusals?: boolean } = {},
   ): WebRouteDefinition {
@@ -324,7 +367,11 @@ export class GuestHttpHandlers {
           )
             throw new GuestHttpError(415, "JSON required");
           request.signal.throwIfAborted();
-          const response = await handler(request, this.policy);
+          const response = await handler(
+            request,
+            this.policy,
+            limitedNetwork(transport),
+          );
           for (const [key, value] of Object.entries(noStore))
             response.headers.set(key, value);
           return response;
@@ -384,6 +431,7 @@ export class GuestHttpHandlers {
   private async session(
     request: Request,
     policy: EnabledGuestPolicy,
+    network: string | undefined,
   ): Promise<Response> {
     const body = await this.body(request, policy);
     if (!z.strictObject({}).safeParse(body).success)
@@ -400,7 +448,14 @@ export class GuestHttpHandlers {
     let cookie: string | undefined;
     if (!visitor) {
       if (!canSend) throw new GuestHttpError(503, "Guest access unavailable");
-      const issued = await this.visitors.issue(request);
+      const issued = await this.visitors
+        .issue(request, network)
+        .catch((error: unknown) => {
+          if (error instanceof GuestNetworkFullError) return error;
+          throw error;
+        });
+      if (issued instanceof GuestNetworkFullError)
+        return denial("network-rate-limit", issued.retryAfterSeconds);
       visitor = issued.visitor;
       cookie = issued.cookie;
     }
@@ -452,6 +507,7 @@ export class GuestHttpHandlers {
   private async send(
     request: Request,
     policy: EnabledGuestPolicy,
+    network: string | undefined,
   ): Promise<Response> {
     if (!this.ready() || !this.admission || !this.usage) {
       // Turned away before anything runs, and worded as every such refusal
@@ -502,25 +558,13 @@ export class GuestHttpHandlers {
       candidate,
       messageId,
       text,
+      network,
     );
     if (reservation.kind !== "reserved" && opening === "opened")
       await usage.withdraw(usageId);
     if (reservation.kind === "denied") {
       await usage.deny(reservation.reason, visitor.id);
-      // A refusal that ends by itself says when, in the header and the body.
-      const retryAfterSeconds = reservation.retryAfterSeconds;
-      return Response.json(
-        {
-          error: reservation.reason,
-          ...(retryAfterSeconds !== undefined ? { retryAfterSeconds } : {}),
-        },
-        {
-          status: GUEST_DENIAL_STATUS[reservation.reason],
-          ...(retryAfterSeconds !== undefined
-            ? { headers: { "Retry-After": String(retryAfterSeconds) } }
-            : {}),
-        },
-      );
+      return denial(reservation.reason, reservation.retryAfterSeconds);
     }
     if (reservation.kind === "duplicate")
       return Response.json(
@@ -622,8 +666,9 @@ export class GuestHttpHandlers {
 
   /**
    * Runs an admitted question and streams its answer. Both ledgers are
-   * settled when the model call returns, answered or not; a visitor who stops
-   * waiting does not stop that settlement.
+   * settled when the model call returns, answered or not. A visitor who stops
+   * waiting stops neither the call nor that settlement: a call cut off halfway
+   * is billed all the same, and never says for how much.
    */
   private streamAnswer(
     request: Request,
@@ -660,28 +705,23 @@ export class GuestHttpHandlers {
               },
             );
             const response = await this.services.agent
-              .chat(
-                text,
-                id,
-                {
-                  interfaceType: guestInterfaceType,
-                  userPermissionLevel: "public",
-                  isAnchor: false,
-                  guestExecution: lease.execution,
-                  guestScreening,
-                },
-                signal,
-              )
+              .chat(text, id, {
+                interfaceType: guestInterfaceType,
+                userPermissionLevel: "public",
+                isAnchor: false,
+                guestExecution: lease.execution,
+                guestScreening,
+              })
               .catch(async (error: unknown) => {
-                // The call has returned, so its work has ended: settle it at the
-                // answer cap, since a failed call reports no usage to measure.
-                const outcome = signal.aborted ? "interrupted" : "failed";
+                // A failed turn answers with what it cost. One that did not
+                // answer was stopped or cut off at its deadline: nobody knows,
+                // so it is charged the cap.
                 await usage.settle(usageId, "failed", undefined);
-                await admission.settle(lease, outcome);
+                await admission.settle(lease, "failed");
                 throw error;
               });
-            // A failed turn the runtime still words for the visitor (a
-            // provider decline) settles as failed; its text is still shown.
+            // A failed turn has an error and what it cost; its text, if the
+            // runtime words it for the visitor (a provider decline), is shown.
             const hasText = response.text.trim().length > 0;
             const hasAnswer = hasText && response.error === undefined;
             // The owner's record first: if it cannot be written, the request

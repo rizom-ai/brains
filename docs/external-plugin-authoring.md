@@ -314,6 +314,13 @@ default is left out unless the file stated it. The file of a public record
 says nothing of its visibility, unless its type sets `defaultVisibility` to a
 narrower one: it then states `visibility: public`.
 
+A file is its author's. A value the type does not write says what they wrote, so
+`code: 01234` and the comment above it stay through an edit of another field.
+A field whose value the type's codec reads past without keeping, such as
+`status: done` on a note, stays in the file too. When the codec states a value
+of its own in that field, an import leaves the file untouched and reports the
+file and the field.
+
 The body is written under the header exactly as the codec's `encode` returns
 it and is never read for a header of its own, so a body may open with a
 horizontal rule (`---`). `encode` receives the body `decode` returned and
@@ -321,7 +328,7 @@ returns a body, not a whole document. When such an entity states no header
 field, its file opens with an empty header (`---`, `{}`, `---`), which keeps
 the body's rule from being read as the header's. A leading block counts as a
 header only when a second rule closes it and it holds fields: a block of prose,
-a list or a single value is body text.
+a list or a single value is body text. Blank lines above a header are ignored.
 
 A write says what it hands in. Content is a body unless the writer says it is
 a whole document: `entities.create`, `entities.update` and a create route's

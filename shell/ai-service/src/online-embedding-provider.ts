@@ -8,6 +8,7 @@ import type {
   BatchEmbeddingResult,
 } from "@brains/entity-service";
 import type { EmbeddingUsageRecorder } from "./embedding-usage-meter";
+import { refusedByProvider } from "./provider-declined";
 import {
   DEFAULT_EMBEDDING_MODEL,
   resolveEmbeddingProfile,
@@ -242,6 +243,9 @@ export class OnlineEmbeddingProvider implements IEmbeddingService {
                 },
               }
             : {}),
+        }).catch((error: unknown): never => {
+          if (refusedByProvider(error)) measurement?.finish(0);
+          throw error;
         });
         // Preserve this request's usage even if a later group fails.
         measurement?.finish(usage.tokens);

@@ -93,6 +93,7 @@ export {
   makingPublicRefusal,
   requiredUpdateActions,
   isEntityValidationError,
+  isUnreadField,
   preserveSourceFrontmatter,
   EntityWriteConflictError,
   type EntityIdPath,

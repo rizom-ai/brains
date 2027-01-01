@@ -1,6 +1,6 @@
 import ICAL from "ical.js";
 import { DAY_MS, type CalendarEntry } from "./model";
-import { isRecurrenceRule } from "./occurrences";
+import { isRecurrenceRule } from "./recurrence";
 import { offsetAt, wallTimeOf, type WallTime } from "./zone";
 
 /** A calendar to write: its name, the host its UIDs belong to, and its events. */

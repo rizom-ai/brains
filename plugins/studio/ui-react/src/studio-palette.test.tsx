@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { Window } from "happy-dom";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { untilShown } from "../../test/fixtures/settled";
+import { untilIdle, untilShown } from "../../test/fixtures/settled";
 import { StudioApi } from "./api";
 import { openStudioPalette } from "./palette-events";
 import type { PaletteCommand } from "./palette-model";
@@ -104,6 +104,70 @@ async function shortcut(): Promise<void> {
     );
   });
 }
+
+describe("focus after searching", () => {
+  it("restores the draft selection when Escape closes search", async () => {
+    await mount(() => undefined);
+    const draft = document.createElement("textarea");
+    document.body.append(draft);
+    draft.value = "The Lantern project";
+    draft.focus();
+    draft.setSelectionRange(4, 11);
+    await shortcut();
+    expect(document.activeElement?.matches("[data-studio-palette] input")).toBe(
+      true,
+    );
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    });
+    expect(palette()).toBeNull();
+    await untilShown(
+      () => document.activeElement === draft,
+      "the draft to regain focus",
+    );
+    expect(draft.value.slice(draft.selectionStart, draft.selectionEnd)).toBe(
+      "Lantern",
+    );
+  });
+
+  it("returns to the menu button when the item that opened Search is gone", async () => {
+    await mount(() => undefined);
+    const trigger = document.createElement("button");
+    trigger.id = "document-actions";
+    const menu = document.createElement("div");
+    menu.setAttribute("role", "menu");
+    menu.setAttribute("aria-labelledby", trigger.id);
+    const item = document.createElement("button");
+    item.setAttribute("role", "menuitem");
+    menu.append(item);
+    document.body.append(trigger, menu);
+    item.focus();
+    await act(async () => openStudioPalette());
+    menu.remove();
+    await shortcut();
+    expect(palette()).toBeNull();
+    await untilShown(
+      () => document.activeElement === trigger,
+      "the document menu button to regain focus",
+    );
+  });
+
+  it("leaves focus with a command's destination", async () => {
+    const trigger = document.createElement("button");
+    const destination = document.createElement("input");
+    document.body.append(trigger, destination);
+    const running = deferred();
+    await mount(() => running.promise);
+    trigger.focus();
+    await reopen();
+    await act(async () => action()?.click());
+    await act(async () => running.resolve());
+    expect(palette()).toBeNull();
+    destination.focus();
+    await untilIdle(() => palette() !== null, "search to finish closing");
+    expect(document.activeElement).toBe(destination);
+  });
+});
 
 describe("a page's action run from the palette", () => {
   it("closes the palette it was chosen in once it is done", async () => {

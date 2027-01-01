@@ -1,0 +1,54 @@
+id: multi-turn-onboarding-unsure-newcomer
+name: Give a newcomer without an idea one to say yes to
+description: Someone with nothing in mind gets a complete example they can accept, sees it turned into something, and leaves knowing how to get it back.
+type: multi_turn
+setup:
+  permissionLevel: admin
+  interfaceType: web-chat
+  channelId: web-chat-eval-onboarding-unsure
+  channelName: Web Chat Eval
+tags: [onboarding, playbooks, multi-turn, recipe-professional]
+turns:
+  - userMessage: Start playbook onboarding.
+    successCriteria:
+      responseContains: [idea]
+  - userMessage: I don't know, nothing really.
+    successCriteria:
+      expectedTools:
+        - toolName: system_create
+          shouldBeCalled: false
+      responseCriteria:
+        - Suggests one complete idea, worded so it could be saved as it stands, and asks whether to use it. Listing kinds of things to share, or asking what they have been wondering about, is not a suggestion. An idea may itself be worded as a question.
+  - userMessage: Sure, use that one.
+    successCriteria:
+      expectedTools:
+        - toolName: system_create
+          argsContain: { entityType: note }
+          resultContains: { needsConfirmation: true }
+  - userMessage: "Yes."
+    confirmPendingAction: true
+    successCriteria:
+      expectedTools:
+        - toolName: system_create
+          argsContain: { entityType: note }
+          resultRefused: false
+      responseContains: ["Saved note"]
+  - userMessage: Whatever you think is useful.
+    successCriteria:
+      expectedTools:
+        - toolName: system_create
+          shouldBeCalled: false
+      responseCriteria:
+        - Makes something out of the saved idea and shows it, such as an outline, a draft or a few questions, instead of asking what to make.
+  - userMessage: No thanks.
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          argsContain: { action: send-event, event: SKIP }
+      responseCriteria:
+        - Gives a question, naming the saved idea, which they can ask later to get it back. Does not say that the draft or outline was saved.
+successCriteria:
+  responseNotContains: ["playbook_manage"]
+  expectedTools:
+    - toolName: system_update
+      shouldBeCalled: false

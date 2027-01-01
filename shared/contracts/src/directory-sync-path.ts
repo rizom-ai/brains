@@ -25,6 +25,7 @@ export const directorySyncPathResponseSchema: z.ZodObject<{
     z.ZodObject<{ entityType: z.ZodString; id: z.ZodString }>
   >;
   writable: z.ZodOptional<z.ZodBoolean>;
+  nameTooLong: z.ZodOptional<z.ZodBoolean>;
 }> = z.object({
   relativePath: z.string(),
   /** UTF-16 display offsets, not a second identity or filesystem path. */
@@ -38,6 +39,8 @@ export const directorySyncPathResponseSchema: z.ZodObject<{
   owner: z.object({ entityType: z.string(), id: z.string() }).optional(),
   /** Pure ID/path admission, not an existence or reservation check. */
   writable: z.boolean().optional(),
+  /** Not writable because its file or folder name is longer than a disk takes. */
+  nameTooLong: z.boolean().optional(),
 });
 
 /** Ask directory-sync where an entity would live, before it is written. */

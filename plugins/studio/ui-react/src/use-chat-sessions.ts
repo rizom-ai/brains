@@ -245,7 +245,7 @@ export function useChatSessions(input: ChatSessionsInput): ChatSessions {
       view: sessionView,
       omitted: focus ? 0 : omitted,
       error: sessionsQuery.error
-        ? chatRecoveryMessage(sessionsQuery.error, "Sessions")
+        ? chatRecoveryMessage(sessionsQuery.error, "Conversations")
         : omitted
           ? "Some conversations could not be loaded. Retry to check for missing sessions."
           : null,

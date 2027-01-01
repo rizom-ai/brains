@@ -45,6 +45,8 @@ KAMAL_SSH_PRIVATE_KEY_FILE=~/.ssh/mybrain_deploy_ed25519
 
 **Before provisioning:** verify the target repository, domain, provider accounts, expected costs and recovery plan. The example below starts a new instance. If you already have one, [back it up](../../../docs/guides/self-hosting.md#back-up-and-recover-a-local-brain) and run `brain init . --deploy` inside it instead of creating another directory. Existing `brain.yaml` values win over init flags. Check `domain:` explicitly before issuing a certificate or pushing secrets. Review the generated files before pushing; deployment does not copy your local data.
 
+**On a subdomain**, such as the `mybrain.example.com` below, the brain works, but its preview site does not open and every Deploy ends red: Cloudflare's free certificate does not cover `preview.mybrain.example.com`. Read [what works on a subdomain](#subdomain) first, or use the zone's own name, such as `example.com`.
+
 A deployed brain must serve HTTP: Kamal routes to it and waits for `/health/ready`. The `headless` recipe selects only `core`, which starts no HTTP listener; such a brain serves MCP over stdio and exits when stdin closes, so its container would restart forever. `brain init --deploy` therefore refuses a brain whose bundles start no HTTP listener, whether the recipe or an existing `brain.yaml` selects them. Deploy the `personal`, `professional` or `team` recipe, or add the `web` bundle, and run a headless brain locally.
 
 ```bash
@@ -399,6 +401,16 @@ The generated workflow uses `bunx varlock@1.1.0`, not `npx -y varlock`, because 
 
 The workflow updates DNS before Kamal deploys, because `kamal-proxy` healthchecks need the hostnames to resolve during rollout.
 
+### <a name="subdomain"></a>A brain on a subdomain
+
+Cloudflare's [free certificate](https://developers.cloudflare.com/ssl/edge-certificates/universal-ssl/limitations/) covers `example.com` and the names one level below it, such as `mybrain.example.com`. The preview site of a brain on `mybrain.example.com` is one level deeper, on `preview.mybrain.example.com`, and is not covered. With only the free certificate:
+
+- **Works:** the brain and everything it serves on `https://mybrain.example.com`, later deploys, the health watchdog and [nightly backups](#nightly-backup).
+- **Does not work:** the preview site. No browser opens its address, also not from Studio.
+- **Every Deploy ends red** in the step **Verify origin TLS through Cloudflare**, with `curl: (35)`. The new version is running by then, and nightly backups, when switched on, are still installed after it. Open `https://mybrain.example.com/health/live`: if that answers, only the preview address failed.
+
+A brain on the zone's own name, `example.com`, has its preview on `preview.example.com`, which the free certificate covers. To keep the subdomain and have a preview, order an [advanced certificate](https://developers.cloudflare.com/ssl/edge-certificates/advanced-certificate-manager/) for `preview.mybrain.example.com`, a paid Cloudflare add-on.
+
 ## Proxy in front
 
 Sign-in, forms and other public routes limit each visitor. The brain tells visitors apart by address, and `http.proxy` in `brain.yaml` says which proxy is in front and so which one header to read:
@@ -412,6 +424,8 @@ Sign-in, forms and other public routes limit each visitor. The brain tells visit
 A header is read only from a connection on a loopback or private network, where the proxy connects from. A connection from a public address is the visitor itself, whatever its headers say. `X-Forwarded-Host` follows the same rule: from any other connection it is dropped, and the request's own `Host` counts. A proxy that connects from a public address must pass the visitor's `Host` on unchanged.
 
 The generated deployment needs no setting: its firewall admits only Cloudflare to the web ports, Cloudflare sets `CF-Connecting-IP`, and Kamal's proxy passes it on. Set `reverse-proxy` when another proxy replaces Cloudflare: Kamal's proxy passes a client's own `CF-Connecting-IP` through unchanged, so the default would let a visitor choose their address. Set `none` when the brain is reachable without a proxy from a private network or through Docker Desktop's port forwarding, which makes every connection come from a private address.
+
+**When the proxy is not the one you set,** every visitor has the proxy's own address, and the brain cannot tell them apart. Forms, newsletter sign-up and visitor questions then drop their limits for one network, which would be everyone's, and keep the limits for the whole site, so one visitor can use those up. The same holds for any visitor whose address is not public: loopback, private, link-local or `100.64.0.0/10`. The brain writes one warning to its log, and `/health/operate` lists the check `shell:visitor-address` as `warning` and still answers 200. Set `http.proxy`, restart, and the warning is gone. It also comes when two proxies follow each other and the last one names the first instead of the visitor: have it pass the visitor's address on as the last `X-Forwarded-For` entry. A proxy that connects over a link-local address or `100.64.0.0/10`, such as Tailscale's, is never read for a header; connect it over loopback or a private network.
 
 ### Request size
 
@@ -442,26 +456,35 @@ The brain refuses a request whose body is over 1 MB with status 413. Routes that
 - writes the SSH key and `.kamal/secrets`
 - verifies one enrolled Hetzner server over strict SSH, then refreshes its firewall and updates Cloudflare DNS
 - with the variable `BRAIN_VOLUME_DEVICE`, puts a new server's directories on [a volume for live backups](#live-backup-volume) before anything runs there
+- keeps the running brain's `brain.yaml`, and [puts it back](#failed-deploy) when the new brain does not start
 - creates and verifies a rollback snapshot immediately before stale-lock handling and `kamal setup --skip-push`; failures stop deployment before replacement
 - pulls the `local:` models `brain.yaml` names into `/opt/brain-models`, when there are any
 - deploys `VERSION: ${{ github.event.workflow_run.head_sha || github.sha }}`
 - restarts the Matrix homeserver when the brain wrote it a new configuration, with the `matrix` bundle
 - installs the container health watchdog
-- finishes with `Verify origin TLS` for every served hostname
-- with the variable `BRAIN_NIGHTLY_BACKUP`, installs [nightly backups](#nightly-backup) as its last step
+- checks TLS through Cloudflare for every served hostname; [on a subdomain](#subdomain) this fails for the preview address
+- with the variable `BRAIN_NIGHTLY_BACKUP`, installs [nightly backups](#nightly-backup) as its last step, also when that check failed
 - runs remote diagnostics only after successful verification, using the same isolated trust configuration
 - waits for a deploy that is still running; it never cancels one
 - stops after 40 minutes; Provision stops after 15
 
 ### <a name="pre-deploy-rollback-snapshot"></a>Pre-deploy rollback snapshot
 
-Existing stateful targets are captured under `/opt/brain-state/backups/` before replacement. The snapshot contains online, internally consistent SQLite captures, checksums and `quick_check` results, deployed configuration, and sanitized container metadata. It is finalized atomically only after every verification passes. A new server with no persistent state is explicitly not applicable, while ambiguous state fails closed.
+Existing stateful targets are captured under `/opt/brain-state/backups/` before replacement. The snapshot contains online, internally consistent SQLite captures, checksums and `quick_check` results, deployed configuration, and sanitized container metadata. It is finalized atomically only after every verification passes. A server where no brain ever wrote anything is explicitly not applicable, also when a first deploy failed there. With two brains running on one server, it stops.
 
 The snapshot preserves the content's exact Git refs plus staged, unstaged, untracked, and ignored state. With a content repository it also records how far the checkout is ahead of or behind it; without one it contacts no remote. A brain that keeps no Git history has its `brain-data` directory archived in `content.tar`, compared with the original files. A missing configured checkout still stops deployment.
 
-The default retention is the five most recent verified snapshots per target, by capture time. Snapshot files are private (`0600`) and completed directories use `0700`; `.incomplete` directories are never rollback points. A capture that fails or is interrupted removes its own `.incomplete` directory, and the next capture removes any left by a run that crashed. One capture runs on a server at a time; a second one stops with "another capture is running on this server". The capture refuses a runtime that does not answer its readiness check within 15 seconds, and its SSH session stops after 20 minutes; set `PREDEPLOY_BACKUP_TIMEOUT_SECONDS` on the step (up to 3600) for a brain whose capture takes longer, and raise the job's `timeout-minutes` with it. These snapshots remain on the same server and therefore do not replace encrypted off-host disaster recovery. Restore is deliberately manual and requires separate approval.
+**A brain that is stopped, restarting, unhealthy or not ready** cannot make that snapshot, and a deploy is often its repair. The deploy stops the brain if it runs, archives its directories as they are in `state.tar`, compares the archive with the files, and starts the brain again. It is down for that long. A Matrix homeserver that cannot back itself up is stopped and archived with it. The log names what it found: "no brain runs here", or "the brain here is restarting and unhealthy". If the files cannot be copied, the deploy stops and the brain stays. `manifest.json` names the version that wrote the files and the directories in the archive. To put them back, stop the brain and replace the contents of those directories in `/opt`, all but `/opt/brain-state/backups`.
+
+The default retention is the five most recent verified snapshots per target, by capture time. The newest one a healthy brain made is always among them, however many repairs follow it. Snapshot files are private (`0600`) and completed directories use `0700`; `.incomplete` directories are never rollback points. A capture that fails or is interrupted removes its own `.incomplete` directory, and the next capture removes any left by a run that crashed. One capture runs on a server at a time; a second one stops with "another capture is running on this server". A brain that does not answer its readiness check within 15 seconds counts as not ready. The capture's SSH session stops after 20 minutes; set `PREDEPLOY_BACKUP_TIMEOUT_SECONDS` on the step (up to 3600) for a brain whose capture takes longer, and raise the job's `timeout-minutes` with it. These snapshots remain on the same server and therefore do not replace encrypted off-host disaster recovery. Restore is deliberately manual and requires separate approval.
 
 **The Matrix homeserver**, with the `matrix` bundle, is backed up in the same step, into `/opt/brain-matrix/backup`, with the files people sent in `/opt/brain-matrix/backup-media`. Only the latest is kept. To put it back, run `bun deploy/scripts/restore-homeserver.ts` with the environment of the deploy job (`SERVER_IP`, `SSH_USER`, `SERVICE_NAME`, `BRAIN_SSH_CONFIG`). The brain restarts at the end. What was said after the backup is lost, and everyone signs in to their Matrix app again. The database it replaces stays beside it as `db.replaced-<time>`, and comes back by itself when the restore fails.
+
+### <a name="failed-deploy"></a>After a failed deploy
+
+When the new brain does not start, Kamal stops it and the old one keeps running. The deploy then puts the old `brain.yaml` back on the server, so the old brain also starts from its own configuration after a reboot. If the old brain started during the deploy, it is restarted once, because it can have read the new file. Correct the cause and deploy again. After a failed first deploy there is no old brain, and deploying again is still all it takes.
+
+A deploy that is cut off, for example because the runner was lost, leaves its `brain.yaml` on the server. The next deploy puts the old one back before it does anything else. Until then, `/opt/brain-before-deploy/brain.yaml` is the old one.
 
 ### <a name="live-backup-volume"></a>A volume for live backups
 
@@ -514,7 +537,7 @@ On a server with that volume, one encrypted recovery point goes to your bucket e
    gh workflow run Deploy --ref main
    ```
 
-The last step of each deploy then runs `deploy/scripts/install-nightly-backup.ts`, which installs the timer, or updates it and its keys. It keeps the keys on the server in `/etc/brains-nightly-backup`, readable by `root` only. After changing a key, deploy again.
+The last step of each deploy then runs `deploy/scripts/install-nightly-backup.ts`, which installs the timer, or updates it and its keys. It runs once the new version is deployed, also when the TLS check before it fails. It keeps the keys on the server in `/etc/brains-nightly-backup`, readable by `root` only. After changing a key, deploy again.
 
 - **It refuses, and says why,** on a server without the volume. The brain itself is deployed by then.
 - **The Matrix homeserver,** with the `matrix` bundle, is in the same point: rooms, messages, the files people sent, and its secrets.
@@ -524,7 +547,7 @@ The last step of each deploy then runs `deploy/scripts/install-nightly-backup.ts
 - **When backups stop:** once the newest stored point is more than 50 hours old, so after two nights without one, the brain warns. Studio Home tells an admin, and the brain's log gives the date of the newest point. `/health/operate` lists the check `shell:nightly-backup` as `warning` and still answers 200, so a deploy that repairs the backup goes out. To be told, let your [uptime monitor](#health-checks-and-recovery) look for `"status":"warning"` in that answer. A server that is down cannot report anything.
 - **To switch it off:** remove `BRAIN_NIGHTLY_BACKUP`, and on the server run `systemctl disable --now brains-nightly-backup.timer` and `rm /opt/brain-state/backups/nightly-backup.json`, or the brain warns of missing backups.
 
-A deploy started by Publish Image always takes a snapshot. The one exception is a runtime whose own startup work keeps its job queue busy: it never passes the idle gate, so no deploy can replace it. For that case only, a manually dispatched Deploy can skip the snapshot once the operator has confirmed that the last verified snapshot stands:
+A deploy started by Publish Image always takes a snapshot. The one exception is a runtime whose own startup work keeps its job queue busy: it never passes the idle gate, so no deploy can replace it. A failed first deploy, or a brain that is stopped or unhealthy, needs no skip. For a busy queue only, a manually dispatched Deploy can skip the snapshot once the operator has confirmed that the last verified snapshot stands:
 
 ```bash
 gh workflow run Deploy --ref main -f skip_predeploy_backup=true
@@ -579,9 +602,9 @@ Use this when the server or its data is lost. You need a nightly recovery point,
 
    Without a backup volume, skip `prepare-brain-volume.ts`. The second script copies the databases, accounts, content and Matrix homeserver into the `/opt/brain-*` directories a deploy mounts, and checks every file there. It refuses a brain on recovery hold, another version than the repository pins, and a server that already has containers or brain data. If a file does not arrive whole, it removes everything it placed.
 
-6. **Deploy.** Push the enrollment record; the Deploy starts by itself. Its predeploy backup says "not applicable (restored from <snapshot-id>)": no brain has run on this data yet, so the recovery point still holds all of it. If this deploy fails before the brain starts, run it again.
+6. **Deploy.** Push the enrollment record; the Deploy starts by itself. Its predeploy backup says "not applicable (restored from <snapshot-id>)": no brain has run on this data yet, so the recovery point still holds all of it. If this deploy fails, correct the cause and run it again.
 
-   The backup compares every file with the list `place-restored-brain.ts` left on the server. If it stops with "persistent state exists without an identifiable runtime", the data is no longer what you placed: something changed it, or a brain ran on it and is gone. Find out what before you deploy.
+   The backup compares every file with the list `place-restored-brain.ts` left on the server. If it says "no brain runs here; its files were copied as they are" instead, the data is no longer what you placed: a brain ran on it in an earlier deploy, or something else changed it. If no deploy came that far, find out what changed it.
 
 7. **Check it.** Sign in with your passkey, open recent notes, and look at `/health/operate`. Passkeys and accounts are kept. Everyone signs in again, also in their Matrix app, reconnects OAuth clients and makes new Drive passwords. Semantic search fills up again as the brain rebuilds its index. With `BRAIN_NIGHTLY_BACKUP` set, the deploy also installed the nightly backup; run one now with `systemctl restart brains-nightly-backup`.
 8. **Clean up.** Delete `~/recovery`: the restored directory is not encrypted.

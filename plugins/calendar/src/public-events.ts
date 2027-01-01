@@ -133,7 +133,7 @@ export function publicEvents(
       from: now,
       to: new Date(now.getTime() + AHEAD_DAYS * DAY_MS),
       timezone,
-    }),
+    }).items,
   );
   const planned = new Set(ahead.map((item) => item.event));
   // What has been: everything before now that is not also still ahead,
@@ -148,7 +148,7 @@ export function publicEvents(
       to: now,
       timezone,
     })
-      .filter((item) => !planned.has(item.event))
+      .items.filter((item) => !planned.has(item.event))
       .reverse(),
   );
   return {

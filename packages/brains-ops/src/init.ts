@@ -49,6 +49,7 @@ const starterFilePaths = [
   "deploy/scripts/hetzner-api.ts",
   "deploy/scripts/install-health-watchdog.ts",
   "deploy/scripts/install-nightly-backup.ts",
+  "deploy/scripts/keep-brain-config.ts",
   "deploy/scripts/origin-firewall.ts",
   "deploy/scripts/provision-server.ts",
   "deploy/scripts/verify-host.ts",
@@ -281,15 +282,20 @@ async function renderStarterFile(relativePath: string): Promise<string> {
 }
 
 function renderTemplate(templateContent: string): string {
-  return templateContent
-    .replaceAll("__BRAINS_OPS_VERSION__", packageJson.version)
-    .replaceAll("__BUN_VERSION__", Bun.version)
-    .replaceAll("__INSTALL_KAMAL__", installKamal)
-    .replaceAll("__PREDEPLOY_BACKUP_SKIP_INPUT__", predeployBackupSkipInput)
-    .replaceAll(
-      "__PREDEPLOY_BACKUP_SKIP_CONDITION__",
-      predeployBackupSkipCondition,
-    );
+  return (
+    templateContent
+      .replaceAll("__BRAINS_OPS_VERSION__", packageJson.version)
+      // @rizom/brain is released with this package, always at the same version
+      // (the `fixed` group in .changeset/config.json).
+      .replaceAll("__BRAIN_VERSION__", packageJson.version)
+      .replaceAll("__BUN_VERSION__", Bun.version)
+      .replaceAll("__INSTALL_KAMAL__", installKamal)
+      .replaceAll("__PREDEPLOY_BACKUP_SKIP_INPUT__", predeployBackupSkipInput)
+      .replaceAll(
+        "__PREDEPLOY_BACKUP_SKIP_CONDITION__",
+        predeployBackupSkipCondition,
+      )
+  );
 }
 
 /**

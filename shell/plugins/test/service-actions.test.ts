@@ -806,4 +806,75 @@ describe("a package's actions in a shared place, for an admin", () => {
     expect(JSON.stringify(response)).not.toContain("Spring tide");
     expect(tides.ran).toEqual([]);
   });
+
+  /** The tool as a turn gets it: registered, so its answer is checked. */
+  async function installBells(): Promise<{
+    readonly rung: string[];
+    readonly ring: (id: string) => Promise<ToolResponse>;
+  }> {
+    const rung: string[] = [];
+    const ring = defineAction({
+      name: "ring",
+      description: "Ring a bell.",
+      permission: "admin",
+      input: tideInput,
+      output: z.object({ rung: z.string() }),
+    });
+    const [plugin] = instantiatePluginPackageDefinition(
+      defineServicePlugin(
+        { id: "tides", config: z.object({}) },
+        {
+          operations: (context) => [
+            ring.bind(context, ({ input }) => {
+              if (input.id.startsWith("cracked"))
+                throw new Error(`${input.id} is the vault's bell`);
+              rung.push(input.id);
+              return { rung: input.id };
+            }),
+          ],
+        },
+      ),
+      {},
+      { name: "@fixture/tides", version: "0.1.0" },
+    );
+    if (!plugin) throw new Error("No service plugin");
+    const harness = createPluginHarness({ logger: createSilentLogger() });
+    const mcp = MCPService.createFresh(
+      harness.getMockShell().getMessageBus(),
+      createSilentLogger(),
+    );
+    mcp.registerTool(plugin.id, actTool(await harness.installPlugin(plugin)));
+    const agent = mcp
+      .listAgentToolsForPermissionLevel("admin")
+      .find(({ tool }) => tool.name === "tides_act")?.tool;
+    if (!agent) throw new Error("No tides_act for the agent");
+    return {
+      rung,
+      ring: (id) =>
+        agent.handler({ action: "ring", items: [{ id }] }, inTeamChannel),
+    };
+  }
+
+  it("says that an action above the place ran", async () => {
+    const { rung, ring } = await installBells();
+
+    expect(await ring("b1")).toEqual({
+      success: true,
+      message: expect.stringContaining("It ran."),
+      data: {},
+    });
+    expect(rung).toEqual(["b1"]);
+  });
+
+  it("says that an action above the place did not work when nothing was done", async () => {
+    const { rung, ring } = await installBells();
+
+    const none = await ring("cracked-1");
+    expect(none).toEqual({
+      success: false,
+      error: expect.stringContaining("It did not work."),
+    });
+    expect(JSON.stringify(none)).not.toMatch(/cracked|vault/);
+    expect(rung).toEqual([]);
+  });
 });

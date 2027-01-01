@@ -257,15 +257,15 @@ In Chat, name the exact entry to delete and review the proposed action before co
 
 A post marked **published** is published in the Brain. Check the destination, then [verify the live site](./troubleshooting.md#post-not-live). A draft or queued post is not proof of delivery. These are the stored statuses:
 
-| Entity type   | Status values                                          |
-| ------------- | ------------------------------------------------------ |
-| `post`        | `generating`, `draft`, `queued`, `published`, `failed` |
-| `deck`        | `generating`, `draft`, `queued`, `published`, `failed` |
-| `case-study`  | `generating`, `draft`, `published`, `failed`           |
-| `link`        | `pending`, `failed`, `draft`, `published`              |
-| `social-post` | `generating`, `draft`, `queued`, `published`, `failed` |
-| `newsletter`  | `generating`, `draft`, `queued`, `published`, `failed` |
-| `wish`        | `new`, `planned`, `in-progress`, `done`, `declined`    |
+| Entity type   | Status values                                                         |
+| ------------- | --------------------------------------------------------------------- |
+| `post`        | `generating`, `draft`, `queued`, `published`, `failed`                |
+| `deck`        | `generating`, `draft`, `queued`, `published`, `failed`                |
+| `case-study`  | `generating`, `draft`, `published`, `failed`                          |
+| `link`        | `pending`, `failed`, `draft`, `published`                             |
+| `social-post` | `generating`, `draft`, `queued`, `published`, `failed`, `unconfirmed` |
+| `newsletter`  | `generating`, `draft`, `queued`, `published`, `failed`, `unconfirmed` |
+| `wish`        | `new`, `planned`, `in-progress`, `done`, `declined`                   |
 
 The site builder renders the entities and routes enabled by active bundles/members, the site package, and entity display config. For app/site verification, start the app and trigger a rebuild on the running app before inspecting generated output.
 

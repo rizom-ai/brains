@@ -73,6 +73,7 @@ A copy of an entry another brain shares with yours sits at its address, under `@
 A file saved on the drive goes through the same checks as a Studio edit:
 
 - The type's schema reads the file. A file it cannot read (frontmatter that is not YAML, a missing required field) is refused with the reason, and nothing changes.
+- A note keeps every property you give it. One the brain does not read, such as `status: done`, stays in the file as you wrote it.
 - Your role's permissions apply. Moving an entry into a published status needs permission to publish. Refusals are recorded in the access log.
 - A file that names no `visibility` keeps the stored one; a new note without one is Public from someone who may publish notes, such as an Admin, and Shared from anyone else. The local file may not show the field after saving. Reopen the note in Studio to verify the stored audience.
 - `groups` names [the groups a record is kept for](./visibility.md#groups). Only an Admin's save can change it; a file without it keeps the stored ones.

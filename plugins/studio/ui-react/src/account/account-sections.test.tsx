@@ -136,7 +136,7 @@ it("starts Add passkey on its injected client without losing the method receiver
     button.click();
   });
   expect(requests).toBe(1);
-  expect(document.querySelector('[role="status"]')?.textContent).toBe(
+  expect(document.querySelector('[role="alert"]')?.textContent).toBe(
     "Registration unavailable in test",
   );
   expect(document.body.textContent).not.toContain("fetchFn");
@@ -340,6 +340,36 @@ async function mountAccount(
   }
   await act(async () => open(bootstrap.initialSection));
 }
+
+it("says why the account did not load, and reads it again on Retry", async () => {
+  let reads = 0;
+  const client = new AccountClient({
+    fetch: async (): Promise<Response> =>
+      ++reads === 1
+        ? Response.json({ error: "Account unavailable" }, { status: 503 })
+        : Response.json({ account: snapshot }),
+  });
+  await act(async () =>
+    root.render(
+      accountPage({
+        bootstrap: {
+          displayName: "Mira",
+          role: "trusted",
+          routePath: "/studio/workspaces/studio%3Aaccount",
+          studioPath: "/studio",
+        },
+        client,
+      }),
+    ),
+  );
+  expect(document.querySelector('[role="alert"]')?.textContent).toBe(
+    "Could not load your account. Account unavailableRetry",
+  );
+  await act(async () => buttonNamed("Retry").click());
+  expect(reads).toBe(2);
+  expect(document.querySelector('[role="alert"]')).toBeNull();
+  expect(document.querySelector("#display-name")).not.toBeNull();
+});
 
 it("returns to the phone index with focus and unsubmitted profile edits intact", async () => {
   windowInstance.happyDOM.setInnerWidth(390);
@@ -846,7 +876,7 @@ it("keeps the name editor open when the server refuses the rename", async () => 
     input.form?.requestSubmit();
   });
 
-  expect(document.querySelector('[role="status"]')?.textContent).toBe(
+  expect(document.querySelector('[role="alert"]')?.textContent).toBe(
     "Passkey not found",
   );
   expect(renameInput()?.value).toBe("Work laptop");

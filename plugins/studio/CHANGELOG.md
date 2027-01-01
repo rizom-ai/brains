@@ -1,5 +1,181 @@
 # @brains/studio
 
+## 0.2.0-alpha.1333
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1333
+  - @brains/operator-view-react@0.2.0-alpha.1333
+  - @brains/app-ui-react@0.2.0-alpha.1333
+  - @brains/brand-rizom@0.2.0-alpha.1333
+  - @brains/console-theme@0.2.0-alpha.1333
+  - @brains/contracts@0.2.0-alpha.1333
+  - @brains/document@0.2.0-alpha.1333
+  - @brains/installable@0.2.0-alpha.1333
+  - @brains/project-evidence@0.2.0-alpha.1333
+  - @brains/utils@0.2.0-alpha.1333
+
+## 0.2.0-alpha.1332
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1332
+  - @brains/app-ui-react@0.2.0-alpha.1332
+  - @brains/brand-rizom@0.2.0-alpha.1332
+  - @brains/console-theme@0.2.0-alpha.1332
+  - @brains/contracts@0.2.0-alpha.1332
+  - @brains/document@0.2.0-alpha.1332
+  - @brains/installable@0.2.0-alpha.1332
+  - @brains/operator-view-react@0.2.0-alpha.1332
+  - @brains/project-evidence@0.2.0-alpha.1332
+  - @brains/utils@0.2.0-alpha.1332
+
+## 0.2.0-alpha.1331
+
+### Patch Changes
+
+- [#2187](https://github.com/rizom-ai/brains/pull/2187) [`3d0feee`](https://github.com/rizom-ai/brains/commit/3d0feee3ccbf26c2e31f19a5a67a9159676bf253) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Importing a file no longer takes out what its author wrote. A note with a header field the brain does not accept, such as `status: done` from Obsidian, keeps its title and that field; where a type would put its own value there instead, the file is left untouched and an issue names the file and the field. An edit no longer changes what the other header values say (`01234` stays `01234`, not `668`) and keeps the comments above them, a header under a blank first line is read, so its `visibility: restricted` counts, and a private or group note keeps the indentation of its first line.
+- Updated dependencies [[`3d0feee`](https://github.com/rizom-ai/brains/commit/3d0feee3ccbf26c2e31f19a5a67a9159676bf253)]:
+  - @brains/utils@0.2.0-alpha.1331
+  - @brains/sdk@0.2.0-alpha.1331
+  - @brains/app-ui-react@0.2.0-alpha.1331
+  - @brains/contracts@0.2.0-alpha.1331
+  - @brains/document@0.2.0-alpha.1331
+  - @brains/operator-view-react@0.2.0-alpha.1331
+  - @brains/project-evidence@0.2.0-alpha.1331
+  - @brains/console-theme@0.2.0-alpha.1331
+  - @brains/brand-rizom@0.2.0-alpha.1331
+  - @brains/installable@0.2.0-alpha.1331
+
+## 0.2.0-alpha.1330
+
+### Patch Changes
+
+- [#2196](https://github.com/rizom-ai/brains/pull/2196) [`76744e5`](https://github.com/rizom-ai/brains/commit/76744e5e052f627dde8a8279440d7e560a3812b4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Closing Search in Studio restores focus and keeps your draft selection. Ask in Chat and New chat focus the message field. Holding Enter while opening Chat leaves your question ready for review. On phones, the end of the draft stays visible when the keyboard opens. Home explains when Chat can sync an unsent copy to your account.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1330
+  - @brains/app-ui-react@0.2.0-alpha.1330
+  - @brains/brand-rizom@0.2.0-alpha.1330
+  - @brains/console-theme@0.2.0-alpha.1330
+  - @brains/contracts@0.2.0-alpha.1330
+  - @brains/document@0.2.0-alpha.1330
+  - @brains/installable@0.2.0-alpha.1330
+  - @brains/operator-view-react@0.2.0-alpha.1330
+  - @brains/project-evidence@0.2.0-alpha.1330
+  - @brains/utils@0.2.0-alpha.1330
+
+## 0.2.0-alpha.1329
+
+### Patch Changes
+
+- [#2192](https://github.com/rizom-ai/brains/pull/2192) [`4d1b89d`](https://github.com/rizom-ai/brains/commit/4d1b89dcc0a89a1088b561afbb20a8554ddb71ba) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A newsletter or social post that may already have gone out is no longer shown as failed with a plain **Retry**. When the provider never answers, or the brain stops before it does, the entry says **May have gone out**. Queueing, retrying and publishing it are refused, also after a restart or an edit of its status. **Send again…** in Studio, or `send-again` in Chat and the CLI, sends it after a confirmation that says it may go out twice. Before that the brain asks Buttondown or Bluesky whether it went out, and sends nothing if it did. Resend and LinkedIn cannot be asked, so check there first.
+
+  Buttondown's answers are read as its API documents them. A newsletter it accepted with a status such as `in_flight`, or without a publish date, was marked failed before, and a retry mailed every subscriber again.
+
+  Mail to an SMTP relay that refuses the connection was treated as possibly delivered and held back for 24 hours. It counts as not sent now, and the next try sends it.
+
+  Package authors: a provider throws `PublishNotSentError` when a publish certainly did not go out; any other error means nobody knows. Add `unconfirmed` to the `status` values of a type that publishes elsewhere, and `findPublished` to a provider that can look up what it sent.
+
+- Updated dependencies [[`4d1b89d`](https://github.com/rizom-ai/brains/commit/4d1b89dcc0a89a1088b561afbb20a8554ddb71ba)]:
+  - @brains/contracts@0.2.0-alpha.1329
+  - @brains/sdk@0.2.0-alpha.1329
+  - @brains/utils@0.2.0-alpha.1329
+  - @brains/document@0.2.0-alpha.1329
+  - @brains/project-evidence@0.2.0-alpha.1329
+  - @brains/operator-view-react@0.2.0-alpha.1329
+  - @brains/app-ui-react@0.2.0-alpha.1329
+  - @brains/console-theme@0.2.0-alpha.1329
+  - @brains/brand-rizom@0.2.0-alpha.1329
+  - @brains/installable@0.2.0-alpha.1329
+
+## 0.2.0-alpha.1328
+
+### Patch Changes
+
+- [#2194](https://github.com/rizom-ai/brains/pull/2194) [`839107e`](https://github.com/rizom-ai/brains/commit/839107e443893552f039f8a0a062e4764e72c592) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio says what it is doing in one way everywhere: waiting, saved, failed or empty. A page that is slow to open keeps its navigation, a failure says what went wrong and offers Retry where trying again is safe, and a list that could not be read no longer claims to be empty.
+- Updated dependencies [[`839107e`](https://github.com/rizom-ai/brains/commit/839107e443893552f039f8a0a062e4764e72c592)]:
+  - @brains/operator-view-react@0.2.0-alpha.1328
+  - @brains/sdk@0.2.0-alpha.1328
+  - @brains/app-ui-react@0.2.0-alpha.1328
+  - @brains/brand-rizom@0.2.0-alpha.1328
+  - @brains/console-theme@0.2.0-alpha.1328
+  - @brains/contracts@0.2.0-alpha.1328
+  - @brains/document@0.2.0-alpha.1328
+  - @brains/installable@0.2.0-alpha.1328
+  - @brains/project-evidence@0.2.0-alpha.1328
+  - @brains/utils@0.2.0-alpha.1328
+
+## 0.2.0-alpha.1327
+
+### Patch Changes
+
+- [#2181](https://github.com/rizom-ai/brains/pull/2181) [`90e364f`](https://github.com/rizom-ai/brains/commit/90e364f323e6aecf3e1e1720e57646ad4d92dcb5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A long title no longer stops a brain's files and Git. A name made from a title is cut to what a file name holds in any script; names of up to 200 bytes stay as they are.
+
+  An entry whose file cannot be written no longer holds back the others, and the Sync page names it. A brain that was stuck on a long name catches up when it starts with this version. An existing entry with a name too long for a file stays in the brain and is listed on the Sync page: copy its text into a new entry, then delete it.
+
+- Updated dependencies [[`90e364f`](https://github.com/rizom-ai/brains/commit/90e364f323e6aecf3e1e1720e57646ad4d92dcb5)]:
+  - @brains/utils@0.2.0-alpha.1327
+  - @brains/contracts@0.2.0-alpha.1327
+  - @brains/sdk@0.2.0-alpha.1327
+  - @brains/app-ui-react@0.2.0-alpha.1327
+  - @brains/document@0.2.0-alpha.1327
+  - @brains/operator-view-react@0.2.0-alpha.1327
+  - @brains/project-evidence@0.2.0-alpha.1327
+  - @brains/console-theme@0.2.0-alpha.1327
+  - @brains/brand-rizom@0.2.0-alpha.1327
+  - @brains/installable@0.2.0-alpha.1327
+
+## 0.2.0-alpha.1326
+
+### Patch Changes
+
+- Updated dependencies [[`49c0851`](https://github.com/rizom-ai/brains/commit/49c0851032ecbc048f08aa3975628b7d7dedf709)]:
+  - @brains/contracts@0.2.0-alpha.1326
+  - @brains/utils@0.2.0-alpha.1326
+  - @brains/sdk@0.2.0-alpha.1326
+  - @brains/document@0.2.0-alpha.1326
+  - @brains/project-evidence@0.2.0-alpha.1326
+  - @brains/app-ui-react@0.2.0-alpha.1326
+  - @brains/operator-view-react@0.2.0-alpha.1326
+  - @brains/console-theme@0.2.0-alpha.1326
+  - @brains/brand-rizom@0.2.0-alpha.1326
+  - @brains/installable@0.2.0-alpha.1326
+
+## 0.2.0-alpha.1325
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1325
+  - @brains/app-ui-react@0.2.0-alpha.1325
+  - @brains/brand-rizom@0.2.0-alpha.1325
+  - @brains/console-theme@0.2.0-alpha.1325
+  - @brains/contracts@0.2.0-alpha.1325
+  - @brains/document@0.2.0-alpha.1325
+  - @brains/installable@0.2.0-alpha.1325
+  - @brains/operator-view-react@0.2.0-alpha.1325
+  - @brains/project-evidence@0.2.0-alpha.1325
+  - @brains/utils@0.2.0-alpha.1325
+
+## 0.2.0-alpha.1324
+
+### Patch Changes
+
+- [#2186](https://github.com/rizom-ai/brains/pull/2186) [`a746268`](https://github.com/rizom-ai/brains/commit/a7462680ad4add454cdd8a1e25b9e63ac045e655) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Writing a new entry in Studio keeps the cursor in the field you are typing in. Before, in most types (a project, case study, milestone or event, among others) the cursor jumped to the first field that was still empty after the first letter: the title was stored as "Q", and the rest of it ended up in other fields. A save that is refused still takes you to the field to fix.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1324
+  - @brains/document@0.2.0-alpha.1324
+  - @brains/operator-view-react@0.2.0-alpha.1324
+  - @brains/app-ui-react@0.2.0-alpha.1324
+  - @brains/brand-rizom@0.2.0-alpha.1324
+  - @brains/console-theme@0.2.0-alpha.1324
+  - @brains/contracts@0.2.0-alpha.1324
+  - @brains/installable@0.2.0-alpha.1324
+  - @brains/project-evidence@0.2.0-alpha.1324
+  - @brains/utils@0.2.0-alpha.1324
+
 ## 0.2.0-alpha.1323
 
 ### Patch Changes

@@ -1,6 +1,6 @@
 import { generateMarkdownWithFrontmatter } from "@brains/plugins";
 import { bookSectionSlug, type BookFrontmatter } from "@brains/book";
-import { slugify } from "@brains/utils/string-utils";
+import { wholeSlug } from "@brains/utils/string-utils";
 
 /** One unit of the author's or edition's own structure, in reading order. */
 export interface BookUnit {
@@ -56,7 +56,7 @@ const TRANSLITERATIONS: Record<string, string> = {
 
 /** Slugs keep German words readable instead of dropping their umlauts. */
 export function germanSlug(text: string): string {
-  return slugify(
+  return wholeSlug(
     text.replace(/[äöüÄÖÜß]/g, (ch) => TRANSLITERATIONS[ch] ?? ch),
   );
 }

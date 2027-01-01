@@ -10,7 +10,7 @@ import {
   type FormAdmissionPolicy,
   type FormAdmissionState,
 } from "./admission-state";
-import { peerNetwork } from "@brains/utils/network";
+import { isLocalAddress, peerNetwork } from "@brains/utils/network";
 import { sha256Hex } from "@brains/utils/hash";
 
 export type FormDenialReason =
@@ -39,6 +39,20 @@ function denied(reason: FormDenialReason): Denied {
   return { kind: "denied", reason };
 }
 const tokenPattern = /^[a-f0-9]{64}$/;
+
+/**
+ * The network a visitor counts under, and whether it has limits of its own. A
+ * local address is that of a proxy the brain was not told about, or of
+ * somebody beside it: one network's limits would then be everyone's, so only
+ * the form's own hold.
+ */
+function networkOf(
+  visitor: string | undefined,
+): { name: string; limited: boolean } | undefined {
+  if (isLocalAddress(visitor)) return { name: "local", limited: false };
+  const name = peerNetwork(visitor);
+  return name ? { name, limited: true } : undefined;
+}
 function emptyCounters(): FormAdmissionState["global"] {
   return { requests: 0, forms: 0, submissions: 0 };
 }
@@ -103,14 +117,14 @@ export class FormAdmission {
 
   /** Call before reading any intake request, including malformed POSTs. */
   async checkRequest(trustedPeer?: string): Promise<FormRequestResult> {
-    const network = peerNetwork(trustedPeer);
+    const network = networkOf(trustedPeer);
     if (!network) return denied("invalid-network");
     return this.mutate<FormRequestResult>((state) => {
-      const key = sha256Hex(`${state.salt}:${network}`);
+      const key = sha256Hex(`${state.salt}:${network.name}`);
       const bucket = state.networks[key] ?? emptyCounters();
       if (
         state.global.requests >= this.policy.globalRequests ||
-        bucket.requests >= this.policy.networkRequests
+        (network.limited && bucket.requests >= this.policy.networkRequests)
       )
         return { result: denied("rate-limited") };
       if (!this.hasBucketCapacity(state, key))
@@ -130,16 +144,16 @@ export class FormAdmission {
   }
 
   async issue(trustedPeer?: string): Promise<FormIssueResult> {
-    const network = peerNetwork(trustedPeer);
+    const network = networkOf(trustedPeer);
     if (!network) return denied("invalid-network");
     const token = randomBytes(32).toString("hex");
     const key = sha256Hex(token);
     return this.mutate<FormIssueResult>((state, now) => {
-      const bucketKey = sha256Hex(`${state.salt}:${network}`);
+      const bucketKey = sha256Hex(`${state.salt}:${network.name}`);
       const bucket = state.networks[bucketKey] ?? emptyCounters();
       if (
         state.global.forms >= this.policy.globalForms ||
-        bucket.forms >= this.policy.networkForms
+        (network.limited && bucket.forms >= this.policy.networkForms)
       )
         return { result: denied("rate-limited") };
       if (
@@ -174,7 +188,7 @@ export class FormAdmission {
     payload: unknown,
     trustedPeer?: string,
   ): Promise<FormReservationResult> {
-    const network = peerNetwork(trustedPeer);
+    const network = networkOf(trustedPeer);
     if (!network) return denied("invalid-network");
     if (!tokenPattern.test(token)) return denied("invalid-token");
     const key = sha256Hex(token);
@@ -184,7 +198,7 @@ export class FormAdmission {
       .update(JSON.stringify(payload))
       .digest("hex");
     return this.mutate<FormReservationResult>((state, now) => {
-      const bucketKey = sha256Hex(`${state.salt}:${network}`);
+      const bucketKey = sha256Hex(`${state.salt}:${network.name}`);
       const entry = state.entries[key];
       if (entry?.network !== bucketKey)
         return { result: denied("invalid-token") };
@@ -205,7 +219,8 @@ export class FormAdmission {
       const bucket = state.networks[bucketKey] ?? emptyCounters();
       if (
         state.global.submissions >= this.policy.globalSubmissions ||
-        bucket.submissions >= this.policy.networkSubmissions
+        (network.limited &&
+          bucket.submissions >= this.policy.networkSubmissions)
       )
         return { result: denied("rate-limited") };
       if (!this.hasBucketCapacity(state, bucketKey))

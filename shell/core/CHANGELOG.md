@@ -1,5 +1,187 @@
 # @brains/core
 
+## 0.2.0-alpha.1333
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/plugins@0.2.0-alpha.1333
+  - @brains/image@0.2.0-alpha.1333
+  - @brains/http-host@0.2.0-alpha.1333
+  - @brains/atproto-contracts@0.2.0-alpha.1333
+  - @brains/contracts@0.2.0-alpha.1333
+  - @brains/operation-context@0.2.0-alpha.1333
+  - @brains/site-composition@0.2.0-alpha.1333
+  - @brains/utils@0.2.0-alpha.1333
+  - @brains/recurring-checks@0.2.0-alpha.1333
+  - @brains/runtime-state@0.2.0-alpha.1333
+  - @brains/scheduler@0.2.0-alpha.1333
+  - @brains/templates@0.2.0-alpha.1333
+
+## 0.2.0-alpha.1332
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1332
+  - @brains/contracts@0.2.0-alpha.1332
+  - @brains/image@0.2.0-alpha.1332
+  - @brains/operation-context@0.2.0-alpha.1332
+  - @brains/site-composition@0.2.0-alpha.1332
+  - @brains/utils@0.2.0-alpha.1332
+  - @brains/http-host@0.2.0-alpha.1332
+  - @brains/plugins@0.2.0-alpha.1332
+  - @brains/recurring-checks@0.2.0-alpha.1332
+  - @brains/runtime-state@0.2.0-alpha.1332
+  - @brains/scheduler@0.2.0-alpha.1332
+  - @brains/templates@0.2.0-alpha.1332
+
+## 0.2.0-alpha.1331
+
+### Patch Changes
+
+- [#2187](https://github.com/rizom-ai/brains/pull/2187) [`3d0feee`](https://github.com/rizom-ai/brains/commit/3d0feee3ccbf26c2e31f19a5a67a9159676bf253) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Importing a file no longer takes out what its author wrote. A note with a header field the brain does not accept, such as `status: done` from Obsidian, keeps its title and that field; where a type would put its own value there instead, the file is left untouched and an issue names the file and the field. An edit no longer changes what the other header values say (`01234` stays `01234`, not `668`) and keeps the comments above them, a header under a blank first line is read, so its `visibility: restricted` counts, and a private or group note keeps the indentation of its first line.
+- Updated dependencies [[`3d0feee`](https://github.com/rizom-ai/brains/commit/3d0feee3ccbf26c2e31f19a5a67a9159676bf253)]:
+  - @brains/utils@0.2.0-alpha.1331
+  - @brains/plugins@0.2.0-alpha.1331
+  - @brains/atproto-contracts@0.2.0-alpha.1331
+  - @brains/contracts@0.2.0-alpha.1331
+  - @brains/image@0.2.0-alpha.1331
+  - @brains/site-composition@0.2.0-alpha.1331
+  - @brains/http-host@0.2.0-alpha.1331
+  - @brains/recurring-checks@0.2.0-alpha.1331
+  - @brains/runtime-state@0.2.0-alpha.1331
+  - @brains/scheduler@0.2.0-alpha.1331
+  - @brains/templates@0.2.0-alpha.1331
+  - @brains/operation-context@0.2.0-alpha.1331
+
+## 0.2.0-alpha.1330
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1330
+  - @brains/contracts@0.2.0-alpha.1330
+  - @brains/image@0.2.0-alpha.1330
+  - @brains/operation-context@0.2.0-alpha.1330
+  - @brains/site-composition@0.2.0-alpha.1330
+  - @brains/utils@0.2.0-alpha.1330
+  - @brains/http-host@0.2.0-alpha.1330
+  - @brains/plugins@0.2.0-alpha.1330
+  - @brains/recurring-checks@0.2.0-alpha.1330
+  - @brains/runtime-state@0.2.0-alpha.1330
+  - @brains/scheduler@0.2.0-alpha.1330
+  - @brains/templates@0.2.0-alpha.1330
+
+## 0.2.0-alpha.1329
+
+### Patch Changes
+
+- Updated dependencies [[`4d1b89d`](https://github.com/rizom-ai/brains/commit/4d1b89dcc0a89a1088b561afbb20a8554ddb71ba)]:
+  - @brains/contracts@0.2.0-alpha.1329
+  - @brains/plugins@0.2.0-alpha.1329
+  - @brains/utils@0.2.0-alpha.1329
+  - @brains/atproto-contracts@0.2.0-alpha.1329
+  - @brains/operation-context@0.2.0-alpha.1329
+  - @brains/site-composition@0.2.0-alpha.1329
+  - @brains/http-host@0.2.0-alpha.1329
+  - @brains/templates@0.2.0-alpha.1329
+  - @brains/image@0.2.0-alpha.1329
+  - @brains/recurring-checks@0.2.0-alpha.1329
+  - @brains/runtime-state@0.2.0-alpha.1329
+  - @brains/scheduler@0.2.0-alpha.1329
+
+## 0.2.0-alpha.1328
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1328
+  - @brains/contracts@0.2.0-alpha.1328
+  - @brains/image@0.2.0-alpha.1328
+  - @brains/operation-context@0.2.0-alpha.1328
+  - @brains/site-composition@0.2.0-alpha.1328
+  - @brains/utils@0.2.0-alpha.1328
+  - @brains/http-host@0.2.0-alpha.1328
+  - @brains/plugins@0.2.0-alpha.1328
+  - @brains/recurring-checks@0.2.0-alpha.1328
+  - @brains/runtime-state@0.2.0-alpha.1328
+  - @brains/scheduler@0.2.0-alpha.1328
+  - @brains/templates@0.2.0-alpha.1328
+
+## 0.2.0-alpha.1327
+
+### Patch Changes
+
+- Updated dependencies [[`90e364f`](https://github.com/rizom-ai/brains/commit/90e364f323e6aecf3e1e1720e57646ad4d92dcb5)]:
+  - @brains/utils@0.2.0-alpha.1327
+  - @brains/contracts@0.2.0-alpha.1327
+  - @brains/atproto-contracts@0.2.0-alpha.1327
+  - @brains/image@0.2.0-alpha.1327
+  - @brains/site-composition@0.2.0-alpha.1327
+  - @brains/http-host@0.2.0-alpha.1327
+  - @brains/plugins@0.2.0-alpha.1327
+  - @brains/recurring-checks@0.2.0-alpha.1327
+  - @brains/runtime-state@0.2.0-alpha.1327
+  - @brains/scheduler@0.2.0-alpha.1327
+  - @brains/templates@0.2.0-alpha.1327
+  - @brains/operation-context@0.2.0-alpha.1327
+
+## 0.2.0-alpha.1326
+
+### Patch Changes
+
+- [#2183](https://github.com/rizom-ai/brains/pull/2183) [`49c0851`](https://github.com/rizom-ai/brains/commit/49c0851032ecbc048f08aa3975628b7d7dedf709) Thanks [@yeehaa123](https://github.com/yeehaa123)! - One visitor can no longer use up the public budget or close a form for everyone. A computer that dropped its cookie before every question was a new visitor each time, and a question it walked away from was charged the full $0.05 cap, so a $10 month was gone in about six minutes and Ask closed for everyone. Everyone behind one internet connection now counts together: at most 20 questions an hour and 60 a day, two at a time, 20 open browser sessions, and 2% of the monthly budget in an hour or 3% in a day. A visitor past that is told that too much came from their network and when to come back, and everyone else is still answered. A question is charged what it cost: one whose visitor leaves is finished and charged as usual, and one that fails is charged for the AI calls it finished. The cap is left for a cost nobody can know. The contact form, quizzes and every other form on the site take at most a quarter of their hourly limit from one network, 25 submissions and 250 page views, where one visitor could use all of it; `intake.admission` in `brain.yaml` still overrides that. A brain behind a proxy that `http.proxy` does not name sees every visitor at the proxy's address. It keeps only the limits for the whole site then, newsletter sign-up included, and says so once in its log and as the warning `shell:visitor-address` in `/health/operate`. The generated deployment, with Cloudflare in front, needs no setting.
+- Updated dependencies [[`49c0851`](https://github.com/rizom-ai/brains/commit/49c0851032ecbc048f08aa3975628b7d7dedf709)]:
+  - @brains/contracts@0.2.0-alpha.1326
+  - @brains/http-host@0.2.0-alpha.1326
+  - @brains/utils@0.2.0-alpha.1326
+  - @brains/plugins@0.2.0-alpha.1326
+  - @brains/atproto-contracts@0.2.0-alpha.1326
+  - @brains/operation-context@0.2.0-alpha.1326
+  - @brains/site-composition@0.2.0-alpha.1326
+  - @brains/templates@0.2.0-alpha.1326
+  - @brains/image@0.2.0-alpha.1326
+  - @brains/recurring-checks@0.2.0-alpha.1326
+  - @brains/runtime-state@0.2.0-alpha.1326
+  - @brains/scheduler@0.2.0-alpha.1326
+
+## 0.2.0-alpha.1325
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1325
+  - @brains/contracts@0.2.0-alpha.1325
+  - @brains/image@0.2.0-alpha.1325
+  - @brains/operation-context@0.2.0-alpha.1325
+  - @brains/site-composition@0.2.0-alpha.1325
+  - @brains/utils@0.2.0-alpha.1325
+  - @brains/http-host@0.2.0-alpha.1325
+  - @brains/plugins@0.2.0-alpha.1325
+  - @brains/recurring-checks@0.2.0-alpha.1325
+  - @brains/runtime-state@0.2.0-alpha.1325
+  - @brains/scheduler@0.2.0-alpha.1325
+  - @brains/templates@0.2.0-alpha.1325
+
+## 0.2.0-alpha.1324
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/image@0.2.0-alpha.1324
+  - @brains/plugins@0.2.0-alpha.1324
+  - @brains/http-host@0.2.0-alpha.1324
+  - @brains/atproto-contracts@0.2.0-alpha.1324
+  - @brains/contracts@0.2.0-alpha.1324
+  - @brains/operation-context@0.2.0-alpha.1324
+  - @brains/site-composition@0.2.0-alpha.1324
+  - @brains/utils@0.2.0-alpha.1324
+  - @brains/recurring-checks@0.2.0-alpha.1324
+  - @brains/runtime-state@0.2.0-alpha.1324
+  - @brains/scheduler@0.2.0-alpha.1324
+  - @brains/templates@0.2.0-alpha.1324
+
 ## 0.2.0-alpha.1323
 
 ### Patch Changes
