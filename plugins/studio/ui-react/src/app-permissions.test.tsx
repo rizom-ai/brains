@@ -80,6 +80,17 @@ describe("capability-aware Studio controls", () => {
     expect(edit).not.toContain("Add to queue");
   });
 
+  it("offers no New for a type its form cannot make, even to someone who may create it", () => {
+    expect(renderCapabilityView(allowedCapabilities, "browse")).toContain(
+      "data-studio-library-new",
+    );
+    const elsewhere = renderCapabilityView(allowedCapabilities, "browse", {
+      createdElsewhere: true,
+    });
+    expect(elsewhere).not.toContain("data-studio-library-new");
+    expect(elsewhere).toContain("1 entry");
+  });
+
   it("keeps a raw note's audience visible and counts the writing, not YAML", () => {
     const window = new Window();
     try {

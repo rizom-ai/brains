@@ -17,6 +17,7 @@ import {
 } from "./api";
 import { collectionSearch } from "./collection-url-query";
 import { isPlainLinkClick } from "./link-click";
+import { isDestinationIssue } from "./new-entry";
 import { editorClassName } from "./studio-editor.styles";
 import { libraryStyles } from "./studio-library.styles";
 import { hierarchyStyles as styles } from "./studio-hierarchy.styles";
@@ -220,9 +221,7 @@ export function StudioDestination(props: {
   const id = useId();
   const issues =
     props.error instanceof ApiError ? props.error.issues : props.issues;
-  const issue = issues?.find(
-    (item) => item.path[0] === "segment" || item.path[0] === "prefix",
-  );
+  const issue = issues?.find(isDestinationIssue);
   // Issues with other fields are shown on those fields.
   const error =
     issue?.path[0] === "prefix"

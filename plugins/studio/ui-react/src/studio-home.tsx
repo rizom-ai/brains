@@ -39,6 +39,7 @@ import { editorClassName } from "./studio-editor.styles";
 import { StudioStatus } from "./studio-status";
 import { StudioPhoneIcon } from "./studio-phone-icon";
 import { usePhoneLayout } from "./use-phone-layout";
+import { startsInForm } from "./new-entry";
 import { useNoteDrafts } from "./studio-note-drafts";
 import {
   entityTitle,
@@ -202,7 +203,7 @@ function Unfinished(
           const access = type?.capabilities;
           return type &&
             access?.canRead &&
-            (location.id ? access.canUpdate : access.canCreate)
+            (location.id ? access.canUpdate : startsInForm(type))
             ? [{ location, type }]
             : [];
         })

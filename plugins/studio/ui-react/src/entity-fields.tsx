@@ -638,6 +638,7 @@ function FieldControl(props: {
   }
 
   if (descriptor.widget === "select") {
+    const offered = descriptor.options ?? [];
     return (
       <label {...stylex.props(f.field)} data-studio-field="select">
         {label}
@@ -649,7 +650,11 @@ function FieldControl(props: {
           onChange={(event) => onChange(event.currentTarget.value)}
         >
           <option value="">—</option>
-          {(descriptor.options ?? []).map((option) => (
+          {/* A value stored before its choice was withdrawn stays in view. */}
+          {(text === "" || offered.includes(text)
+            ? offered
+            : [text, ...offered]
+          ).map((option) => (
             <option key={option} value={option}>
               {descriptor.optionLabels?.[option] ?? optionLabel(option)}
             </option>

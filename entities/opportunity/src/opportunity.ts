@@ -97,6 +97,7 @@ export const opportunity: EntityDefinition<
     config: {
       projectionSource: false,
       projectionSourceRole: "excluded",
+      fixedVisibility: "restricted",
       // The one that matters now: see `statusDate`.
       dates: [
         { field: "deadline", label: "Deadline", statuses: [...OPEN_STATUSES] },

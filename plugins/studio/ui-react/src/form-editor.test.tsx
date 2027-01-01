@@ -389,6 +389,13 @@ test("names where a refused save went wrong, and goes there", async () => {
   expect(partButton("Types").getAttribute("aria-current")).toBe("true");
 });
 
+test("leaves what is wrong with the file name to its own box", async () => {
+  await render(undefined, [
+    { path: ["segment"], message: "Name the form with lowercase letters." },
+  ]);
+  expect(document.body.textContent).not.toContain("Name the form");
+});
+
 test("shows what each answer counts for, by name", async () => {
   await render();
   await open("Questions");

@@ -34,6 +34,7 @@ import { refineTargetOf } from "./editor-refine";
 import { hasBodyText } from "./editor-content";
 import { jsonResponse } from "./editor-response";
 import { entityStarters } from "./editor-schema";
+import { isWrittenInForm } from "./new-entry";
 import { postDraftAudiences } from "./post-draft";
 import { publishedShelves } from "./published-library";
 import { SITE_TEXT_TYPE } from "./section-fields";
@@ -86,9 +87,9 @@ export async function handleListTypes(
       const { containedIn, publish } =
         context.entityService.getEntityTypeConfig(entityType);
       const labels = entityTypeLabels(entityType, entityDisplay?.[entityType]);
-      const starters = capabilities.canCreate
-        ? await entityStarters(context, entityType)
-        : [];
+      const offered =
+        capabilities.canCreate && isWrittenInForm(context, entityType);
+      const starters = offered ? await entityStarters(context, entityType) : [];
       types.push({
         entityType,
         classification: entityTypeClassificationSchema.parse(
@@ -100,6 +101,8 @@ export async function handleListTypes(
         hasBody: hasBodyText(context, entityType),
         count,
         capabilities,
+        ...(capabilities.canCreate &&
+          !offered && { createdElsewhere: true as const }),
         collection: collections.has(entityType),
         ...definedFields({
           publishRequires: publish ? (publish.requiredFields ?? []) : undefined,
@@ -188,6 +191,10 @@ export async function handleListTypes(
     ),
   );
   const projectGrouping = groupings.find((group) => group.key === key)?.key;
+  // A project is bound to a value of a grouping this brain does not have.
+  const project = types.find((type) => type.entityType === "project");
+  if (project?.capabilities.canCreate && projectGrouping === undefined)
+    project.createdElsewhere = true;
   return jsonResponse({
     types,
     workspaces,

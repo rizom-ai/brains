@@ -77,6 +77,7 @@ export function renderCapabilityView(
     segment?: string;
     mobilePane?: StudioAppViewProps["mobilePane"];
     site?: boolean;
+    createdElsewhere?: boolean;
   } = {},
 ): string {
   const entityType = page.entityType ?? "post";
@@ -107,6 +108,7 @@ export function renderCapabilityView(
     count: page.total ?? 1,
     hierarchy: studioTypeHierarchy(entityType),
     capabilities,
+    ...(page.createdElsewhere && { createdElsewhere: true }),
   };
   const props: StudioAppViewProps = {
     ...(page.groupings && { groupings: page.groupings }),

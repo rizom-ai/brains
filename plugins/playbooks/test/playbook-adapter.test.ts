@@ -2,6 +2,9 @@ import { describe, expect, it } from "bun:test";
 import { expectBodyRoundTrip } from "@brains/test-utils";
 import { getKind, unwrapField } from "@brains/utils/zod-introspect";
 import { parseMarkdown } from "@brains/utils/markdown";
+import { z } from "@brains/utils/zod";
+import { createMockShell } from "@brains/plugins/test";
+import { createPlaybooksPlugins } from "./playbooks-plugins";
 import {
   createPlaybookContent,
   parsePlaybookBody,
@@ -48,6 +51,51 @@ const body = {
   finalStates: ["complete"],
   nextPrompts: ["Save this idea as a note..."],
 };
+
+describe("a new playbook", () => {
+  /** What an editor is told when it saves this body, as its issues. */
+  async function refusal(content: string): Promise<unknown> {
+    try {
+      await playbookEntity.validatePersist?.({ content, visibility: "shared" });
+    } catch (error) {
+      return error instanceof z.ZodError
+        ? error.issues.map(({ path, message }) => ({ path, message }))
+        : error;
+    }
+    return undefined;
+  }
+
+  it("is told what its text lacks, as an issue on the text", async () => {
+    const lacking = [
+      {
+        path: ["body"],
+        message:
+          "A guide needs a purpose, a step and a final ## Finish section.",
+      },
+    ];
+    expect(await refusal("")).toEqual(lacking);
+    expect(await refusal("Help someone pack for a trip.")).toEqual(lacking);
+  });
+
+  it("starts from a scaffold that saves once its step and its ending are written", async () => {
+    const shell = createMockShell();
+    await createPlaybooksPlugins()[0]?.register(shell);
+    const scaffold = shell
+      .getEntityRegistry()
+      .getAdapter("playbook")
+      .getBodyTemplate();
+    expect(await refusal(scaffold)).toEqual([
+      {
+        path: ["body"],
+        message: "Step 'First step' must end with one Done when: bullet list.",
+      },
+    ]);
+    const written = scaffold
+      .replace(/^- *$/mu, "- They named the dates.")
+      .replace(/^## Finish$/mu, "## Finish\n\nYour list is ready.");
+    expect(await refusal(written)).toBeUndefined();
+  });
+});
 
 describe("short guide authoring", () => {
   const guide = `# Review

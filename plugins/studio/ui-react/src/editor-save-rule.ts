@@ -1,3 +1,4 @@
+import { formatLabel } from "@brains/utils/string-utils";
 import { GROUPING_DEFINITIONS_TYPE } from "../../src/grouping-definitions-contract";
 import {
   hasInvalidEditorFields,
@@ -5,7 +6,9 @@ import {
 } from "./editor-workflow";
 import { saveUnderWay } from "./editor-save-machine";
 import type { StudioAppModel } from "./studio-app-model";
+import { isFieldVisible } from "./field-visibility";
 import { headingTitleField } from "./heading-title";
+import { isDestinationIssue } from "./new-entry";
 
 export type EditorSaveModel = Pick<
   StudioAppModel,
@@ -23,11 +26,27 @@ export function editorSaveBlockReason(
   hasUnsavedChanges: boolean,
 ): string | undefined {
   if (!isEditorSaveBlocked(editor, model, hasUnsavedChanges)) return undefined;
-  const refusedFields = model.fieldIssues?.some(
-    (issue) => issue.path[0] !== "segment" && issue.path[0] !== "prefix",
+  const refused = (model.fieldIssues ?? []).filter(
+    (issue) => !isDestinationIssue(issue),
   );
-  if (hasInvalidEditorFields(editor) || refusedFields)
+  const highlighted = new Set<PropertyKey | undefined>(
+    model.entitySchema.fields
+      .filter((field) => isFieldVisible(field, editor.draft))
+      .map(({ name }) => name),
+  );
+  if (
+    hasInvalidEditorFields(editor) ||
+    refused.some(({ path }) => highlighted.has(path[0]))
+  )
     return "Fix the highlighted fields first.";
+  // Refused in the text, where no field shows it.
+  const [elsewhere] = refused;
+  if (elsewhere) {
+    const [place] = elsewhere.path;
+    return typeof place !== "string" || place === "body"
+      ? elsewhere.message
+      : `${formatLabel(place)}: ${elsewhere.message}`;
+  }
   if (model.destinationBlocked && editor.mode.kind === "create")
     return model.presentation &&
       headingTitleField(model.entitySchema, model.presentation)
