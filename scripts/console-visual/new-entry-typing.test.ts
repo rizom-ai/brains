@@ -108,14 +108,20 @@ async function startBrain(): Promise<Brain> {
     // The page keeps a request open for changes.
     idleTimeout: 0,
     hostname: "127.0.0.1",
-    fetch: (request) =>
-      routes
-        .findHandlerRoute(
-          snapshot.getHttpRouteSnapshot(shell),
-          request.method,
-          new URL(request.url).pathname,
-        )
-        ?.handler(request) ?? new Response("Not Found", { status: 404 }),
+    fetch: async (request): Promise<Response> => {
+      const route = routes.findHandlerRoute(
+        snapshot.getHttpRouteSnapshot(shell),
+        request.method,
+        new URL(request.url).pathname,
+      );
+      if (!route) return new Response("Not Found", { status: 404 });
+      try {
+        return await route.handler(request);
+      } catch (error) {
+        // A test names the type this happened to, and goes on to the next.
+        return new Response(String(error), { status: 500 });
+      }
+    },
   });
   return {
     origin: `http://localhost:${server.port}`,
@@ -490,6 +496,8 @@ describe.skipIf(!chrome || !built)("typing in a new entry", () => {
     );
     await save.click();
     const response = await answered;
+    if (response.status() >= 500)
+      return [`${response.status()}: ${await response.text()}`];
     if (response.status() !== 201) {
       const { error, issues } = refusedSchema.parse(await response.json());
       return [
