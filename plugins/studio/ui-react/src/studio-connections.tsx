@@ -9,6 +9,7 @@ import {
   type ConnectionInstance,
 } from "@brains/contracts/owner-connection";
 import { useEffect, useRef, useState, type ReactElement } from "react";
+import { connectionStanding } from "./connection-attention";
 import { useStudioApi } from "./studio-api-context";
 import {
   accountClass as css,
@@ -18,13 +19,6 @@ import { StudioPageHead, studioAccessRequirement } from "./studio-page-head";
 import { headStyles } from "./studio-page-head.styles";
 import { ManagedConnection } from "./managed-connection";
 
-const statuses = {
-  saved: "Saved",
-  started: "Listener started",
-  paused: "Paused",
-  stopped: "Needs attention",
-  blocked: "Blocked by policy",
-};
 /** How soon a status that is still changing is asked again. */
 const STATUS_AGAIN_MS = 3_000;
 function restriction(
@@ -269,7 +263,7 @@ export default function StudioConnections({
                             : styles.role,
                         )}
                       >
-                        {instance.status?.text ?? statuses[instance.state]}
+                        {connectionStanding(instance)}
                       </span>
                       {reason && (
                         <span className={css("", styles.rowDetail)}>

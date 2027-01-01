@@ -163,6 +163,12 @@ describe("directory-sync Studio workspace", () => {
         title: "Sync",
         kicker: "Durability operations",
         primaryAction: { actionId: "sync", label: "Sync now", input: {} },
+        // What Settings repeats, with the first thing to look at.
+        status: {
+          label: "Needs attention",
+          tone: "warn",
+          detail: expect.stringContaining("needs attention"),
+        },
       },
     });
     expect(JSON.stringify(rendered)).not.toContain('"id":"sync"');
@@ -380,12 +386,22 @@ describe("directory-sync Studio workspace", () => {
       .object({
         view: z.object({
           blocks: z.array(z.looseObject({ id: z.string() })),
+          status: z.unknown(),
         }),
       })
       .parse(await registration.dataProvider(adminActor));
     const refused = JSON.stringify(refusedView);
     expect(refused).toContain('"label":"State","value":"Not connected yet"');
-    expect(refused.split(GIT_CONNECT_REFUSED_AT_SYNC)).toHaveLength(2);
+    expect(
+      JSON.stringify(refusedView.view.blocks).split(
+        GIT_CONNECT_REFUSED_AT_SYNC,
+      ),
+    ).toHaveLength(2);
+    expect(refusedView.view.status).toEqual({
+      label: "Not connected yet",
+      tone: "warn",
+      detail: "Repository connection refused",
+    });
     expect(
       refusedView.view.blocks.find(({ id }) => id === "sync-not-connected"),
     ).toMatchObject({

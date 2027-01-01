@@ -1,5 +1,6 @@
 export {
   assessmentConfigSchema,
+  assessmentGapsPackage,
   derivedSwotPackage,
   swotPackage,
   type AssessmentConfig,

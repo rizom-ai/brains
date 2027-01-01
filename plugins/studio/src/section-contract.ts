@@ -36,6 +36,8 @@ export const sectionQuerySchema: SectionQuerySchema = z.object({
     .default(0),
 });
 
+export type SectionQuery = z.output<SectionQuerySchema>;
+
 type SectionEntrySchema = z.ZodObject<
   {
     id: z.ZodString;
@@ -77,12 +79,41 @@ const sectionEntrySchema: SectionEntrySchema = z.strictObject({
 });
 export type SectionEntry = z.output<SectionEntrySchema>;
 
+const TONES = ["good", "warn", "error", "neutral"] as const;
+type ToneSchema = z.ZodEnum<{ [K in (typeof TONES)[number]]: K }>;
+const toneSchema: ToneSchema = z.enum(TONES);
+
+type SectionLineSchema = z.ZodObject<
+  {
+    id: z.ZodString;
+    title: z.ZodString;
+    detail: z.ZodOptional<z.ZodString>;
+    tone: z.ZodOptional<ToneSchema>;
+    href: z.ZodString;
+    page: z.ZodOptional<z.ZodString>;
+  },
+  z.core.$strict
+>;
+
+/** Something a page or an assessment says, and where to read or settle it. */
+const sectionLineSchema: SectionLineSchema = z.strictObject({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  detail: z.string().min(1).optional(),
+  tone: toneSchema.optional(),
+  href: z.string().min(1),
+  /** The workspace that says it. */
+  page: z.string().min(1).optional(),
+});
+export type SectionLine = z.output<SectionLineSchema>;
+
 type SectionBandSchema = z.ZodObject<
   {
     id: z.ZodString;
     title: z.ZodString;
     empty: z.ZodString;
     entries: z.ZodArray<SectionEntrySchema>;
+    lines: z.ZodOptional<z.ZodArray<SectionLineSchema>>;
   },
   z.core.$strict
 >;
@@ -93,20 +124,15 @@ const sectionBandSchema: SectionBandSchema = z.strictObject({
   /** What it says when it holds nothing. */
   empty: z.string().min(1),
   entries: z.array(sectionEntrySchema).max(SECTION_PAGE),
+  /** Where the band tells of something other than entries. */
+  lines: z.array(sectionLineSchema).max(SECTION_PAGE).optional(),
 });
 export type SectionBand = z.output<SectionBandSchema>;
 
 type SectionStateSchema = z.ZodObject<
   {
     label: z.ZodString;
-    tone: z.ZodOptional<
-      z.ZodEnum<{
-        good: "good";
-        warn: "warn";
-        error: "error";
-        neutral: "neutral";
-      }>
-    >;
+    tone: z.ZodOptional<ToneSchema>;
   },
   z.core.$strip
 >;
@@ -114,7 +140,7 @@ type SectionStateSchema = z.ZodObject<
 /** How a page stands, in its own words. */
 export const sectionStateSchema: SectionStateSchema = z.object({
   label: z.string().min(1),
-  tone: z.enum(["good", "warn", "error", "neutral"]).optional(),
+  tone: toneSchema.optional(),
 });
 
 type SectionPageSchema = z.ZodObject<

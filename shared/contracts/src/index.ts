@@ -721,6 +721,7 @@ export {
   type NewsletterSubscriberChange,
   type NewsletterSubscriberChangeResult,
 } from "./newsletter-subscribers";
+export { assessmentGapsContract } from "./assessment-gaps";
 export { topicTitlesContract, topicTitlesResponseSchema } from "./topic-titles";
 export {
   collectionMembersContract,

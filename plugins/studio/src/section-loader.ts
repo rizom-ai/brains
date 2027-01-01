@@ -1,3 +1,4 @@
+import { assessmentGapsContract } from "@brains/contracts";
 import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
 import { z } from "@brains/utils/zod";
 import { getTypeCapabilities, toStudioWorkspaceActor } from "./editor-access";
@@ -16,23 +17,33 @@ import {
   type ComposedSection,
   type SectionBand,
   type SectionEntry,
+  type SectionLine,
   type SectionPage,
 } from "./section-contract";
-import { studioWorkspacePath } from "./studio-paths";
+import { studioEntityPath, studioWorkspacePath } from "./studio-paths";
 
 /** How far ahead Work looks for what is due. */
 const DUE_AHEAD_MS = 14 * 86_400_000;
 const DUE_LIMIT = 10;
 const MOVED_LIMIT = 8;
+/** What the brain works out from what it reads and hears, not what people write. */
+const LEARNED_TYPES: readonly string[] = ["decision", "insight", "topic"];
 /** A page that is slow to say how it stands says nothing. */
 const STATE_TIMEOUT_MS = 3_000;
 /** The sections whose pages have a state worth telling: what runs, or stopped. */
 const TELLS_STATE: readonly ComposedSection[] = ["publish", "settings"];
 
-/** The one line of a page's own view a section repeats. */
+/** The one line of a page's own view a section repeats, and why it is so. */
 const pageStatusSchema = z.object({
-  view: z.object({ status: sectionStateSchema.optional() }),
+  view: z.object({
+    status: sectionStateSchema
+      .extend({ detail: z.string().min(1).optional() })
+      .optional(),
+  }),
 });
+type PageStatus = NonNullable<
+  z.output<typeof pageStatusSchema>["view"]["status"]
+>;
 
 type Sources = Omit<StudioHomeSources, "overview">;
 type Filter = Awaited<ReturnType<typeof ownView>>;
@@ -42,13 +53,15 @@ interface Read {
   readonly direction: "asc" | "desc";
   readonly limit: number;
   readonly status?: string | undefined;
+  /** Leaves out what another record replaced. */
+  readonly currentOnly?: boolean | undefined;
 }
 
 async function readType(
   { context }: Sources,
   view: Filter,
   entityType: string,
-  { field, direction, limit, status }: Read,
+  { field, direction, limit, status, currentOnly }: Read,
 ): Promise<BaseEntity[]> {
   return context.entityService
     .listEntities({
@@ -56,7 +69,11 @@ async function readType(
       options: {
         limit,
         sortFields: [{ field, direction, nullsLast: true }],
-        filter: { ...view, ...(status && { metadata: { status } }) },
+        filter: {
+          ...view,
+          ...(status && { metadata: { status } }),
+          ...(currentOnly && { currentOnly }),
+        },
         // As stored, as Studio names an entry from its stored document.
         source: true,
       },
@@ -163,7 +180,12 @@ async function newest(
   sources: Sources,
   view: Filter,
   types: readonly string[],
-  read: { field: "updated" | "publishedAt"; limit: number; status?: string },
+  read: {
+    field: "created" | "updated" | "publishedAt";
+    limit: number;
+    status?: string;
+    currentOnly?: boolean;
+  },
 ): Promise<SectionEntry[]> {
   const found = await Promise.all(
     types.map((entityType) =>
@@ -175,9 +197,9 @@ async function newest(
     .map((entity) => ({
       ...entryOf(sources, entity),
       ...atOf(
-        read.field === "updated"
-          ? entity.updated
-          : entity.metadata["publishedAt"],
+        read.field === "publishedAt"
+          ? entity.metadata["publishedAt"]
+          : entity[read.field],
       ),
       ...(read.status === "failed" && { failed: true as const }),
     }))
@@ -185,58 +207,183 @@ async function newest(
     .slice(0, read.limit);
 }
 
+/** The types among these that the brain has and the person may read. */
+async function readableTypes(
+  { context }: Sources,
+  access: StudioRequestAccess,
+  types: readonly string[],
+): Promise<string[]> {
+  const known = new Set(context.entityService.getEntityTypes());
+  const readable = await Promise.all(
+    types.map(async (type) =>
+      known.has(type) && (await getTypeCapabilities(context, type, access))
+        ? [type]
+        : [],
+    ),
+  );
+  return readable.flat();
+}
+
+/** What the latest assessment says the brain lacks; none where none is made. */
+async function gapsBand(
+  { context, routePath }: Sources,
+  access: StudioRequestAccess,
+): Promise<SectionBand[]> {
+  const answer = await context.messaging.request(assessmentGapsContract, {
+    visibilityScope: access.visibilityScope,
+  });
+  const assessment =
+    answer.status === "answered" ? answer.data.assessment : null;
+  if (
+    !assessment ||
+    !(await getTypeCapabilities(context, assessment.entityType, access))
+  )
+    return [];
+  const href = studioEntityPath(
+    routePath,
+    assessment.entityType,
+    assessment.id,
+  );
+  return [
+    {
+      id: "gaps",
+      title: "Gaps it sees",
+      empty: "It sees no gaps.",
+      entries: [],
+      lines: assessment.gaps
+        .slice(0, MOVED_LIMIT)
+        .map(({ title, detail }, index) => ({
+          id: `gap-${index}`,
+          title,
+          ...(detail && { detail }),
+          href,
+        })),
+    },
+  ];
+}
+
+/** What in a section waits for the person, then which pages do not work. */
+async function attentionBand(
+  sources: Sources,
+  access: StudioRequestAccess,
+  section: ComposedSection,
+  statuses: ReadonlyMap<string, PageStatus>,
+): Promise<SectionBand> {
+  const { workspaces, routePath } = sources;
+  const inSection = workspaces
+    .listOffered()
+    .filter((workspace) => workspace.section === section);
+  const pages = new Set(inSection.map(({ id }) => id));
+  const waiting = (
+    await workspaces.listAttention(toStudioWorkspaceActor(access))
+  ).filter(({ workspaceId }) => pages.has(workspaceId));
+  const said = new Set(waiting.map(({ workspaceId }) => workspaceId));
+  return {
+    id: "attention",
+    title: "Needs attention",
+    empty: "Nothing here needs attention.",
+    entries: [],
+    lines: [
+      ...waiting.flatMap(({ workspaceId, items }) =>
+        items.map((item): SectionLine => {
+          const query = new URLSearchParams(item.action.query).toString();
+          return {
+            id: `${workspaceId}:${item.id}`,
+            title: item.title,
+            ...(item.detail && { detail: item.detail }),
+            ...(item.severity !== "info" && { tone: item.severity }),
+            href: `${studioWorkspacePath(routePath, workspaceId)}${query && `?${query}`}`,
+            page: workspaceId,
+          };
+        }),
+      ),
+      ...inSection.flatMap(({ id, label }): SectionLine[] => {
+        const status = statuses.get(id);
+        return !said.has(id) &&
+          (status?.tone === "warn" || status?.tone === "error")
+          ? [
+              {
+                id,
+                title: label,
+                detail: status.detail ?? status.label,
+                tone: status.tone,
+                href: studioWorkspacePath(routePath, id),
+                page: id,
+              },
+            ]
+          : [];
+      }),
+    ].slice(0, SECTION_PAGE),
+  };
+}
+
 /** How each of a section's pages stands, where it says so in time. */
-async function pageStates(
+async function pageStatuses(
   { workspaces }: Sources,
   access: StudioRequestAccess,
   section: ComposedSection,
   signal: AbortSignal,
-): Promise<SectionPage["states"]> {
+): Promise<ReadonlyMap<string, PageStatus>> {
   const actor = toStudioWorkspaceActor(access);
   const states = await Promise.all(
     workspaces
       .listOffered()
       .filter((workspace) => workspace.section === section)
-      .map(
-        async ({ id }): Promise<[string, SectionPage["states"][string]][]> => {
-          const workspace = workspaces.get(id);
-          if (!workspace || !(await workspace.accessHandler(actor))) return [];
-          try {
-            const { view } = pageStatusSchema.parse(
-              await workspace.dataProvider(
-                actor,
-                {},
-                AbortSignal.any([
-                  signal,
-                  AbortSignal.timeout(STATE_TIMEOUT_MS),
-                ]),
-              ),
-            );
-            return view.status ? [[id, view.status]] : [];
-          } catch {
-            // The page itself says what is wrong when it is opened.
-            return [];
-          }
-        },
-      ),
+      .map(async ({ id }): Promise<[string, PageStatus][]> => {
+        const workspace = workspaces.get(id);
+        if (!workspace || !(await workspace.accessHandler(actor))) return [];
+        try {
+          const { view } = pageStatusSchema.parse(
+            await workspace.dataProvider(
+              actor,
+              {},
+              AbortSignal.any([signal, AbortSignal.timeout(STATE_TIMEOUT_MS)]),
+            ),
+          );
+          return view.status ? [[id, view.status]] : [];
+        } catch {
+          // The page itself says what is wrong when it is opened.
+          return [];
+        }
+      }),
   );
-  return Object.fromEntries(states.flat());
+  return new Map(states.flat());
 }
 
 async function sectionBands(
   sources: Sources,
   access: StudioRequestAccess,
-  section: ComposedSection,
+  section: Exclude<ComposedSection, "settings">,
   now: Date,
   offset: number,
 ): Promise<{ bands: SectionBand[]; next: number | null }> {
-  if (section === "brain" || section === "settings")
-    return { bands: [], next: null };
   const { context, workspaces } = sources;
-  const [view, readable] = await Promise.all([
-    ownView(context, access),
-    readableContentTypes(context, access),
-  ]);
+  const view = await ownView(context, access);
+  if (section === "brain") {
+    const [learned, gaps] = await Promise.all([
+      readableTypes(sources, access, LEARNED_TYPES).then((types) =>
+        newest(sources, view, types, {
+          field: "created",
+          limit: MOVED_LIMIT,
+          currentOnly: true,
+        }),
+      ),
+      gapsBand(sources, access),
+    ]);
+    return {
+      bands: [
+        {
+          id: "learned",
+          title: "Learned lately",
+          empty: "Nothing yet. It learns from what you write and say to it.",
+          entries: learned,
+        },
+        ...gaps,
+      ],
+      next: null,
+    };
+  }
+  const readable = await readableContentTypes(context, access);
   if (section === "work") {
     const types = await workTypes(sources, access, readable);
     const [due, moved] = await Promise.all([
@@ -308,7 +455,7 @@ async function sectionBands(
       {
         id: "entries",
         title: "Newest",
-        empty: "Nothing here yet. Start with a note.",
+        empty: "Nothing here yet.",
         entries: entries.slice(offset, end),
       },
     ],
@@ -324,11 +471,27 @@ export async function loadStudioSection(
   signal: AbortSignal = new AbortController().signal,
 ): Promise<SectionPage> {
   const now = new Date(sources.now?.() ?? Date.now());
-  const [{ bands, next }, states] = await Promise.all([
-    sectionBands(sources, access, id, now, offset),
-    TELLS_STATE.includes(id)
-      ? pageStates(sources, access, id, signal)
-      : Promise.resolve({}),
+  const statuses = TELLS_STATE.includes(id)
+    ? pageStatuses(sources, access, id, signal)
+    : Promise.resolve(new Map<string, PageStatus>());
+  const [{ bands, next }, told] = await Promise.all([
+    id === "settings"
+      ? statuses.then(async (read) => ({
+          bands: [await attentionBand(sources, access, id, read)],
+          next: null,
+        }))
+      : sectionBands(sources, access, id, now, offset),
+    statuses,
   ]);
-  return { now: now.toISOString(), bands, states, next };
+  return {
+    now: now.toISOString(),
+    bands,
+    states: Object.fromEntries(
+      [...told].map(([page, { label, tone }]) => [
+        page,
+        { label, ...(tone && { tone }) },
+      ]),
+    ),
+    next,
+  };
 }

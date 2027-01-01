@@ -108,9 +108,83 @@ const PAGES: Record<ComposedSection, Omit<SectionPage, "now">> = {
     },
     next: null,
   },
-  brain: { bands: [], states: {}, next: null },
+  brain: {
+    bands: [
+      {
+        id: "learned",
+        title: "Learned lately",
+        empty: "Nothing yet. It learns from what you write and say to it.",
+        entries: [
+          entry(
+            "walks-on-saturday",
+            "Harbor walks are on Saturday",
+            "Decision",
+            {
+              at: "2026-07-11T08:00:00.000Z",
+            },
+          ),
+          entry("slow-software", "Slow software", "Topic", {
+            at: "2026-07-10T08:00:00.000Z",
+          }),
+          entry(
+            "visitors-return",
+            "Visitors return for the stories",
+            "Insight",
+            {
+              at: "2026-07-08T08:00:00.000Z",
+            },
+          ),
+        ],
+      },
+      {
+        id: "gaps",
+        title: "Gaps it sees",
+        empty: "It sees no gaps.",
+        entries: [],
+        lines: [
+          {
+            id: "gap-0",
+            title: "Little about funding",
+            detail: "Two notes mention it, and neither names a program.",
+            href: "/studio/entities/swot/swot",
+          },
+          {
+            id: "gap-1",
+            title: "No one to ask about law",
+            href: "/studio/entities/swot/swot",
+          },
+        ],
+      },
+    ],
+    states: {},
+    next: null,
+  },
   settings: {
-    bands: [],
+    bands: [
+      {
+        id: "attention",
+        title: "Needs attention",
+        empty: "Nothing here needs attention.",
+        entries: [],
+        lines: [
+          {
+            id: "admin:administration:invitations",
+            title: "1 invitation waiting",
+            detail: "Not yet accepted.",
+            href: "/studio/workspaces/admin%3Aadministration?tab=invitations",
+            page: "admin:administration",
+          },
+          {
+            id: "directory-sync:sync",
+            title: "Sync",
+            detail: "Repository connection refused",
+            tone: "warn",
+            href: "/studio/workspaces/directory-sync%3Async",
+            page: "directory-sync:sync",
+          },
+        ],
+      },
+    ],
     states: {
       "directory-sync:sync": { label: "Needs attention", tone: "warn" },
     },
