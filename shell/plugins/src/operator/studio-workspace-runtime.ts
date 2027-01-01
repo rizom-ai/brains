@@ -58,6 +58,7 @@ import {
   refusedInput,
   reportedFailure,
   runtimeError,
+  shorteningReport,
   validationDetail,
   type OperatorRuntimeIdentity,
 } from "./operator-runtime-errors";
@@ -178,6 +179,7 @@ export function createDeclarativeStudioWorkspaceRegistration<
     }
   }
   const preparedConfirmations = createPreparedConfirmationStore();
+  const reportShortened = shorteningReport(input.context.logger, identity);
   const declaredLifecycle = definition.lifecycle
     ? entityLifecycleSchema.parse(definition.lifecycle)
     : undefined;
@@ -789,6 +791,7 @@ export function createDeclarativeStudioWorkspaceRegistration<
         { code: "invalid_response" },
       );
     }
+    reportShortened(parsedView.shortened);
     const refreshAfterMs = definition.refresh?.({ data });
     if (
       refreshAfterMs !== undefined &&

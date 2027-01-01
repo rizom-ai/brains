@@ -21,7 +21,7 @@ const queryKeySchema = z
   .regex(/^[a-z][a-zA-Z0-9_.-]*$/);
 const queryOptionSchema = z
   .object({
-    value: labelSchema,
+    value: identifierSchema,
     label: labelSchema,
     count: z.number().int().nonnegative().optional(),
   })
@@ -33,17 +33,18 @@ export const queryControlSchema: z.ZodType<
   .object({
     key: queryKeySchema,
     label: labelSchema,
-    value: labelSchema.optional(),
+    value: identifierSchema.optional(),
     allLabel: labelSchema.optional(),
     allFirst: z.boolean().optional(),
-    options: z.array(queryOptionSchema).max(100),
+    // Every choice there is: one left out could not be made.
+    options: z.array(queryOptionSchema),
   })
   .strict();
 const querySearchSchema = z
   .object({
     key: queryKeySchema,
     label: labelSchema,
-    value: z.string().max(200).optional(),
+    value: z.string().optional(),
     placeholder: labelSchema.optional(),
   })
   .strict();

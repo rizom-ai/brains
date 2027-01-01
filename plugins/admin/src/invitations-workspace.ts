@@ -17,6 +17,7 @@ import {
   type OperatorViewBlock,
   type ReadDefinition,
 } from "@brains/sdk/services";
+import { personDisplayNameSchema } from "@brains/contracts";
 import { queryInteger } from "@brains/utils/query";
 import {
   invitationChannelSchema,
@@ -89,7 +90,7 @@ const createInvitationInputSchema: Strict<{
   deliveryMode: z.ZodEnum<{ automatic: "automatic"; manual: "manual" }>;
 }> = z.strictObject({
   idempotencyKey: z.string().min(1),
-  displayName: z.string().trim().min(1).max(200),
+  displayName: personDisplayNameSchema,
   role: z.enum(["admin", "trusted", "public"]),
   deliveryType: z.string().trim().min(1).max(100),
   deliverySubject: z.string().trim().min(1).max(500),

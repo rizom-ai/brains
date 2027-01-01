@@ -9,7 +9,6 @@ import { sourceActionControlSchema } from "./operator-studio-action-schemas";
 import type { StudioBlockSource } from "./operator-studio-source-types";
 import {
   operatorIdentifierSchema as identifierSchema,
-  operatorRowIdentifierSchema as rowIdentifierSchema,
   operatorLabelSchema as labelSchema,
   operatorShortTextSchema as shortTextSchema,
   operatorTextSchema as textSchema,
@@ -34,22 +33,14 @@ const listFilterOptionSchema = z
   })
   .strict();
 const MAX_LIST_ITEMS = 200;
-const MAX_LIST_ITEM_FILTER_VALUES = 50;
-// A complete facet set can contain one option for every distinct membership
-// across the bounded list, plus its all-value. Keep the payload fail-closed
-// without forcing providers to silently truncate canonical facets.
-const MAX_LIST_FILTER_OPTIONS =
-  MAX_LIST_ITEMS * MAX_LIST_ITEM_FILTER_VALUES + 1;
 
 const listFilterSchema = z
   .object({
     label: labelSchema,
     defaultValue: identifierSchema,
     allValue: identifierSchema.optional(),
-    options: z
-      .array(listFilterOptionSchema)
-      .min(1)
-      .max(MAX_LIST_FILTER_OPTIONS),
+    // Every choice there is: one left out could not be made.
+    options: z.array(listFilterOptionSchema).min(1),
   })
   .strict()
   .superRefine((filter, context) => {
@@ -70,7 +61,7 @@ const listFilterSchema = z
 
 const listItemSchema = z
   .object({
-    id: rowIdentifierSchema,
+    id: identifierSchema,
     title: shortTextSchema,
     description: textSchema.optional(),
     metadata: z.array(shortTextSchema).max(20).optional(),
@@ -79,10 +70,7 @@ const listItemSchema = z
     at: z.iso.datetime({ offset: true }).optional(),
     count: z.number().finite().optional(),
     badges: z.array(badgeSchema).max(10).optional(),
-    filterValues: z
-      .array(identifierSchema)
-      .max(MAX_LIST_ITEM_FILTER_VALUES)
-      .optional(),
+    filterValues: z.array(identifierSchema).optional(),
     links: z
       .array(
         z.object({ label: labelSchema, target: linkTargetSchema }).strict(),
@@ -161,7 +149,7 @@ const tableFilterSchema = z
   .object({
     key: identifierSchema,
     label: labelSchema,
-    values: z.array(scalarSchema).max(50),
+    values: z.array(scalarSchema),
   })
   .strict();
 const tableCellSchema = z.union([
@@ -180,7 +168,7 @@ const tableCompactRowSchema = z
   .strict();
 const tableRowSchema = z
   .object({
-    id: rowIdentifierSchema,
+    id: identifierSchema,
     cells: z.record(z.string(), tableCellSchema),
     link: linkTargetSchema.optional(),
   })
@@ -292,7 +280,6 @@ const pictureSchema = z
   .object({
     src: z
       .string()
-      .max(2_048)
       .regex(/^\/(?!\/)[^\s"'<>\\]*$/, "Expected a path on this brain"),
     alt: shortTextSchema,
   })

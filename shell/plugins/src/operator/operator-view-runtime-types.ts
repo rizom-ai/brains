@@ -730,7 +730,12 @@ export interface RuntimeOperatorValidationIssue {
 }
 
 export type RuntimeOperatorParseResult<T> =
-  | { readonly success: true; readonly data: T }
+  | {
+      readonly success: true;
+      readonly data: T;
+      /** What was over its limit, and is shown shortened. */
+      readonly shortened?: readonly (readonly PropertyKey[])[];
+    }
   | {
       readonly success: false;
       readonly issues: readonly RuntimeOperatorValidationIssue[];
