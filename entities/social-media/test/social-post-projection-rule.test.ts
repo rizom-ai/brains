@@ -7,6 +7,7 @@ import type {
   ProjectionInputContext,
   ProjectionJsonObject,
 } from "@brains/plugins";
+import { isVisibleWithinScope } from "@brains/contracts";
 import { createSilentLogger } from "@brains/test-utils";
 import { createSocialPostProjectionRule } from "../src/lib/social-post-projection";
 import { linkedinPlatform } from "../src/platforms/linkedin";
@@ -34,8 +35,15 @@ function inputContext(entities: BaseEntity[]): ProjectionInputContext {
         (candidate) =>
           candidate.entityType === entityType && candidate.id === id,
       ) ?? null,
-    listEntitiesImpl: async ({ entityType }) =>
-      entities.filter((candidate) => candidate.entityType === entityType),
+    listEntitiesImpl: async ({ entityType, options }) =>
+      entities.filter(
+        (candidate) =>
+          candidate.entityType === entityType &&
+          isVisibleWithinScope(
+            candidate.visibility,
+            options?.filter?.visibilityScope ?? "public",
+          ),
+      ),
   });
   return {
     entities: service,
@@ -226,28 +234,31 @@ describe("social post projection rule", () => {
     });
   });
 
-  it("does not call the model when every queued source already has an output", async () => {
-    const rule = createSocialPostProjectionRule(
-      linkedinPlatform,
-      "social-media:linkedin",
-    );
-    const selected = await rule.selectInput(
-      { waveId: "wave-1", inputs: [] },
-      inputContext([queuedPost, existingSocialPost]),
-      new AbortController().signal,
-    );
-    const execution = executionContext({
-      title: "Unexpected",
-      content: "Unexpected",
-    });
+  it.each(["public", "restricted"] as const)(
+    "does not call the model when every queued source already has a %s output",
+    async (visibility) => {
+      const rule = createSocialPostProjectionRule(
+        linkedinPlatform,
+        "social-media:linkedin",
+      );
+      const selected = await rule.selectInput(
+        { waveId: "wave-1", inputs: [] },
+        inputContext([queuedPost, { ...existingSocialPost, visibility }]),
+        new AbortController().signal,
+      );
+      const execution = executionContext({
+        title: "Unexpected",
+        content: "Unexpected",
+      });
 
-    const intents = await rule.derive(
-      selected,
-      execution.context,
-      new AbortController().signal,
-    );
+      const intents = await rule.derive(
+        selected,
+        execution.context,
+        new AbortController().signal,
+      );
 
-    expect(execution.generate).not.toHaveBeenCalled();
-    expect(intents).toEqual([]);
-  });
+      expect(execution.generate).not.toHaveBeenCalled();
+      expect(intents).toEqual([]);
+    },
+  );
 });

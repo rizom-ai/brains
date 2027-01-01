@@ -295,6 +295,7 @@ describe("what follows an entry", () => {
               metadata: {},
               visibility: "restricted",
             },
+            readContentHash: (await read("page", "home")).contentHash,
           },
         ],
         completedAt: 2,

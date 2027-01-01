@@ -49,6 +49,8 @@ function setup(
       entities.get(`${entityType}:${id}`) ?? null,
   });
   service.createEntity = mock(async ({ entity }) => {
+    if (entities.has(`${entity.entityType}:${entity.id}`))
+      throw new Error(`${entity.entityType} ${entity.id} already exists`);
     const saved = createTestEntity(entity.entityType, { ...entity });
     entities.set(`${saved.entityType}:${saved.id}`, saved);
     return { entityId: saved.id, jobId: "embedding", skipped: false };
@@ -156,6 +158,38 @@ describe("topic extraction run", () => {
     expect(run.selectionPending()).toBe(true);
     await run.select();
     expect(entities.has("topic:architecture")).toBe(true);
+    expect(run.calls).toBe(2);
+    expect(run.selectionPending()).toBe(false);
+  });
+
+  it("leaves a topic made private as it is, and goes on with the others", async () => {
+    const { entities, deps } = setup(2, (keys) =>
+      keys.map((sourceKey) => ({
+        sourceKey,
+        supported: [],
+        proposal: {
+          title: sourceKey === "note:note-000" ? "Architecture" : "Gardens",
+          content: "Evidence.",
+          relevanceScore: sourceKey === "note:note-000" ? 0.95 : 0.9,
+        },
+      })),
+    );
+    const hidden = createTestEntity("topic", {
+      id: "architecture",
+      content: "---\ntitle: Architecture\n---\nNot for everyone.",
+      visibility: "restricted",
+    });
+    entities.set("topic:architecture", hidden);
+    const run = await TopicExtractionRun.load(
+      deps,
+      new AbortController().signal,
+    );
+    await run.vote();
+    await run.select();
+
+    expect(entities.get("topic:architecture")).toEqual(hidden);
+    expect(entities.has("topic:gardens")).toBe(true);
+    // One call for the votes, one to describe the topic that could enter.
     expect(run.calls).toBe(2);
     expect(run.selectionPending()).toBe(false);
   });

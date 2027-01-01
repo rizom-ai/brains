@@ -363,9 +363,11 @@ Key fields:
 
 The file states `name` and `tags` in the header and `description` and `examples` as body sections.
 
+The brain derives skills from its topics. One that somebody wrote, edited, or made private stays as they left it.
+
 ### `swot`
 
-SWOT entities are derived assessment outputs.
+SWOT entities are derived assessment outputs. The brain derives it again when its skills or agents change, until somebody edits it or changes who may read it: then it stays as they left it. Once it is deleted, the brain derives a new one at the next such change.
 
 Key fields:
 
@@ -656,6 +658,8 @@ Key frontmatter/body:
 - body `description`
 
 A series renamed on its members keeps its description, cover, and visibility, also when they are renamed one at a time. When the last member leaves, they go to the one newer series it joined, unless somebody wrote a description there. A text the brain wrote gives way to one a person wrote, never the other way around.
+
+A series made private stays private, with its text, when public posts join it. A series that no public member names is removed, except a private one that somebody made by hand or that still has members.
 
 ### `deck`
 
