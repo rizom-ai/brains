@@ -1,5 +1,6 @@
 ---
 id: A26
+# Conflict resolution uses the signed-in account and does not change sign-in or invitations.
 # Studio review: unfinished work uses the existing signed-in identity. No sign-in or account changes.
 # Reviewed at alpha.1240: background work requires an active owner and encryption.
 # Reviewed at alpha.1222: Cleanup is a separate Admin workspace with no account or access actions.

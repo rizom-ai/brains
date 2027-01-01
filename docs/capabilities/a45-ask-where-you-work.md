@@ -1,5 +1,6 @@
 ---
 id: A45
+# A save conflict keeps the draft on screen. It does not submit any question or selection.
 # Studio review: saving a reply does not send a question or apply an Ask suggestion.
 # Reviewed at alpha.1240: private analysis never starts from just opening a record.
 # Reviewed at alpha.1218: proposed brief changes require explicit confirmation.

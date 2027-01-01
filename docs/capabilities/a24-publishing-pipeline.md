@@ -1,5 +1,6 @@
 ---
 id: A24
+# Keeping a post draft follows the ordinary save checks. It does not queue or send the post.
 # Reviewed at alpha.1240: scheduled checks do not publish reports.
 # Reviewed at alpha.1218: work records reject public visibility.
 # Reviewed at alpha.1214: a room update is not site publication.

@@ -1,5 +1,6 @@
 ---
 id: A11
+# The conflict controls are in Studio. Connected assistants continue to use the existing tools and permissions.
 # Studio review: reply capture is a browser action; no new MCP tool or permission.
 # Reviewed at alpha.1240: proposed playbooks do not grant tools or approval.
 # Reviewed at alpha.1222: Cleanup registers no MCP tool or approval.

@@ -1,5 +1,6 @@
 ---
 id: A8
+# Keep mine saves the draft at confirmation. Taking the latest version keeps a recovery copy when the browser can store one.
 # Reviewed at alpha.1240: the weekly report is a separate editable draft before save.
 # Reviewed at alpha.1218: three Markdown types use Studio editing and groupings.
 # Reviewed at alpha.1214: proposals use the editable Board form.

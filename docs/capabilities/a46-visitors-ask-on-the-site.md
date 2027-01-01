@@ -1,5 +1,6 @@
 ---
 id: A46
+# A browser recovery copy is local to the editor and unavailable to visitor questions.
 # Studio review: reply actions are confined to signed-in Studio, not visitor chat.
 # Reviewed at alpha.1240: visitor tools cannot request personal project checks.
 # Reviewed at alpha.1218: private project planning is not available to site guests.

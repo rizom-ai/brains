@@ -11,7 +11,7 @@ import {
   useAction,
 } from "@brains/app-ui-react";
 import { getErrorMessage } from "@brains/utils/error";
-import { audienceAcknowledgement, type EntityDetail } from "./api";
+import type { EntityDetail } from "./api";
 import {
   conflictRecoveryMachine,
   type ConfirmingRecovery,
@@ -36,12 +36,16 @@ export function StudioConflictRecovery(props: {
   entity: EntityDetail;
   draft: Record<string, unknown>;
   body: string;
-  /**
-   * The conflict the server keeps this refused save in. With one, the
-   * comparison can settle it: save the kept version over the latest, or
-   * take the latest and drop the kept version.
-   */
-  conflictId?: string;
+  /** The conflicts the server keeps this draft's refused saves in: taking the
+   * latest drops them. */
+  refusedSaves: readonly string[];
+  /** Saves the draft as it is when this is called, over the version shown to
+   * the person; absent when there is nothing of theirs to keep. */
+  onKeepMine?: ((latest: EntityDetail) => void) | undefined;
+  /** The draft cannot be saved as it is; the save bar says why. */
+  saveBlocked?: boolean;
+  /** Keeps a copy of the draft in this browser; false when it cannot. */
+  keepCopy: () => boolean;
   onUseLatest: (entity: EntityDetail) => void;
 }): ReactElement {
   const api = useStudioApi();
@@ -68,7 +72,8 @@ export function StudioConflictRecovery(props: {
   });
   const copying = useAction();
   const { clear: clearCopy } = copying;
-  const { conflictId } = props;
+  const { refusedSaves, onKeepMine, saveBlocked = false } = props;
+  const dropped = useRef(new Set<string>());
   const loading = recovery.kind === "loading";
   const resolving = recovery.kind === "resolving";
   /** The question on screen, there until what was answered is done. */
@@ -95,17 +100,14 @@ export function StudioConflictRecovery(props: {
     );
   const rest = (refusal: string | null = null): void =>
     move("rest", { kind: "resting", latest, error: refusal });
-  /** Settle the kept version, then reopen on what is stored. */
-  const resolve = async (
-    question: ConfirmingRecovery,
-    action: "apply" | "keep-current",
-    keepHere = false,
-  ): Promise<void> => {
-    if (
-      (conflictId === undefined && action !== "keep-current") ||
-      !conflictRecoveryMachine.can(recovery.kind, "resolve")
-    )
-      return;
+  const keepMine = (question: ConfirmingRecovery): void => {
+    rest();
+    setOpen(false);
+    onKeepMine?.(question.latest);
+  };
+  /** Drop the refused saves, then reopen on what is stored. */
+  const takeLatest = async (question: ConfirmingRecovery): Promise<void> => {
+    if (!conflictRecoveryMachine.can(recovery.kind, "resolve")) return;
     const generation = ++request.current;
     move("resolve", { kind: "resolving", asked: question });
     try {
@@ -130,11 +132,21 @@ export function StudioConflictRecovery(props: {
         setOpen(true);
         return;
       }
-      if (conflictId !== undefined)
-        await api.resolveConflict(conflictId, action, keepHere);
+      if (!props.keepCopy() && question.kind !== "confirming-loss") {
+        move("askLoss", { kind: "confirming-loss", latest: fresh });
+        return;
+      }
+      await Promise.all(
+        refusedSaves
+          .filter((conflictId) => !dropped.current.has(conflictId))
+          .map(async (conflictId) => {
+            await api.dismissConflict(conflictId);
+            dropped.current.add(conflictId);
+          }),
+      );
       // Even dismissing a kept conflict takes a round trip during which
       // another writer can save. Reopen on what is stored after settlement.
-      const stored = conflictId === undefined ? fresh : await readSaved();
+      const stored = refusedSaves.length === 0 ? fresh : await readSaved();
       if (request.current !== generation) return;
       if (current.current !== localVersion) {
         move("rest", {
@@ -151,14 +163,6 @@ export function StudioConflictRecovery(props: {
       props.onUseLatest(stored);
     } catch (cause) {
       if (request.current !== generation) return;
-      if (audienceAcknowledgement(cause) !== undefined) {
-        move("askKeptHere", {
-          kind: "confirming-kept-here",
-          latest: question.latest,
-          message: getErrorMessage(cause),
-        });
-        return;
-      }
       rest(
         getErrorMessage(cause, "The conflict could not be resolved") ||
           "The conflict could not be resolved",
@@ -236,11 +240,11 @@ export function StudioConflictRecovery(props: {
         </Button>
         {/* The two ways out, on the card: each loads the latest version and
             asks before it replaces anything. */}
-        {conflictId !== undefined && (
+        {onKeepMine && (
           <Button
             type="button"
             variant="ghost"
-            disabled={loading || resolving}
+            disabled={loading || resolving || saveBlocked}
             onClick={() => void load("mine")}
           >
             Keep mine
@@ -280,7 +284,7 @@ export function StudioConflictRecovery(props: {
             Your draft is unchanged. Review both versions before choosing to
             replace it.
           </p>
-          {conflictId !== undefined && (
+          {refusedSaves.length > 0 && (
             <p>Admins can also review this conflict in their Inbox.</p>
           )}
           {changed && (
@@ -327,11 +331,11 @@ export function StudioConflictRecovery(props: {
             >
               Keep editing my version
             </Button>
-            {conflictId !== undefined && (
+            {onKeepMine && (
               <Button
                 type="button"
                 variant="ghost"
-                disabled={!latest || loading || resolving}
+                disabled={!latest || loading || resolving || saveBlocked}
                 onClick={() => {
                   if (latest)
                     move("askMine", { kind: "confirming-mine", latest });
@@ -354,21 +358,27 @@ export function StudioConflictRecovery(props: {
           </div>
         </DialogContent>
       </Dialog>
-      {asked?.kind === "confirming-latest" && (
+      {(asked?.kind === "confirming-latest" ||
+        asked?.kind === "confirming-loss") && (
         <ConfirmDialog
           title="Replace your local draft?"
           titleId="replace-conflicted-draft"
           mark="↩"
           cancelLabel="Keep my draft"
-          confirmLabel="Replace with latest"
+          confirmLabel={
+            asked.kind === "confirming-loss"
+              ? "Discard my draft"
+              : "Replace with latest"
+          }
           pending={resolving}
           onCancel={() => rest()}
-          onConfirm={() => void resolve(asked, "keep-current")}
+          onConfirm={() => void takeLatest(asked)}
         >
           <p>
-            This discards your local edits. Copy your version first if you want
-            to keep it.{" "}
-            {conflictId !== undefined
+            {asked.kind === "confirming-loss"
+              ? "This browser cannot keep a full copy of your version, so your edits would be lost. Copy your version first if you want to keep it."
+              : "Your version is kept in this browser for a week. Choose Restore to bring it back."}{" "}
+            {refusedSaves.length > 0
               ? "This also dismisses the conflict without changing the saved entry."
               : "Nothing is written to the server."}
           </p>
@@ -381,28 +391,14 @@ export function StudioConflictRecovery(props: {
           mark="↑"
           cancelLabel="Not now"
           confirmLabel="Save over latest"
-          pending={resolving}
+          pending={false}
           onCancel={() => rest()}
-          onConfirm={() => void resolve(asked, "apply")}
+          onConfirm={() => keepMine(asked)}
         >
           <p>
-            This replaces the latest saved version with the version you tried to
-            save. The latest version's changes are overwritten.
+            This saves what is in the editor now over the latest saved version.
+            The latest version's changes are overwritten.
           </p>
-        </ConfirmDialog>
-      )}
-      {asked?.kind === "confirming-kept-here" && (
-        <ConfirmDialog
-          title="Take this entry off the site?"
-          titleId="apply-kept-here"
-          mark="↑"
-          cancelLabel="Not now"
-          confirmLabel="Save anyway"
-          pending={resolving}
-          onCancel={() => rest()}
-          onConfirm={() => void resolve(asked, "apply", true)}
-        >
-          <p>{asked.message}</p>
         </ConfirmDialog>
       )}
     </>

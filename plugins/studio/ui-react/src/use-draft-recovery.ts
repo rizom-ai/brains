@@ -5,8 +5,10 @@ import {
   draftKey,
   forgetDraft,
   keepDraft,
+  recoverDraft,
   type StoredDraft,
 } from "./draft-store";
+import type { EditorDocument } from "./editor-document";
 import { saveUnderWay } from "./editor-save-machine";
 import {
   editorDocumentKey,
@@ -22,10 +24,16 @@ export interface DraftRecovery {
   restore: () => void;
   discard: () => void;
   forget: () => void;
-  flush?: () => void;
+  /** Keep the draft now; false when this browser could not keep all of it. */
+  flush?: () => boolean;
+  /** Offer the kept draft back once `document` has taken its place. */
+  setAside?: (document: EditorDocument) => void;
 }
 
-function differs(stored: StoredDraft, editor: EditorWorkflowState): boolean {
+function differs(
+  stored: StoredDraft,
+  editor: Pick<EditorWorkflowState, "draft" | "body" | "versions">,
+): boolean {
   return (
     stored.body !== editor.body ||
     Object.entries(stored.draft).some(
@@ -201,6 +209,21 @@ export function useDraftRecovery(input: {
     };
   }, []);
 
+  const keepNow = (): boolean => {
+    flush.current?.();
+    return (
+      !hasUnsavedChanges ||
+      (flush.current === null &&
+        current.current !== null &&
+        // A credential is never kept in the browser.
+        secretFields.every(
+          (name) =>
+            JSON.stringify(editor.draft[name]) ===
+            JSON.stringify(entity?.frontmatter[name]),
+        ))
+    );
+  };
+
   return {
     offer: offer
       ? {
@@ -259,7 +282,21 @@ export function useDraftRecovery(input: {
         attempt(() => forgetDraft(storage, copy.key));
       current.current = null;
     },
-    flush: (): void => flush.current?.(),
+    flush: keepNow,
+    setAside: (document): void => {
+      keepNow();
+      const key = current.current?.key;
+      const saved =
+        storage && key && attempt(() => recoverDraft(storage, key, now()));
+      if (!key || !saved || !differs(saved, document)) return;
+      // No longer the draft being written: what is saved next leaves it alone.
+      current.current = null;
+      setChoice({
+        copies,
+        remaining: [{ key, saved }, ...remaining],
+        index: 0,
+      });
+    },
   };
 }
 

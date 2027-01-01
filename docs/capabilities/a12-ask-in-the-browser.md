@@ -1,5 +1,6 @@
 ---
 id: A12
+# Comparing saved drafts leaves Chat conversations and their citations unchanged.
 # Reviewed at alpha.1240: an assignment handoff needs a selected room and explicit start.
 # Reviewed at alpha.1218: private work is not automatically copied to records.
 # Reviewed at alpha.1214: room analysis uses only readable discussion on request.

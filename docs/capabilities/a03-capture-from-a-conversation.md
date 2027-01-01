@@ -1,5 +1,6 @@
 ---
 id: A3
+# Draft recovery changes the editor after a save conflict. Conversation capture still requires a separate save.
 # Reviewed at alpha.1240: project checks do not capture room conversations.
 # Reviewed at alpha.1218: saving a review is separate from automatic pickup.
 # Reviewed at alpha.1214: private commitment reviews require submission before tracking.

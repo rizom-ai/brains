@@ -1,5 +1,6 @@
 ---
 id: A9
+# A refused save stays in the Inbox while the writer compares versions.
 # Reviewed at alpha.1240: opt-in private briefings run without affecting Inbox counts.
 # Reviewed at alpha.1218: personal commitment checks do not change Inbox totals.
 # Reviewed at alpha.1214: project risks do not enter shared Inbox totals.
