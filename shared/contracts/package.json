@@ -1,5 +1,6 @@
 {
   "name": "@brains/contracts",
+  "sideEffects": false,
   "license": "Apache-2.0",
   "version": "0.2.0-alpha.1317",
   "dependencies": {
@@ -21,6 +22,10 @@
     "./dashboard-appearance": {
       "types": "./src/dashboard-appearance.ts",
       "default": "./src/dashboard-appearance.ts"
+    },
+    "./entity-grouping": {
+      "types": "./src/entity-grouping.ts",
+      "default": "./src/entity-grouping.ts"
     },
     "./newsletter-subscribers": {
       "types": "./src/newsletter-subscribers.ts",

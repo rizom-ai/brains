@@ -1,4 +1,4 @@
-import type { LibraryContext } from "../../src/library-context";
+import type { LibraryContext } from "../../src/library-selection";
 type Mode = LibraryContext["mode"];
 type Intent = { mode: Mode } | { unsupported: Mode } | { clarify: true };
 /** A read-only local shortcut, never an instruction to a provider or a room. */

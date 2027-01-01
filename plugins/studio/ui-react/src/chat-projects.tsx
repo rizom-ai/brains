@@ -15,7 +15,7 @@ import { useState, type ReactElement } from "react";
 import { studioCollectionQuerySchema } from "../../src/collection-query";
 import { studioGroupingQuerySchema } from "../../src/grouping-query";
 import { studioEntityPath, studioCollectionPath } from "../../src/studio-paths";
-import { useStudioLinkNavigation } from "./studio-markdown";
+import { useStudioLinkNavigation } from "./studio-link-navigation";
 import { isPlainLinkClick } from "./link-click";
 import { getStudioRouterBasePath } from "./studio-router";
 import { useStudioApi } from "./studio-api-context";

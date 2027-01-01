@@ -1,5 +1,4 @@
 import { z } from "@brains/utils/zod";
-import { sha256Hex } from "@brains/utils/hash";
 
 type ActorRefSchema = z.ZodDiscriminatedUnion<
   [
@@ -56,12 +55,4 @@ export function actorRefKey(actor: ActorRef): string {
     case "service":
       return `service:${actor.serviceId}`;
   }
-}
-
-export function createExternalActorId(source: string, subject: string): string {
-  const qualifiedSubject = subject.startsWith(`${source}:`)
-    ? subject
-    : `${source}:${subject}`;
-  const digest = sha256Hex(qualifiedSubject);
-  return `ext_${digest}`;
 }

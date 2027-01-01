@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { loadStudioWorkspace } from "./studio-workspace-load";
 import { readPreferredBodyMode } from "./studio-body-view";
 import { noteAudiences } from "./studio-home-model";
 import { useDraftRecovery } from "./use-draft-recovery";
@@ -7,6 +8,7 @@ import { groupingQuery, groupingReturnTarget } from "./grouping-url-query";
 import { studioPrincipalId } from "./ui-utils";
 import { useQueryClient } from "@tanstack/react-query";
 import {
+  lazy,
   useCallback,
   useEffect,
   useMemo,
@@ -76,6 +78,30 @@ import { useAskBeside, useAskTriggers } from "./use-ask-beside";
 import { useStudioRedirects } from "./use-studio-redirects";
 import { useWantedAction } from "./use-wanted-action";
 import { useRecentEntries } from "./use-recent-entries";
+
+// Keep CodeMirror and its language support off Home and Library.
+const StudioEditorPane = lazy(() =>
+  loadStudioWorkspace(async () => {
+    const module = await import("./studio-editor-pane");
+    return { default: module.StudioEditorPane };
+  }),
+);
+
+const StudioLibraryPane = lazy(() =>
+  loadStudioWorkspace(async () => {
+    const module = await import("./studio-library-pane");
+    return { default: module.StudioLibraryPane };
+  }),
+);
+
+const StudioWorkspacePane = lazy(() =>
+  loadStudioWorkspace(async () => {
+    const module = await import("./studio-workspace-pane");
+    return { default: module.StudioWorkspacePane };
+  }),
+);
+
+const panes = { StudioEditorPane, StudioLibraryPane, StudioWorkspacePane };
 
 export function App(): ReactElement {
   return (
@@ -572,6 +598,7 @@ function StudioApp(): ReactElement {
     <NoteDraftContext.Provider value={notes}>
       {palette}
       <StudioAppView
+        panes={panes}
         {...libraryNavigation}
         mediaView={
           routeTarget.kind === "images" || routeTarget.kind === "documents" ? (

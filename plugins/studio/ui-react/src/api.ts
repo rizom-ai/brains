@@ -85,7 +85,7 @@ import {
 import {
   librarySelectionSchema,
   type LibraryContext,
-} from "../../src/library-context";
+} from "../../src/library-selection";
 
 export type { StudioTypeCapabilities } from "../../src/editor-contracts";
 export type { StudioTypeHierarchy } from "../../src/config";

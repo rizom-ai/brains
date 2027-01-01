@@ -39,7 +39,7 @@ import {
   navigationStyles as nav,
 } from "./studio-navigation.styles";
 import { workspaceRailBadges } from "./studio-app-model";
-import { StudioLinkNavigationProvider } from "./studio-markdown";
+import { StudioLinkNavigationProvider } from "./studio-link-navigation";
 import { studioChatDraftKey } from "./studio-chat-draft-key";
 import { useChatDraft } from "./use-chat-draft";
 import { useChatSessions } from "./use-chat-sessions";

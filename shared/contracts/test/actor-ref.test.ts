@@ -3,8 +3,8 @@ import {
   actorRefKey,
   actorRefSchema,
   authenticatedUserId,
-  createExternalActorId,
 } from "../src/actor-ref";
+import { createExternalActorId } from "../src/index";
 import { authPrincipalResolveRequestSchema } from "../src/auth-principal";
 
 describe("ActorRef", () => {

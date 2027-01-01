@@ -1,7 +1,7 @@
 import {
   entityGroupingSchema,
   type EntityGrouping,
-} from "@brains/sdk/internal/entity-runtime";
+} from "@brains/contracts/entity-grouping";
 import { z } from "@brains/utils/zod";
 
 export const GROUPING_DEFINITIONS_TYPE = "grouping-definitions";

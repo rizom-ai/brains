@@ -304,9 +304,12 @@ export {
   actorRefKey,
   actorRefSchema,
   authenticatedUserId,
-  createExternalActorId,
   type ActorRef,
 } from "./actor-ref";
+export {
+  createExternalActorId,
+  hashInterfacePrincipal,
+} from "./identity-hashes";
 export {
   authPrincipalResolveContract,
   authPrincipalResolveRequestSchema,
@@ -428,7 +431,6 @@ export {
   type EmailSourceReadResponse,
 } from "./email-source-read";
 export {
-  hashInterfacePrincipal,
   parseConfiguredInterfacePrincipal,
   type RuntimeInterfacePrincipalState,
 } from "./interface-principal";

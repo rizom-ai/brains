@@ -2,15 +2,14 @@ import { z } from "@brains/utils/zod";
 import {
   GROUPING_PAGE_LIMIT,
   GROUPING_MAX_PAGE_LIMIT,
-  queryGroupingUsageSchema,
   groupingSearchSchema,
   groupingSortSchema,
   groupingValueSchema,
-} from "@brains/sdk/internal/entity-runtime";
+} from "@brains/contracts/entity-grouping";
 
 /**
- * The URL-facing grouping query. Entity-service owns the vocabulary; this adds
- * only the browser's own state: a selected value, a type filter and paging.
+ * The browser adds a selected value, a type filter and paging to the shared
+ * grouping contract.
  * The schema is the contract, so the type is read off it rather than restated.
  */
 const schema: z.ZodObject<{
@@ -51,7 +50,4 @@ export const studioGroupingPageSchema: z.ZodObject<{
 export { GROUPING_PAGE_LIMIT };
 
 /** HTTP callers never supply their own visibility scope or admitted type set. */
-export const studioGroupingUsageQuerySchema: z.ZodObject<{
-  grouping: z.ZodString;
-  values: z.ZodDefault<z.ZodArray<z.ZodString>>;
-}> = queryGroupingUsageSchema.pick({ grouping: true, values: true });
+export { groupingUsageSelectionSchema as studioGroupingUsageQuerySchema } from "@brains/contracts/entity-grouping";
