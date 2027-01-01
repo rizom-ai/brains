@@ -31,7 +31,7 @@ interface Fixture {
   opened: Parameters<SmtpTransportFactory>[0][];
   events: string[];
   call(body?: unknown): Promise<Response>;
-  send(): Promise<unknown>;
+  send(key?: string): Promise<unknown>;
   available(): Promise<boolean>;
 }
 async function install(
@@ -90,7 +90,8 @@ async function install(
     opened,
     events,
     available: () => delivery.isAvailable(),
-    send: () => delivery.send(message),
+    send: (idempotencyKey = message.idempotencyKey) =>
+      delivery.send({ ...message, idempotencyKey }),
     call: async (body?: unknown): Promise<Response> => {
       const method = body ? "POST" : "GET";
       const route = plugin
@@ -192,7 +193,9 @@ it("verifies Lettermint on the fixed STARTTLS relay, rotates while paused and ne
     expect(bad.status).toBe(422);
     expect(await bad.text()).not.toContain("bad-token");
     expect(app.events.slice(-2)).toEqual(["verify", "close"]);
-    expect(await app.send()).toMatchObject({ status: "sent" });
+    expect(await app.send("after-rejected-save")).toMatchObject({
+      status: "sent",
+    });
     expect(app.opened.at(-1)?.auth.pass).toBe(lettermint.token);
     expect(
       (await app.call({ ...saved, action: "save", input: smtp })).status,
@@ -222,7 +225,7 @@ it("verifies Lettermint on the fixed STARTTLS relay, rotates while paused and ne
     expect(
       (await app.call({ ...saved, revision: 3, action: "resume" })).status,
     ).toBe(200);
-    expect(await app.send()).toMatchObject({ status: "sent" });
+    expect(await app.send("after-rotation")).toMatchObject({ status: "sent" });
     expect(app.opened.at(-1)?.auth.pass).toBe("rotation");
   } finally {
     await app.harness.reset();

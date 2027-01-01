@@ -115,6 +115,11 @@ export interface RetryScopeOptions {
   logger: Pick<Logger, "warn" | "error">;
 }
 
+interface RetrySlot {
+  signal: AbortSignal;
+  release(): void;
+}
+
 /**
  * Background retries owned by one lifetime, such as a plugin's: a refused
  * attempt keeps retrying until it succeeds or the scope is disposed. Disposal
@@ -143,17 +148,36 @@ export class RetryScope {
     description: string,
     key?: string,
   ): Promise<RetryOutcome<T>> {
+    return this.schedule(attempt, error, description, this.claim(key));
+  }
+
+  private claim(key: string | undefined): RetrySlot {
+    const { signal } = this.controller;
+    if (key === undefined) return { signal, release: (): void => {} };
+
+    const owner = new AbortController();
+    this.keyed.get(key)?.abort();
+    this.keyed.set(key, owner);
+    return {
+      signal: AbortSignal.any([signal, owner.signal]),
+      release: (): void => {
+        if (this.keyed.get(key) === owner) this.keyed.delete(key);
+      },
+    };
+  }
+
+  private schedule<T>(
+    attempt: () => Promise<T>,
+    error: unknown,
+    description: string,
+    slot: RetrySlot,
+  ): Promise<RetryOutcome<T>> {
     const { clock, logger } = this.options;
-    const superseded = new AbortController();
-    if (key !== undefined) {
-      this.keyed.get(key)?.abort();
-      this.keyed.set(key, superseded);
-    }
     const outcome = retryWithBackoff(attempt, error, {
       firstDelayMs: this.options.firstDelayMs ?? DEFAULT_RETRY_FIRST_DELAY_MS,
       maxDelayMs: this.options.maxDelayMs ?? DEFAULT_RETRY_MAX_DELAY_MS,
       clock,
-      signal: AbortSignal.any([this.controller.signal, superseded.signal]),
+      signal: slot.signal,
       onRetry: (refusal, delayMs) => {
         logger.warn(`Failed to ${description}; retrying in ${delayMs}ms`, {
           error: refusal,
@@ -168,9 +192,7 @@ export class RetryScope {
     this.running.add(outcome);
     void outcome.then(() => {
       this.running.delete(outcome);
-      if (key !== undefined && this.keyed.get(key) === superseded) {
-        this.keyed.delete(key);
-      }
+      slot.release();
     });
     return outcome;
   }
@@ -184,12 +206,16 @@ export class RetryScope {
     description: string,
     key?: string,
   ): Promise<void> {
+    // Claim before the first attempt: requests supersede in submission order,
+    // not in the order their first refusals arrive.
+    const slot = this.claim(key);
     try {
       await operation();
     } catch (error) {
-      // Not flattened: the refusal is handed to a retry this scope owns.
-      void this.retry(operation, error, description, key);
+      void this.schedule(operation, error, description, slot);
+      return;
     }
+    slot.release();
   }
 
   /** Stop the pending retry under `key`, as when newer work replaced it. */

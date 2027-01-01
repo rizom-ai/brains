@@ -168,6 +168,9 @@ export function createMockJobQueue(): MockJobQueue {
       }
       return true;
     },
+    flagForReconciliation(jobId, attemptId, error) {
+      return this.fail(jobId, error, attemptId);
+    },
     release: async (jobId) => {
       const job = enqueuedJobs.get(jobId);
       if (job) {

@@ -62,17 +62,29 @@ export function setupFileWatcher(
   context: DirectorySyncCore,
   directorySync: Pick<DirectorySync, "setJobQueueCallback">,
   syncPath: string,
-  operationStatus: DirectorySyncOperationStatusService | undefined,
+  operationStatus:
+    | Pick<
+        DirectorySyncOperationStatusService,
+        "startRun" | "attachBatch" | "failRun"
+      >
+    | undefined,
   retries: RetryScope,
 ): void {
   directorySync.setJobQueueCallback(async (job: JobRequest) => {
-    const runId = await operationStatus?.startRun("watcher", "importing");
     const operations = [
       {
         type: job.type,
         data: jobDataSchema.parse(job.data),
       },
     ];
+    // Tracking is optional. A failed status write must not lose the only
+    // notification of a change, or replay work the queue already accepted.
+    let runId: string | undefined;
+    try {
+      runId = await operationStatus?.startRun("watcher", "importing");
+    } catch (error) {
+      context.logger.warn("Could not track a watched file change", { error });
+    }
     const rootJobId = createId();
     const enqueue = async (): Promise<string> => {
       const batchId = await context.jobs.enqueueBatch(operations, {
@@ -85,7 +97,12 @@ export function setupFileWatcher(
           pluginId: "directory-sync",
         },
       });
-      if (runId) await operationStatus?.attachBatch(runId, batchId);
+      if (runId && operationStatus) {
+        await retries.run(
+          () => operationStatus.attachBatch(runId, batchId),
+          "record the watched batch",
+        );
+      }
       return batchId;
     };
     const failRun = async (error: unknown): Promise<void> => {

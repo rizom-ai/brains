@@ -7,8 +7,7 @@ import { spawnBunRunner } from "../lib/spawn-bun-runner";
 /**
  * brain diagnostics <subcommand>
  *
- * Routes to the runner with --diagnostics flag.
- * Actual logic lives in shell/app/src/cli.ts.
+ * Routes the subcommand to the runner in shell/app/src/cli.ts.
  */
 export async function diagnostics(
   dir: string,
@@ -28,8 +27,9 @@ export async function diagnostics(
         "Usage: brain diagnostics <subcommand>",
         "",
         "Subcommands:",
-        "  search    Analyze search distance distribution for threshold tuning",
-        "  usage     Summarize AI usage from the brain log",
+        "  search           Analyze search distance distribution for threshold tuning",
+        "  usage            Summarize AI usage from the brain log",
+        "  reconciliation   List jobs whose handlers succeeded but results were not saved",
       ].join("\n"),
     };
   }

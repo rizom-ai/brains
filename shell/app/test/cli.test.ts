@@ -6,6 +6,13 @@ import { App } from "../src/app";
 import { defineConfig } from "../src/config";
 import type { ToolResponse } from "@brains/mcp-service";
 import { z } from "@brains/utils/zod";
+import {
+  createSilentLogger,
+  createTestDatabase,
+  createTestDirectory,
+} from "@brains/test-utils";
+import { JobQueueService } from "@brains/job-queue";
+import { migrateJobQueue } from "@brains/job-queue/migrate";
 
 /**
  * handleCLI takes everything it touches outside its arguments — argv, output,
@@ -76,6 +83,77 @@ const testConfig = defineConfig({
 });
 
 describe("handleCLI", () => {
+  it("does not create a missing queue in the configured data directory", async () => {
+    const { dir, cleanup } = await createTestDirectory();
+    try {
+      const io = fakeIo(
+        ["diagnostics", "reconciliation"],
+        {},
+        { XDG_DATA_HOME: dir },
+      );
+      expect(await exitCodeOf(handleCLI(testConfig, undefined, io))).toBe(1);
+      expect(io.errored.join("\n")).toContain("No job queue database");
+      expect(await Bun.file(`${dir}/brain-jobs.db`).exists()).toBe(false);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it("lists only reconciliation flags without booting a worker or exposing payloads", async () => {
+    const logger = createSilentLogger();
+    const db = await createTestDatabase({
+      prefix: "brain-reconciliation-",
+      filename: "jobs.db",
+      migrate: (url) => migrateJobQueue({ url }, logger),
+    });
+    const jobQueueDatabase = { url: db.url };
+    const config = { ...testConfig, shellConfig: { jobQueueDatabase } };
+    const queue = db.track(
+      JobQueueService.createFresh(jobQueueDatabase, logger),
+    );
+    queue.registerHandler("test:send", {
+      validateAndParse: (data) => data,
+      process: async () => {},
+    });
+    const claim = async (): Promise<{ id: string; token: string }> => {
+      const id = await queue.enqueue({
+        type: "test:send",
+        data: { private: "recipient" },
+        options: {
+          maxRetries: 0,
+          source: "test",
+          metadata: { operationType: "data_processing" },
+        },
+      });
+      const job = await queue.dequeue();
+      if (!job?.attemptId) throw new Error("Expected a claim");
+      return { id, token: job.attemptId };
+    };
+    try {
+      const ordinary = await claim();
+      const reason = new Error("private diagnostic");
+      await queue.fail(ordinary.id, reason, ordinary.token);
+      const flagged = await claim();
+      await queue.flagForReconciliation(flagged.id, flagged.token, reason);
+      const io = fakeIo(["diagnostics", "reconciliation"], {
+        create: () => {
+          throw new Error("Diagnostics must not boot the app");
+        },
+      });
+      expect(await exitCodeOf(handleCLI(config, undefined, io))).toBe(0);
+      const report = io.logged.join("\n");
+      expect(report).toContain(flagged.id);
+      expect(report).toContain("test:send");
+      expect(report).not.toContain(ordinary.id);
+      expect(report).not.toContain(flagged.token);
+      expect(report).not.toContain("private diagnostic");
+      expect(report).not.toContain("recipient");
+      expect((await queue.getStatus(flagged.id))?.status).toBe("failed");
+    } finally {
+      await db.cleanup();
+    }
+  });
+
   it("runs the app by default", async () => {
     const run = mock(async (): Promise<void> => undefined);
     const io = fakeIo([], { run });

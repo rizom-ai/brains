@@ -168,6 +168,18 @@ describe("KeyedSerialQueue", () => {
 });
 
 describe("KeyedSingleFlight", () => {
+  it("joins even when the work calls back before its first await", async () => {
+    const flight = new KeyedSingleFlight<string>();
+    let joined: Promise<string> | undefined;
+    const first = flight.run("k", async () => {
+      joined = flight.run("k", async () => "duplicate");
+      return "first";
+    });
+
+    expect(await first).toBe("first");
+    expect(joined).toBe(first);
+  });
+
   it("joins a call in flight instead of running the work twice", async () => {
     const flight = new KeyedSingleFlight<string>();
     let runs = 0;
@@ -266,6 +278,17 @@ describe("KeyedSingleFlight", () => {
 });
 
 describe("SingleFlight", () => {
+  it("rejects a synchronous throw and releases the slot", async () => {
+    const flight = new SingleFlight<number>();
+    const failure = new Error("failed before returning a promise");
+    const result = flight.run(() => {
+      throw failure;
+    });
+
+    await expect(result).rejects.toBe(failure);
+    expect(await flight.run(async () => 42)).toBe(42);
+  });
+
   it("joins the one call in flight", async () => {
     const flight = new SingleFlight<number>();
     let runs = 0;

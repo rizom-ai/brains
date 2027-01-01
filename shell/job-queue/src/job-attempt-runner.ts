@@ -10,6 +10,7 @@ import {
 } from "@brains/operation-context";
 import { JobRefusal, jobRefusalIn } from "./job-refusal";
 import { HandlerFailureSchema, JOB_STATUS, type JobResult } from "./schemas";
+import { persistCompletion, RECONCILIATION_REQUIRED } from "./job-completion";
 import type {
   IJobQueueService,
   JobHandler,
@@ -247,26 +248,29 @@ export class JobAttemptRunner {
     const controller = new AbortController();
     this.jobControllers.set(job.id, controller);
     const stopAttemptHeartbeat = this.startAttemptHeartbeat(job, controller);
-    let heartbeatStopped = false;
-    const stopHeartbeat = async (): Promise<void> => {
-      if (heartbeatStopped) return;
-      heartbeatStopped = true;
-      await stopAttemptHeartbeat();
-    };
-
     try {
       this.logger.debug("Processing job", {
         jobId: job.id,
         type: job.type,
         attemptId,
       });
-      const result = await this.executeHandler(
-        job,
-        handler,
-        attemptId,
-        controller,
-      );
-      await stopHeartbeat();
+      // Only a handler exception belongs to onError and the retry policy.
+      // Settlement errors must never send a successful handler through it.
+      let result: unknown;
+      try {
+        result = await this.executeHandler(job, handler, attemptId, controller);
+      } catch (error) {
+        await stopAttemptHeartbeat();
+        if (this.jobQueueService.closeSignal?.aborted) return abandoned;
+        return await this.settleThrown(
+          job,
+          handler,
+          attemptId,
+          controller,
+          toError(error),
+        );
+      }
+      await stopAttemptHeartbeat();
       if (this.jobQueueService.closeSignal?.aborted) return abandoned;
       return await this.settleReturned(
         job,
@@ -274,17 +278,6 @@ export class JobAttemptRunner {
         attemptId,
         controller,
         result,
-      );
-    } catch (error) {
-      const processError = toError(error);
-      await stopHeartbeat();
-      if (this.jobQueueService.closeSignal?.aborted) return abandoned;
-      return await this.settleThrown(
-        job,
-        handler,
-        attemptId,
-        controller,
-        processError,
       );
     } finally {
       this.jobControllers.delete(job.id);
@@ -361,21 +354,27 @@ export class JobAttemptRunner {
     attemptId: string,
     result: unknown,
   ): Promise<ProcessOutcome> {
-    const applied = await this.jobQueueService.complete(
-      job.id,
-      result,
+    const completion = await persistCompletion(
+      this.jobQueueService,
+      this.logger,
+      job,
       attemptId,
+      result,
+      this.config.leaseDurationMs,
     );
-    if (!applied) {
+    if (completion === "abandoned") {
+      return { jobId: job.id, type: job.type, status: "abandoned" };
+    }
+    if (completion === "stale") {
       return this.failed(job, "Job attempt no longer owns the claim");
+    }
+    if (completion === "flagged") {
+      await this.reportTerminalStatus(job, "failed");
+      return this.failed(job, RECONCILIATION_REQUIRED);
     }
 
     await this.runHandlerSuccessCallback(handler, job, attemptId);
-    await this.progressMonitor.handleJobStatusChange(
-      job.id,
-      "completed",
-      job.metadata,
-    );
+    await this.reportTerminalStatus(job, "completed");
     return {
       jobId: job.id,
       type: job.type,
@@ -502,11 +501,26 @@ export class JobAttemptRunner {
       attemptId,
     );
 
-    await this.progressMonitor.handleJobStatusChange(
-      job.id,
-      "failed",
-      job.metadata,
-    );
+    await this.reportTerminalStatus(job, "failed");
+  }
+
+  private async reportTerminalStatus(
+    job: JobInfo,
+    status: "completed" | "failed",
+  ): Promise<void> {
+    try {
+      await this.progressMonitor.handleJobStatusChange(
+        job.id,
+        status,
+        job.metadata,
+      );
+    } catch (error) {
+      this.logger.error("Could not report persisted job status", {
+        jobId: job.id,
+        status,
+        error,
+      });
+    }
   }
 
   /**
@@ -524,11 +538,7 @@ export class JobAttemptRunner {
         job.attemptId ?? job.id,
       );
     }
-    await this.progressMonitor.handleJobStatusChange(
-      job.id,
-      "failed",
-      job.metadata,
-    );
+    await this.reportTerminalStatus(job, "failed");
   }
 
   /** Run a handler's failure callback under the callback deadline, logging errors. */
