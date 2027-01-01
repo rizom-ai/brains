@@ -45,6 +45,8 @@ KAMAL_SSH_PRIVATE_KEY_FILE=~/.ssh/mybrain_deploy_ed25519
 
 **Before provisioning:** verify the target repository, domain, provider accounts, expected costs and recovery plan. The example below starts a new instance. If you already have one, [back it up](../../../docs/guides/self-hosting.md#back-up-and-recover-a-local-brain) and run `brain init . --deploy` inside it instead of creating another directory. Existing `brain.yaml` values win over init flags. Check `domain:` explicitly before issuing a certificate or pushing secrets. Review the generated files before pushing; deployment does not copy your local data.
 
+**On a subdomain**, such as the `mybrain.example.com` below, the brain works, but its preview site does not open and every Deploy ends red: Cloudflare's free certificate does not cover `preview.mybrain.example.com`. Read [what works on a subdomain](#subdomain) first, or use the zone's own name, such as `example.com`.
+
 A deployed brain must serve HTTP: Kamal routes to it and waits for `/health/ready`. The `headless` recipe selects only `core`, which starts no HTTP listener; such a brain serves MCP over stdio and exits when stdin closes, so its container would restart forever. `brain init --deploy` therefore refuses a brain whose bundles start no HTTP listener, whether the recipe or an existing `brain.yaml` selects them. Deploy the `personal`, `professional` or `team` recipe, or add the `web` bundle, and run a headless brain locally.
 
 ```bash
@@ -399,6 +401,16 @@ The generated workflow uses `bunx varlock@1.1.0`, not `npx -y varlock`, because 
 
 The workflow updates DNS before Kamal deploys, because `kamal-proxy` healthchecks need the hostnames to resolve during rollout.
 
+### <a name="subdomain"></a>A brain on a subdomain
+
+Cloudflare's [free certificate](https://developers.cloudflare.com/ssl/edge-certificates/universal-ssl/limitations/) covers `example.com` and the names one level below it, such as `mybrain.example.com`. The preview site of a brain on `mybrain.example.com` is one level deeper, on `preview.mybrain.example.com`, and is not covered. With only the free certificate:
+
+- **Works:** the brain and everything it serves on `https://mybrain.example.com`, later deploys, the health watchdog and [nightly backups](#nightly-backup).
+- **Does not work:** the preview site. No browser opens its address, also not from Studio.
+- **Every Deploy ends red** in the step **Verify origin TLS through Cloudflare**, with `curl: (35)`. The new version is running by then, and nightly backups, when switched on, are still installed after it. Open `https://mybrain.example.com/health/live`: if that answers, only the preview address failed.
+
+A brain on the zone's own name, `example.com`, has its preview on `preview.example.com`, which the free certificate covers. To keep the subdomain and have a preview, order an [advanced certificate](https://developers.cloudflare.com/ssl/edge-certificates/advanced-certificate-manager/) for `preview.mybrain.example.com`, a paid Cloudflare add-on.
+
 ## Proxy in front
 
 Sign-in, forms and other public routes limit each visitor. The brain tells visitors apart by address, and `http.proxy` in `brain.yaml` says which proxy is in front and so which one header to read:
@@ -449,8 +461,8 @@ The brain refuses a request whose body is over 1 MB with status 413. Routes that
 - deploys `VERSION: ${{ github.event.workflow_run.head_sha || github.sha }}`
 - restarts the Matrix homeserver when the brain wrote it a new configuration, with the `matrix` bundle
 - installs the container health watchdog
-- finishes with `Verify origin TLS` for every served hostname
-- with the variable `BRAIN_NIGHTLY_BACKUP`, installs [nightly backups](#nightly-backup) as its last step
+- checks TLS through Cloudflare for every served hostname; [on a subdomain](#subdomain) this fails for the preview address
+- with the variable `BRAIN_NIGHTLY_BACKUP`, installs [nightly backups](#nightly-backup) as its last step, also when that check failed
 - runs remote diagnostics only after successful verification, using the same isolated trust configuration
 - waits for a deploy that is still running; it never cancels one
 - stops after 40 minutes; Provision stops after 15
@@ -516,7 +528,7 @@ On a server with that volume, one encrypted recovery point goes to your bucket e
    gh workflow run Deploy --ref main
    ```
 
-The last step of each deploy then runs `deploy/scripts/install-nightly-backup.ts`, which installs the timer, or updates it and its keys. It keeps the keys on the server in `/etc/brains-nightly-backup`, readable by `root` only. After changing a key, deploy again.
+The last step of each deploy then runs `deploy/scripts/install-nightly-backup.ts`, which installs the timer, or updates it and its keys. It runs once the new version is deployed, also when the TLS check before it fails. It keeps the keys on the server in `/etc/brains-nightly-backup`, readable by `root` only. After changing a key, deploy again.
 
 - **It refuses, and says why,** on a server without the volume. The brain itself is deployed by then.
 - **The Matrix homeserver,** with the `matrix` bundle, is in the same point: rooms, messages, the files people sent, and its secrets.

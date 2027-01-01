@@ -8,6 +8,13 @@ import { fetchWithTimeout } from "./fetch-with-timeout";
 /** How long an observed endpoint may take to answer. */
 const OBSERVE_TIMEOUT_MS = 5000;
 
+/**
+ * Names reserved for examples and tests (RFC 2606): the scaffold's own user
+ * has one, and no brain answers there.
+ */
+const RESERVED_NAME =
+  /(?:^|\.)(?:example(?:\.(?:com|net|org))?|test|invalid)$/i;
+
 export interface LookupResult {
   address: string;
   family: number;
@@ -29,6 +36,9 @@ export function createObservedStatusResolver(
   return async function resolveStatus(
     user: ResolvedUserIdentity,
   ): Promise<ObservedUserStatus> {
+    // Nothing is observed, so every status stays "unknown".
+    if (RESERVED_NAME.test(user.domain)) return {};
+
     const dnsStatus = await probeDns(user.domain, lookupHost);
     const [serverStatus, deployStatus, mcpStatus] = await Promise.all([
       probeHealth(user.domain, "/health/ready", fetchImpl),
