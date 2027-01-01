@@ -576,6 +576,18 @@ export abstract class EntityServiceSurface implements IEntityService {
     return this.entitySerializer.unknownFrontmatterKeys(markdown, entityType);
   }
 
+  public unkeptFrontmatterKeys(
+    markdown: string,
+    stored: string,
+    entityType: string,
+  ): string[] {
+    return this.entitySerializer.unkeptFrontmatterKeys(
+      markdown,
+      stored,
+      entityType,
+    );
+  }
+
   public deserializeEntity(
     markdown: string,
     entityType: string,
