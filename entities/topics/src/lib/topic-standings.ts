@@ -33,7 +33,7 @@ type TopicReader = Pick<TopicStandingsDeps, "visibility"> & {
 
 /** A runtime-state store's records by key. */
 export async function storeEntries<T>(
-  store: ClassRuntimeStateStore<T>,
+  store: Pick<ClassRuntimeStateStore<T>, "list">,
 ): Promise<Map<string, T>> {
   return new Map((await store.list()).map(({ key, value }) => [key, value]));
 }
@@ -55,10 +55,9 @@ async function readTopics(reader: TopicReader): Promise<ActiveTopic[]> {
 export async function readAliases(
   reader: TopicReader & Pick<TopicStandingsDeps, "aliases">,
 ): Promise<Map<string, string>> {
-  const [aliases, topics] = await Promise.all([
-    storeEntries(reader.aliases),
-    readTopics(reader),
-  ]);
+  const aliases = await storeEntries(reader.aliases);
+  if (aliases.size === 0) return aliases;
+  const topics = await readTopics(reader);
   const carried = new Set(topics.map(({ slug }) => slug));
   return new Map([...aliases].filter(([slug]) => !carried.has(slug)));
 }

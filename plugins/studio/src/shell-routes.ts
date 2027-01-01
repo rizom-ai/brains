@@ -35,7 +35,7 @@ export function shellRoutes({
 }: {
   normalizedBase: string;
   getContext: () => StudioContext;
-  options: Pick<EditorRouteOptions, "defaultNoteVisibility">;
+  options: Pick<EditorRouteOptions, "defaultNoteVisibility" | "roomPlan">;
   resolveRequestAccess: (
     request: Request,
   ) => Promise<StudioRequestAccessResolution>;
@@ -100,6 +100,7 @@ export function shellRoutes({
         assetPath: `${assetPrefix}/${manifest.entrypoints.script}`,
         stylesheetPath: `${assetPrefix}/${manifest.entrypoints.stylesheet}`,
         basePath: shellPath,
+        roomPlanAvailable: options.roomPlan !== undefined,
         sharedNotes:
           noPublic.includes("note") ||
           (options.defaultNoteVisibility === "shared" &&

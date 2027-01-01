@@ -39,7 +39,7 @@ import {
   navigationStyles as nav,
 } from "./studio-navigation.styles";
 import { workspaceRailBadges } from "./studio-app-model";
-import { StudioLinkNavigationProvider } from "./studio-markdown";
+import { StudioLinkNavigationProvider } from "./studio-link-navigation";
 import { studioChatDraftKey } from "./studio-chat-draft-key";
 import { useChatDraft } from "./use-chat-draft";
 import { useChatSessions } from "./use-chat-sessions";
@@ -90,6 +90,8 @@ export interface StudioChatWorkspaceProps extends ChatPageProps {
 
   /** A question carried in from another page, to put in the composer. */
   question?: string | null;
+  /** Home's New chat starts blank, with any unfinished draft available to resume. */
+  newChat?: boolean;
   onQuestionHandled?: () => void;
   selectEntityType: (entityType: string) => void;
 }
@@ -191,7 +193,8 @@ export function StudioChatWorkspace(
     question: props.question,
     sessionId: props.sessionId,
     setDraft: (question) => {
-      if (question) draftStore.offerQuestion(draftKey, question);
+      if (question || props.newChat)
+        draftStore.offerQuestion(draftKey, question);
       chatSessions.setConversationsOpen(false);
       props.onQuestionHandled?.();
     },

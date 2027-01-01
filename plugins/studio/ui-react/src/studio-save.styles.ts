@@ -8,6 +8,7 @@ type SaveStyle =
   | "saveError"
   | "saveGood"
   | "validationSummary"
+  | "validationActions"
   | "validationDetails"
   | "conflict"
   | "conflictTitle"
@@ -71,6 +72,12 @@ export const saveStyles: Record<SaveStyle, stylex.StyleXStyles> = stylex.create(
       minWidth: 0,
       maxWidth: "100%",
       overflowWrap: "anywhere",
+    },
+    validationActions: {
+      display: "flex",
+      alignItems: "center",
+      gap: 8,
+      flexWrap: "wrap",
     },
     validationDetails: {
       maxHeight: "min(35dvh, 16rem)",

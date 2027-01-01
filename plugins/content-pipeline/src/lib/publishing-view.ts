@@ -74,6 +74,16 @@ export function destinationLabel(destination: string): string {
   return destination === "internal" ? "This Brain" : destination;
 }
 
+export function emptyQueue(data: PublicationPipelineSnapshot): boolean {
+  return [
+    data.drafts,
+    data.queue,
+    data.generating,
+    data.published,
+    data.failures,
+  ].every((items) => items.length === 0);
+}
+
 function targetLink(
   entityType: string,
   entityId: string,
@@ -91,11 +101,17 @@ export const queueQuerySchema: QueueQuerySchema = z.object({
 });
 
 type QueuePageSchema = z.ZodObject<
-  typeof publicationPipelineSnapshotSchema.shape & QueueQuerySchema["shape"]
+  typeof publicationPipelineSnapshotSchema.shape &
+    QueueQuerySchema["shape"] & {
+      draftType: z.ZodOptional<z.ZodString>;
+    }
 >;
 
 const queuePageSchema: QueuePageSchema =
-  publicationPipelineSnapshotSchema.extend(queueQuerySchema.shape);
+  publicationPipelineSnapshotSchema.extend({
+    ...queueQuerySchema.shape,
+    draftType: z.string().optional(),
+  });
 
 export const publishingWorkspace: StudioWorkspaceDefinition<
   "publishing",
@@ -395,6 +411,60 @@ export const publishingWorkspace: StudioWorkspaceDefinition<
             },
           ]
         : [];
+    const { draftType } = data;
+    if (!data.view && emptyQueue(data)) {
+      return {
+        title: "Queue",
+        blocks: [
+          {
+            type: "notice",
+            id: "publishing-empty",
+            title: "Nothing is in flight",
+            text: draftType
+              ? "Save a draft to see it here. You can then schedule it or add it to the next publishing run."
+              : "Drafts appear here when an author saves them. Open the board to see the publishing stages.",
+          },
+          ...(draftType
+            ? [
+                {
+                  type: "links" as const,
+                  id: "publishing-start",
+                  items: [
+                    {
+                      label: "Start a draft",
+                      target: {
+                        launch: {
+                          target: "create-entry" as const,
+                          entityType: draftType,
+                        },
+                      },
+                    },
+                  ],
+                },
+              ]
+            : []),
+          {
+            type: "card",
+            id: "publishing-stages",
+            presentation: "disclosure",
+            label: "View board",
+            blocks: [
+              board,
+              {
+                type: "links",
+                id: "publishing-calendar-link",
+                items: [
+                  {
+                    label: "View calendar",
+                    target: { query: { view: "calendar" } },
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      };
+    }
     return {
       kicker: "Publication operations",
       title: "Queue",

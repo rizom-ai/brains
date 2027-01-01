@@ -5,7 +5,7 @@ import type { ForYouItem } from "./for-you-items";
 import { isPlainLinkClick } from "./link-click";
 import { Face, SquareFace } from "./room-face";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
-import { useStudioLinkNavigation } from "./studio-markdown";
+import { useStudioLinkNavigation } from "./studio-link-navigation";
 import { roomStyles } from "./studio-rooms.styles";
 import { useForYou } from "./use-for-you";
 

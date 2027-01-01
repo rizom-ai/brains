@@ -61,6 +61,7 @@ function inspectAuthorLinkTarget(
     profile === "dashboard" &&
     isUnknownRecord(launch) &&
     (launch["target"] === "inbox-open-entity" ||
+      launch["target"] === "create-entry" ||
       launch["target"] === "inbox-capture-note" ||
       launch["target"] === "inbox-track-action-item" ||
       launch["target"] === "inbox-discuss-in-chat" ||

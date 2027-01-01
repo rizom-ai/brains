@@ -26,21 +26,25 @@ export async function readTopicSourcePages<T>(
   { entityType, filter, publishedOnly, signal }: TopicSourcePageRequest,
   map: (source: BaseEntity) => T[],
 ): Promise<T[]> {
-  const readFrom = async (offset: number): Promise<T[]> => {
+  const kept: T[] = [];
+  let afterId: string | undefined;
+  for (;;) {
+    signal?.throwIfAborted();
     const page = await entityService.listEntities({
       entityType,
       options: {
         limit: SOURCE_PAGE_SIZE,
-        offset,
         sortFields: [{ field: "id", direction: "asc" }],
-        filter,
+        filter: { ...filter, afterId },
         ...(publishedOnly && { publishedOnly }),
         ...(signal && { signal }),
       },
     });
-    const kept = page.flatMap(map);
-    if (page.length < SOURCE_PAGE_SIZE) return kept;
-    return [...kept, ...(await readFrom(offset + SOURCE_PAGE_SIZE))];
-  };
-  return readFrom(0);
+    for (const source of page) kept.push(...map(source));
+    const last = page.at(-1);
+    if (!last || page.length < SOURCE_PAGE_SIZE) return kept;
+    if (last.id === afterId)
+      throw new Error("Topic source cursor did not advance");
+    afterId = last.id;
+  }
 }

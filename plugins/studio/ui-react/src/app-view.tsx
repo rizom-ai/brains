@@ -7,6 +7,7 @@ import {
   lazy,
   Suspense,
   useState,
+  type ComponentType,
   type ReactElement,
   type ReactNode,
 } from "react";
@@ -31,7 +32,7 @@ import {
 
 import type { MobileEditorPane, StudioAppViewProps } from "./app-view-props";
 import { STUDIO_MEDIA_PAGES } from "./grouping-url-query";
-import { deriveStudioAppModel } from "./studio-app-model";
+import { deriveStudioAppModel, type StudioAppModel } from "./studio-app-model";
 import {
   deriveNavigationModel,
   menuWorkspace,
@@ -39,9 +40,6 @@ import {
 } from "./studio-navigation-model";
 import { pageParts, StudioPageParts } from "./studio-page-parts";
 
-import { StudioEditorPane } from "./studio-editor-pane";
-import { StudioLibraryPane } from "./studio-library-pane";
-import { StudioWorkspacePane } from "./studio-workspace-pane";
 import { StudioSidebar } from "./studio-type-navigation";
 export type { MobileEditorPane, StudioAppViewProps } from "./app-view-props";
 
@@ -148,7 +146,18 @@ export function StudioPrivateWorkspaceView(props: {
   );
 }
 
-export function StudioAppView(props: StudioAppViewProps): ReactElement {
+type Pane = ComponentType<StudioAppViewProps & { model: StudioAppModel }>;
+
+export function StudioAppView({
+  panes: { StudioEditorPane, StudioLibraryPane, StudioWorkspacePane },
+  ...props
+}: StudioAppViewProps & {
+  panes: {
+    StudioEditorPane: Pane;
+    StudioLibraryPane: Pane;
+    StudioWorkspacePane: Pane;
+  };
+}): ReactElement {
   const navigationCollapsed = useStudioNavigationCollapsed();
   const [toggleHost, setToggleHost] = useState<HTMLSpanElement | null>(null);
   const {
@@ -243,9 +252,25 @@ export function StudioAppView(props: StudioAppViewProps): ReactElement {
           props.mediaView ??
           props.homeView ??
           (activeWorkspaceId ? (
-            <StudioWorkspacePane {...props} model={model} />
+            <Suspense
+              fallback={
+                <main>
+                  <p role="status">Loading workspace…</p>
+                </main>
+              }
+            >
+              <StudioWorkspacePane {...props} model={model} />
+            </Suspense>
           ) : !editing ? (
-            <StudioLibraryPane {...props} model={model} />
+            <Suspense
+              fallback={
+                <main>
+                  <p role="status">Loading Library…</p>
+                </main>
+              }
+            >
+              <StudioLibraryPane {...props} model={model} />
+            </Suspense>
           ) : (
             // One shape with Ask open or closed: opening it must not
             // rebuild the editor, its caret, scroll and undo history.
@@ -253,7 +278,9 @@ export function StudioAppView(props: StudioAppViewProps): ReactElement {
               {...stylex.props(askStyles.row, !askPanel && askStyles.closed)}
             >
               <main {...stylex.props(askStyles.grow)}>
-                <StudioEditorPane {...props} model={model} />
+                <Suspense fallback={<p role="status">Loading editor…</p>}>
+                  <StudioEditorPane {...props} model={model} />
+                </Suspense>
               </main>
               {askPanel}
             </div>

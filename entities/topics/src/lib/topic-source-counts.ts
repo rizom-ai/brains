@@ -1,7 +1,7 @@
 import type { TopicsPluginConfig } from "../schemas/config";
 import type { TopicVote } from "../schemas/votes";
-import { isVoteFresh, type SourceRef } from "./topic-extraction-decisions";
-import { foldTopicAliases, tallyTopicVotes } from "./topic-selection";
+import { freshVote, type SourceRef } from "./topic-extraction-decisions";
+import { canonicalTopicSlug, sourceSupport } from "./topic-selection";
 
 export interface TopicSourceCountInput {
   /** The sources to count, with their current content hashes. */
@@ -34,56 +34,52 @@ export interface TopicSources {
  * source supports each topic its fresh vote supports at or above the
  * minimum relevance, after merged slugs are folded in.
  */
-export function topicSourcesBySlug({
-  sources,
-  votes,
-  aliases,
-  promptVersion,
-  config,
-}: TopicSourceCountInput): TopicSources {
+function visitTopicSources(
+  { sources, votes, aliases, promptVersion, config }: TopicSourceCountInput,
+  add: (slug: string, key: string) => void,
+): number {
   const ledger = {
     votes,
-    failures: new Map(),
     promptVersion,
     visibility: config.extractionVisibility,
   };
-  const supported = sources.map((source) => {
-    const vote = votes.get(source.key);
-    if (!vote || !isVoteFresh(ledger, source)) return null;
-    // One source's tally holds each slug it supports once, aliases folded.
-    return {
-      key: source.key,
-      slugs: [
-        ...foldTopicAliases(
-          tallyTopicVotes([{ vote, weight: 1, canMint: false }], config),
-          aliases,
-        ).keys(),
-      ],
-    };
+  const seen = new Set<string>();
+  let unattributed = 0;
+  for (const source of sources) {
+    const vote = freshVote(ledger, source);
+    if (!vote) {
+      unattributed++;
+      continue;
+    }
+    seen.clear();
+    for (const support of sourceSupport(vote)) {
+      if (support.relevanceScore < config.minRelevanceScore) continue;
+      const slug = canonicalTopicSlug(support.slug, aliases);
+      if (seen.has(slug)) continue;
+      seen.add(slug);
+      add(slug, source.key);
+    }
+  }
+  return unattributed;
+}
+
+export function topicSourcesBySlug(input: TopicSourceCountInput): TopicSources {
+  const bySlug = new Map<string, string[]>();
+  const unattributed = visitTopicSources(input, (slug, key) => {
+    const keys = bySlug.get(slug);
+    if (keys) keys.push(key);
+    else bySlug.set(slug, [key]);
   });
-  const bySlug = supported
-    .flatMap((source) =>
-      source ? source.slugs.map((slug) => ({ slug, key: source.key })) : [],
-    )
-    .reduce(
-      (keys, { slug, key }) => keys.set(slug, [...(keys.get(slug) ?? []), key]),
-      new Map<string, string[]>(),
-    );
-  return {
-    bySlug,
-    unattributed: supported.filter((source) => source === null).length,
-  };
+  return { bySlug, unattributed };
 }
 
 /** How many sources support each topic, as {@link topicSourcesBySlug} reads them. */
 export function countTopicSources(
   input: TopicSourceCountInput,
 ): TopicSourceCounts {
-  const sources = topicSourcesBySlug(input);
-  return {
-    bySlug: new Map(
-      [...sources.bySlug].map(([slug, keys]) => [slug, keys.length]),
-    ),
-    unattributed: sources.unattributed,
-  };
+  const bySlug = new Map<string, number>();
+  const unattributed = visitTopicSources(input, (slug) => {
+    bySlug.set(slug, (bySlug.get(slug) ?? 0) + 1);
+  });
+  return { bySlug, unattributed };
 }

@@ -11,7 +11,7 @@ import { GROUPING_DEFINITIONS_TYPE } from "../../src/grouping-definitions-contra
 import type { StudioCollectionQuery } from "../../src/collection-query";
 import { type MobileEditorPane } from "./app-view";
 import { ApiError, audienceAcknowledgement, audienceField } from "./api";
-import { visibleFieldValues } from "./entity-fields";
+import { visibleFieldValues } from "./field-visibility";
 import { derivePipeline } from "./editor-status";
 import { unconfirmed } from "./api-save";
 import { studioKeys } from "./queries";

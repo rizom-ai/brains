@@ -1,7 +1,5 @@
-import {
-  GROUPING_MAX_PAGE_LIMIT,
-  type EntityGroupingUsage,
-} from "@brains/sdk/internal/entity-runtime";
+import { GROUPING_MAX_PAGE_LIMIT } from "@brains/contracts/entity-grouping";
+import type { EntityGroupingUsage } from "@brains/sdk/internal/entity-runtime";
 import type { UseQueryOptions } from "@tanstack/react-query";
 import { ApiError, type GroupingPage, type StudioApi } from "./api";
 import {

@@ -11,7 +11,6 @@ import { z } from "@brains/utils/zod";
 import type { TopicsPluginConfig } from "../schemas/config";
 import {
   topicSelectionSchema,
-  topicVoteSchema,
   topicVoteResponseSchema,
   topicDescriptionResponseSchema,
   type TopicSelection,
@@ -55,6 +54,7 @@ import { topicDocument } from "./topic-document";
 import type { TopicSourceCountInput } from "./topic-source-counts";
 import { readAliases, storeEntries, TopicStandings } from "./topic-standings";
 import { readTopicSourcePages } from "./topic-source-pages";
+import { TopicVoteIndex } from "./topic-vote-index";
 import { TopicService } from "./topic-service";
 import { TopicMergeSynthesizer } from "./topic-merge-synthesizer";
 import {
@@ -68,7 +68,7 @@ const MAX_AI_CALLS = 10;
 const MAX_SOURCE_ATTEMPTS = 3;
 
 export interface TopicExtractionStores {
-  votes: ClassRuntimeStateStore<TopicVote>;
+  votes: TopicVoteIndex;
   failures: ClassRuntimeStateStore<SourceFailure>;
   /** A slug merged into another topic, by slug. */
   aliases: ClassRuntimeStateStore<string>;
@@ -92,10 +92,7 @@ export function topicExtractionStores(
   context: Pick<TopicsContext, "runtimeState">,
 ): TopicExtractionStores {
   return {
-    votes: context.runtimeState.scoped({
-      namespace: "topics.votes",
-      schema: topicVoteSchema,
-    }),
+    votes: new TopicVoteIndex(context.runtimeState),
     failures: context.runtimeState.scoped({
       namespace: "topics.failures",
       schema: sourceFailureSchema,
@@ -276,6 +273,7 @@ export class TopicExtractionRun {
   // eslint-disable-next-line @typescript-eslint/no-unused-private-class-members -- load() calls it on `run`; the rule only counts this.loadState()
   private async loadState(): Promise<void> {
     const { stores } = this.deps;
+    await stores.votes.repair();
     this.sources = await this.readSources();
     this.saved = await storeEntries(stores.votes);
     this.failed = await storeEntries(stores.failures);

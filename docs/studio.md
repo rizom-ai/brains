@@ -71,7 +71,7 @@ Every page has one place and one name, in the sidebar, in the path and in search
 
 On a phone or tablet, tap **☰** to open the same menu over the page. A dot on it means something waits for you on another page. The menu then starts with **Waiting for you**: each page where something waits, with its section and how much. Tap one to open it. Tap beside the menu, or go Back, to close it. While you edit an entry on a phone, the back button takes its place.
 
-The phone header fits on one row. Tap the magnifying glass to search or **Ask** to open the Chat composer. In a Library collection, **+** starts an entry. In an editor or conversation, **•••** opens more actions, including **Search and commands** and **Account**.
+The phone header fits on one row. Tap the magnifying glass to search. On Home, **New chat** opens a blank Chat composer. Elsewhere, **Ask** opens Chat or lets you ask about the current entry. In a Library collection, **+** starts an entry. In an editor or conversation, **•••** opens more actions, including **Search and commands** and **Account**.
 
 **Account** is under Settings, and opens from your initial in the header too.
 
@@ -83,7 +83,11 @@ Press ⌘K (Ctrl+K) to search. In Writing, the same shortcut links selected word
 
 ### <a name="home"></a>Home
 
-Home is the page Studio opens on (Trusted and Admin). It shows what needs you and gives you a place to write. The save button names the audience, for example **Save shared note**. **Ask** opens the text in Chat for review. Nothing is sent to Chat until you choose Send.
+Home is the page Studio opens on (Trusted and Admin). It shows what needs you and gives you a place to write. As you type, Home says who can read the note. The save button names the audience, for example **Save shared note**.
+
+With Chat available, choose **Ask in Chat** or press Ctrl/⌘+Enter to review your text in Chat. **New chat** in the header starts blank and leaves your Home text in place. Use **Resume draft** to return to an earlier unsent Chat draft. Nothing is sent until you choose **Send**.
+
+On an empty Home, **Try a note** puts an example in the box. Check the audience before saving. With Chat available, **Try a question** offers a question about that note. **Dismiss** hides the examples in this browser.
 
 On phones, tap an item under **Needs you** to open it. To change who can read a note, tap the audience beside Save. The menu explains each option.
 
@@ -139,7 +143,7 @@ Under it, the menu lists Notes and up to six more types you have entries of, alw
 
 - Use Back to return to your place in a list. If you have unsaved changes, **Keep editing** returns the keyboard to the field you were editing. When you reopen the same saved version of a document in this tab, Studio remembers your reading position and cursor without opening the keyboard.
 - Search within a collection by title or content. Use **Filters** on a phone to change visibility or sort order. In a flat list, the count and page controls sit together. **Compact** hides excerpts and covers where available.
-- A collection type, such as a series or a topic, lists its members when opened, and its row says how many it holds ("12 posts").
+- A series or topic shows how many members you can read. Open it to see the most recently updated entries first. For more than 50 members, use **Next** and **Previous** below the list. If the list fails to load, choose **Retry**.
 - **Images** is a grid of the brain's images, each marked when it has no alt text. Opening one shows its title and alt text to edit and the entries that use it. Images can be uploaded there.
 - **Groups** appear when the brain defines groupings (on **Groups**, under **•••**). Each group lists its values and the entries that carry each one, across types.
 - **••• → Import from LinkedIn** (Anchor only, with the `linkedin-import` add-on) fills the Anchor profile from LinkedIn; see [Publishing Integrations](./publishing-integrations.md#linkedin-profile-import).
@@ -155,7 +159,8 @@ Opening an entry shows it as a document with its properties beside it:
 - An entry whose type marks translatable texts, such as a form, has a language switch above its fields: **Original**, each language it has a version in, and **Add language**. In a language, each text shows its original over a box for its translation, fields that are not translated are hidden, and lists cannot be reordered, added to or emptied. The switch counts the texts not yet translated. A save writes each changed language version as the file next to the entry (`form/brand-test.zh-TW.yaml`) and deletes a version left with no text; a version the brain refuses is named under the switch, with why. Versions are reached only from their entry, never listed on their own. An item added to a list whose items translations are matched by gets an id of its own, such as `step-3`. Site Info keeps its section blurbs in the body of its file; Studio edits them as fields and writes them back there.
 - Ctrl/⌘+S saves. If you keep typing during a save, the new edits stay in the editor for the next save. If the reply is lost, Studio checks that save without sending it again. **Save not confirmed** means you should check Library before trying again. Autosave pauses while the result is uncertain.
 - When browser storage is available, Studio keeps unsaved edits for a week, per person and entry, without credential fields. It takes local copies during continuous typing and when you switch away. A sudden crash can still lose the last few keystrokes. Tabs keep separate copies. After a reload, use **Next copy** if there is more than one, then **Restore** or **Discard** the selected copy. These copies stay in this browser. If you lose access, Studio closes the entry and only offers recovery when you can read it again.
-- If the saved entry changed since your browser kept a draft, **Restore** brings your copy back with autosave paused. Choose **Compare changes** to review both versions. **Use latest version** checks again before discarding your copy. If the saved version changed during comparison, review it again. Saving your copy asks for confirmation before replacing the saved version.
+- If a field prevents saving, choose **Review field** or **Review first field** to go to it. Your edits stay in the editor.
+- If the saved entry changed since your browser kept a draft, **Restore** brings your copy back with autosave paused. Choose **Compare changes** to review both versions. **Replace my draft with latest…** asks for confirmation and checks the saved version again before discarding your copy. If the saved version changed during comparison, review it again. Saving your copy asks for confirmation before replacing the saved version.
 - If someone else saves while you are reading, the editor follows the update and keeps your cursor or selection in unchanged passages. If you have unsaved edits, Studio keeps your version on screen instead.
 - A save made over a version that changed in the meantime does not overwrite it. The edit is kept as a conflict, which you can apply or dismiss from the editor and which Admins also see in the Inbox.
 
@@ -181,7 +186,9 @@ Edit the new post directly, or tell **Ask** what to change in it. **More documen
 
 Publishing opens on what is on its way out, anything that did not go out first, and on what went out last. Its pages get content out. Which ones appear depends on the bundles and add-ons installed.
 
-**Queue** (Trusted, with `content-pipeline`) shows entries as a **Board** or a **Calendar**. The board groups them into **Drafts**, **Queued**, **Scheduled**, **Published** and **Failed**. When deliveries fail, the header shows the count and **Failed** comes first, with the reason and **Retry publication** when available. Open a card by its title. Only public entries can be published. Changing visibility to Public makes an entry readable by everyone; don’t change it just to clear a warning.
+**Queue** (Trusted, with `content-pipeline`) shows entries as a **Board** or a **Calendar**. When the queue is empty, choose **Start a draft** if you can create entries, or **View board** to explore the stages and open the calendar.
+
+The board groups entries into **Drafts**, **Queued**, **Scheduled**, **Published** and **Failed**. When deliveries fail, the header shows the count and **Failed** comes first, with the reason and **Retry publication** when available. Open a card by its title. Only public entries can be published. Changing visibility to Public makes an entry readable by everyone. Don’t change it just to clear a warning.
 
 On a ready draft, choose **Schedule or queue**:
 
@@ -192,10 +199,10 @@ In the editor, **Publish now** asks for confirmation. **This Brain** marks the e
 
 A new entry of a publishable type starts as a draft. Studio asks only for what the entry needs to exist (for a post, its title and body); fields needed to publish are left empty until you fill them. A type can name the fields it needs before it publishes. Posts need an excerpt and an author, and the pipeline refuses to queue or publish a post without them, saying what to add ("Add excerpt and author before publishing."). For types the board handles, the status field in the editor is read-only: the board moves it.
 
-**Site** (Trusted, with `site-builder`) leads with one sentence on how the preview stands against the live site, links to **Open preview** and **Open live site**, and two actions:
+**Site** (Trusted, with `site-builder`) compares the preview with the live site. A failed build appears above the preview with **View diagnostics** and the date of the earlier build still being served, when available. Alongside **Open preview** and **Open live site**, you may see two actions.
 
 - **Build preview** (Admin while the preview requires login, Trusted when it is public) requests a rebuild of the preview site, which includes drafts. Check the latest build in **Builds** before inspecting the result. Locally, preview uses `http://preview.localhost:8080` and the live build uses `http://localhost:8080` (replace `8080` if configured differently).
-- **Publish site** (Admin) builds and publishes the production site, after a confirmation. Production includes only published entries.
+- **Publish site** (Admin) asks before building a fresh live version from the current eligible public entries. It builds separately from the preview and excludes drafts.
 
 A preview that requires login opens only for admins, so only admins see **Open preview** and **Build preview**, and the agent builds it only for them; the page shows the live site and its builds to everyone else. A public preview is linked, and offered to build, for everyone who opens Site.
 

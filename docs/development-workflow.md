@@ -21,15 +21,8 @@ cd brains
 # Install dependencies
 bun install
 
-# Run any brain instance from its instance directory.
-# Instances are brain.yaml-centered packages consumed by the brain CLI at runtime.
-# `brain init` scaffolds a `.env.example` into the brain directory; copy it to
-# `.env` and fill in your keys.
-cd ~/Documents/yeehaa-io
-cp .env.example .env   # then edit .env and add OPENAI_API_KEY at minimum
-bunx brain start
-
-# During framework development you can still run the in-tree CLI from another instance dir.
+# Boot the personal test app with the local CLI and UI.
+(cd packages/brain-cli && sh scripts/start-test-app.sh personal)
 ```
 
 ### Development Tools
@@ -49,8 +42,8 @@ bun run typecheck
 # Run all tests
 bun run test
 
-# Run tests for a specific package or file
-bun test shell/core/test/
+# Load the workspace's test configuration and preloads
+(cd plugins/studio && bun test test/entity-hierarchy.test.ts)
 
 # Lint everything
 bun run lint
@@ -58,6 +51,40 @@ bun run lint
 # Check markdown link health
 bun run docs:links
 ```
+
+## Development walkthroughs
+
+Run these commands from the repository root. The examples use the checked-in public authoring fixtures and the Studio source.
+
+### Add an entity type
+
+Start with the [reading library](../packages/brain-cli/test/fixtures/public-authoring/entity/src/index.ts). Follow `bookmark` from its definition to the package export.
+
+1. In your package, import `defineEntity`, `defineEntityPackage`, `z` and `EntityOf` from `@rizom/brain/entities`. Give the new type a stable name and a purpose. Declare searchable fields in its metadata schema. Keep the body in Markdown.
+2. Export the definition and derive its TypeScript type with `EntityOf<typeof bookmark>`, substituting your definition. The runtime supplies identity, visibility and timestamps.
+3. Include the definition in the default package's `entities` array. Register the package in your instance using the [plugin authoring guide](./external-plugin-authoring.md). For derived records, follow `bookmarkDigest` and carry the source visibility through the write.
+4. Create an entry, reload it and check that the body and metadata survive. Try invalid metadata and verify that a public reader cannot see a restricted entry.
+
+### Trace a Studio Library request
+
+1. Open Library, choose a type and search. In the browser network panel, inspect the `hierarchy` request. Compare its type, query and offset with the address bar.
+2. Follow `entityListQueryOptions` in `plugins/studio/ui-react/src/queries.ts` to `fetchEntities` in the adjacent `api.ts`. Check which principal and cancellation signal the request uses.
+3. Follow the route in `plugins/studio/src/entity-routes.ts` to `handleGetEntityHierarchy` in `editor-entity-read.ts`. This is where type access, principal and filters are checked. For an ordinary folder, follow `queryEntityHierarchy` into `shell/entity-service/src/entity-hierarchy-query.ts`.
+4. Compare the response rows and total with the list. If they differ, check the selected project and cached query key. If the response itself is wrong, run the route and storage tests separately.
+
+```bash
+(cd plugins/studio && bun test test/entity-hierarchy.test.ts)
+(cd shell/entity-service && bun test test/entity-hierarchy.test.ts)
+```
+
+### Implement a durable background job
+
+Follow `compileReadingDigest` in the [reading insights service](../packages/brain-cli/test/fixtures/public-authoring/service/src/index.tsx).
+
+1. Use `defineJob` from `@rizom/brain/services` to declare a stable name, input and result schemas, deadline and retry policy. Pass the bookmark ID so the worker can read current content.
+2. Bind the handler with `.handle` in the service's jobs list. Check `signal`, report progress and read the entity through the service context. Make writes safe to repeat after a retry.
+3. Enqueue the same definition with `jobs.enqueue` and return the job ID. Follow the fixture's `reading-digest-status` tool to retrieve the result with `jobs.status`.
+4. Test a successful result, a missing bookmark and cancellation. Verify retries leave one output. After changing the public API, check the packaged examples with `bun run surface:check`.
 
 ## Iteration Cycles
 
@@ -72,12 +99,11 @@ The project follows a small, incremental iteration cycle approach to ensure qual
 
 ### Continuous Quality Checks
 
-After **every** file change:
-
-1. Run typechecking: `bun run typecheck`
-2. Run relevant tests: `bun test` or `bun test path/to/specific/test.ts`
-3. Run linting: `bun run lint` (or `bun run lint:fix` to automatically fix issues)
-4. Verify functionality with a manual test if applicable
+Start with the affected workspace. Run `bun run typecheck` and
+`bun test path/to/specific/test.ts` there. Run `bun run lint` from the root.
+For shared contracts, check the workspaces that consume them too. Use
+`bun run test` at the root for the full workspace test run.
+For documentation links or manifest changes, run `bun run docs:check`.
 
 ### Commit Strategy
 
@@ -152,7 +178,7 @@ All non-secret config (domain, ports, repos, plugin overrides) belongs in `brain
 
 ### Managing .env Files
 
-1. In the brain directory, copy the scaffolded `.env.example` to `.env` for local development
+1. In the brain directory, keep any existing `.env` from `brain init`. If missing, create it and run `chmod 600 .env`. Use `.env.example` as a reference.
 2. Add required API keys and configuration values
 3. For production, use environment-specific .env files (.env.production)
 4. For CI/CD, set up environment variables in GitHub repository settings
@@ -171,9 +197,8 @@ shared/*      # Utilities, themes, UI, test helpers
 entities/*    # Entity packages (defineEntityPackage)
 plugins/*     # Services (defineServicePlugin)
 interfaces/*  # Interfaces (defineInterface, defineMessageInterface)
-brains/*      # Brain model packages
 sites/*       # Site packages
-packages/*    # Standalone distributable packages
+packages/*    # Brain CLI, model and standalone packages
 ```
 
 For the current package map and architecture boundaries, prefer:
@@ -191,7 +216,7 @@ Common commands for monorepo management:
 bun run build
 
 # Run tests across all packages
-bun test
+bun run test
 
 # Run linting across all packages
 bun run lint
@@ -201,8 +226,8 @@ bun run lint:fix  # Auto-fix issues
 bun run typecheck
 
 # Run specific task in specific package
-bun run --filter @brains/link test
-bun run --filter @brains/chat-repl build
+bun run --filter @brains/entity-service test
+bun run --filter @brains/studio build
 
 # Install dependencies
 bun install  # Installs all workspace dependencies
@@ -438,5 +463,5 @@ If you encounter issues:
 
 1. Check the existing documentation under `docs/` and per-package READMEs
 2. Review test files for expected behavior
-3. Run `bunx turbo typecheck` and `bun test` to surface schema/contract drift
+3. Run `bunx turbo typecheck` and `bun run test` to surface schema/contract drift
 4. Check the issue tracker on GitHub

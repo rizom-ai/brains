@@ -64,16 +64,23 @@ export function chunk<T>(items: readonly T[], size: number): T[][] {
 }
 
 /** A vote counts only under the source's content, votes prompt and visibility. */
+export function freshVote(
+  ledger: Pick<VoteLedger, "votes" | "promptVersion" | "visibility">,
+  source: Pick<SourceRef, "key" | "contentHash">,
+): TopicVote | undefined {
+  const vote = ledger.votes.get(source.key);
+  return vote?.contentHash === source.contentHash &&
+    vote.promptVersion === ledger.promptVersion &&
+    vote.visibility === ledger.visibility
+    ? vote
+    : undefined;
+}
+
 export function isVoteFresh(
   ledger: VoteLedger,
   source: Pick<SourceRef, "key" | "contentHash">,
 ): boolean {
-  const vote = ledger.votes.get(source.key);
-  return (
-    vote?.contentHash === source.contentHash &&
-    vote.promptVersion === ledger.promptVersion &&
-    vote.visibility === ledger.visibility
-  );
+  return freshVote(ledger, source) !== undefined;
 }
 
 /**

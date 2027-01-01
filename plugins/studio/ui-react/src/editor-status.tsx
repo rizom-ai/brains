@@ -1,6 +1,6 @@
 /** @jsxImportSource react */
 import {
-  useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactElement,
@@ -12,28 +12,29 @@ import { StudioStatus } from "./studio-status";
 import type { GitSyncState } from "./api";
 import { Button, ConfirmDialog } from "@brains/app-ui-react";
 import { saveUnderWay } from "./editor-save-machine";
+import { STUDIO_SAVE_REASON_ID } from "./editor-save-rule";
 import type { SaveState } from "./editor-workflow";
 
 export function SaveStateNotice(props: {
   state: SaveState;
+  onRevealField?: (field: HTMLElement) => void;
   conflictActions?: ReactNode;
 }): ReactElement | null {
   const { state } = props;
   const summary = useRef<HTMLDivElement>(null);
+  const firstField = (): HTMLElement | undefined =>
+    summary.current
+      ?.closest("form")
+      ?.querySelector<HTMLElement>("[data-studio-invalid-field]") ?? undefined;
+  const [hasField, setHasField] = useState(false);
   // A conflict card can fold to its title, so it never stays over the fields
   // being compared.
   const [folded, setFolded] = useState(false);
-  useEffect(() => {
-    if (
-      state.kind === "error" &&
-      state.issues?.length &&
-      !summary.current
-        ?.closest("form")
-        ?.querySelector("[data-studio-invalid-field]")
-    ) {
-      const details = summary.current?.querySelector("details");
-      if (details) details.open = true;
-      summary.current?.focus();
+  useLayoutEffect(() => {
+    if (state.kind === "error" && state.issues?.length) {
+      const first = firstField();
+      setHasField(Boolean(first));
+      if (!first) summary.current?.focus();
     }
   }, [state]);
   if (state.kind === "saved") {
@@ -84,18 +85,50 @@ export function SaveStateNotice(props: {
       <div
         {...stylex.props(s.validationSummary)}
         ref={summary}
+        id={issues?.length ? STUDIO_SAVE_REASON_ID : undefined}
         tabIndex={-1}
         role="group"
         data-save-unconfirmed={unconfirmed ? true : undefined}
         aria-label={unconfirmed ? "Save not confirmed" : "Save failed"}
       >
-        <StudioStatus tone="error" save>
-          {issues?.length
-            ? `${issues.length === 1 ? "1 field needs" : `${issues.length} fields need`} a change; your edits are still here.`
-            : state.message}
-        </StudioStatus>
-        {issues && issues.length > 0 && (
-          <details>
+        {issues?.length ? (
+          <div {...stylex.props(s.validationActions)}>
+            <StudioStatus tone="error">
+              {issues.length === 1
+                ? "Not saved."
+                : `Not saved. Review ${issues.length} errors.`}{" "}
+              Your edits are still here.
+            </StudioStatus>
+            {hasField && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  const field = firstField();
+                  if (!field) return;
+                  props.onRevealField?.(field);
+                  requestAnimationFrame(() => {
+                    if (field.isConnected)
+                      (
+                        field.querySelector<HTMLElement>(
+                          '[aria-invalid="true"]:not(:disabled)',
+                        ) ?? field
+                      ).focus();
+                  });
+                }}
+              >
+                {issues.length === 1 ? "Review field" : "Review first field"}
+              </Button>
+            )}
+          </div>
+        ) : (
+          <StudioStatus tone="error" save>
+            {state.message}
+          </StudioStatus>
+        )}
+        {issues && issues.length > 0 && (!hasField || issues.length > 1) && (
+          <details open={!hasField}>
             <summary>Review last save errors ({issues.length})</summary>
             <div
               {...stylex.props(s.validationDetails)}

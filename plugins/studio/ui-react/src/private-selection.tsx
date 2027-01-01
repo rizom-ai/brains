@@ -5,7 +5,7 @@ import { Button, useAction, useAppFetch } from "@brains/app-ui-react";
 import { createChatClient } from "@brains/contracts/chat";
 import { STUDIO_CHAT_WORKSPACE_ID } from "../../src/chat-workspace";
 import { studioCollectionPath, studioEntityPath } from "../../src/studio-paths";
-import type { LibraryContext } from "../../src/library-context";
+import type { LibraryContext } from "../../src/library-selection";
 import { collectionSearch } from "./collection-url-query";
 import { getStudioRouterBasePath } from "./studio-router";
 import type { StudioWorkspaceInfo } from "./api";

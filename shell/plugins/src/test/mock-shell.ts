@@ -219,14 +219,21 @@ export function createMemoryRuntimeStateNamespace(): IRuntimeStateNamespace {
           return true;
         },
         delete: async (key): Promise<boolean> => records.delete(key),
-        list: async ({ keyPrefix, afterKey, limit } = {}): Promise<
+        list: async ({ keyPrefix, afterKey, limit, keys } = {}): Promise<
           RuntimeStateRecordValue<T>[]
         > => {
+          const selected =
+            keys === undefined
+              ? undefined
+              : new Set(
+                  z.array(z.string().min(1).max(512)).max(500).parse(keys),
+                );
           if (limit !== undefined)
             z.number().int().min(1).max(1000).parse(limit);
           return Array.from(records.entries())
             .filter(
               ([key]) =>
+                (!selected || selected.has(key)) &&
                 (keyPrefix === undefined || key.startsWith(keyPrefix)) &&
                 (afterKey === undefined ||
                   Buffer.compare(Buffer.from(key), Buffer.from(afterKey)) > 0),

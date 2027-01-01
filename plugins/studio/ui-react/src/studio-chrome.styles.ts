@@ -360,7 +360,10 @@ export const chromeStyles: Record<ChromeStyle, stylex.StyleXStyles> =
       justifyContent: "center",
       "@media (max-width: 640px)": {
         display: "inline-flex",
-        width: 50,
+        boxSizing: "border-box",
+        minWidth: 50,
+        paddingInline: 10,
+        whiteSpace: "nowrap",
         height: 34,
         borderRadius: 11,
         backgroundColor: "var(--console-accent)",

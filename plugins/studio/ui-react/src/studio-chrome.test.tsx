@@ -5,6 +5,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { UnsentMarks } from "./chat-marks-unsent";
 import { StudioChrome } from "./studio-chrome";
+import { studioShortcut } from "./ui-utils";
 import { getStudioRouterBasePath } from "./studio-router";
 import {
   OPEN_STUDIO_ASK_EVENT,
@@ -54,6 +55,13 @@ const text = (selector: string): string | undefined =>
   document.querySelector(selector)?.textContent ?? undefined;
 
 describe("Studio's top bar", () => {
+  it("uses the search modifier for the current platform", () => {
+    expect(studioShortcut("K", "MacIntel")).toBe("⌘K");
+    expect(studioShortcut("K", "Linux x86_64")).toBe("Ctrl+K");
+    expect(studioShortcut("K", "Win32")).toBe("Ctrl+K");
+    expect(studioShortcut("Enter", "iPad")).toBe("⌘Enter");
+  });
+
   it("names the brain once, with its last word set apart, and not Studio", async () => {
     await chrome({ contextLabel: "Field notes" });
     const brand = document.querySelector(".studio-chrome-brand");
@@ -81,7 +89,18 @@ describe("Studio's top bar", () => {
     await chrome({ contextLabel: "Home" });
     expect(document.querySelector("[data-studio-ask]")).toBeNull();
 
-    await chrome({ contextLabel: "Home", canAsk: true });
+    await chrome({
+      contextLabel: "Home",
+      canAsk: true,
+      navigation: {
+        active: null,
+        activeWorkspace: "studio:overview",
+        types: [],
+        onSelect: () => {},
+      },
+    });
+    expect(text("[data-studio-ask]")).toBe("New chat");
+    expect(text("[data-studio-search] kbd")).toBe(studioShortcut("K"));
     const events: string[] = [];
     window.addEventListener(OPEN_STUDIO_PALETTE_EVENT, () =>
       events.push("palette"),
@@ -96,6 +115,8 @@ describe("Studio's top bar", () => {
       document.querySelector<HTMLButtonElement>("[data-studio-ask]")?.click(),
     );
     expect(events).toEqual(["palette", "ask"]);
+    await chrome({ contextLabel: "Field notes", canAsk: true });
+    expect(text("[data-studio-ask]")).toBe("Ask");
   });
 
   it("switches light and dark with a two-way control that says which is on", async () => {

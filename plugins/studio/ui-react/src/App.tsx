@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { loadStudioWorkspace } from "./studio-workspace-load";
 import { readPreferredBodyMode } from "./studio-body-view";
 import { noteAudiences } from "./studio-home-model";
 import { useDraftRecovery } from "./use-draft-recovery";
@@ -7,6 +8,7 @@ import { groupingQuery, groupingReturnTarget } from "./grouping-url-query";
 import { studioPrincipalId } from "./ui-utils";
 import { useQueryClient } from "@tanstack/react-query";
 import {
+  lazy,
   useCallback,
   useEffect,
   useMemo,
@@ -77,6 +79,30 @@ import { useStudioRedirects } from "./use-studio-redirects";
 import { useWantedAction } from "./use-wanted-action";
 import { useRecentEntries } from "./use-recent-entries";
 
+// Keep CodeMirror and its language support off Home and Library.
+const StudioEditorPane = lazy(() =>
+  loadStudioWorkspace(async () => {
+    const module = await import("./studio-editor-pane");
+    return { default: module.StudioEditorPane };
+  }),
+);
+
+const StudioLibraryPane = lazy(() =>
+  loadStudioWorkspace(async () => {
+    const module = await import("./studio-library-pane");
+    return { default: module.StudioLibraryPane };
+  }),
+);
+
+const StudioWorkspacePane = lazy(() =>
+  loadStudioWorkspace(async () => {
+    const module = await import("./studio-workspace-pane");
+    return { default: module.StudioWorkspacePane };
+  }),
+);
+
+const panes = { StudioEditorPane, StudioLibraryPane, StudioWorkspacePane };
+
 export function App(): ReactElement {
   return (
     <StudioNoticeProvider>
@@ -115,7 +141,10 @@ function StudioApp(): ReactElement {
     routeTarget.kind === "workspace" ? routeTarget.workspaceId : null,
   );
   const hasUnsavedChanges = hasUnsavedEditorChanges(editor);
-  const { pendingAsk, questionHandled, askInChat } = useAskInChat(router);
+  const { pendingAsk, questionHandled, askInChat } = useAskInChat(
+    router,
+    activeWorkspaceId === STUDIO_OVERVIEW_WORKSPACE_ID,
+  );
   const {
     notes,
     chatDraftStore,
@@ -479,6 +508,10 @@ function StudioApp(): ReactElement {
     );
   }
   if (activeChat && activeWorkspace) {
+    const ask =
+      pendingAsk && Reflect.get(routeState, "studioAsk") === pendingAsk.id
+        ? pendingAsk
+        : null;
     return (
       <>
         {palette}
@@ -507,11 +540,8 @@ function StudioApp(): ReactElement {
           types={types}
           workspaces={workspaces}
           handoff={readStudioChatHandoffState(routeState)}
-          question={
-            pendingAsk && Reflect.get(routeState, "studioAsk") === pendingAsk.id
-              ? pendingAsk.text
-              : readStudioChatQuestionState(routeState)
-          }
+          question={ask?.text ?? readStudioChatQuestionState(routeState)}
+          newChat={ask?.newChat === true}
           onQuestionHandled={questionHandled}
           navigate={(href, options) => {
             // Acknowledged internal transitions keep drafts intact; work is not abandoned.
@@ -568,6 +598,7 @@ function StudioApp(): ReactElement {
     <NoteDraftContext.Provider value={notes}>
       {palette}
       <StudioAppView
+        panes={panes}
         {...libraryNavigation}
         mediaView={
           routeTarget.kind === "images" || routeTarget.kind === "documents" ? (

@@ -22,30 +22,42 @@ describe("collection members", () => {
   it("asks for the members of some collections at the viewer's visibility", () => {
     expect(collectionMembersContract.name).toBe("collections:members");
     expect(collectionMembersContract.delivery).toBe("collect");
-    expect(
-      collectionMembersRequestSchema.parse({
-        entityType: "topic",
-        ids: ["ecosystems"],
-        visibilityScope: "shared",
-      }),
-    ).toEqual({
+    const request = {
       entityType: "topic",
       ids: ["ecosystems"],
-      visibilityScope: "shared",
-    });
+      memberTypes: ["post", "note"],
+      visibilityScope: "shared" as const,
+    };
+    expect(collectionMembersRequestSchema.parse(request)).toEqual(request);
+    const page = { offset: 1000, limit: 50 };
+    expect(
+      collectionMembersRequestSchema.parse({ ...request, page }).page,
+    ).toEqual(page);
     expect(() =>
       collectionMembersRequestSchema.parse({
-        entityType: "topic",
+        ...request,
         ids: Array(201).fill("topic"),
-        visibilityScope: "public",
       }),
     ).toThrow();
+    for (const invalid of [
+      { offset: -1, limit: 50 },
+      { offset: 1.5, limit: 10 },
+      { offset: 0, limit: 0 },
+      { offset: 0, limit: 101 },
+    ])
+      expect(() =>
+        collectionMembersRequestSchema.parse({ ...request, page: invalid }),
+      ).toThrow();
   });
 
   it("answers each collection with its members, or nothing for a type it does not own", () => {
     const answer = {
       collections: [
-        { id: "ecosystems", members: [{ entityType: "post", id: "foam" }] },
+        {
+          id: "ecosystems",
+          counts: [{ entityType: "post", count: 1001 }],
+          members: [{ entityType: "post", id: "foam" }],
+        },
       ],
     };
     expect(collectionMembersResponseSchema.parse(answer)).toEqual(answer);
@@ -57,7 +69,8 @@ describe("collection members", () => {
         collections: [
           {
             id: "ecosystems",
-            members: Array(1001).fill({ entityType: "post", id: "foam" }),
+            counts: [{ entityType: "post", count: 101 }],
+            members: Array(101).fill({ entityType: "post", id: "foam" }),
           },
         ],
       }),

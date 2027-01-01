@@ -1,4 +1,4 @@
-import { and, eq, gt, asc, sql, getTableColumns, type SQL } from "drizzle-orm";
+import { and, eq, gt, asc, sql, type SQL } from "drizzle-orm";
 import { z } from "@brains/utils/zod";
 import { prepareRuntimeStateValue } from "./wire-value";
 import { isDeepStrictEqual } from "node:util";
@@ -17,6 +17,9 @@ import type {
 // Qualified SDK owners include encoded package and declaration identifiers.
 const namespacePattern = /^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,511}$/;
 const maxKeyLength = 512;
+const selectedKeys = z.array(z.string().min(1).max(maxKeyLength)).max(500);
+const pageLimit = z.number().int().min(1).max(1000);
+const keyDecoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 export class RuntimeStateStore<T, TInput = T> implements IRuntimeStateStore<
   T,
@@ -202,24 +205,32 @@ export class RuntimeStateStore<T, TInput = T> implements IRuntimeStateStore<
 
   private async listRows(
     options: RuntimeStateListOptions,
-  ): Promise<RuntimeStateRecord[]> {
-    const { keyPrefix, afterKey, limit } = options;
+  ): Promise<Omit<RuntimeStateRecord, "namespace">[]> {
+    const { keyPrefix, afterKey, limit, keys } = options;
+    const selected = keys === undefined ? undefined : selectedKeys.parse(keys);
     if (afterKey !== undefined) normalizeKey(afterKey);
-    if (limit !== undefined) z.number().int().min(1).max(1000).parse(limit);
+    if (limit !== undefined) pageLimit.parse(limit);
     const query = this.db
       .select({
-        ...getTableColumns(runtimeStateRecords),
-        // libsql's text decoder can truncate embedded NULs. Preserve the full
-        // key so a page cursor cannot repeat or delete a different record.
-        key: sql`CAST(${runtimeStateRecords.key} AS BLOB)`.mapWith(
-          (bytes: Uint8Array | ArrayBuffer): string =>
-            new TextDecoder("utf-8", { fatal: true }).decode(bytes),
+        value: runtimeStateRecords.value,
+        createdAt: runtimeStateRecords.createdAt,
+        updatedAt: runtimeStateRecords.updatedAt,
+        // libsql's text decoder can truncate embedded NULs. Only these
+        // exceptional keys need to cross the driver boundary as a blob.
+        key: sql`CASE WHEN instr(${runtimeStateRecords.key}, char(0)) > 0
+          THEN CAST(${runtimeStateRecords.key} AS BLOB) ELSE ${runtimeStateRecords.key} END`.mapWith(
+          (key: string | Uint8Array | ArrayBuffer): string =>
+            typeof key === "string" ? key : keyDecoder.decode(key),
         ),
       })
       .from(runtimeStateRecords)
       .where(
         and(
           eq(runtimeStateRecords.namespace, this.namespace),
+          // Bind the whole selection once. This keeps the same statement
+          // shape for a one-key lookup and a full page of keys.
+          selected &&
+            sql`${runtimeStateRecords.key} IN (SELECT value FROM json_each(${JSON.stringify(selected)}))`,
           keyPrefixCondition(keyPrefix),
           afterKey !== undefined
             ? gt(runtimeStateRecords.key, afterKey)

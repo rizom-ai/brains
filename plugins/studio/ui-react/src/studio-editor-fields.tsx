@@ -4,7 +4,8 @@ import { GROUPING_DEFINITIONS_TYPE } from "../../src/grouping-definitions-contra
 import type { FieldDescriptor } from "./api";
 import type { StudioAppViewProps } from "./app-view-props";
 import { editorDocumentKey } from "./editor-workflow";
-import { Field, FieldAssistControls, isFieldVisible } from "./entity-fields";
+import { Field, FieldAssistControls } from "./entity-fields";
+import { isFieldVisible } from "./field-visibility";
 import type { StudioAppModel } from "./studio-app-model";
 import { editorLayoutStyles as layout } from "./studio-editor-layout.styles";
 import { editorClassName as editorClass } from "./studio-editor.styles";

@@ -80,6 +80,16 @@ Selection sums role weight × relevance for each slug. Below the cap, the best q
 
 There is no manual extract/rebuild tool.
 
+## Studio membership
+
+Studio reads candidates from an index of extracted votes in runtime state. On the first start with existing votes, the web process builds that index in pages. An interrupted upgrade can restart without losing newer worker changes. Discovery jobs add candidates before publishing a vote and retire them after the vote changes. On a retry the extraction job reconciles any interrupted update.
+
+The index contains source references only. Each request checks the current votes, content hashes, prompt, extraction policy, aliases and the reader's access. Counts cover the whole visible collection. Rows are ordered by newest update, then by type and ID, before paging.
+
+From `entities/topics`, run `bun run bench:topics` to time aggregation and SQLite candidate reads separately. It reports the initial index build and seven measured samples after two warm-ups. The benchmark uses synthetic votes and a temporary database. It excludes model calls, entity loading and HTTP latency.
+
+Use `bun run bench:topics --check` on a quiet machine to check the 100,000-vote case. The one-time backfill has a 2,500 ms budget. The median budgets are 60 ms to aggregate one topic, 5 ms to read 100 indexed votes and 1,000 ms to read the other 99,900. Each read verifies how many matching votes came back.
+
 ## Topic distribution report
 
 The plugin registers the `topic-distribution` report in `system_analytics`. It takes no params and returns:

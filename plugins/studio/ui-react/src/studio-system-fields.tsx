@@ -10,7 +10,8 @@ import {
 } from "react";
 import type { FieldDescriptor, ValidationIssue } from "./api";
 import { applyFieldChange } from "./editor-workflow";
-import { Field, isFieldVisible, listItemNoun } from "./entity-fields";
+import { Field, listItemNoun } from "./entity-fields";
+import { isFieldVisible } from "./field-visibility";
 import {
   GridField,
   GroupListField,

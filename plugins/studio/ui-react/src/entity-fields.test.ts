@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { FieldDescriptor } from "./api";
-import { isFieldVisible, visibleFieldValues } from "./entity-fields";
+import { isFieldVisible, visibleFieldValues } from "./field-visibility";
 
 const conditionalField: FieldDescriptor = {
   name: "focusAreas",

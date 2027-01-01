@@ -7,6 +7,7 @@ import {
   settleVisualCapture,
 } from "./capture";
 import { checkLayout } from "./layout-checks";
+import { verifySitePublishConfirmation } from "./studio-workspace-flows";
 import {
   clickSelector,
   clickText,
@@ -39,6 +40,57 @@ export async function runStudyStateCase(
   );
   if (studyState === "failure" || studyState === "dense")
     await verifyRetainedDiagnostics(visualCase, studyState);
+  if (studyState === "failure") await verifySitePublishConfirmation(page);
+  if (studyState === "empty" && surface === "studio-overview") {
+    for (const [action, example] of [
+      ["Try a note", "The Lantern project meets on Tuesdays."],
+      ["Try a question", "When does the Lantern project meet? Cite my note."],
+    ] as const) {
+      await clickText(page, "[data-home-composer] button", action);
+      await waitForText(page, "Everyone can read this note");
+      if (
+        (await evaluatePage(
+          page,
+          () =>
+            document.querySelector<HTMLTextAreaElement>(
+              "[data-home-composer] textarea",
+            )?.value,
+        )) !== example
+      )
+        throw Error("Practice must leave the example in Home for review");
+      await fillLabel(page, "Write something down, or ask your brain", "");
+      await waitForSelector(page, 'aside[aria-label="Practice"]');
+    }
+    await clickText(page, "[data-home-composer] button", "Dismiss");
+    await evaluatePage(page, () => {
+      if (document.querySelector('aside[aria-label="Practice"]'))
+        throw Error("Practice did not dismiss");
+    });
+  }
+  if (studyState === "empty" && surface === "studio-publishing") {
+    await clickText(page, "summary", "View board");
+    await evaluatePage(page, () => {
+      const cells = document.querySelectorAll(
+        "details[open] [data-matrix-cell]",
+      );
+      if (
+        cells.length !== 5 ||
+        !Array.from(cells).every(
+          (cell) => cell.getBoundingClientRect().height > 0,
+        )
+      )
+        throw Error("The empty board must reveal all five stages");
+    });
+    await clickText(page, "main button", "Start a draft");
+    await waitForSelector(page, "form[data-studio-editor]");
+    await evaluatePage(page, () => {
+      if (
+        !location.pathname.endsWith("/entities/posts") ||
+        new URLSearchParams(location.search).get("mode") !== "create"
+      )
+        throw Error("Start a draft must reach a new publishable entry");
+    });
+  }
   if (studyState === "dense") await verifyDenseRecords(visualCase, studyState);
   if (studyState === "busy" && surface === "studio-chat") {
     await clickText(page, "button", "Stop");
@@ -56,7 +108,7 @@ const emptyCopy: Record<string, string> = {
     "No messages yet. Your draft stays in the composer until you send it.",
   "studio-inbox": "Nothing needs you right now.",
   "studio-publishing": "Nothing is in flight",
-  "studio-site": "Not published yet",
+  "studio-site": "Your site is not live yet.",
   "studio-content-sync": "No directory sync runs have completed yet.",
   "studio-administration-invitations": "No pending invitations.",
   "studio-administration-audit": "No audit events match these filters.",
@@ -74,6 +126,11 @@ async function verifyStudyStateSource(
     await waitForText(page, expected);
     if (surface === "studio-overview")
       await waitForText(page, "Brain running.");
+    if (surface === "studio-chat")
+      await waitForSelector(
+        page,
+        '[data-studio-chat-starters][role="group"][aria-label="Ways to start"] button',
+      );
     if (surface === "studio-inbox")
       await waitForText(
         page,
@@ -92,6 +149,12 @@ async function verifyStudyStateSource(
       await evaluatePage(page, () => {
         if (document.querySelector('[role="tablist"]'))
           throw Error("Rest state must not retain an empty queue tab");
+        if (
+          document.querySelectorAll(
+            "main details:not([open]) [data-matrix-cell]",
+          ).length !== 5
+        )
+          throw Error("The empty board must start folded");
       });
     if (surface === "studio-account")
       await evaluatePage(page, () => {
@@ -132,11 +195,13 @@ async function verifyStudyStateSource(
   } else if (studyState === "outage")
     await waitForText(page, "Unavailable sources are not an all-clear.");
   else if (studyState === "failure") {
-    await waitForText(page, "The latest completed build failed");
+    await waitForText(page, "Preview build failed");
     await waitForText(page, "Published at");
     await evaluatePage(page, () => {
-      const panel = document.querySelector('[role="tabpanel"]');
-      const notice = panel?.querySelector('aside[data-tone="warn"]');
+      const panel = document.querySelector("[data-operator-blocks]");
+      const notice = panel?.querySelector(
+        ':scope > [data-block="notice"] aside[data-tone="warn"]',
+      );
       if (
         !panel ||
         !notice ||
@@ -148,14 +213,33 @@ async function verifyStudyStateSource(
         throw Error(
           "Build failure must span the environment before its supporting columns",
         );
-      const next = notice.closest("section")?.nextElementSibling;
+      const preview = panel.querySelector("[data-operator-webpage]");
+      const diagnostics = notice.querySelector("button");
+      const rect = notice.getBoundingClientRect();
       if (
-        !next ||
-        next.getBoundingClientRect().top -
-          notice.getBoundingClientRect().bottom <
-          24
+        !preview?.textContent.includes("Previous preview") ||
+        !notice.textContent.includes("16:39:00 UTC") ||
+        !notice.textContent.includes(
+          "earlier build from 11 Jul 2026, 16:33:52 UTC",
+        ) ||
+        panel.textContent.includes("changes ahead") ||
+        !diagnostics?.textContent.includes("View diagnostics") ||
+        rect.top < 0 ||
+        rect.bottom > innerHeight ||
+        !rect.height ||
+        !diagnostics.getBoundingClientRect().height
       )
-        throw Error("Adjacent tab blocks need shared section spacing");
+        throw Error(
+          "The first screen must identify the failed and displayed builds and offer diagnostics",
+        );
+      const top = preview.getBoundingClientRect().top;
+      if (
+        top - rect.bottom < parseFloat(getComputedStyle(panel).rowGap) - 1 ||
+        top - diagnostics.getBoundingClientRect().bottom < 24
+      )
+        throw Error(
+          "Build warning and diagnostics must lead the preview with shared section spacing",
+        );
     });
   } else if (studyState === "restart") {
     await waitForText(page, "Needs you");

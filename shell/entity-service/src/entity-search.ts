@@ -15,7 +15,7 @@ import { markdownBody } from "@brains/utils/markdown-frontmatter";
 import type { EntitySerializer } from "./entity-serializer";
 import { type Logger } from "@brains/utils/logger";
 import { z } from "@brains/utils/zod";
-import { sql, and, asc, desc, inArray, type SQL } from "drizzle-orm";
+import { sql, and, asc, inArray, notInArray, type SQL } from "drizzle-orm";
 import { entities } from "./schema/entities";
 import type { SharingTarget } from "./entity-sharing";
 import { admitKept, keptTargetsSchema } from "./kept-targets";
@@ -50,6 +50,24 @@ export const MAX_VECTOR_DISTANCE = 0.82;
  * follows the order rows were written. Ranking itself is untouched.
  */
 const EQUAL_RANK_ORDER: SQL[] = [asc(entities.id), asc(entities.entityType)];
+
+const searchColumns = {
+  id: entities.id,
+  entityType: entities.entityType,
+  content: entities.content,
+  contentHash: entities.contentHash,
+  visibility: entities.visibility,
+  groups: entities.groups,
+  fromBrains: entities.fromBrains,
+  created: entities.created,
+  updated: entities.updated,
+  metadata: entities.metadata,
+};
+
+// Quote literal phrases to keep punctuation and FTS5 operators as text.
+function ftsPhrase(query: string): string {
+  return '"' + query.replace(/"/g, '""') + '"';
+}
 
 function prepareSearchQuery(
   query: string,
@@ -90,6 +108,8 @@ const searchOptionsSchema = z.object({
   // unsound vector is set aside and the query embedded, never refused.
   vector: z.custom<SearchQueryVector>().optional(),
 });
+
+type ValidatedSearch = z.output<typeof searchOptionsSchema>;
 
 const entityMetadataSchema = z.preprocess(
   (value) => {
@@ -166,55 +186,47 @@ export class EntitySearch {
     query: string,
     options?: SearchOptions,
   ): Promise<SearchResult<BaseEntity>[]> {
-    const validatedOptions = searchOptionsSchema.parse(options ?? {});
+    const validated = searchOptionsSchema.parse(options ?? {});
     const {
-      offset,
-      types: requestedTypes,
+      signal,
       excludeTypes,
-      weight,
       visibilityScope,
       keptTargets,
       includeUngenerated,
       includeHistory,
       publishedOnly,
-      minScore,
-      signal,
-      limit,
-      vector: suppliedVector,
-    } = validatedOptions;
+    } = validated;
     signal?.throwIfAborted();
-    const types = this.searchableTypes(requestedTypes);
+    const types = this.searchableTypes(validated.types);
     if (this.registeredTypes && types.length === 0) return [];
-
-    // Check if we have weights to apply
-    const hasWeights = weight && Object.keys(weight).length > 0;
     const preparedQuery = prepareSearchQuery(query, this.logger);
-
     this.logger.debug(
       `Searching entities with query (${preparedQuery.length} chars)`,
     );
 
-    if (!this.embeddingsEnabled) {
-      return this.searchLexically(preparedQuery, {
-        limit,
-        offset,
-        types,
-        excludeTypes,
-        weight,
+    // Both ranking methods must admit exactly the same set of readers and
+    // documents, including kept drafts and explicit historical searches.
+    const conditions = [
+      ...(types.length ? [inArray(entities.entityType, types)] : []),
+      ...(excludeTypes.length
+        ? [notInArray(entities.entityType, excludeTypes)]
+        : []),
+      ...readerConditions(
         visibilityScope,
         keptTargets,
-        includeUngenerated,
-        includeHistory,
-        publishedOnly,
-        minScore,
-        signal,
-      });
-    }
+        types.length ? types : undefined,
+      ),
+      ...this.buildGenerationStatusConditions(includeUngenerated),
+      ...(includeHistory ? [] : [currentEntities(this.registry)]),
+      ...this.buildPublishedConditions(publishedOnly, keptTargets),
+    ];
+    if (!this.embeddingsEnabled)
+      return this.searchLexically(preparedQuery, validated, conditions);
 
     // A vector of this brain's own model is compared as it came; any other
     // query is embedded here.
     const vector =
-      this.comparableValues(suppliedVector) ??
+      this.comparableValues(validated.vector) ??
       (
         await (signal
           ? this.embeddingService.embedQuery(preparedQuery, signal)
@@ -222,52 +234,11 @@ export class EntitySearch {
       ).embedding;
     signal?.throwIfAborted();
 
-    // Convert Float32Array to JSON array for SQL
-    const embeddingArray = JSON.stringify(Array.from(vector));
-
-    const weightMultiplier = this.buildWeightMultiplier(
-      hasWeights ? weight : undefined,
-    );
-
-    // Build type filter conditions for drizzle
-    const typeConditions: SQL[] = [];
-    if (types.length > 0) {
-      typeConditions.push(
-        sql`${entities.entityType} IN (${sql.join(
-          types.map((t) => sql`${t}`),
-          sql`, `,
-        )})`,
-      );
-    }
-    if (excludeTypes.length > 0) {
-      typeConditions.push(
-        sql`${entities.entityType} NOT IN (${sql.join(
-          excludeTypes.map((t) => sql`${t}`),
-          sql`, `,
-        )})`,
-      );
-    }
-
     return this.searchWithAttachedDb(
-      embeddingArray,
-      weightMultiplier,
-      [
-        ...typeConditions,
-        ...readerConditions(
-          visibilityScope,
-          keptTargets,
-          types.length > 0 ? types : undefined,
-        ),
-        ...this.buildGenerationStatusConditions(includeUngenerated),
-        ...(includeHistory ? [] : [currentEntities(this.registry)]),
-        ...this.buildPublishedConditions(publishedOnly, keptTargets),
-      ],
-      limit,
-      offset,
       preparedQuery,
-      minScore,
-      includeHistory,
-      signal,
+      validated,
+      conditions,
+      JSON.stringify(Array.from(vector)),
     );
   }
 
@@ -317,48 +288,10 @@ export class EntitySearch {
 
   private async searchLexically(
     query: string,
-    options: {
-      readonly limit: number;
-      readonly offset: number;
-      readonly types: string[];
-      readonly excludeTypes: string[];
-      readonly weight: Record<string, number> | undefined;
-      readonly visibilityScope: ContentVisibility | undefined;
-      readonly keptTargets: readonly SharingTarget[] | undefined;
-      readonly includeUngenerated: boolean;
-      readonly includeHistory: boolean;
-      readonly publishedOnly: boolean;
-      readonly minScore: number | undefined;
-      readonly signal: AbortSignal | undefined;
-    },
+    options: ValidatedSearch,
+    conditions: SQL[],
   ): Promise<SearchResult<BaseEntity>[]> {
-    if (!query) return [];
-    const ftsQuery = '"' + query.replace(/"/g, '""') + '"';
-    const conditions: SQL[] = [sql`entity_fts MATCH ${ftsQuery}`];
-    if (options.types.length > 0) {
-      conditions.push(inArray(entities.entityType, options.types));
-    }
-    if (options.excludeTypes.length > 0) {
-      conditions.push(
-        sql`${entities.entityType} NOT IN (${sql.join(
-          options.excludeTypes.map((type) => sql`${type}`),
-          sql`, `,
-        )})`,
-      );
-    }
-    conditions.push(
-      ...readerConditions(
-        options.visibilityScope,
-        options.keptTargets,
-        options.types.length > 0 ? options.types : undefined,
-      ),
-      ...this.buildGenerationStatusConditions(options.includeUngenerated),
-      ...(options.includeHistory ? [] : [currentEntities(this.registry)]),
-      ...this.buildPublishedConditions(
-        options.publishedOnly,
-        options.keptTargets,
-      ),
-    );
+    conditions.push(sql`entity_fts MATCH ${ftsPhrase(query)}`);
 
     // bm25() returns lower-is-better negative relevance. Map it to (0.5, 1)
     // so the system search default threshold still admits lexical matches,
@@ -370,16 +303,7 @@ export class EntitySearch {
     }
     const results = await this.db
       .select({
-        id: entities.id,
-        entityType: entities.entityType,
-        content: entities.content,
-        contentHash: entities.contentHash,
-        visibility: entities.visibility,
-        groups: entities.groups,
-        fromBrains: entities.fromBrains,
-        created: entities.created,
-        updated: entities.updated,
-        metadata: entities.metadata,
+        ...searchColumns,
         ...(options.includeHistory && frozenColumn(this.registry)),
         weighted_score: weightedScore.as("weighted_score"),
       })
@@ -456,68 +380,56 @@ export class EntitySearch {
    * Execute search against an attached embedding database (aliased as "emb").
    */
   private async searchWithAttachedDb(
-    embeddingArray: string,
-    weightMultiplier: SQL,
-    typeConditions: SQL[],
-    limit: number,
-    offset: number,
     query: string,
-    minScore: number | undefined,
-    includeHistory: boolean,
-    signal?: AbortSignal,
+    options: ValidatedSearch,
+    conditions: SQL[],
+    embeddingArray: string,
   ): Promise<SearchResult<BaseEntity>[]> {
+    const { minScore, limit, offset, includeHistory, signal } = options;
+    const weightMultiplier = this.buildWeightMultiplier(options.weight);
     const alpha = EntitySearch.FTS_ALPHA;
 
-    // Vector similarity score (0..1, higher is better)
-    const vectorScore = sql<number>`(1.0 - vector_distance_cos(emb_e.embedding, vector32(${embeddingArray})) / 2.0) * (${weightMultiplier})`;
-    const distanceExpr = sql<number>`vector_distance_cos(emb_e.embedding, vector32(${embeddingArray}))`;
+    // SQLite can inline a score expression into the filter and evaluate the
+    // cosine distance again to rank each surviving row. OFFSET 0 keeps this
+    // subquery as a stream: compute one distance per eligible entity. Carry
+    // only keys and scores into the sort, then read the requested page.
+    const eligible = sql`(
+      SELECT ${entities.id}, ${entities.entityType},
+        ${weightMultiplier} AS multiplier,
+        vector_distance_cos(emb_e.embedding, vector32(${embeddingArray})) AS distance
+      FROM ${entities}
+      INNER JOIN emb.embeddings AS emb_e
+        ON ${entities.id} = emb_e.entity_id AND ${entities.entityType} = emb_e.entity_type
+      WHERE ${and(...conditions) ?? sql`1`}
+      LIMIT -1 OFFSET 0
+    ) AS eligible`;
 
-    // FTS5 keyword boost: 1.0 when matched, 0.0 when not. The matches are a
-    // list SQLite builds once per statement; a subquery correlated with the
-    // candidate reruns the match for every entity, seconds on a book corpus.
-    // Wrap in double quotes for phrase matching — prevents special characters
-    // (?, *, OR, AND, etc.) from being parsed as FTS5 operators.
-    const ftsQuery = '"' + query.replace(/"/g, '""') + '"';
-    const ftsBoost = sql<number>`CASE WHEN (${entities.entityType}, ${entities.id}) IN (
-      SELECT entity_type, entity_id FROM entity_fts WHERE entity_fts MATCH ${ftsQuery}
+    // Keep FTS5 uncorrelated so SQLite runs the phrase lookup just once.
+    const ftsBoost = sql`CASE WHEN (eligible.entityType, eligible.id) IN (
+      SELECT entity_type, entity_id FROM entity_fts WHERE entity_fts MATCH ${ftsPhrase(query)}
     ) THEN 1.0 ELSE 0.0 END`;
-
-    // Combined score: (1-α)*vector + α*keyword_match
-    const combinedScore = sql<number>`(${1 - alpha} * ${vectorScore}) + (${alpha} * ${ftsBoost})`;
+    const score = sql`${1 - alpha} * ((1.0 - distance / 2.0) * multiplier) + ${alpha} * ${ftsBoost}`;
+    const hits = sql`(
+      SELECT id, entityType, ${score} AS weighted_score
+      FROM ${eligible}
+      WHERE distance < ${MAX_VECTOR_DISTANCE}
+      ${minScore === undefined ? sql`` : sql`AND weighted_score >= ${minScore}`}
+      ORDER BY weighted_score DESC, id, entityType
+      LIMIT ${limit} OFFSET ${offset}
+    ) AS hits`;
 
     const results = await this.db
       .select({
-        id: entities.id,
-        entityType: entities.entityType,
-        content: entities.content,
-        contentHash: entities.contentHash,
-        visibility: entities.visibility,
-        groups: entities.groups,
-        fromBrains: entities.fromBrains,
-        created: entities.created,
-        updated: entities.updated,
-        metadata: entities.metadata,
-        distance: distanceExpr,
+        ...searchColumns,
         ...(includeHistory && frozenColumn(this.registry)),
-        weighted_score: combinedScore,
+        weighted_score: sql<number>`hits.weighted_score`,
       })
       .from(entities)
       .innerJoin(
-        sql`emb.embeddings AS emb_e`,
-        sql`${entities.id} = emb_e.entity_id AND ${entities.entityType} = emb_e.entity_type`,
+        hits,
+        sql`${entities.id} = hits.id AND ${entities.entityType} = hits.entityType`,
       )
-      .where(
-        and(
-          sql`${distanceExpr} < ${MAX_VECTOR_DISTANCE}`,
-          ...(minScore !== undefined
-            ? [sql`${combinedScore} >= ${minScore}`]
-            : []),
-          ...typeConditions,
-        ),
-      )
-      .orderBy(desc(combinedScore), ...EQUAL_RANK_ORDER)
-      .limit(limit)
-      .offset(offset);
+      .orderBy(sql`hits.weighted_score DESC`, ...EQUAL_RANK_ORDER);
     signal?.throwIfAborted();
     return this.mapSearchResults(results, query);
   }

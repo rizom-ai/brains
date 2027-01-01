@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import { bundledPackages, createStylexBunTransform } from "@brains/build-tools";
 import { runProcessOrThrow } from "@brains/utils/run-process";
 import { dirname, join, relative } from "node:path";
+import { checkStudioBundle } from "./ui-budget";
 
 import {
   STUDIO_ENTRY_NAMING,
@@ -101,6 +102,15 @@ const manifest = studioAssetManifestSchema.parse({
   entrypoints: { script, stylesheet: stylexFile },
   assets,
 });
+if (!result.metafile) throw new Error("Missing Studio bundle metafile");
+const sizes = checkStudioBundle(
+  result.metafile.outputs,
+  manifest.entrypoints.script,
+  stylesheet,
+);
+console.log(
+  `Studio bytes: ${sizes.initialJs} initial JS, ${sizes.totalJs} total JS, ${sizes.css} CSS`,
+);
 await writeFile(
   join(outdir, "studio-asset-manifest.json"),
   `${JSON.stringify(manifest, null, 2)}\n`,

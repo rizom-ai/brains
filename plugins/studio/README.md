@@ -171,6 +171,18 @@ Account's **AI tools** tab (`?section=ai-tools`) shows the brain's MCP address, 
 
 The UI build compiles Studio and `@brains/app-ui-react` StyleX declarations into a content-hashed stylesheet, includes the immutable shared renderer CSS, and emits hashed entry JavaScript, split chunks, and `studio-asset-manifest.json` (version 2). The authenticated shell reads its entry URLs from that manifest and remains `no-store`; successful hashed assets are public and immutable. Stable `app.js`/`app.css` aliases are not served. Missing assets return an uncached 404. This prevents browser caching of a stable entry URL from hiding a new release, even when a CDN overrides the origin's revalidation policy. Failed Account/Chat imports offer an explicit reload confirmation, warning that reloading discards unsaved work; no automatic reload or draft persistence is introduced. Studio-owned presentation has no browser-time style injection. The only handwritten Studio CSS covers host-level phone document scrolling and CodeMirror descendants scoped to `[data-editor="codemirror6"]`; CodeMirror's engine and highlighting behavior remain unchanged. The server exposes only manifest-listed names under `{routePath}/assets/`; encoded traversal and unlisted files fail closed. The bundled `@rizom/brain` build copies the stylesheet, entry, manifest, source maps, and every split chunk together.
 
+Home loads the editor, Library and workspace panels on demand. A failed panel download offers the same reload confirmation as Chat. Keep browser validation in the shared contracts and keep server imports out of the browser path.
+
+Run `bun run build:ui` in `plugins/studio` to see the minified byte counts. The build checks these limits before publishing the manifest.
+
+| Asset                                   | Maximum uncompressed bytes |
+| --------------------------------------- | -------------------------: |
+| Entry and all static JavaScript imports |                  1,000,000 |
+| All JavaScript including lazy chunks    |                  7,000,000 |
+| Combined stylesheet                     |                    300,000 |
+
+Each shared chunk counts once. When the initial bundle grows, check which new static import made the dependency reachable from `ui-react/src/main.tsx`. Opening Library, a workspace and an entry in a fresh browser profile shows which additional files each panel requests.
+
 ## Interface grammar
 
 Studio owns one responsive frame across the library, editor, Account, Home, Chat, and declarative workspaces. Its navigation is one tree, built by the pure `navigationTree()` in `src/navigation-tree.ts` from the types, workspaces, groupings and media a person may open. The sidebar, the folded rail, the phone's drawer, the path in the header, the section pages and ⌘K all read it, so a page has one place and one name everywhere. Seven sections stand in a fixed order: Home, Work, Library, Publishing, Chat, Brain and, at the foot, Settings. A workspace names its section; where a page Studio knows belongs is in the tree's plan, and any other page follows the ones of its section. A section with nothing in it is left out, and one with a single page opens that page.

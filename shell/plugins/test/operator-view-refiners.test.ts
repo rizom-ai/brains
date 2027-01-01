@@ -235,6 +235,27 @@ describe("the studio list and matrix extending the dashboard shapes", () => {
   });
 });
 
+it("opens new entries only in Studio and only with a named type", () => {
+  const create = (entityType: string): unknown => ({
+    blocks: [
+      {
+        type: "links",
+        items: [
+          {
+            label: "Start a draft",
+            target: { launch: { target: "create-entry", entityType } },
+          },
+        ],
+      },
+    ],
+  });
+  expect(parseStudioViewSource(create("post")).success).toBe(true);
+  expect(parseStudioViewSource(create(" ")).success).toBe(false);
+  expect(safeParseRuntimeDashboardOperatorView(create("post")).success).toBe(
+    false,
+  );
+});
+
 describe("asking in Chat from a view", () => {
   const ask = (question: string): unknown => ({
     blocks: [

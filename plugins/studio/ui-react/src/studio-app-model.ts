@@ -5,7 +5,7 @@ import type {
   TypeSchema,
   ValidationIssue,
 } from "./api";
-import { typeHasPublicationField } from "./entity-fields";
+import { typeHasPublicationField } from "./field-visibility";
 import {
   systemEditorCopy,
   type SystemEditorCopy,

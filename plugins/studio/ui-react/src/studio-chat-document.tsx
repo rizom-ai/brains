@@ -23,7 +23,7 @@ import {
 import { ApplicationCheck } from "./project-followup";
 import { useQueryClient } from "@tanstack/react-query";
 import { audienceField, type EntityDetail, type EntityTypeInfo } from "./api";
-import { visibleFieldValues } from "./entity-fields";
+import { visibleFieldValues } from "./field-visibility";
 import { linkedCall, saveApplication } from "./save-application";
 import { studioPrincipalId } from "./ui-utils";
 import { saveEntity } from "./mutations";

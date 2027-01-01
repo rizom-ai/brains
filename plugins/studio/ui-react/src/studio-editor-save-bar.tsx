@@ -24,6 +24,7 @@ export function StudioEditorSaveBar(
   props: StudioAppViewProps & {
     model: StudioAppModel;
     autosaving: boolean;
+    onRevealField: (field: HTMLElement) => void;
     draftOffer: ReactNode;
     children: ReactNode;
   },
@@ -45,6 +46,7 @@ export function StudioEditorSaveBar(
       : undefined;
 
   const docked = Boolean(props.children);
+  const validation = saveState.kind === "error" && saveState.issues?.length;
   // The autosave status is already announced in the phone header. Keep
   // refusals, manual saves, conflicts and recovery actions in the footer.
   const inHeader =
@@ -69,7 +71,7 @@ export function StudioEditorSaveBar(
         {/* Share a bounded scroll area so a recovery offer and a refusal
             together cannot use up the writing pane in landscape. */}
         {props.draftOffer}
-        {!inHeader && (
+        {!inHeader && !validation && (
           <span
             data-studio-save-state=""
             className={editorClass("", layout.saveState)}
@@ -120,6 +122,7 @@ export function StudioEditorSaveBar(
           </StudioStatus>
         )}
         <SaveStateNotice
+          onRevealField={props.onRevealField}
           // The strip already narrates a successful save; the text
           // notice stays for conflicts, errors, and no-op saves
           // (which the strip cannot distinguish from a real write).

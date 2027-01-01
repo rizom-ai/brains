@@ -44,6 +44,10 @@ export interface ListOptions<
   /** Multi-field sorting - supports system fields (created, updated) and metadata fields */
   sortFields?: SortField[];
   filter?: {
+    /** Intersect a bounded candidate set (up to 500 IDs) with the read scope. */
+    ids?: readonly string[] | undefined;
+    /** Exclusive lower bound in binary ID order, for ascending ID pages. */
+    afterId?: string | undefined;
     /** Exclude historical entries before pagination. */
     currentOnly?: boolean;
     // Typed metadata filter - partial match on metadata fields

@@ -6,8 +6,10 @@ import {
 } from "../site-builder-plugin";
 import {
   createPluginHarness,
+  createServicePluginContext,
   recordStudioWorkspaces,
 } from "@brains/plugins/test";
+import { SiteBuildStatusService } from "../../src/lib/site-build-status";
 import type { PluginCapabilities } from "@brains/plugins/test";
 import {
   DECLARATIVE_DASHBOARD_WIDGET_RENDERER,
@@ -249,6 +251,53 @@ describe("SiteBuilderTestPlugin", () => {
     );
   });
 
+  it("keeps a failed first preview visible through a cancelled retry until a successful build", async () => {
+    const shell = harness.getMockShell();
+    const studio = recordStudioWorkspaces(shell, {
+      host: () => "/studio/workspaces/site",
+    });
+    plugin = createSiteBuilderPlugin(createTestConfig());
+    await harness.installPlugin(plugin);
+    await harness.sendMessage(SYSTEM_CHANNELS.pluginsRegistered, {}, "shell");
+    await plugin.ready();
+    const workspace = studio.registered.at(-1);
+    if (!workspace) throw Error("Site was not registered");
+    const context = createServicePluginContext(shell, "site-builder");
+    const status = new SiteBuildStatusService(
+      context.runtimeState,
+      context.jobs,
+    );
+    await status.markFailure(
+      "preview",
+      "failed",
+      "Missing page",
+      "2026-07-11T16:30:00Z",
+    );
+    await status.markCancelled(
+      "preview",
+      "retry",
+      "Cancelled",
+      "2026-07-11T16:31:00Z",
+    );
+    const view = async (): Promise<string> =>
+      JSON.stringify(await workspace.dataProvider(adminWorkspaceActor));
+    const failed = await view();
+    expect(failed).toContain(
+      "Preview build failed on 11 Jul 2026, 16:30:00 UTC",
+    );
+    expect(failed).toContain("No preview has been published yet.");
+    expect(failed).not.toContain("Open preview");
+    expect(failed).not.toContain("Previous preview");
+    await status.markSuccess(
+      "preview",
+      "recovered",
+      2,
+      [],
+      "2026-07-11T16:32:00Z",
+    );
+    expect(await view()).not.toContain("Preview build failed");
+  });
+
   it("registers the optional Studio Site workspace and Dashboard health", async () => {
     let dashboardWidget: DashboardWidgetRegistration | undefined;
     harness.subscribe<DashboardWidgetRegistration, { success: boolean }>(
@@ -401,7 +450,7 @@ describe("SiteBuilderTestPlugin", () => {
       '"id":"production-build"',
     );
     expect(JSON.stringify(productionWorkspace)).toContain(
-      '"confirmation":{"kind":"static","message":"Build and publish the production site now?"}',
+      '"confirmation":{"kind":"static","message":"Publish a new live version from current eligible public entries? Studio builds it separately from the preview and excludes drafts."}',
     );
     expect(dashboardWidget).toMatchObject({
       id: "site-health",

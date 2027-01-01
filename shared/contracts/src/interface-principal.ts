@@ -1,5 +1,3 @@
-import { sha256Hex } from "@brains/utils/hash";
-
 export interface InterfacePrincipalRef {
   interfaceType: string;
   subject: string;
@@ -44,11 +42,4 @@ export function parseConfiguredInterfacePrincipal(
   const subject = value.slice(separator + 1).trim();
   normalizeInterfacePrincipal(interfaceType, subject);
   return { interfaceType, subject };
-}
-
-export function hashInterfacePrincipal(
-  interfaceType: string,
-  subject: string,
-): string {
-  return sha256Hex(normalizeInterfacePrincipal(interfaceType, subject));
 }

@@ -183,11 +183,11 @@ it("preserves the draft after a failed comparison and replaces it only after exp
   expect([...document.querySelectorAll("textarea")][1]?.value).toContain(
     "Remote changes",
   );
-  await click("Use latest version");
+  await click("Replace my draft with latest…");
   expect(replacements).toHaveLength(0);
   await click("Keep my draft");
   expect(replacements).toHaveLength(0);
-  await click("Use latest version");
+  await click("Replace my draft with latest…");
   latest.body = "A third update";
   latest.contentHash = "newer";
   await click("Replace with latest");
@@ -199,7 +199,7 @@ it("preserves the draft after a failed comparison and replaces it only after exp
   expect([...document.querySelectorAll("textarea")][1]?.value).toContain(
     latest.body,
   );
-  await click("Use latest version");
+  await click("Replace my draft with latest…");
   await click("Replace with latest");
   expect(replacements).toEqual([latest]);
   expect(reads).toBe(4);
@@ -284,7 +284,7 @@ it("resolves the conflict that holds a refused save, from the comparison", async
   stored.current = { ...original, body: "Remote changes" };
   await render();
   await click("Compare changes");
-  await click("Use latest version");
+  await click("Replace my draft with latest…");
   expect(document.body.textContent).toContain(
     "This also dismisses the conflict",
   );
@@ -451,7 +451,11 @@ it("folds a conflict card to its title, and opens it again", async () => {
           kind: "conflict",
           message: "Changed elsewhere since you opened it.",
         },
-        conflictActions: createElement("button", {}, "Use latest version"),
+        conflictActions: createElement(
+          "button",
+          {},
+          "Replace my draft with latest…",
+        ),
       }),
     ),
   );
@@ -460,7 +464,7 @@ it("folds a conflict card to its title, and opens it again", async () => {
   expect(card()).toContain("Changed elsewhere since you opened it.");
   await click("Hide");
   expect(card()).toContain("This entry changed elsewhere");
-  expect(card()).not.toContain("Use latest version");
+  expect(card()).not.toContain("Replace my draft with latest…");
   await click("Show");
-  expect(card()).toContain("Use latest version");
+  expect(card()).toContain("Replace my draft with latest…");
 });

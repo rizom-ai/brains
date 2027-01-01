@@ -35,10 +35,20 @@ export const collectionTypesContract: BusContract<
   delivery: "collect",
 });
 
+const memberPageSchema: z.ZodObject<
+  { offset: z.ZodNumber; limit: z.ZodNumber },
+  z.core.$strict
+> = z.strictObject({
+  offset: z.number().int().nonnegative(),
+  limit: z.number().int().min(1).max(100),
+});
+
 export const collectionMembersRequestSchema: z.ZodObject<
   {
     entityType: z.ZodString;
     ids: z.ZodArray<z.ZodString>;
+    memberTypes: z.ZodArray<z.ZodString>;
+    page: z.ZodOptional<typeof memberPageSchema>;
     visibilityScope: z.ZodEnum<{
       public: "public";
       shared: "shared";
@@ -50,6 +60,10 @@ export const collectionMembersRequestSchema: z.ZodObject<
   entityType: entityTypeSchema,
   /** The collections asked about: one opened entry, or a page of rows. */
   ids: z.array(z.string().min(1).max(500)).min(1).max(200),
+  /** Filter to types Studio can open before counting and paging. */
+  memberTypes: z.array(entityTypeSchema).max(500),
+  /** Omit for counts only. Order by latest update, then type and id ascending. */
+  page: memberPageSchema.optional(),
   /** The widest visibility the asker may read; members beyond it are left out. */
   visibilityScope: z.enum(["public", "shared", "restricted"]),
 });
@@ -62,12 +76,21 @@ const memberRefSchema: z.ZodObject<
   id: z.string().min(1).max(500),
 });
 
+const memberCountSchema: z.ZodObject<
+  { entityType: z.ZodString; count: z.ZodNumber },
+  z.core.$strict
+> = z.strictObject({
+  entityType: entityTypeSchema,
+  count: z.number().int().positive(),
+});
+
 export const collectionMembersResponseSchema: z.ZodObject<
   {
     collections: z.ZodArray<
       z.ZodObject<
         {
           id: z.ZodString;
+          counts: z.ZodArray<typeof memberCountSchema>;
           members: z.ZodArray<typeof memberRefSchema>;
         },
         z.core.$strict
@@ -81,7 +104,10 @@ export const collectionMembersResponseSchema: z.ZodObject<
     .array(
       z.strictObject({
         id: z.string().min(1).max(500),
-        members: z.array(memberRefSchema).max(1000),
+        /** Whole-collection counts, one per type with visible members. */
+        counts: z.array(memberCountSchema).max(500),
+        /** Only the requested page, empty for a counts-only read. */
+        members: z.array(memberRefSchema).max(100),
       }),
     )
     .max(200),

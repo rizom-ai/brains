@@ -30,6 +30,7 @@ import { markdownStyles as s } from "./studio-markdown.styles";
 import { typographyStyles } from "./studio-typography.styles";
 import { codeTokens } from "./code-tokens";
 import { drawDiagram, isDiagram, watchDiagram, type Diagram } from "./diagram";
+import { useStudioLinkNavigation } from "./studio-link-navigation";
 import { isPlainLinkClick } from "./link-click";
 import { WIKI_LINK_MARKER, wikiLinkRemarkPlugin } from "./markdown-wikilinks";
 import { getStudioRouterBasePath } from "./studio-router";
@@ -234,20 +235,6 @@ function MarkdownImage({
 }
 
 const EXTERNAL_LINK = /^https?:\/\//i;
-
-/**
- * How a Studio link opens in place where the page provides it, as Chat does;
- * without it a link is an ordinary link.
- */
-const StudioLinkNavigation: Context<((href: string) => void) | null> =
-  createContext<((href: string) => void) | null>(null);
-
-export const StudioLinkNavigationProvider: typeof StudioLinkNavigation.Provider =
-  StudioLinkNavigation.Provider;
-
-export function useStudioLinkNavigation(): ((href: string) => void) | null {
-  return useContext(StudioLinkNavigation);
-}
 
 /** A native link; leaving Studio for another site asks first. */
 function MarkdownLink({
