@@ -39,7 +39,7 @@ export const accountActivityMachine: StateMachine<
     cancel: { from: ["confirming"], to: "resting" },
     start: { from: ["resting", "confirming"], to: "changing" },
     end: { from: ["changing"], to: "resting" },
-    /** The account itself could not be read. */
+    /** The account itself could not be read, or is read once more. */
     report: { from: ["resting"], to: "resting" },
   },
 });

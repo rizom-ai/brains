@@ -2,7 +2,6 @@ import * as stylex from "@stylexjs/stylex";
 export const libraryStyles: Record<
   | "frame"
   | "readable"
-  | "boot"
   | "listing"
   | "row"
   | "index"
@@ -22,7 +21,6 @@ export const libraryStyles: Record<
   | "compact"
   | "inlineStatus"
   | "updated"
-  | "empty"
   | "pagination"
   | "pager"
   | "range"
@@ -65,7 +63,6 @@ export const libraryStyles: Record<
     },
     backgroundColor: "var(--console-frame)",
   },
-  boot: { padding: 48 },
   listing: {
     width: "auto",
     margin: 0,
@@ -282,7 +279,6 @@ export const libraryStyles: Record<
       fontSize: 9,
     },
   },
-  empty: { padding: "22px 4px" },
   pagination: {
     display: "flex",
     alignItems: "center",

@@ -21,6 +21,7 @@ import { getStudioRouterBasePath } from "./studio-router";
 import { useStudioApi } from "./studio-api-context";
 import { collectionMemberStyles as styles } from "./studio-collection-members.styles";
 import { editorClassName as css } from "./studio-editor.styles";
+import { StudioStatus } from "./studio-status";
 import {
   entityTitle,
   studioPrincipalId,
@@ -117,18 +118,16 @@ export default function ChatProjects(props: Props): ReactElement {
         <DialogTitle>Projects</DialogTitle>
         <div className={css("", styles.stack)}>
           {navigation.isError || (!id && list.isError) ? (
-            <p role="alert">
-              Projects could not be loaded.{" "}
-              <Button
-                onClick={() =>
-                  void (navigation.isError ? navigation : list).refetch()
-                }
-              >
-                Retry
-              </Button>
-            </p>
+            <StudioStatus
+              tone="error"
+              onRetry={() =>
+                void (navigation.isError ? navigation : list).refetch()
+              }
+            >
+              Could not load projects.
+            </StudioStatus>
           ) : navigation.isPending ? (
-            <p role="status">Opening projects…</p>
+            <StudioStatus tone="busy">Loading projects…</StudioStatus>
           ) : !type ? (
             <p>Projects aren’t available to this account.</p>
           ) : (
@@ -187,7 +186,7 @@ export default function ChatProjects(props: Props): ReactElement {
                     </p>
                   )}
                   {list.isPending ? (
-                    <p role="status">Finding projects…</p>
+                    <StudioStatus tone="busy">Loading projects…</StudioStatus>
                   ) : list.data?.entities.length === 0 ? (
                     <p>
                       No projects here yet. Create a brief to bring related
@@ -370,7 +369,9 @@ export function Create({
           <option value="restricted">Restricted</option>
         </NativeSelect>
       </label>
-      {creating.failure && <p role="alert">{creating.failure}</p>}
+      {creating.failure && (
+        <StudioStatus tone="error">{creating.failure}</StudioStatus>
+      )}
       <Button type="submit" disabled={creating.running}>
         {creating.running ? "Creating…" : "Create project"}
       </Button>
@@ -436,12 +437,11 @@ function Brief(
   });
   if (!entry)
     return detail.isPending ? (
-      <p role="status">Opening brief…</p>
+      <StudioStatus tone="busy">Loading brief…</StudioStatus>
     ) : (
-      <p role="alert">
-        This project is unavailable.{" "}
-        <Button onClick={() => void detail.refetch()}>Retry</Button>
-      </p>
+      <StudioStatus tone="error" onRetry={() => void detail.refetch()}>
+        This project is unavailable.
+      </StudioStatus>
     );
   const current = page.data;
   const resources =
@@ -482,12 +482,11 @@ function Brief(
       {!bound ? (
         <p>Membership unavailable. The grouping or allowed values changed.</p>
       ) : page.isError ? (
-        <p role="alert">
-          Resources unavailable.{" "}
-          <Button onClick={() => void page.refetch()}>Retry</Button>
-        </p>
+        <StudioStatus tone="error" onRetry={() => void page.refetch()}>
+          Could not load resources.
+        </StudioStatus>
       ) : !resources ? (
-        <p role="status">Loading resources…</p>
+        <StudioStatus tone="busy">Loading resources…</StudioStatus>
       ) : (
         <>
           {!resources.total && (

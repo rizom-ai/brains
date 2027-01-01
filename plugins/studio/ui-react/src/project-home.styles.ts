@@ -36,7 +36,6 @@ export const home: Record<
   | "taskTitle"
   | "divider"
   | "sidebar"
-  | "empty"
   | "form"
   | "subheading"
   | "wrap"
@@ -278,7 +277,6 @@ export const home: Record<
     marginTop: 14,
   },
   sidebar: { display: "flex", flexDirection: "column", gap: 26 },
-  empty: { fontSize: 16, color: "var(--console-text-muted)", paddingBlock: 20 },
   form: { maxWidth: 560, marginTop: { default: 24, [phone]: 0 } },
   subheading: { margin: 0, fontWeight: 500, fontSize: 14 },
   wrap: { minWidth: 0 },

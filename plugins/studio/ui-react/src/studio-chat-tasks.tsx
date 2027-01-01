@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { StudioStatus } from "./studio-status";
 import { useEffect, useRef, useState, type ReactElement } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@brains/app-ui-react";
@@ -121,7 +122,9 @@ function TaskList({ client, visit }: TaskCenterProps): ReactElement {
         Pausing tracking does not stop work.
       </small>
       {query.isFetching ? (
-        <span role="status">Checking conversations…</span>
+        <StudioStatus inline tone="busy">
+          Checking conversations…
+        </StudioStatus>
       ) : (
         <Button
           type="button"
@@ -158,9 +161,11 @@ function TaskList({ client, visit }: TaskCenterProps): ReactElement {
         </div>
       )}
       {query.isError ? (
-        <p role="alert">Could not load background work.</p>
+        <StudioStatus tone="error">
+          Could not load background work.
+        </StudioStatus>
       ) : !query.isPending && !count ? (
-        <p>No tracked jobs or approvals.</p>
+        <StudioStatus>No tracked jobs or approvals.</StudioStatus>
       ) : (
         groups?.map(({ thread, ids }) => (
           <div key={thread.id} className={chatClass("", chatLayout.impact)}>

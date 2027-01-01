@@ -7,6 +7,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactElement } from "react";
 import type { StudioNavigation, StudioMember } from "./api";
 import { useStudioApi } from "./studio-api-context";
+import { StudioStatus } from "./studio-status";
 import { studioPrincipalId, studioPrincipalIsAdmin } from "./ui-utils";
 import { editorClassName as css } from "./studio-editor.styles";
 import { home as s } from "./project-home.styles";
@@ -79,7 +80,12 @@ export function OpportunityReview({
   const sameAccount = (): boolean =>
     !!principal && principal === studioPrincipalId();
   const existing = entry?.frontmatter[group.field];
-  if (record.isPending) return <p role="status">Opening opportunity…</p>;
+  if (record.isPending)
+    return (
+      <StudioStatus tone="busy" placement="section">
+        Loading opportunity…
+      </StudioStatus>
+    );
   if (
     record.isError ||
     !entry ||
@@ -87,9 +93,9 @@ export function OpportunityReview({
     (existing !== undefined && (!Array.isArray(existing) || existing.length))
   )
     return (
-      <p role="alert">
+      <StudioStatus tone="error" placement="section">
         This opportunity is unavailable, already linked or no longer on Watch.
-      </p>
+      </StudioStatus>
     );
   const prepare = async (): Promise<void> => {
     if (start.kind !== "unprepared" || !sameAccount()) return;
@@ -286,7 +292,7 @@ export function OpportunityReview({
           </Button>
         </form>
       )}
-      {failure && <p role="alert">{failure}</p>}
+      {failure && <StudioStatus tone="error">{failure}</StudioStatus>}
       <Button
         variant="ghost"
         disabled={start.kind === "preparing" || start.kind === "starting"}

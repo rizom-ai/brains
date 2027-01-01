@@ -6,6 +6,7 @@ import type { ChatPageProps } from "./chat-page";
 import type { StudioChatDraftStore } from "./studio-chat-drafts";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
 import { roomStyles } from "./studio-rooms.styles";
+import { StudioStatus } from "./studio-status";
 import type { ChatRooms } from "./use-chat-rooms";
 const ChatProjects = lazy(() => import("./chat-projects"));
 
@@ -71,7 +72,11 @@ export function ChatRailRooms(
             <span aria-hidden="true">›</span>
           </button>
           {projectsOpen && (
-            <Suspense fallback={<span role="status">Opening projects…</span>}>
+            <Suspense
+              fallback={
+                <StudioStatus tone="busy">Loading projects…</StudioStatus>
+              }
+            >
               <ChatProjects
                 key={principal}
                 close={() => showProjects(false)}

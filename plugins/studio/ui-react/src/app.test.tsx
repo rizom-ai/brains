@@ -111,11 +111,10 @@ describe("compiled editor surface contracts", () => {
     expect(compiledStyles).toContain("overflow:visible");
     expect(compiledStyles).toContain("position:sticky");
     expect(compiledStyles).toContain("overflow-wrap:anywhere");
-    expect(compiledStyles).toContain("margin-left:14px");
-    expect(compiledStyles).toContain(
-      "[data-studio-save-bar]:has(> [data-studio-status])",
-    );
-    expect(compiledStyles).toContain("-webkit-line-clamp:2");
+    // Recovery instructions must scroll, not disappear behind a line clamp.
+    expect(compiledStyles).toContain("max-height:35dvh");
+    expect(compiledStyles).toContain("max-height:24dvh");
+    expect(compiledStyles).toContain("overflow-y:auto");
   });
 });
 

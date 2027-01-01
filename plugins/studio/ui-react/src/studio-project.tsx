@@ -22,6 +22,7 @@ import { studioChatDraftKey } from "./studio-chat-draft-key";
 import { taskThreads, trackedJobCount } from "./studio-chat-tasks";
 import { collectionMemberStyles as styles } from "./studio-collection-members.styles";
 import { editorClassName as css } from "./studio-editor.styles";
+import { StudioStatus } from "./studio-status";
 import { getStudioRouterBasePath } from "./studio-router";
 import { useChatMarks } from "./use-chat-marks";
 import { entityTitle, studioPrincipalId } from "./ui-utils";
@@ -243,7 +244,9 @@ export default function Project({
         does not share it.
       </span>
       <div className={css("", styles.row)}>
-        <strong>Conversations · {threads.length}</strong>
+        <strong>
+          Conversations{query.isSuccess && ` · ${threads.length}`}
+        </strong>
         <Button
           type="button"
           onClick={() => void start()}
@@ -255,11 +258,15 @@ export default function Project({
         </Button>
       </div>
       {key.length > 263 || prompt.length > 30000 ? (
-        <span role="alert">
+        <StudioStatus tone="error">
           The project address or reference list is too long for Chat.
-        </span>
+        </StudioStatus>
       ) : null}
-      {opening.failure && <span role="alert">{opening.failure}</span>}
+      {opening.failure && (
+        <StudioStatus inline tone="error">
+          {opening.failure}
+        </StudioStatus>
+      )}
       <label className={css("", styles.stack)}>
         Instructions for the next draft
         <Input
@@ -315,34 +322,29 @@ export default function Project({
           selection.
         </span>
       )}
-      {query.isPending && <span role="status">Finding conversations…</span>}
+      {query.isPending && (
+        <StudioStatus inline tone="busy">
+          Loading conversations…
+        </StudioStatus>
+      )}
       {(query.isError || query.data?.partial) && (
-        <div role="status">
-          Some conversations may be missing.{" "}
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={() => void query.refetch()}
-          >
-            Retry
-          </Button>
-        </div>
+        <StudioStatus tone="error" onRetry={() => void query.refetch()}>
+          Some conversations may be missing.
+        </StudioStatus>
       )}
       {query.isSuccess && !threads.length && (
         <span>No active conversations linked yet.</span>
       )}
       {links.isError || linking.failure ? (
-        <span role="alert">
-          {LINKS_UNAVAILABLE}{" "}
-          <Button
-            onClick={() => {
-              linking.clear();
-              void links.refetch();
-            }}
-          >
-            Retry
-          </Button>
-        </span>
+        <StudioStatus
+          tone="error"
+          onRetry={() => {
+            linking.clear();
+            void links.refetch();
+          }}
+        >
+          {LINKS_UNAVAILABLE}
+        </StudioStatus>
       ) : null}
       {!query.isError && links.isSuccess && (
         <label>
@@ -417,11 +419,14 @@ export default function Project({
               {reviewed === thread && (
                 <div className={css("", styles.stack)}>
                   {excerpts.isError ? (
-                    <span role="alert">
-                      Could not read bookmarks. Open the conversation to retry.
-                    </span>
+                    <StudioStatus
+                      tone="error"
+                      onRetry={() => void excerpts.refetch()}
+                    >
+                      Could not load bookmarks.
+                    </StudioStatus>
                   ) : excerpts.isFetching ? (
-                    <span role="status">Reading bookmarks…</span>
+                    <StudioStatus tone="busy">Loading bookmarks…</StudioStatus>
                   ) : (
                     <>
                       {excerpts.data?.map((message) => (

@@ -9,6 +9,7 @@ import type { RoomNote } from "./room-note";
 import { othersIn, whoReads } from "./room-words";
 import { StudioAskPanel, type StudioAskPanelProps } from "./studio-ask-panel";
 import { askStyles as s } from "./studio-ask-panel.styles";
+import { StudioStatus } from "./studio-status";
 import { useStudioApi } from "./studio-api-context";
 import { studioPrincipalId } from "./ui-utils";
 import { readRooms } from "./room-focus";
@@ -163,13 +164,21 @@ export function StudioAskBeside(
             />
           ) : (
             <div {...stylex.props(s.begin)}>
-              <p role="status" {...stylex.props(s.notice)}>
+              <StudioStatus
+                tone={
+                  roomsQuery.isPending
+                    ? "busy"
+                    : roomsQuery.isError
+                      ? "error"
+                      : undefined
+                }
+              >
                 {roomsQuery.isPending
-                  ? "Opening the conversation…"
+                  ? "Loading conversation…"
                   : roomsQuery.isError
                     ? "The conversation cannot be reached. Trying again…"
                     : "This conversation is not open to you."}
-              </p>
+              </StudioStatus>
               {!roomsQuery.isPending && (
                 <Button
                   type="button"
@@ -279,7 +288,7 @@ function BringIn(
         await props.onOpened(roomId);
       },
       // The brain's log has the reason; here they can try it again.
-      { failed: "This did not work. Try it again." },
+      { failed: "Could not start the conversation. Try again." },
     );
   return (
     <aside {...stylex.props(s.panel)} aria-label="Bring in people">
@@ -291,21 +300,13 @@ function BringIn(
       />
       <div {...stylex.props(s.begin)}>
         {readers.isPending ? (
-          <p role="status" {...stylex.props(s.notice)}>
+          <StudioStatus tone="busy">
             Looking up who can read this {typeLabel}…
-          </p>
+          </StudioStatus>
         ) : !people ? (
-          <p role="alert" {...stylex.props(s.notice)}>
-            Who can read this {typeLabel} is not known right now.{" "}
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => void readers.refetch()}
-            >
-              Try again
-            </Button>
-          </p>
+          <StudioStatus tone="error" onRetry={() => void readers.refetch()}>
+            Could not check who can read this {typeLabel}.
+          </StudioStatus>
         ) : people.length === 0 ? (
           <p {...stylex.props(s.notice)}>
             Nobody else on the team can read this {typeLabel}.
@@ -341,9 +342,7 @@ function BringIn(
           </>
         )}
         {opening.failure && (
-          <p role="alert" {...stylex.props(s.notice)}>
-            {opening.failure}
-          </p>
+          <StudioStatus tone="error">{opening.failure}</StudioStatus>
         )}
       </div>
       <div {...stylex.props(s.beginFoot)}>

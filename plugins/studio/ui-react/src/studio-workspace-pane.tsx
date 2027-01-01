@@ -1,5 +1,4 @@
 /** @jsxImportSource react */
-import { Button } from "@brains/app-ui-react";
 import { VisuallyHidden } from "radix-ui";
 import {
   OperatorActionButton,
@@ -273,11 +272,8 @@ export function StudioWorkspacePane(
   const Surface = props.besideChat ? "section" : "main";
   return workspaceError && !declarativeWorkspaceData ? (
     <Surface className={workspaceClassName("")}>
-      <StudioStatus tone="error">
+      <StudioStatus tone="error" onRetry={props.onRetryRead}>
         {workspaceError}
-        <Button type="button" variant="ghost" onClick={props.onRetryRead}>
-          Retry
-        </Button>
       </StudioStatus>
     </Surface>
   ) : declarativeWorkspaceData && declarativeHead ? (
@@ -317,11 +313,12 @@ export function StudioWorkspacePane(
         )}
       >
         {workspaceError && (
-          <StudioStatus tone="error">
+          <StudioStatus
+            tone="error"
+            placement="section"
+            onRetry={props.onRetryRead}
+          >
             Showing previously loaded content. {workspaceError}
-            <Button type="button" variant="ghost" onClick={props.onRetryRead}>
-              Retry
-            </Button>
           </StudioStatus>
         )}
         {project && (

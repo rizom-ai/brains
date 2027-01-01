@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { StudioActionStatus, StudioStatus } from "./studio-status";
 import { getErrorMessage } from "@brains/utils/error";
 import * as stylex from "@stylexjs/stylex";
 import {
@@ -47,7 +48,7 @@ export function BodyImagePicker(props: {
         const images = await source.library();
         if (current()) setRecent(images.slice(0, RECENT));
       },
-      { failed: "Your images could not be loaded. You can still upload." },
+      { failed: "Could not load images. You can still upload." },
     );
     return (): void => {
       forget();
@@ -89,20 +90,22 @@ export function BodyImagePicker(props: {
         failed: missed(files.length),
         saying:
           files.length === 1
-            ? "Adding the image…"
-            : `Adding ${files.length} images…`,
+            ? "Uploading image…"
+            : `Uploading ${files.length} images…`,
       },
     );
   };
-  const status = uploading.said ?? loading.failure;
+  const status = uploading.said ? uploading.state : loading.state;
+  const told =
+    status.kind === "running" ? uploading.running : status.kind !== "resting";
 
   return (
     <Dialog open={open} onOpenChange={props.onOpenChange}>
       <DialogContent aria-describedby={undefined} data-body-image-picker="">
         <DialogTitle>Add an image</DialogTitle>
         {recent === undefined ? (
-          !loading.failure && (
-            <p {...stylex.props(s.note)}>Loading your images…</p>
+          loading.running && (
+            <StudioStatus tone="busy">Loading images…</StudioStatus>
           )
         ) : recent.length > 0 ? (
           <ul {...stylex.props(s.grid)} aria-label="Your recent images">
@@ -126,9 +129,11 @@ export function BodyImagePicker(props: {
               </li>
             ))}
           </ul>
-        ) : (
-          <p {...stylex.props(s.note)}>No images yet: upload the first.</p>
-        )}
+        ) : !told ? (
+          <StudioStatus tone="info">
+            No images yet. Upload an image to get started.
+          </StudioStatus>
+        ) : null}
         <div {...stylex.props(s.actions)}>
           <label {...stylex.props(s.action)}>
             <input
@@ -153,11 +158,7 @@ export function BodyImagePicker(props: {
             Take a photo
           </label>
         </div>
-        {status && (
-          <p {...stylex.props(s.note)} role="status">
-            {status}
-          </p>
-        )}
+        <StudioActionStatus state={status} />
       </DialogContent>
     </Dialog>
   );

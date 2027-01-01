@@ -363,7 +363,7 @@ describe("useChatSessions", () => {
     });
 
     expect(harness.sessions().sessionControls.error).toBe(
-      "Sessions: Could not load data. Retry or reload Chat.",
+      "Conversations: Could not load data. Retry or reload Chat.",
     );
 
     await act(async () => harness.sessions().sessionControls.onRetry());

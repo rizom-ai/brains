@@ -12,7 +12,8 @@ import {
 import { useStudioApi } from "../studio-api-context";
 import { studioEntityPath } from "../../../src/studio-paths";
 import { readErrorMessage } from "../read-error";
-import { AccountNote, AccountSection } from "./account-primitives";
+import { StudioStatus } from "../studio-status";
+import { AccountSection } from "./account-primitives";
 
 /** A plugin's workspace placed on the Account: one of its sections. */
 export interface AccountWorkspaceSection {
@@ -69,9 +70,17 @@ export function AccountWorkspaceSectionView(props: {
           }}
         />
       ) : loaded.error ? (
-        <AccountNote>{readErrorMessage(loaded.error)}</AccountNote>
+        <StudioStatus
+          tone="error"
+          placement="section"
+          onRetry={() => void loaded.refetch()}
+        >
+          {readErrorMessage(loaded.error)}
+        </StudioStatus>
       ) : (
-        <AccountNote>Opening {workspace.label}…</AccountNote>
+        <StudioStatus tone="busy" placement="section">
+          Loading {workspace.label}…
+        </StudioStatus>
       )}
     </AccountSection>
   );

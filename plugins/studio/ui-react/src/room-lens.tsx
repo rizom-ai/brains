@@ -9,6 +9,7 @@ import {
 import { useState, type ReactElement } from "react";
 import { saveRoomFocus, useRoomFocus } from "./room-focus";
 import { useStudioApi } from "./studio-api-context";
+import { StudioStatus } from "./studio-status";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
 import { roomStyles } from "./studio-rooms.styles";
 import { RoomMissed, type RoomNews } from "./room-missed";
@@ -222,10 +223,10 @@ export function RoomFilters({
           )}
           {following && focus.mode === "muted" && <small>Room muted</small>}
           {error && (
-            <small role="alert">
+            <StudioStatus inline tone="error">
               Could not confirm. Refresh to check. Follow up to 50 threads per
               room.
-            </small>
+            </StudioStatus>
           )}
         </div>
       )}
@@ -326,7 +327,11 @@ export function RoomMessageActions({
         );
       })}
       {expanded && <small>Visible to everyone in this Studio room.</small>}
-      {marking.failure && <small role="alert">{marking.failure}</small>}
+      {marking.failure && (
+        <StudioStatus inline tone="error">
+          {marking.failure}
+        </StudioStatus>
+      )}
     </div>
   );
 }
