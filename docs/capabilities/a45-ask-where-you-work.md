@@ -14,6 +14,7 @@ title: Ask where you work
 canDo: "Ask about what is open in front of them, an entry or a whole page such as Tasks: in Studio (side panel, ⌘K, a text selection, a Memory search), in Obsidian or in Neovim"
 feature: Studio Ask panel on open Library entries, whose text it changes when asked, on tasks, opportunities and events, on Tasks, Opportunities and Calendar as a whole, and selection actions, ⌘K for Trusted members; Obsidian and Neovim plugins
 # Guide review: applying a field suggestion in Ask is not a guide submission.
+# Keyboard focus is confined to full-screen questions in Studio. Other clients are unchanged.
 packages:
   - "@brains/studio"
   - "@brains/obsidian-plugin"

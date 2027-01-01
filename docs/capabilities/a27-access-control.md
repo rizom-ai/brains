@@ -18,6 +18,7 @@ feature: Built-in visibility (`public` / `shared` / `restricted`) and roles (Pub
 # Guide review: confirmation still checks the caller and preserves the record's visibility.
 # Ask review at alpha.1181: asking for a source never widens the visitor's public, published-only access.
 # Projection cancellation at alpha.1190 preserves access checks and target visibility.
+# The full-screen panel follows the same permissions when showing questions or inviting people.
 packages:
   - "@brains/entity-service"
   - "@brains/core"

@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { StudioBesidePanel } from "./studio-beside-panel";
 import { StudioStatus } from "./studio-status";
 import { Button, useAction } from "@brains/app-ui-react";
 import { errorMessage } from "./ui-utils";
@@ -64,8 +65,9 @@ export function StudioCommentsBeside(props: {
       ?.scrollIntoView({ block: "nearest" });
   }, [active]);
   return (
-    <aside
+    <StudioBesidePanel
       ref={panelRef}
+      onDismiss={props.onClose}
       {...stylex.props(panel.panel)}
       aria-label="Comments"
       data-studio-comments=""
@@ -165,7 +167,7 @@ export function StudioCommentsBeside(props: {
           </details>
         )}
       </div>
-    </aside>
+    </StudioBesidePanel>
   );
 }
 

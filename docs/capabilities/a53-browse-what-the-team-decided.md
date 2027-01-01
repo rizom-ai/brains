@@ -14,6 +14,7 @@ title: Browse what the team decided
 canDo: List and search the decisions, insights and tasks that still hold, and ask the brain about them
 feature: "Studio Brain → Memory (`conversation-memory`): project filter, sources and replacement history"
 # Guide review: memory matches alone no longer trigger a follow-up after a save.
+# A question about a decision uses the same full-screen keyboard navigation as other entry questions.
 packages:
   - "@brains/studio"
   - "@brains/conversation-memory"

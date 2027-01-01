@@ -16,6 +16,7 @@ feature: "`web-chat` guest Ask (`/ask` or embedded in Dashboard), editable draft
 # Guide review: visitors are not offered admin guide submissions.
 # Ask review at alpha.1184: Generated source rows omit rejected links and identifiable unlinked titles. Ordinary prose and authored FAQ answers stay intact.
 # Ask review at alpha.1181: Ask looks for requested sources afresh and can retry when the first search returns text but no linkable page.
+# The visitor form is separate from the full-screen Ask panel in Studio.
 packages:
   - "@brains/web-chat"
   - "@brains/faq"
