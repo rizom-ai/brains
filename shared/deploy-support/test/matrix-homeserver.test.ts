@@ -14,6 +14,7 @@ import { buildHomeserverReloadScript } from "../src/deploy-scripts/reload-homese
 import { buildHomeserverRestoreScript } from "../src/deploy-scripts/restore-homeserver";
 import { renderPredeployBackupRemoteScript } from "../src/deploy-scripts/create-predeploy-backup";
 import { renderHomeserverBackupStep } from "../src/deploy-scripts/predeploy-backup-remote-steps";
+import { startHomeserverProcess } from "./homeserver-process";
 
 const deploy = renderKamalDeploy({ serviceName: "rover" });
 
@@ -174,11 +175,14 @@ describe("backing up the homeserver before a deploy", () => {
   async function runBackupStep(options: {
     running: boolean;
     producesBackup: boolean;
+    restarting?: boolean;
   }): Promise<{
     exitCode: number;
     stderr: string;
     backups: string[];
     media: string[];
+    /** What Docker was asked, by subcommand. */
+    docker: string[];
   }> {
     const dir = await mkdtemp(join(tmpdir(), "brains-matrix-backup-"));
     const fakeBin = await mkdtemp(join(tmpdir(), "brains-fake-docker-"));
@@ -189,12 +193,20 @@ describe("backing up the homeserver before a deploy", () => {
     // From an earlier deploy; its file was deleted since.
     await mkdir(join(dir, "backup-media"));
     await writeFile(join(dir, "backup-media", "deleted"), "");
+    const pid = options.restarting
+      ? 0
+      : await startHomeserverProcess(
+          options.producesBackup
+            ? `touch "${dir}/backup/meta/2" && rm "${dir}/backup/meta/1"`
+            : "true",
+        );
     await writeFile(
       join(fakeBin, "docker"),
       `#!/usr/bin/env bash
+echo "$1" >> "${dir}/calls"
 case "$1" in
   ps) ${options.running ? 'echo "rover-matrix"' : "true"} ;;
-  kill) ${options.producesBackup ? `touch "${dir}/backup/meta/2" && rm "${dir}/backup/meta/1"` : "true"} ;;
+  inspect) echo ${pid} ;;
 esac
 `,
       { mode: 0o755 },
@@ -205,11 +217,13 @@ esac
     });
     const backups = (await readdir(join(dir, "backup", "meta"))).sort();
     const media = await readdir(join(dir, "backup-media"));
+    const calls = await readFile(join(dir, "calls"), "utf8");
     return {
       exitCode: result.exitCode,
       stderr: result.stderr,
       backups,
       media,
+      docker: calls.split("\n").filter(Boolean),
     };
   }
 
@@ -221,6 +235,27 @@ esac
       backups: ["2"],
       // Tuwunel's own backup leaves out the files people sent.
       media: ["photo"],
+    });
+  });
+
+  it("leaves the signal to the host: Docker no longer restarts a container it signaled", async () => {
+    const { docker } = await runBackupStep({
+      running: true,
+      producesBackup: true,
+    });
+    expect(docker).toEqual(["ps", "inspect"]);
+  });
+
+  it("signals nothing while the homeserver restarts, and refuses the deploy", async () => {
+    const result = await runBackupStep({
+      running: true,
+      producesBackup: true,
+      restarting: true,
+    });
+    expect(result).toMatchObject({
+      exitCode: 1,
+      stderr: "pre-deploy snapshot: the homeserver is not running\n",
+      backups: ["1"],
     });
   });
 
