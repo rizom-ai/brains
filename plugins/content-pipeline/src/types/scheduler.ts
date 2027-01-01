@@ -44,6 +44,8 @@ export interface PublishSuccessEvent {
   entityType: string;
   entityId: string;
   result: PublishResult;
+  /** It had a publication date already: this is not the first time. */
+  republished?: true | undefined;
 }
 
 export interface SchedulerConfig {

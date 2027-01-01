@@ -41,6 +41,7 @@ type PublishCompletedPayloadSchema = z.ZodObject<{
     id: z.ZodString;
     url: z.ZodOptional<z.ZodString>;
   }>;
+  republished: z.ZodOptional<z.ZodLiteral<true>>;
 }>;
 
 /** An entity was published: the provider's id for it, and its URL if it has one. */
@@ -52,6 +53,8 @@ export const publishCompletedPayloadSchema: PublishCompletedPayloadSchema =
       id: z.string(),
       url: z.string().optional(),
     }),
+    /** It had a publication date already: this is not the first time. */
+    republished: z.literal(true).optional(),
   });
 
 export type PublishCompletedPayload = z.output<

@@ -8,13 +8,16 @@ import { getErrorMessage } from "@brains/utils/error";
 import type { SchedulerMessagePublisher } from "./types/scheduler";
 import type { QueueEntry, UnrecordedFailure } from "./queue-manager";
 import type { RetryTracker } from "./retry-tracker";
-import { PUBLISH_FAILED, type PublishEntityExecutor } from "./publish-executor";
+import {
+  PUBLISH_FAILED,
+  type PublishEntityExecutor,
+  type PublishEntitySuccess,
+} from "./publish-executor";
 import type { Logger } from "@brains/utils/logger";
 import type { PublishSuccessEvent } from "./types/scheduler";
 import {
   publishCompletedChannel,
   publishFailedChannel,
-  type PublishCompletedPayload,
   type PublishFailedPayload,
 } from "@brains/contracts";
 
@@ -85,12 +88,7 @@ export async function executeWithProvider(
       return "ended";
     }
 
-    sendPublishCompleted(
-      entry.entityType,
-      entry.entityId,
-      publishResult.result,
-      deps,
-    );
+    sendPublishCompleted(publishCompleted(publishResult), deps);
     return "ended";
   } catch (error) {
     const errorMessage = getErrorMessage(error);
@@ -141,23 +139,33 @@ async function announceFailed(
   deps.onFailed?.(event);
 }
 
+/** A publish that succeeded, as the brain's other packages hear of it. */
+export function publishCompleted({
+  entity,
+  result,
+  republished,
+}: PublishEntitySuccess): PublishSuccessEvent {
+  return {
+    entityType: entity.entityType,
+    entityId: entity.id,
+    result,
+    ...(republished && { republished }),
+  };
+}
+
 /**
  * Report successful publish via message bus
  */
 export function sendPublishCompleted(
-  entityType: string,
-  entityId: string,
-  result: PublishSuccessEvent["result"],
+  event: PublishSuccessEvent,
   deps: Pick<PublishDeps, "retryTracker" | "messageBus" | "onPublish">,
 ): void {
-  deps.retryTracker.clearRetries(entityId);
+  deps.retryTracker.clearRetries(event.entityId);
 
-  if (deps.messageBus) {
-    const payload: PublishCompletedPayload = { entityType, entityId, result };
-    void deps.messageBus.broadcast(publishCompletedChannel, payload);
-  }
+  if (deps.messageBus)
+    void deps.messageBus.broadcast(publishCompletedChannel, event);
 
-  deps.onPublish?.({ entityType, entityId, result });
+  deps.onPublish?.(event);
 }
 
 /**

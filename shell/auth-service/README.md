@@ -47,6 +47,15 @@ Every cookie this package sets is `HttpOnly`, `SameSite=Lax`, `Secure` and `Path
 
 On plain `http://localhost` the first three drop the prefix and `Secure`, because not every browser takes `Secure` cookies there. `isSecureRequest` decides it from the host the request reached, never from a setting. A deployed brain accepts no unprefixed session cookie; it clears one from before the prefix when a browser sends it to an auth route.
 
+## Failed sign-ins
+
+Anybody can fail to sign in, so what a failure may do is limited (`src/failed-sign-ins.ts`). A failure is a passkey that does not verify, or a return from another brain that does not sign anyone in.
+
+- **Only failures are counted, after the check.** A passkey saved for this brain signs in whatever failed before, from the attacker's own network and behind an unnamed proxy too. Setup links and returns from another brain that succeed are not touched either. No count is kept per account or per passkey: a stranger could use it up for the owner.
+- **Counted:** 30 in ten minutes from one network (an IPv4 /24 or IPv6 /64, of the visitor's address as the host resolves it), and 1,000 from all of them. Past that nothing is written, and a failed passkey is answered 429 with `Retry-After`.
+- **Written down:** the first 5 of a day from one network, and the first 20 from all of them, have an entry each in the access log. The others share one entry a day per action, with their `count`. That is at most 20 entries and two shared ones a day, however many requests come.
+- **A local address** has only the limits for all networks, in both cases.
+
 ## Signing in through another brain
 
 A person can sign in to this brain through another brain they have an account on, with no passkey here. This brain is an OpenID Connect client of that brain, without registration: it serves its client metadata document at `/auth/brain-sign-in/client.json` and its callback at `/auth/brain-sign-in/callback`.
@@ -56,7 +65,7 @@ A person can sign in to this brain through another brain they have an account on
 - **Coming in with an invitation.** The page a setup link opens offers "Use your brain" beside creating a passkey, to people who were invited or sent a new link, not to the first person of a new brain. The setup link stays the proof that they were reached: it is checked before that brain is asked anything, and again when they come back. Recording the brain, making them active and using up the link are one transaction, so nobody is left active without a way in, or with a brain on an account that never opened. An account another person here holds is refused. After any refusal the link still works, and they can create a passkey.
 - **Who can act as whom.** Whoever runs the other brain can sign in here as each person who linked it, with that person's role here, and as nobody else. When that brain is away, sessions and Claude connections already given out go on; a new sign-in needs a passkey here, or a new setup link from an admin.
 - **The way back** belongs to the browser that started it. The other brain knows the state, so whoever arrives without the cookie learns nothing of what was started, an invitation's link least of all, and does not use it up. The answer names the brain that gives it (`iss`, RFC 9207); one from another brain than the one asked is refused before its code is sent anywhere.
-- **Requests to the other brain** go only to public addresses, through the check CIMD fetches use, never follow redirects, and must stay on that brain's origin. Every refusal is audited as `auth.brain_sign_in.failed` with a reason, and the page offers the passkey.
+- **Requests to the other brain** go only to public addresses, through the check CIMD fetches use, never follow redirects, and must stay on that brain's origin. Every refusal is audited as `auth.brain_sign_in.failed` with a reason, within the limits for [failed sign-ins](#failed-sign-ins), and the page offers the passkey.
 - **Starting is bounded.** A network (an IPv4 /24 or IPv6 /64, of the visitor's address as the host resolves it) can start 30 sign-ins in ten minutes, and all networks together 1,000; past that the answer is 429 with `Retry-After`. A local address has only the limit for all networks. People signed in or invited here are counted apart from strangers on the login page. The other brain's configuration is read once a minute at most, and ten seconds after a failure.
 - **As the brain signed in through,** a request asking only `openid` and `profile` from a client named by its metadata document reads "Sign in to <host> as <name>?", with the host from the client id. The approval is remembered per person and client; a later sign-in with a session here passes without asking until the person removes it on their Account page.
 

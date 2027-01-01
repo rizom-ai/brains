@@ -338,7 +338,7 @@ Settings is who has access, what is connected, and your account. Everyone sees t
   - **People**: everyone with access, their role, connected channels and status, and the brain's relationships with peer brains.
   - **Groups**: named sets of people, such as Board, to share records with at once. Create a group, add people with an active account and remove them again. Whoever is in a group reads every record shared with it. Deleting a group ends that access for all its members. Its records keep the group's name, so a new group with the same name receives them.
   - **Invitations**: **Add a person** invites someone as Admin or Trusted. Pending and past invitations are listed, with **Resend** and **Cancel**. With **Automatic** delivery the brain sends the link itself; with **Manual** delivery, copy the link the invitation shows, send it yourself and choose **Confirm delivered**.
-  - **Access activity**: the access audit log.
+  - **Access activity**: the access audit log. When many sign-ins fail in a day, one entry stands for most of them and says how many there were at least.
 - **Alerts** (Admin): where the brain writes when something needs you.
 - **Capacity** (Admin): every limit the brain runs under, and how full it is.
 - **[Account](#account)**: your sign-in, devices and apps, and how Studio looks.

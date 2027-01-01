@@ -88,7 +88,7 @@ With a provider:
 - Another capability that signs someone up, such as Paperstage's paid waitlist, goes through the same confirmation, unless it verified the address itself with a mailed link or, with Resend, the address is on the list already. The visitor is answered the same either way.
 - The public signup endpoint accepts up to 10 attempts per hour from one network and 100 across all visitors, including malformed submissions. Further attempts get HTTP 429 until the window resets. Behind a proxy other than Cloudflare, set [`http.proxy`](../packages/brain-cli/docs/brain-yaml-reference.md) to match it, or only the limit across all visitors holds.
 - Admins can list, add and remove subscribers with `newsletter_subscribers`; an address an admin adds is subscribed at once, without a confirmation.
-- `autoSendOnPublish: true` creates and sends a newsletter each time a blog post is published.
+- `autoSendOnPublish: true` mails each blog post once, when it is first published, now or from the queue. The brain writes a newsletter from the post and puts it in the publishing queue, where it goes out like any other issue: it appears on the Publishing board, waits while the schedule is paused, and is **Failed** or **May have gone out** when the send goes wrong. Publishing the post again, such as after a correction, sends nothing, also when you deleted its newsletter. A post that arrives already published, or a draft that already has a `publishedAt` date, is not mailed. To mail one of those, write a newsletter from it and publish that.
 
 The `publishing` bundle schedules a weekly newsletter draft (Mondays), skipped while a draft exists or when there is no post to draw from. Without a provider, newsletter entries are still kept and drafted, but not sent.
 

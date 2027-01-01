@@ -10,6 +10,7 @@ import {
   type ServiceRuntime,
 } from "@brains/sdk/internal/service-runtime";
 import { NewsletterSignup } from "@rizom/brain-ui/internal";
+import { getErrorMessage } from "@brains/utils/error";
 import { createElement as h, type ReactElement } from "react";
 import type {
   NewsletterDeliveryProvider,
@@ -20,7 +21,7 @@ import {
   SIGNUP_NEEDS_MAIL,
   type SignupRuntime,
 } from "./signup";
-import { handlePublishCompleted } from "./publish-handler";
+import { queuePostNewsletter } from "./publish-handler";
 
 export interface NewsletterProviderRegistration {
   pluginId: string;
@@ -42,11 +43,14 @@ const SIGNUP_TAKEN: Readonly<Record<SignupConfirmation, string>> = {
  * Register the selected newsletter provider's shared runtime integrations,
  * as the provider classes did: publishing for newsletters once every
  * plugin registered, the site's signup slot in every process, and with
- * auto-send, an issue for each published post. Returns what takes the
- * sign-ups nobody verified.
+ * auto-send, an issue queued for each newly published post. Returns what
+ * takes the sign-ups nobody verified.
  */
 export function registerNewsletterProvider(
-  runtime: Pick<ServiceRuntime, "listen" | "answer" | "entityReads" | "ready"> &
+  runtime: Pick<
+    ServiceRuntime,
+    "listen" | "answer" | "entityReads" | "entityWrites" | "ready"
+  > &
     SignupRuntime,
   provider: NewsletterDeliveryProvider,
   options: NewsletterProviderRegistration,
@@ -128,18 +132,21 @@ export function registerNewsletterProvider(
   runtime.listen(
     publishCompletedChannel,
     async ({ payload }) => {
-      if (!(await connected())) return;
-      const result = await handlePublishCompleted(
-        payload,
-        provider,
-        runtime.entityReads,
-        logger,
-      );
-      if (!result.success) {
+      const { entityType, entityId } = payload;
+      if (entityType !== "post" || !(await connected())) return;
+      try {
+        const result = await queuePostNewsletter(payload, runtime);
+        logger.info(
+          "queued" in result
+            ? "Queued the newsletter of a published post"
+            : "Sent no newsletter for a published post",
+          { entityId, ...result },
+        );
+      } catch (error) {
         logger.error("Newsletter auto-send failed", {
           provider: provider.name,
-          entityId: payload.entityId,
-          error: result.error,
+          entityId,
+          error: getErrorMessage(error),
         });
       }
     },
