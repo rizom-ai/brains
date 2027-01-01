@@ -173,7 +173,8 @@ export class ConversationService implements IConversationService {
   }
 
   /**
-   * Start a new conversation session (idempotent - returns existing or creates new)
+   * Start a new conversation session (idempotent - returns existing or creates
+   * new). One that another interface began is refused.
    */
   async startConversation(request: StartConversationRequest): Promise<string> {
     const { sessionId, interfaceType, channelId, personId, metadata } = request;
@@ -204,9 +205,11 @@ export class ConversationService implements IConversationService {
     if (existing) {
       if (consultation || existing.interfaceType === consultationInterfaceType)
         throw new Error("Consultation cannot be resumed");
-      if (guest || existing.interfaceType === guestInterfaceType) {
-        if (existing.interfaceType !== interfaceType)
-          throw new Error("Conversation scope mismatch");
+      // Who may read a conversation goes by the interface it began in, so what
+      // is said on another one is never added to it.
+      if (existing.interfaceType !== interfaceType)
+        throw new Error("Conversation scope mismatch");
+      if (guest) {
         const ownership = guestConversationOwnershipSchema.safeParse(
           coerceConversationMetadata(existing.metadata)["guest"],
         );
