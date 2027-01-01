@@ -1,4 +1,15 @@
+import { z } from "@brains/utils/zod";
 import type { AuthAppPasswordAccess } from "./auth-access";
+
+/**
+ * A name given to a person, by themselves or by whoever lets them in: as long
+ * as a page shows of one.
+ */
+export const personDisplayNameSchema: z.ZodString = z
+  .string()
+  .trim()
+  .min(1)
+  .max(160);
 
 /** Browser-safe, session-derived own-account contracts. */
 export const AUTH_ACCOUNT_MUTATION_ACTIONS = {

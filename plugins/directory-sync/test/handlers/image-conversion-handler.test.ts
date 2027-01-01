@@ -9,10 +9,19 @@ import {
   mock,
   spyOn,
 } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 import { CoverImageConversionJobHandler } from "../../src/handlers/image-conversion-handler";
+import { refuseLinks } from "../../src/lib/content-links";
 import type { CoverImageConversionJobData } from "../../src/types";
 import { createSilentLogger } from "@brains/test-utils";
 import type { ServicePluginContext } from "@brains/plugins";
@@ -80,7 +89,12 @@ describe("CoverImageConversionJobHandler", () => {
 
     mockFetcher = mock(() => Promise.resolve(VALID_PNG_DATA_URL));
 
-    handler = new CoverImageConversionJobHandler(context, logger, mockFetcher);
+    handler = new CoverImageConversionJobHandler(
+      context,
+      logger,
+      { refuseLinks: (path): Promise<void> => refuseLinks(dir, path) },
+      mockFetcher,
+    );
     progressReporter = createProgressReporter();
 
     dir = mkdtempSync(join(tmpdir(), "cover-image-conversion-"));
@@ -304,6 +318,29 @@ Some content here.
         expect(savedPost()).toBe(editedWhileFetching);
       },
     );
+
+    it("writes to no file whose folder became a link while its cover was fetched", async () => {
+      const folder = join(dir, "content/post");
+      const filePath = join(folder, "post.md");
+      mkdirSync(folder, { recursive: true });
+      writeFileSync(filePath, markdownWithCoverImageUrl);
+      mockFetcher.mockImplementation(async () => {
+        renameSync(folder, join(dir, "server"));
+        symlinkSync(join(dir, "server"), folder);
+        return VALID_PNG_DATA_URL;
+      });
+
+      const result = await handler.process(
+        createValidJobData({ filePath }),
+        "job-123",
+        progressReporter,
+      );
+
+      expect(result.error).toContain("content/post is a symbolic link");
+      expect(readFileSync(join(dir, "server/post.md"), "utf-8")).toBe(
+        markdownWithCoverImageUrl,
+      );
+    });
 
     it("should use customAlt when provided", async () => {
       givenPost(markdownWithCoverImageUrl);

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, symlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { openOfflineEntityDatabase } from "@brains/entity-service";
 import { runAssetsMigrate } from "../src/commands/assets-migrate";
@@ -142,6 +142,28 @@ describe("assets:verify", () => {
     expect(result.success).toBe(true);
     expect(result.message).toContain("1 mirrored file(s) match");
     expect(await readFile(file, "utf8")).toBe(seed);
+  });
+
+  it("compares no symbolic link, and fails naming it", async () => {
+    const { path, brainData } = await migrated([
+      ["cover", dataUrl("png", PNG)],
+    ]);
+    const elsewhere = join(dirname(path), "private.png");
+    await writeFile(elsewhere, PNG);
+    await symlink(elsewhere, join(brainData, "image", "cover.png"));
+
+    const result = await runAssetsVerify(
+      "/",
+      { database: path, brainData },
+      stopped,
+    );
+
+    expect(result.success).toBe(false);
+    expect(result.message).toContain("0 mirrored file(s) match");
+    expect(result.message).toContain(
+      "symbolic link(s), not followed: image/cover.png",
+    );
+    expect(result.message).not.toContain("Export writes them");
   });
 
   it("fails when a mirrored file differs from the stored bytes", async () => {

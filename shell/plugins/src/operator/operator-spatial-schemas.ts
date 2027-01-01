@@ -53,7 +53,7 @@ const cartesianZoneSchema = z
     label: labelSchema,
     x: coordinateSchema,
     y: coordinateSchema,
-    memberIds: z.array(identifierSchema).max(500),
+    memberIds: z.array(identifierSchema),
   })
   .strict();
 const cartesianSpatialBlockSchema = z
@@ -126,7 +126,7 @@ const radialPointSchema = z
     tags: z.array(labelSchema).max(30).optional(),
     distance: coordinateSchema,
     bearing: z.number().finite().min(0).lt(360),
-    relatedIds: z.array(identifierSchema).max(100).optional(),
+    relatedIds: z.array(identifierSchema).optional(),
     tone: toneSchema.optional(),
     details: z.array(shortTextSchema).max(20).optional(),
   })
@@ -135,7 +135,7 @@ const spatialClusterSchema = z
   .object({
     id: identifierSchema,
     label: labelSchema,
-    memberIds: z.array(identifierSchema).min(2).max(500),
+    memberIds: z.array(identifierSchema).min(2),
   })
   .strict();
 const radialStratumSchema = z

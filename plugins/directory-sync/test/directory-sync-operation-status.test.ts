@@ -3,6 +3,9 @@ import {
   createMockShell,
 } from "@brains/plugins/test";
 import { describe, expect, it, mock } from "bun:test";
+import { mkdtemp, rm, symlink, unlink } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { BatchJobManager, JobQueueService } from "@brains/job-queue";
 import { migrateJobQueue } from "@brains/job-queue/migrate";
 import { createTestDatabase } from "@brains/test-utils";
@@ -30,12 +33,13 @@ function createService(
     staleGraceMs?: number;
     progressPersistenceIntervalMs?: number;
   },
+  syncPath: string = "/srv/brain-data",
 ): DirectorySyncOperationStatusService {
   return new DirectorySyncOperationStatusService(
     context.runtimeState,
     context.jobs,
     context.logger,
-    "/srv/brain-data",
+    syncPath,
     options,
   );
 }
@@ -326,6 +330,38 @@ describe("DirectorySyncOperationStatusService", () => {
       path: "note/oversized.md",
       message: "File is 9 bytes; import limit is 8 bytes",
     });
+  });
+
+  it("keeps the issue of a link that leads nowhere until the link is gone", async () => {
+    const syncPath = await mkdtemp(join(tmpdir(), "status-link-"));
+    await symlink(join(syncPath, "nowhere"), join(syncPath, "leak.md"));
+    const service = createService(createContext(), undefined, syncPath);
+    await service.initialize();
+    const nothing = {
+      imported: 0,
+      skipped: 0,
+      failed: 0,
+      quarantined: 0,
+      quarantinedFiles: [],
+      errors: [],
+      jobIds: [],
+    };
+    const other = { batchId: "other", paths: ["other.md"] };
+    await service.addImportResult({
+      ...nothing,
+      skipped: 1,
+      issues: [{ path: "leak.md", message: "leak.md is a symbolic link" }],
+    });
+
+    await service.addImportResult(nothing, other);
+    expect((await service.getSnapshot()).issues).toMatchObject([
+      { path: "leak.md" },
+    ]);
+
+    await unlink(join(syncPath, "leak.md"));
+    await service.addImportResult(nothing, other);
+    expect((await service.getSnapshot()).issues).toEqual([]);
+    await rm(syncPath, { recursive: true, force: true });
   });
 
   it("reconciles a completed Git request through its terminal import batch", async () => {

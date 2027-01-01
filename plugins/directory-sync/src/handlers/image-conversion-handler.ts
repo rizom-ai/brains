@@ -11,7 +11,7 @@ import { PROGRESS_STEPS, JobResult } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 import { stageImageEntity } from "@brains/image";
 import { coverImageConversionJobSchema } from "../types";
-import type { CoverImageConversionJobData } from "../types";
+import type { CoverImageConversionJobData, IFileOperations } from "../types";
 
 const frontmatterRecordSchema = z.record(z.string(), z.unknown());
 
@@ -44,15 +44,18 @@ export class CoverImageConversionJobHandler {
     coverImageConversionJobSchema;
   private readonly logger: Logger;
   private readonly context: DirectorySyncCore;
+  private readonly files: Pick<IFileOperations, "refuseLinks">;
   private readonly fetcher: ImageFetcher;
 
   constructor(
     context: DirectorySyncCore,
     logger: Logger,
+    files: Pick<IFileOperations, "refuseLinks">,
     fetcher: ImageFetcher = fetchImageAsBase64,
   ) {
     this.logger = logger;
     this.context = context;
+    this.files = files;
     this.fetcher = fetcher;
   }
 
@@ -79,6 +82,7 @@ export class CoverImageConversionJobHandler {
       // Step 1: Re-read the file (may have changed since job was queued)
       let fileContent: string;
       try {
+        await this.files.refuseLinks(filePath);
         fileContent = await readFile(filePath, "utf-8");
       } catch (error) {
         this.logger.error("Failed to read file", {
@@ -217,6 +221,7 @@ export class CoverImageConversionJobHandler {
       // from this read to the rename that puts the new file in place.
       let converted: boolean;
       try {
+        await this.files.refuseLinks(filePath);
         const current = parseMarkdown(await readFile(filePath, "utf-8"));
         const currentParsed = frontmatterRecordSchema.safeParse(
           current.frontmatter,

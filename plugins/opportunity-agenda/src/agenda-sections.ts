@@ -58,7 +58,7 @@ function rowItem(
           badgePlacement: "copy" as const,
         }
       : {}),
-    links: [...projectLinks(row), ...(row.from ? catalogLink(row.from) : [])],
+    links: [...projectLinks(row), ...(row.from ? [catalogLink(row.from)] : [])],
     ...(options.moves.length > 0
       ? {
           actions: options.moves,

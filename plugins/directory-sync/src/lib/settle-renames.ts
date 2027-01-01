@@ -38,6 +38,7 @@ export interface SettleRenamesDeps {
     | "moveDocumentSidecar"
     | "moveEntityFile"
     | "readStoredText"
+    | "refuseLinks"
   >;
   base: SyncBaseStore;
   /** Whether a type is kept out of the content repo: it has no files to move. */
@@ -152,6 +153,7 @@ async function moveVersionFiles(
       TRANSLATION_TYPE,
       extname(path),
     );
+    if (await fileOperations.fileExists(target)) continue;
     if (!(await fileOperations.moveEntityFile(path, target))) continue;
     const hash = await base.get(TRANSLATION_TYPE, version.entityId);
     if (hash === undefined) continue;
@@ -300,6 +302,7 @@ async function heldNow(
   if (!target) return undefined;
   const { entityType, filePath } = target;
   try {
+    await deps.fileOperations.refuseLinks(filePath);
     if (keepsBytes(deps, entityType))
       return holding(entityType, await fileDigest(filePath));
     const text = await deps.fileOperations.readStoredText(filePath);

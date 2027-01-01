@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "bun:test";
 import {
   existsSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   utimesSync,
@@ -72,6 +73,62 @@ describe("a folder synced with a brain", () => {
       true,
     );
     expect(await synced.vault.listFiles()).toEqual(["tea.md"]);
+  });
+
+  it("writes nothing outside the folder for names the brain sends, and syncs the rest", async () => {
+    brain = await openBrain();
+    root = mkdtempSync(join(tmpdir(), "folder-sync-"));
+    const opened = brain;
+    await opened.write("note", "tea", "# Tea\n");
+    const named = [
+      "%2E%2E%2Fevil.md",
+      "%2Ftmp%2Fevil.md",
+      "document/%2E%2E%2F%2E%2E%2Fevil.pdf",
+      "document/%2Fevil.pdf",
+    ].map(
+      (path) =>
+        `<response><href>/dav/${path}</href><getetag>"evil"</getetag></response>`,
+    );
+    const engine = new SyncEngine({
+      vault: new FolderVault(root),
+      drive: new DriveClient(
+        {
+          address: "https://brain.example",
+          username: USERNAME,
+          password: PASSWORD,
+        },
+        async (request) => {
+          if (request.url.includes("evil"))
+            return { status: 200, headers: {}, body: new Uint8Array([120]) };
+          const answer = await opened.fetch(request);
+          if (request.method !== "PROPFIND") return answer;
+          const listing = new TextDecoder()
+            .decode(answer.body)
+            .replace(/<\/(?:[A-Za-z]+:)?multistatus>/, `${named.join("")}$&`);
+          return { ...answer, body: new TextEncoder().encode(listing) };
+        },
+      ),
+      store: folderStateStore(root),
+    });
+
+    await engine.sync();
+    const first = await engine.applyFirstSync();
+    const next = await engine.sync();
+
+    expect(first.downloaded).toEqual(["tea.md"]);
+    for (const report of [first, next])
+      expect(report).toMatchObject({
+        status: "synced",
+        issues: [
+          {
+            path: "document//evil.pdf",
+            reason: "document//evil.pdf is not in the folder",
+          },
+        ],
+      });
+    expect(readdirSync(root).sort()).toEqual([FOLDER_STATE_DIR, "tea.md"]);
+    expect(existsSync(join(root, "..", "evil.md"))).toBe(false);
+    expect(existsSync("/tmp/evil.md")).toBe(false);
   });
 
   it("sends up a note saved in the folder", async () => {

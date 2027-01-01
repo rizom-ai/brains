@@ -20,10 +20,9 @@ import {
   studioActionsBlockSchema,
 } from "./operator-studio-action-schemas";
 import type { StudioViewSource } from "./operator-studio-source-types";
-import { validationIssues } from "./operator-view-diagnostics";
+import { parseFitted } from "./operator-view-fit";
 import {
   operatorIdentifierSchema as identifierSchema,
-  operatorRowIdentifierSchema as rowIdentifierSchema,
   operatorLabelSchema as labelSchema,
   operatorShortTextSchema as shortTextSchema,
   operatorTextSchema as textSchema,
@@ -104,7 +103,7 @@ const monthBlockSchema = z
       .array(
         z
           .object({
-            id: rowIdentifierSchema,
+            id: identifierSchema,
             day: z.iso.date(),
             title: labelSchema,
             /** When on that day, as the view words it, such as `09:30`. */
@@ -115,7 +114,7 @@ const monthBlockSchema = z
             /** What choosing the event opens. */
             link: linkTargetSchema.optional(),
             /** A row elsewhere in the view to mark, for an event with no link. */
-            target: rowIdentifierSchema.optional(),
+            target: identifierSchema.optional(),
           })
           .strict(),
       )
@@ -325,10 +324,10 @@ const studioDetailBlockSchema = z
     ]),
     open: z
       .object({
-        forId: rowIdentifierSchema,
+        forId: identifierSchema,
         title: labelSchema,
         record: z
-          .object({ entityType: identifierSchema, id: rowIdentifierSchema })
+          .object({ entityType: identifierSchema, id: identifierSchema })
           .strict()
           .optional(),
         blocks: z
@@ -441,7 +440,7 @@ const digestSchema: z.ZodObject<
       )
       .max(4),
     attention: z.number().int().nonnegative().optional(),
-    attentionInInbox: z.string().min(1).max(120).optional(),
+    attentionInInbox: z.string().min(1).optional(),
   })
   .strict();
 
@@ -454,32 +453,20 @@ const widgetDataSchema: z.ZodObject<
 export function parseDashboardView(
   input: unknown,
 ): RuntimeOperatorParseResult<RuntimeDashboardOperatorView> {
-  const result = viewSchema.safeParse(input);
-  return result.success
-    ? { success: true, data: result.data }
-    : { success: false, issues: validationIssues(result.error) };
+  return parseFitted(viewSchema, input);
 }
 export function parseDashboardDigest(
   input: unknown,
 ): RuntimeOperatorParseResult<RuntimeDashboardDigest> {
-  const result = digestSchema.safeParse(input);
-  return result.success
-    ? { success: true, data: result.data }
-    : { success: false, issues: validationIssues(result.error) };
+  return parseFitted(digestSchema, input);
 }
 export function parseDashboardWidgetData(
   input: unknown,
 ): RuntimeOperatorParseResult<RuntimeDashboardWidgetData> {
-  const result = widgetDataSchema.safeParse(input);
-  return result.success
-    ? { success: true, data: result.data }
-    : { success: false, issues: validationIssues(result.error) };
+  return parseFitted(widgetDataSchema, input);
 }
 export function parseStudioViewSource(
   input: unknown,
 ): RuntimeOperatorParseResult<StudioViewSource> {
-  const result = studioViewSourceSchema.safeParse(input);
-  return result.success
-    ? { success: true, data: result.data }
-    : { success: false, issues: validationIssues(result.error) };
+  return parseFitted(studioViewSourceSchema, input);
 }

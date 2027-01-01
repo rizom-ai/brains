@@ -1,4 +1,4 @@
-import { basename, join } from "node:path";
+import { basename } from "node:path";
 import {
   ASSET_REF_PREFIX,
   createAssetRef,
@@ -14,6 +14,7 @@ import {
   type BinaryAssetKind,
   type BrainDataFile,
 } from "../lib/binary-asset-kinds";
+import { describeLinks } from "../lib/brain-data-folder";
 import type { CommandResult } from "../lib/command-result";
 import {
   defaultOfflineDatabaseDeps,
@@ -101,7 +102,7 @@ export async function runAssetsReconcile(
     for (const kind of BINARY_ASSET_KINDS) {
       reports.push(
         await reconcileKind(connection, migrator, kind, {
-          directory: join(root, kind.entityType),
+          root,
           stored,
           dryRun: options.dryRun === true,
         }),
@@ -110,8 +111,9 @@ export async function runAssetsReconcile(
     const failed = reports.some((report) =>
       [...report.outcomes.keys()].some((outcome) => FAILURES.has(outcome)),
     );
+    const links = reports.flatMap((report) => report.links);
     return {
-      success: !failed,
+      success: !failed && links.length === 0,
       message: [
         `Binary asset reconcile${options.dryRun ? " dry-run" : ""} for ${database.path} from ${root}`,
         ...reports.flatMap((report) =>
@@ -130,9 +132,11 @@ export async function runAssetsReconcile(
                 ),
               ],
         ),
-        failed
-          ? "Resolve every mismatched, unrecoverable or changed row by hand."
-          : "Reconciled.",
+        ...describeLinks(links),
+        ...(failed
+          ? ["Resolve every mismatched, unrecoverable or changed row by hand."]
+          : []),
+        ...(!failed && links.length === 0 ? ["Reconciled."] : []),
       ].join("\n"),
     };
   } catch (error) {
@@ -150,13 +154,15 @@ interface KindReport {
   kind: BinaryAssetKind;
   outcomes: Map<Outcome, string[]>;
   unreadable: string[];
+  /** Symbolic links where its files could be, none of them followed. */
+  links: string[];
 }
 
 async function reconcileKind(
   connection: OfflineEntityConnection,
   migrator: OfflineBinaryMigrator,
   kind: BinaryAssetKind,
-  options: { directory: string; stored: Set<string>; dryRun: boolean },
+  options: { root: string; stored: Set<string>; dryRun: boolean },
 ): Promise<KindReport> {
   const { stored } = options;
   const rows = new Map(
@@ -170,7 +176,7 @@ async function reconcileKind(
       return [row.id, row] as const;
     }),
   );
-  const files = await kind.listFiles(options.directory);
+  const { files, links } = await kind.listFiles(options.root);
   const outcomes = new Map<Outcome, string[]>();
   const unreadable: string[] = [];
   const record = (outcome: Outcome, id: string): void => {
@@ -204,7 +210,7 @@ async function reconcileKind(
       record("unrecoverable", id);
     }
   }
-  return { kind, outcomes, unreadable };
+  return { kind, outcomes, unreadable, links };
 }
 
 /** What a file and its row call for; never a change to another reference. */
