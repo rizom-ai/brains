@@ -14,6 +14,16 @@ import {
 
 afterEach(closeBrains);
 
+/** What one network may start in ten minutes, and all of them together. */
+const PER_NETWORK = 30;
+const TOGETHER = 1_000;
+/** Of those: by networks that started one already, or that cannot be told apart. */
+const AGAIN = 200;
+
+/** A network of its own for each `index`. */
+const network = (index: number): string =>
+  `198.${18 + Math.floor(index / 256)}.${index % 256}.1`;
+
 const errorSchema = z.object({
   error: z.string(),
   error_description: z.string(),
@@ -173,6 +183,36 @@ describe("starting a sign-in through another brain", () => {
     expect(await start(brain, "203.0.113.1", { person: "usr_ada" })).toBe(200);
   });
 
+  it("stays open to everyone who starts for the first time when a few networks start all they can", async () => {
+    const brain = harness();
+    const few = await times(40 * PER_NETWORK, (index) =>
+      start(brain, network(index % 40)),
+    );
+    expect(few.filter((status) => status === 200)).toHaveLength(40 + AGAIN);
+
+    const rest = TOGETHER - 40 - AGAIN;
+    const first = await times(rest, (index) =>
+      start(brain, network(40 + index)),
+    );
+    expect(first.every((status) => status === 200)).toBe(true);
+    expect(await start(brain, network(40 + rest))).toBe(429);
+
+    brain.at(10 * 60 + 1);
+    expect(await start(brain, network(0))).toBe(200);
+    expect(await start(brain, network(0))).toBe(200);
+  });
+
+  it("takes nothing from first starts for a visitor who starts again", async () => {
+    const brain = harness();
+    const twice = await times(AGAIN, async (index) => [
+      await start(brain, network(index)),
+      await start(brain, network(index)),
+    ]);
+    expect(twice.flat().every((status) => status === 200)).toBe(true);
+    expect(await start(brain, network(0))).toBe(429);
+    expect(await start(brain, network(AGAIN))).toBe(200);
+  });
+
   it("counts each visitor Cloudflare names apart, with no proxy configured", async () => {
     const brain = harness();
     const visitor = (address: string): string | undefined =>
@@ -186,11 +226,12 @@ describe("starting a sign-in through another brain", () => {
   });
 
   it.each([
-    { who: "strangers", person: undefined },
-    { who: "signed-in people", person: "usr_ada" },
+    // None of them can be known to be new.
+    { who: "strangers", person: undefined, together: AGAIN },
+    { who: "signed-in people", person: "usr_ada", together: TOGETHER },
   ])(
-    "holds $who behind a proxy it was not told about to the brain's own limit, not to one network's",
-    async ({ person }) => {
+    "holds $who behind a proxy it was not told about to $together together, not to one network's limit",
+    async ({ person, together }) => {
       const brain = harness();
       const from = (address: string): Promise<number> =>
         start(
@@ -201,8 +242,10 @@ describe("starting a sign-in through another brain", () => {
       await times(30, () => from("203.0.113.5"));
       expect(await from("198.51.100.9")).toBe(200);
 
-      const statuses = await times(1_000, () => from("203.0.113.5"));
-      expect(statuses.filter((status) => status === 200)).toHaveLength(969);
+      const statuses = await times(TOGETHER, () => from("203.0.113.5"));
+      expect(statuses.filter((status) => status === 200)).toHaveLength(
+        together - 31,
+      );
       expect(statuses.at(-1)).toBe(429);
     },
   );
