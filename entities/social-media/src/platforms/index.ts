@@ -1,4 +1,8 @@
-import { beforePublishing, type PublishProvider } from "@brains/contracts";
+import {
+  beforePublishing,
+  publishRefusal,
+  type PublishProvider,
+} from "@brains/contracts";
 import type { PublishProviderRuntime } from "@brains/sdk/internal/entity-runtime";
 import type { Logger } from "@brains/utils/logger";
 import { z } from "@brains/utils/zod";
@@ -90,13 +94,13 @@ export function platformPublisher(
   const providerFor = (metadata: Record<string, unknown>): PublishProvider => {
     const named = platformSchema.safeParse(metadata["platform"]);
     if (!named.success) {
-      throw new Error(
+      throw publishRefusal(
         `Social post names no known platform: ${String(metadata["platform"])}`,
       );
     }
     const provider = providers.get(named.data);
     if (!provider) {
-      throw new Error(
+      throw publishRefusal(
         `${socialPlatform(named.data).label} is not configured: add social-media.platforms.${named.data} to brain.yaml`,
       );
     }
