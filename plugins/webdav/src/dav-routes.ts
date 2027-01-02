@@ -368,6 +368,12 @@ async function put(server: DavServer, dav: DavRequest): Promise<Response> {
   const { path } = dav;
   if (!path) return notFound();
   if (path.asFolder || path.segments.length === 0) return folderHasNoContent();
+  // A part saved as the whole would drop the rest (RFC 9110, section 14.5).
+  if (dav.request.headers.has("content-range")) {
+    return new Response("The drive takes whole files, not a part of one", {
+      status: 400,
+    });
+  }
 
   // The ceiling for any file; a save then applies the limit of its kind.
   const { maxFileBytes, maxAssetBytes } = server.options.writes;

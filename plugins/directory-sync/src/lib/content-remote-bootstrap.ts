@@ -3,6 +3,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { join, resolve } from "node:path";
+import { isBrainDataEmpty } from "./seed-content";
 import type { Logger } from "@brains/utils/logger";
 import { buildGitCredentialEnv } from "./broker/git-credentials";
 
@@ -11,6 +12,8 @@ export interface ContentRemoteBootstrapOptions {
   branch?: string | undefined;
   seedContentPath?: string | undefined;
   bootstrapFromSeed?: boolean | undefined;
+  /** The brain's content: a brain that has some fills the remote with that. */
+  brainDataPath?: string | undefined;
   authorName?: string | undefined;
   authorEmail?: string | undefined;
   logger: Logger;
@@ -91,6 +94,14 @@ export async function bootstrapContentRemoteFromSeed(
     options.logger.debug("Content remote already initialized", {
       remotePath,
       branch,
+    });
+    return;
+  }
+
+  const { brainDataPath, logger } = options;
+  if (brainDataPath && !(await isBrainDataEmpty(brainDataPath, logger))) {
+    logger.debug("The brain has content of its own: no seed for its remote", {
+      remotePath,
     });
     return;
   }

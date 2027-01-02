@@ -83,18 +83,21 @@ import { EntityRenamer, storedRow } from "./entity-renamer";
 import { assertStaysOnTheSite } from "./public-entry-guard";
 import { changedBy } from "./record-changer";
 
-function isUniqueConstraintError(error: unknown): boolean {
-  // Drizzle wraps the LibsqlError, so walk the cause chain
-  for (let current = error; current instanceof Error; current = current.cause) {
-    if (
-      current.message.includes("UNIQUE constraint failed") ||
-      current.message.includes("SQLITE_CONSTRAINT")
-    ) {
-      return true;
-    }
-  }
-  return false;
+/** Whether an error, or what Drizzle wrapped in it, says one of these. */
+function saysOneOf(error: unknown, texts: readonly string[]): boolean {
+  return (
+    error instanceof Error &&
+    (texts.some((text) => error.message.includes(text)) ||
+      saysOneOf(error.cause, texts))
+  );
 }
+
+const isUniqueConstraintError = (error: unknown): boolean =>
+  saysOneOf(error, ["UNIQUE constraint failed", "SQLITE_CONSTRAINT"]);
+
+/** The id is another entry's, and no other constraint failed. */
+const isTakenIdError = (error: unknown): boolean =>
+  saysOneOf(error, ["UNIQUE constraint failed: entities.id,"]);
 
 const foldSourceSchema = z.strictObject({
   entityType: z.string().min(1),
@@ -346,8 +349,11 @@ export class EntityMutations {
       entityId: plan.entity.id,
     });
 
-    const followers = await this.commitCreate(plan).catch(
-      replanWhenFollowedChanged,
+    const followers = await this.commitCreate(plan).catch((error: unknown) =>
+      // Another create took the free id since it was chosen: choose again.
+      request.options?.deduplicateId && isTakenIdError(error)
+        ? "replan"
+        : replanWhenFollowedChanged(error),
     );
     if (followers === "replan")
       return this.writeCreatedEntity(request, receipt);

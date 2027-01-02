@@ -115,7 +115,22 @@ describe("runGitCommandWithStallTimeout", () => {
     expect(outcome).not.toContain("secret123");
   });
 
-  it("names the missing credential when a remote asks for one and none is configured", async () => {
+  it("names the missing credential when a remote asks for one over https", async () => {
+    const outcome = await runGitCommandWithStallTimeout(
+      { baseDir: process.cwd(), timeoutMs: 10_000 },
+      [
+        "-c",
+        "alias.ask=!echo \"fatal: could not read Username for 'https://git.example': terminal prompts disabled\" >&2; exit 128",
+        "ask",
+      ],
+    ).then(
+      () => undefined,
+      (error: unknown) => getErrorMessage(error),
+    );
+    expect(outcome).toContain("check GIT_SYNC_TOKEN and git.authToken");
+  });
+
+  it("says that a token is not sent when a remote asks for one over http", async () => {
     // A remote that demands Basic auth. Git, with prompts disabled and no
     // credential to offer, fails on the first network operation: that is
     // where a brain without a token learns it needs one, not at env load.
@@ -150,7 +165,8 @@ describe("runGitCommandWithStallTimeout", () => {
       );
 
       expect(outcome).toContain("exited with");
-      expect(outcome).toContain("GIT_SYNC_TOKEN");
+      expect(outcome).toContain("Use its https:// address");
+      expect(outcome).not.toContain("GIT_SYNC_TOKEN");
     } finally {
       await remote.stop(true);
     }

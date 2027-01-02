@@ -20,11 +20,6 @@ export function getImportPathDecision(
     return { skip: true, countSkipped: false };
   }
 
-  // Skip git rename-format paths (e.g., "{old.md => new.md}")
-  if (filePath.includes("{")) {
-    return { skip: true, countSkipped: true };
-  }
-
   // A type's whole folder is listed only as a link, for the import to refuse.
   if (deps.fileOperations.isTypeFolder(filePath)) {
     return { skip: false, countSkipped: false };

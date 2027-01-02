@@ -176,6 +176,22 @@ Some text
       expect(result.failedCount).toBe(0);
     });
 
+    it("keeps alt text with dollar signs as it is written", async () => {
+      const dataUrl = "data:image/png;base64,AAAA";
+      mockEntityService.getEntityRaw = mock(() =>
+        Promise.resolve(imageEntity(dataUrl)),
+      );
+
+      const { content } = await resolver.resolve(
+        "Before ![From $$5, $& and $' up](entity://image/test-id) after",
+        mockEntityService,
+      );
+
+      expect(content).toBe(
+        `Before ![From $$5, $& and $' up](${dataUrl}) after`,
+      );
+    });
+
     it("should resolve single image reference to data URL", async () => {
       const dataUrl =
         "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";

@@ -97,6 +97,12 @@ export async function executeDirectCreate(
   const id = slugify(
     createInput.title ?? `${createInput.entityType}-${Date.now()}`,
   );
+  if (!id) {
+    return {
+      success: false,
+      error: `Nothing was saved: no name can be made of the title “${createInput.title}”, which has no letter or digit. Give a title with at least one.`,
+    };
+  }
   const frontmatterSchema = entityRegistry.getEffectiveFrontmatterSchema(
     createInput.entityType,
   );
