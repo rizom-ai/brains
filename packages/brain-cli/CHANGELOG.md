@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1352
+
+### Patch Changes
+
+- [#2239](https://github.com/rizom-ai/brains/pull/2239) [`416f7d9`](https://github.com/rizom-ai/brains/commit/416f7d910e59e3864e3d2e5045667269dfd358e6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Text with a hidden NUL character is no longer cut off. Text pasted from some programs holds one, and the brain answered that the entry was saved, then showed only what stood before it. Such a save is now refused in Studio, over the drive and when an assistant makes it, and the message says after which words the character stands. What the brain writes itself is kept whole, without the character. A search for text with a NUL works too.
+
 ## 0.2.0-alpha.1351
 
 ### Patch Changes
