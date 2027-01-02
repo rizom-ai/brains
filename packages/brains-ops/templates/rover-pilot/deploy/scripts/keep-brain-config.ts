@@ -1,4 +1,5 @@
 import { requireEnv } from "./helpers";
+import { renderBrainToStopFunction } from "./predeploy-backup-remote-steps";
 
 /**
  * Keeps the running brain's `brain.yaml` until it is known whether a deploy
@@ -13,7 +14,7 @@ import { requireEnv } from "./helpers";
  * - A copy that is still there is from a deploy whose runner was lost. The
  *   next one settles it first, so it never keeps the lost deploy's file.
  * - With the old and the new container both running, neither is taken for the
- *   brain: nothing changes, and the copy stays.
+ *   brain: nothing changes, the copy stays, and the log says which to stop.
  */
 export function renderKeepBrainConfigScript(): string {
   return `#!/usr/bin/env bash
@@ -27,6 +28,7 @@ kept="/opt/brain-before-deploy"
 containers() {
   docker ps --no-trunc --filter "label=service=$service" --filter label=role=web --format '{{.ID}}'
 }
+${renderBrainToStopFunction()}
 settle() {
   local up old new id started uploaded
   [ -d "$kept" ] || return 0
@@ -34,7 +36,8 @@ settle() {
   old="$(grep -xFf "$kept/containers" <<<"$up" || true)"
   new="$(grep -vxFf "$kept/containers" <<<"$up" || true)"
   if [ -n "$old" ] && [ -n "$new" ]; then
-    echo "brain configuration: the old and the new brain both run, so brain.yaml stays as it is. Stop the one that should not run" >&2
+    echo "brain configuration: the old and the new brain both run, so brain.yaml stays as it is" >&2
+    brain_to_stop $up >&2
     return 0
   fi
   if [ -z "$new" ] && ! cmp --quiet "$kept/brain.yaml" "$config"; then

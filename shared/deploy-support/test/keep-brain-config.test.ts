@@ -72,7 +72,8 @@ beforeEach(() => {
     "docker",
     `case "$1" in
   ps) cat "${root}/running" ;;
-  inspect) cat "${root}/started" ;;
+  inspect) case "$*" in *.Name*) echo "/brain-web-$2" ;; *) cat "${root}/started" ;; esac ;;
+  exec) echo "brain-web  example.com  /  old:8080  running  no" ;;
   restart) echo "\${!#}" >>"${root}/restarted" ;;
 esac`,
   );
@@ -197,6 +198,9 @@ describe("brain.yaml on the server after a deploy", () => {
 
     expect(config()).toBe("model: better\n");
     expect(output).toContain("the old and the new brain both run");
+    expect(output).toContain(
+      "stop that one on the server and deploy again: docker stop --time 30 brain-web-new\n",
+    );
     // Once one of them is gone, the next deploy knows.
     running("old");
     await deploy("model: also-wrong\n", failed);
