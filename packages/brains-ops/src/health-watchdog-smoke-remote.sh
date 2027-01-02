@@ -28,10 +28,17 @@ cleanup_fixtures() {
   docker rm -f "${containers[@]}" >/dev/null 2>&1 || true
 }
 
+# What is in there is copied and uploaded, also after a failure. An incident of
+# the deployed brain, which can become unhealthy meanwhile, holds its log.
+keep_fixture_incidents() {
+  find "$remote_dir/incidents" -type f ! -name "*$smoke_brain*" -delete || true
+}
+
 cleanup_on_exit() {
   status=$?
   trap - EXIT
   cleanup_fixtures
+  keep_fixture_incidents
   exit "$status"
 }
 

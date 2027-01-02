@@ -1,5 +1,23 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1350
+
+### Patch Changes
+
+- [#2233](https://github.com/rizom-ai/brains/pull/2233) [`89853ab`](https://github.com/rizom-ai/brains/commit/89853ab204def584005cce926f7b461d30698897) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The workflow log of a failed deploy no longer holds sign-in links, visitors' addresses or what people wrote. Kamal prints the whole log of a brain that did not become healthy, with the first owner's setup link in it, and the last step printed the proxy's requests. In a public repository anyone can read that. The log now has what Kamal did, what the brain itself says when it gives up, the state of each container, and the proxy's own messages. Tokens, keys, cookies, e-mail addresses and IP addresses are replaced. The rest stays on the server, and the log gives the command to read it there. A backup that fails on a broken image or PDF counts the entries that use it and no longer names them in the log; their names are on the server in `/opt/brain-state/backups/asset-verify.json`. The weekly `Directory Sync Stress` workflow of a fleet no longer uploads the smoke brain's log as an artifact, which anyone can download from a public repository. It prints the command that reads it on the server.
+
+  In an existing deployment, run `brain init . --deploy` (or `brains-ops upgrade .` in a fleet repository) to take over `.github/workflows/deploy.yml`, `deploy/scripts/deploy-log.ts`, `deploy/scripts/create-predeploy-backup.ts` and `deploy/scripts/predeploy-backup-report.ts` together. If the repository is public, delete the logs of earlier failed deploys and the artifacts of earlier stress runs.
+
+- [#2238](https://github.com/rizom-ai/brains/pull/2238) [`76f31b1`](https://github.com/rizom-ai/brains/commit/76f31b12f0c216dcfd079da0a08da250dc98a86a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An entry that could not be published says why. Studio's **Failed** column showed "It could not be published." for everything, also when the brain itself had refused the entry for a reason you can correct. It now says so: "Bluesky posts are at most 300 characters; this one has 420", "LinkedIn is not configured: add social-media.platforms.linkedin to brain.yaml", "LinkedIn connection expired: reconnect in Studio". **Publish now** says the same where it said "The operation failed". What a destination answered stays in the log, because it can name hosts and credentials.
+
+  Package authors: give `PublishNotSentError` a `publicMessage` for a refusal the person who published can correct. Without one they read that it could not be published.
+
+- [#2235](https://github.com/rizom-ai/brains/pull/2235) [`047e8a8`](https://github.com/rizom-ai/brains/commit/047e8a82046c89a57514c17d7dd7dc09463cf604) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Mail with an unusual address reaches the Inbox. Incoming mail was dropped for good, without a word to anyone, when its sender, a recipient or its Reply-To was at a domain with letters of its own (`müller.example`), had such letters or two dots in the name, or had a domain without a dot, such as `root@localhost`. Every address is now kept as the mail wrote it. A Reply-To that mail cannot be sent to is left out, so an answer goes to the sender, and mail that names no sender is classified like any other. Mail that was dropped before stays in the mailbox and is not read again.
+
+- [#2245](https://github.com/rizom-ai/brains/pull/2245) [`76c887f`](https://github.com/rizom-ai/brains/commit/76c887f3ae3fdea581e150d82743b098deea88f6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - One file name no longer stops a brain's backups. A note whose name holds a colon or a backslash, such as `2026: Q1 plan.md`, was imported like any other, but from then on every nightly backup failed, and the message did not say why. Backups now keep such files. A symbolic link in the content is kept as a link; what it leads to is not in the recovery point. Where the backup still has to refuse a file, such as a link in `src/` or a name that is not UTF-8, it names it.
+
+  If Studio says that backups have stopped, upgrade and the next nightly backup runs again. A recovery point that holds a link can be listed and restored only from this release on.
+
 ## 0.2.0-alpha.1349
 
 ### Patch Changes
