@@ -1,5 +1,15 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1353
+
+### Patch Changes
+
+- [#2247](https://github.com/rizom-ai/brains/pull/2247) [`8ed1396`](https://github.com/rizom-ai/brains/commit/8ed1396eb138997361cfbd98703dbbcc703a3132) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A channel is read again right after the model fails. The brain reads a chat channel for action items, decisions and insights. When the model did not answer once, for example because of a rate limit, the tries that followed took the channel for one already being read and did nothing. What people said could then stay unread for up to a day. The next try, a few seconds later, now reads it.
+
+- [#2242](https://github.com/rizom-ai/brains/pull/2242) [`d283488`](https://github.com/rizom-ai/brains/commit/d28348834269c6fa819fc73f85113211ab70ca88) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A sync now also sends what it merged, and what somebody changed by hand in the content folder, to the repository. Both stayed on the server until another entry was changed in the brain, so the backup and colleagues missed them and nobody was told. When the repository does not take them, what the sync brought in is still imported, the Sync page says why, and the next sync tries again.
+
+- [#2244](https://github.com/rizom-ai/brains/pull/2244) [`ed3061f`](https://github.com/rizom-ai/brains/commit/ed3061f701437d3c332a89235a4e5bfba19c2787) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A series whose name has no letters no longer stops every other series. When one post named its series with an emoji alone, the brain made and updated no series at all, and asked the model again for all of them at every change. Such a series now gets its own page like any other, and its posts link to it. A series that two posts spell in two ways, as "My Series" and "my series", is no longer written anew at every change: it keeps the spelling it has.
+
 ## 0.2.0-alpha.1352
 
 ### Patch Changes
