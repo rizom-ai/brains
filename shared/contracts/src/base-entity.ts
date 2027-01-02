@@ -119,6 +119,13 @@ export interface BaseEntity<TMetadata = Record<string, unknown>> {
    * what the writer says, and no later write changes it.
    */
   createdBy?: ActorRef | undefined;
+  /**
+   * Who last changed the record: the person, agent or other brain whose
+   * write changed it most recently; absent when nobody has since it was
+   * made. The entity service owns it, as it owns `createdBy`. The brain's
+   * own upkeep, and a write that names no writer, leave it as it was.
+   */
+  updatedBy?: ActorRef | undefined;
   metadata: TMetadata;
   /** Read-time policy, not a stored property of this entry. */
   frozen?: boolean | undefined;
