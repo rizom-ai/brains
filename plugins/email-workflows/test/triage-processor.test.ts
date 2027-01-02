@@ -274,7 +274,7 @@ describe("email triage processor", () => {
     expect(fixture.entities.size).toBe(0);
   });
 
-  it("files automated mail without an AI call: administrative, low, no reply, marked automated", async () => {
+  it("leaves no item for automated mail and asks no AI", async () => {
     const fixture = setup({
       classify: async () => {
         throw new Error("automated mail must not reach the classifier");
@@ -287,37 +287,14 @@ describe("email triage processor", () => {
       headers: { autoSubmitted: "auto-generated" },
     });
 
+    // Taken, so the mailbox cursor moves past it.
     expect(await fixture.processor.process(notice)).toEqual({ success: true });
 
     expect(fixture.classify).not.toHaveBeenCalled();
-    const stored = fixture.entities.get(mailItemIdForMessage(notice.messageId));
-    if (!stored) throw new Error("Expected the automated mail to be stored");
-    const { frontmatter, summary } = mailItemAdapter.parseMailItemContent(
-      stored.content,
-    );
-    expect(frontmatter).toMatchObject({
-      title: "Automated email from npm · npmjs.com",
-      category: "administrative",
-      priority: "low",
-      status: "new",
-      needsReply: false,
-      automated: true,
-      senderLabel: "npm · npmjs.com",
-      requestedActions: [],
-    });
-    expect(frontmatter).not.toHaveProperty("bulk");
-    expect(summary).toBe("Automated message from npm · npmjs.com.");
-    expect(stored.metadata).toMatchObject({
-      category: "administrative",
-      priority: "low",
-      needsReply: false,
-      automated: true,
-      bulk: false,
-    });
-    expect(stored.visibility).toBe("restricted");
+    expect(fixture.entities.size).toBe(0);
   });
 
-  it("files mail from a configured automated sender without an AI call, whatever its headers", async () => {
+  it("leaves no item for mail from a configured automated sender, whatever its headers", async () => {
     const fixture = setup({ automatedSenders: ["npmjs.com"] });
     const notice = email({
       messageId: "<npm-notice@example.com>",
@@ -326,65 +303,10 @@ describe("email triage processor", () => {
       headers: {},
     });
 
-    await fixture.processor.process(notice);
-
-    expect(fixture.classify).not.toHaveBeenCalled();
-    const stored = fixture.entities.get(mailItemIdForMessage(notice.messageId));
-    if (!stored) throw new Error("Expected the automated mail to be stored");
-    const { frontmatter, summary } = mailItemAdapter.parseMailItemContent(
-      stored.content,
-    );
-    expect(frontmatter).toMatchObject({
-      title: "Automated email from npmjs.com",
-      automated: true,
-      priority: "low",
-    });
-    expect(summary).toBe("Automated message from npmjs.com.");
-  });
-
-  it("stores no part of an automated mail's subject", async () => {
-    const fixture = setup();
-    const notice = email({
-      messageId: "<subject-token@example.com>",
-      from: { name: "npm", address: "support@npmjs.com" },
-      subject: "Zanzibarquill published zq-package version",
-      headers: { autoSubmitted: "auto-generated" },
-    });
-
-    await fixture.processor.process(notice);
-
-    const stored = fixture.entities.get(mailItemIdForMessage(notice.messageId));
-    if (!stored) throw new Error("Expected the automated mail to be stored");
-    const { frontmatter, summary } = mailItemAdapter.parseMailItemContent(
-      stored.content,
-    );
-    for (const token of ["Zanzibarquill", "zq-package"]) {
-      expect(frontmatter.title).not.toContain(token);
-      expect(summary).not.toContain(token);
-      expect(stored.content).not.toContain(token);
-      expect(JSON.stringify(stored.metadata)).not.toContain(token);
-    }
-  });
-
-  it("files automated mail from a long sender domain within the title limit", async () => {
-    const fixture = setup();
-    const domain = `${"long-label-".repeat(5)}a.${"b".repeat(60)}.${"c".repeat(60)}.example`;
-    const notice = email({
-      messageId: "<long-domain@example.com>",
-      from: {
-        name: "A Notifier With A Fairly Long Display Name",
-        address: `noreply@${domain}`,
-      },
-    });
-
     expect(await fixture.processor.process(notice)).toEqual({ success: true });
 
-    const stored = fixture.entities.get(mailItemIdForMessage(notice.messageId));
-    if (!stored) throw new Error("Expected the automated mail to be stored");
-    expect(stored.metadata.title.length).toBeLessThanOrEqual(160);
-    expect(stored.metadata.title.startsWith("Automated email from ")).toBe(
-      true,
-    );
+    expect(fixture.classify).not.toHaveBeenCalled();
+    expect(fixture.entities.size).toBe(0);
   });
 
   it("still classifies list mail with no automation signal", async () => {
@@ -403,7 +325,7 @@ describe("email triage processor", () => {
     ).toMatchObject({ bulk: true, automated: false });
   });
 
-  it("retains noreply security, automated finance, and support messages", async () => {
+  it("keeps list mail and leaves no item for noreply and auto-generated messages", async () => {
     const fixture = setup();
     const messages = [
       email({
@@ -435,10 +357,14 @@ describe("email triage processor", () => {
       });
     }
 
-    // The noreply and auto-generated messages are filed without the model;
-    // the list mail is classified.
+    // Only the list mail is classified and kept.
     expect(fixture.classify).toHaveBeenCalledTimes(2);
-    expect(fixture.entities.size).toBe(5);
+    expect([...fixture.entities.keys()].sort()).toEqual(
+      [
+        mailItemIdForMessage("<unsubscribe-only@example.com>"),
+        mailItemIdForMessage("<precedence-only@example.com>"),
+      ].sort(),
+    );
   });
 
   it("discards model-classified spam", async () => {

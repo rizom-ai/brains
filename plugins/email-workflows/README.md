@@ -2,7 +2,7 @@
 
 Safe derived mailbox attention for brain instances.
 
-`email-workflows` answers "what arrived and needs me?" without copying the mailbox into Brain storage. Every message the model does not call spam becomes a restricted derived `mail-item`, bulk and automated mail are kept at low priority outside the default Inbox, and the original message stays exclusively in the mailbox.
+`email-workflows` answers "what arrived and needs me?" without copying the mailbox into Brain storage. Every message a person wrote that the model does not call spam becomes a restricted derived `mail-item`, bulk mail is kept at low priority outside the default Inbox, automated mail leaves no item, and the original message stays exclusively in the mailbox.
 
 The capability is explicit opt-in. It is a declarative service the canonical brain composes as the `email-workflows` capability, under the plugin id `email-workflows`, with its `mail-item` type installed as `mail-item`. The package retains a tested reply-drafting and confirmed-delivery backend, but does not compose its entity, follow-up, prompt, or workspace while that product surface is dormant. The package enters the canonical catalog but no fixed bundle, and `brain init` never emits it.
 
@@ -10,7 +10,7 @@ The capability is explicit opt-in. It is a declarative service the canonical bra
 
 - answers the at-least-once `email:inbound` contract (`inboundEmailContract`) sent by `interfaces/email`
 - classifies each message with one structured model call into a `mail-item`; the model discards spam only
-- files automated mail (notices a machine sent) as a `mail-item` without a model call
+- takes automated mail (notices a machine sent) without a model call and without a `mail-item`
 - marks bulk mail (`List-Unsubscribe`, `List-Id`, or `Precedence: bulk|list|junk`) and stores it with priority `low` and no reply needed, keeping its category
 - owns acknowledgement of raw inbound mail, so a failure holds the mailbox cursor rather than losing a message
 - registers a `mail-items` inbox source for `@brains/unified-inbox`, with source-scoped
@@ -54,7 +54,7 @@ interface MailItemFrontmatter {
   status: MailStatus;
   needsReply: boolean;
   bulk?: boolean; // stated only on bulk mail
-  automated?: boolean; // stated only on automated mail
+  automated?: boolean; // only on items an earlier release filed for automated mail
   receivedAt: string;
 
   source: {
@@ -86,7 +86,7 @@ A normal projection always carries one category. `null` is reserved for the syst
 
 Bulk mail is kept, not discarded: calls and open rounds often arrive by newsletter. Any one of `List-Unsubscribe`, `List-Id`, or a `Precedence` of `bulk`, `list` or `junk` marks a message as bulk. It is classified like any other, then stored with priority `low`, `needsReply: false` and `bulk: true` whatever the model said, while its category stands, so an `opportunity` by newsletter is still one. Bulk items stay out of the `mail-items` Inbox source and out of `email_triage_list` unless it is asked for `bulk: true`. A sender named `noreply` or an automatic-submission header does not mark mail as bulk; it marks it automated.
 
-Automated mail is filed without a model call: notices such as package releases, receipts and alerts arrive one per event and would each cost a classification. Any one of an `Auto-Submitted` header other than `no`, an `X-Auto-Response-Suppress` header, a sender local part that names a machine (`noreply`, `no-reply`, `do-not-reply`, `donotreply`, `mailer-daemon`, `postmaster`, `notifications`, `notification`), or a sender listed in `automatedSenders` marks a message as automated. It is stored as `administrative`, priority `low`, `needsReply: false` and `automated: true`, titled and summarized by its sender label alone ("Automated email from npm · npmjs.com"); no part of its subject is stored. Automated items stay out of the `mail-items` Inbox source and out of `email_triage_list` unless it is asked for `automated: true`; spam among them is not dropped, since no model reads them. Automated mail is checked before bulk: an automated notice sent with list headers is filed as automated, not classified.
+Automated mail leaves no item and reaches no model: notices such as package releases, receipts and alerts arrive one per event, and an item for each would outnumber everything else in the brain. Any one of an `Auto-Submitted` header other than `no`, an `X-Auto-Response-Suppress` header, a sender local part that names a machine (`noreply`, `no-reply`, `do-not-reply`, `donotreply`, `mailer-daemon`, `postmaster`, `notifications`, `notification`), or a sender listed in `automatedSenders` marks a message as automated. The message is acknowledged and stays in the mailbox. Automated mail is checked before bulk: an automated notice sent with list headers leaves no item and is not classified. Items an earlier release filed for automated mail (`automated: true`, titled by their sender alone) stay out of the `mail-items` Inbox source and out of `email_triage_list` unless it is asked for `automated: true`.
 
 Classification delimits the email as untrusted source material and does not create a conversation. A later explicit **Discuss in chat** request may resolve the same source transiently for an authenticated agent turn without copying it into conversation storage. The editable `email-workflows:classification` prompt supplies the routing rubric and may tune prioritization, but cannot expand the enum; the safety envelope, output schema, untrusted-source boundaries, and persistence validator are code-owned.
 

@@ -2,7 +2,6 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import emailWorkflowsPackage, {
-  createAutomatedMailItemProjection,
   createMailItemProjection,
   emailReplyDraftAdapter,
   emailReplyDraftEntity,
@@ -371,14 +370,34 @@ describe("the declared mail item on the entity store", () => {
     expect(plain.read.metadata).toMatchObject({ bulk: false });
   });
 
-  test("states automated in the header of automated mail alone, and indexes it", async () => {
+  test("reads automated from the header of an item an earlier release filed, and indexes it", async () => {
     const opened = await store();
-    const automated = createAutomatedMailItemProjection({
-      ...email,
-      messageId: "<published@example.com>",
-      from: { name: "npm", address: "support@npmjs.com" },
-      subject: "Successfully published a package",
-    });
+    const notice = createMailItemProjection(
+      {
+        ...email,
+        messageId: "<published@example.com>",
+        from: { name: "npm", address: "support@npmjs.com" },
+        subject: "Successfully published a package",
+      },
+      {
+        decision: "retain",
+        title: "Automated email from npm · npmjs.com",
+        category: "administrative",
+        priority: "low",
+        needsReply: false,
+        requestedActions: [],
+        summary: "Automated message from npm · npmjs.com.",
+      },
+    );
+    const written = mailItemAdapter.parseMailItemContent(notice.content);
+    const automated = {
+      ...notice,
+      content: mailItemAdapter.createMailItemContent(
+        { ...written.frontmatter, automated: true },
+        written.summary,
+      ),
+      metadata: { ...notice.metadata, automated: true },
+    };
     await opened.service.createEntity({ entity: automated });
     const { stored, read } = await reads(opened, "mail-item", automated.id);
     expect(stored.content).toContain(

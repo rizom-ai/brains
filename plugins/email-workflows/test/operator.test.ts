@@ -10,8 +10,8 @@ import { createPluginHarness } from "@brains/plugins/test";
 
 import {
   MailTriageOperatorService,
-  createAutomatedMailItemProjection,
   createMailItemProjection,
+  mailItemAdapter,
   mailTriageFilterSchema,
   mailTriageListResultSchema,
   mailTriageStatusActionResultSchema,
@@ -401,7 +401,7 @@ describe("mail triage operator service", () => {
     ).toEqual(["Open call by newsletter"]);
   });
 
-  it("leaves automated mail out of the default list and the Inbox, and lists it on request", async () => {
+  it("leaves automated mail an earlier release filed out of the default list and the Inbox, and lists it on request", async () => {
     const harness = createOperatorHarness();
     await harness.installPlugin(createMailItemPlugin());
     await persistItem(harness, {
@@ -417,10 +417,24 @@ describe("mail triage operator service", () => {
       from: { name: "npm", address: "support@npmjs.com" },
       subject: "Successfully published a package",
     };
-    const projection = createAutomatedMailItemProjection(notice);
+    const letter = createMailItemProjection(notice, {
+      decision: "retain",
+      title: "Automated email from npm · npmjs.com",
+      category: "administrative",
+      priority: "low",
+      needsReply: false,
+      requestedActions: [],
+      summary: "Automated message from npm · npmjs.com.",
+    });
+    const written = mailItemAdapter.parseMailItemContent(letter.content);
     await harness.getEntityService().createEntity({
       entity: {
-        ...projection,
+        ...letter,
+        content: mailItemAdapter.createMailItemContent(
+          { ...written.frontmatter, automated: true },
+          written.summary,
+        ),
+        metadata: { ...letter.metadata, automated: true },
         created: notice.receivedAt,
         updated: notice.receivedAt,
       },
