@@ -1,5 +1,14 @@
 # @brains/action-items
 
+## 0.2.0-alpha.1354
+
+### Patch Changes
+
+- Updated dependencies [[`72338be`](https://github.com/rizom-ai/brains/commit/72338bef691707579761359cfc6734948624205f)]:
+  - @brains/contracts@0.2.0-alpha.1354
+  - @brains/sdk@0.2.0-alpha.1354
+  - @brains/utils@0.2.0-alpha.1354
+
 ## 0.2.0-alpha.1353
 
 ### Patch Changes
