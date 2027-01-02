@@ -267,7 +267,9 @@ case "$1" in
       fail)
         echo '{"failed":1}' > "$dir/brain.db.asset-verify.json"
         echo "error: brain.db: capture failed" >&2; exit 1 ;;
-      slow) touch "${join(root, "capturing")}"; sleep 1 ;;
+      slow)
+        touch "${join(root, "capturing")}"
+        for _ in $(seq 1 500); do [ ! -e "${join(root, "killed")}" ] || break; sleep 0.01; done ;;
     esac
     printf '{\\n  "outcome": "verified"\\n}\\n' > "$dir/manifest.json"
     chmod 600 "$dir"/* ;;
@@ -423,6 +425,8 @@ esac
     expect(await appears(marker)).toBe(true);
 
     child.kill("SIGTERM");
+    // Bash acts on it once the capture it waits for is over.
+    await writeFile(join(host.hostRoot, "..", "killed"), "");
 
     expect(await child.exited).not.toBe(0);
     expect(await snapshots(host.backupRoot)).toEqual([]);
