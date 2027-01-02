@@ -51,7 +51,9 @@ const readerFeed: PublishProvider = {
     attempt?: PublishAttemptInfo,
   ): Promise<PublishResult> => {
     if (content.length === 0)
-      throw new PublishNotSentError("The feed takes no empty review");
+      throw new PublishNotSentError("Empty review", {
+        publicMessage: "The feed takes no empty review",
+      });
     return {
       id: attempt?.key ?? `${String(metadata["title"])}:${content.length}`,
       metadata: { media: describeMedia(imageData, documentData, videoData) },
