@@ -45,7 +45,7 @@ export async function stepPublication(
   return writeOnCurrent({
     from: entity,
     read: () =>
-      context.entityService.getEntity({
+      context.entityService.getEntityRaw({
         entityType: entity.entityType,
         id: entity.id,
         visibilityScope: internalFullScope("publication status bookkeeping"),
@@ -157,7 +157,7 @@ export async function markEntityPublished(
   await writeOnCurrent({
     from: entity,
     read: () =>
-      context.entityService.getEntity({
+      context.entityService.getEntityRaw({
         entityType: entity.entityType,
         id: entity.id,
         visibilityScope: internalFullScope("record a completed publish"),
