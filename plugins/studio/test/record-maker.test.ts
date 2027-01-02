@@ -44,6 +44,7 @@ const membersSchema = z.object({
 /** The note's page as a signed-in member opens it, made by whoever `maker` says. */
 async function opened(
   maker: (member: { id: string; name: string }) => ActorRef | undefined,
+  changer?: (member: { id: string; name: string }) => ActorRef,
 ): Promise<{ page: Record<string, unknown>; member: string }> {
   const shell = createMockShell({ domain: "yeehaa.io" });
   const registry = shell.getEntityRegistry();
@@ -87,6 +88,21 @@ async function opened(
     },
     ...(actor && { options: { eventContext: { actor } } }),
   });
+  if (changer) {
+    const made = await shell.getEntityService().getEntity({
+      entityType: "note",
+      id: "intergov",
+      visibilityScope: "shared",
+    });
+    if (!made) throw new Error("The note was not made");
+    await shell.getEntityService().updateEntity({
+      entity: {
+        ...made,
+        content: "---\ntitle: Intergov\n---\nJo takes the round.",
+      },
+      options: { eventContext: { actor: changer(member) } },
+    });
+  }
   const page = z
     .object({ entity: z.record(z.string(), z.unknown()) })
     .parse(await get("entities?type=note&id=intergov")).entity;
@@ -144,5 +160,31 @@ describe("who made a record, on its page", () => {
 
     expect(page).not.toHaveProperty("madeBy");
     expect(page).not.toHaveProperty("createdBy");
+  });
+
+  it("names the member who last changed it", async () => {
+    const { page, member } = await opened(
+      () => ({ kind: "user", userId: "usr_gone" }),
+      ({ id }) => ({ kind: "user", userId: id }),
+    );
+
+    expect(page["madeBy"]).toBe("A former member");
+    expect(page["changedBy"]).toBe(member);
+    expect(page).not.toHaveProperty("updatedBy");
+  });
+
+  it("says nothing of a change while nobody has changed it", async () => {
+    const { page } = await opened(({ id }) => ({ kind: "user", userId: id }));
+
+    expect(page).not.toHaveProperty("changedBy");
+  });
+
+  it("goes on naming the last person after the brain's own upkeep", async () => {
+    const { page } = await opened(
+      ({ id }) => ({ kind: "user", userId: id }),
+      () => ({ kind: "service", serviceId: "topics" }),
+    );
+
+    expect(page).not.toHaveProperty("changedBy");
   });
 });
