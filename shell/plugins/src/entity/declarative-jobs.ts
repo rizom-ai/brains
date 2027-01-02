@@ -24,6 +24,7 @@ import { generationPlaceholderSchema } from "../service/generation-placeholder";
 import {
   BaseGenerationJobHandler,
   getPreallocatedEntityId,
+  morePrivate,
   type GeneratedContent,
 } from "../service/base-generation-job-handler";
 import {
@@ -86,14 +87,6 @@ export function generationSource(fields: {
   ].filter((id) => id !== "");
   const ids = [...new Set(named)];
   return ids.length > 0 ? { entityType: sourceEntityType, ids } : undefined;
-}
-
-/** The more private of two visibilities. */
-function morePrivate(
-  held: ContentVisibility | undefined,
-  next: ContentVisibility,
-): ContentVisibility {
-  return held === undefined || isVisibleWithinScope(held, next) ? next : held;
 }
 
 /**
@@ -383,13 +376,12 @@ export class DeclarativeGenerationHandler extends BaseGenerationJobHandler<unkno
     );
     // A source can disappear or become less private while the model runs.
     // Keep its original restriction and honor any tighter one after placement.
+    // Who may read an allocated entity is settled when it is filled.
     const fromSource = await this.sourceVisibility(source, inputs.visibility);
-    const inherited =
-      fromSource && morePrivate(allocated?.visibility, fromSource);
     const visibility =
-      inputs.visibility && inherited
-        ? morePrivate(result.visibility, inherited)
-        : (result.visibility ?? inherited);
+      inputs.visibility && fromSource
+        ? morePrivate(result.visibility, fromSource)
+        : (result.visibility ?? fromSource);
     const unwritable =
       visibility && authority.visibilityRefusal(this.entityType, visibility);
     if (unwritable) this.failEarly(unwritable);

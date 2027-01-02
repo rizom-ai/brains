@@ -14,6 +14,7 @@ import {
   WidgetType,
 } from "@codemirror/view";
 
+import { percentDecoded } from "@brains/utils/percent-encoding";
 import { OPEN_WIKI_LINK_EVENT } from "./body-wikilink";
 import { isDiagram, watchDiagram } from "./diagram";
 
@@ -45,9 +46,10 @@ const ENTITY_IMAGE = "entity://image/";
 
 /** The image entry an address names, or null for any other address. */
 export function entityImageId(src: string): string | null {
-  return src.startsWith(ENTITY_IMAGE) && src.length > ENTITY_IMAGE.length
-    ? decodeURIComponent(src.slice(ENTITY_IMAGE.length))
-    : null;
+  if (!src.startsWith(ENTITY_IMAGE) || src.length === ENTITY_IMAGE.length)
+    return null;
+  const id = src.slice(ENTITY_IMAGE.length);
+  return percentDecoded(id) ?? id;
 }
 
 /** Loads an image entry's bytes, as the rendered page does. */

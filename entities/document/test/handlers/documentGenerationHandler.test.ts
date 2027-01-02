@@ -773,6 +773,84 @@ describe("DocumentGenerationJobHandler", () => {
       ).toHaveLength(1);
     });
 
+    /** Whoever may read the EPUB from now on, and what the brain marked. */
+    async function readBy(
+      visibility: "shared" | "restricted",
+      metadata: Record<string, unknown> = {},
+    ): Promise<void> {
+      const document = await stored();
+      if (!document) throw new Error("no EPUB stored");
+      await context.entityService.updateEntity({
+        entity: {
+          ...document,
+          visibility,
+          metadata: { ...document.metadata, ...metadata },
+        },
+      });
+    }
+
+    const storedForAnyone = (): ReturnType<
+      typeof context.entityService.getEntity
+    > =>
+      context.entityService.getEntity({
+        entityType: "document",
+        id: "post-1-epub",
+        visibilityScope: "restricted",
+      });
+
+    it("keeps the readers a person chose, and is not made again for them", async () => {
+      let key = "v1";
+      const calls = provide(() => key);
+      await run();
+      await readBy("restricted");
+
+      expect(await run()).toMatchObject({ reused: true });
+      expect(calls.resolved).toBe(1);
+
+      key = "v2";
+      expect(await run()).toMatchObject({ reused: false });
+      expect((await storedForAnyone())?.visibility).toBe("restricted");
+    });
+
+    it("is given back to the public when the brain withdrew it", async () => {
+      provide(() => "v1");
+      await run();
+      await readBy("restricted", { withdrawn: true });
+
+      expect(await run()).toMatchObject({ reused: false });
+
+      const document = await storedForAnyone();
+      expect(document?.visibility).toBe("public");
+      expect(document?.metadata).not.toHaveProperty("withdrawn");
+    });
+
+    it("stays withdrawn when that happened while it was being made", async () => {
+      let key = "v1";
+      let meanwhile = async (): Promise<void> => {};
+      context.attachments.register("social-post", "epub", {
+        resolve: async () => {
+          await meanwhile();
+          return {
+            type: "document",
+            data: epub,
+            mimeType: "application/epub+zip",
+            filename: "from-provider.epub",
+          };
+        },
+        key: () => key,
+      });
+      await run();
+      key = "v2";
+      meanwhile = (): Promise<void> =>
+        readBy("restricted", { withdrawn: true });
+
+      await run();
+
+      const document = await storedForAnyone();
+      expect(document?.visibility).toBe("restricted");
+      expect(document?.metadata).toMatchObject({ withdrawn: true });
+    });
+
     it("keeps the previous file and says why when making it again fails", async () => {
       let key = "v1";
       let fail = false;

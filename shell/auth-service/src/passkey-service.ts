@@ -18,7 +18,9 @@ import {
   type AddPasskeyInput,
   type StoredPasskey,
 } from "./credential-store";
+import { AuthKeyStore } from "./key-store";
 import type { AuthRuntimeDatabase } from "./runtime-db";
+import { SignInChallenges } from "./sign-in-challenge";
 
 const DEFAULT_USER_NAME = "Anchor";
 const DEFAULT_RP_NAME = "Brain";
@@ -29,6 +31,7 @@ const clientDataSchema = z.looseObject({
 
 export interface PasskeyServiceOptions {
   runtimeDatabase: AuthRuntimeDatabase;
+  keyStore?: Pick<AuthKeyStore, "getPrivateJwk">;
   rpName?: string;
   logger?: Logger;
 }
@@ -54,11 +57,15 @@ export type AuthenticationVerifyResult =
 
 export class PasskeyService {
   private readonly store: RuntimePasskeyStore;
+  private readonly signInChallenges: SignInChallenges;
   private readonly rpName: string;
   private readonly logger: Logger | undefined;
 
   constructor(options: PasskeyServiceOptions) {
     this.store = new RuntimePasskeyStore(options.runtimeDatabase);
+    this.signInChallenges = new SignInChallenges(
+      options.keyStore ?? new AuthKeyStore(options.runtimeDatabase),
+    );
     this.rpName = options.rpName ?? DEFAULT_RP_NAME;
     this.logger = options.logger;
   }
@@ -166,8 +173,9 @@ export class PasskeyService {
   async generateAuthenticationOptions(
     context: WebAuthnRequestContext,
   ): Promise<PublicKeyCredentialRequestOptionsJSON> {
-    const options = await generateAuthenticationOptions({
+    return generateAuthenticationOptions({
       rpID: context.rpID,
+      challenge: await this.signInChallenges.issue(),
       userVerification: "required",
       // Local brains share a relying party even on different ports. Limit the
       // picker there without listing credential IDs on a public login page.
@@ -179,9 +187,6 @@ export class PasskeyService {
           }
         : {}),
     });
-
-    await this.store.saveAuthenticationChallenge(options.challenge);
-    return options;
   }
 
   async verifyAuthenticationResponse(
@@ -195,9 +200,8 @@ export class PasskeyService {
       return { verified: false };
     }
 
-    const storedChallenge =
-      await this.store.consumeAuthenticationChallenge(challenge);
-    if (!storedChallenge) {
+    const expiresAt = await this.signInChallenges.expiresAt(challenge);
+    if (expiresAt === undefined) {
       return { verified: false };
     }
 
@@ -206,6 +210,8 @@ export class PasskeyService {
       return { verified: false };
     }
 
+    // The library answers false for a wrong signature only. It throws for
+    // everything else that is wrong: another origin, or data it cannot read.
     const result = await verifyAuthenticationResponse({
       response,
       expectedChallenge: challenge,
@@ -213,9 +219,19 @@ export class PasskeyService {
       expectedRPID: context.rpID,
       credential: toWebAuthnCredential(credential),
       requireUserVerification: true,
+    }).catch((error: unknown) => {
+      this.logger?.warn("Passkey sign-in refused", {
+        reason: getErrorMessage(error),
+      });
+      return { verified: false } as const;
     });
 
     if (!result.verified) {
+      return { verified: false };
+    }
+
+    // Only an answer that is right uses its challenge up, and is written down.
+    if (!(await this.store.useSignInChallenge(challenge, expiresAt))) {
       return { verified: false };
     }
 

@@ -52,9 +52,11 @@ async function invitationsTab(): Promise<{
   invite: (input: {
     deliveryType: string;
     deliveryMode: string;
+    peerId?: string;
   }) => Promise<unknown>;
   review: () => Promise<unknown>;
   run: (control: unknown) => Promise<unknown>;
+  open: (tab: "people" | "invitations") => Promise<unknown>;
 }> {
   const sent: ChannelDeliveryInput[] = [];
   const shell = createMockShell({ domain: "brain.test" });
@@ -90,10 +92,8 @@ async function invitationsTab(): Promise<{
     role: "admin",
   });
   const actor = actorFor(adminActor, admin);
-  const tab = administrationTab(
-    await captureAdminWorkspaces(shell),
-    "invitations",
-  );
+  const workspaces = await captureAdminWorkspaces(shell);
+  const tab = administrationTab(workspaces, "invitations");
   return {
     service,
     sent,
@@ -126,6 +126,8 @@ async function invitationsTab(): Promise<{
       });
     },
     run: async (control) => tab.actionHandler?.(actionRequest(control), actor),
+    open: async (name) =>
+      administrationTab(workspaces, name).dataProvider(actor),
   };
 }
 
@@ -182,6 +184,45 @@ describe("inviting a person from another brain", () => {
     await expect(
       invite({ deliveryType: "by-hand", deliveryMode: "automatic" }),
     ).rejects.toThrow('"invite-external-peer-person" failed');
+
+    expect(await service.listUsers()).toHaveLength(1);
+  });
+});
+
+describe("a peer whose id has a stray percent sign", () => {
+  const MALFORMED = "did:web:100%.example";
+
+  it("is listed as it is written, and can be unlinked", async () => {
+    const { service, open } = await invitationsTab();
+    const [admin] = await service.listUsers();
+    if (!admin) throw new Error("Expected the admin");
+    await service.linkExternalPeer(
+      { peerId: MALFORMED, userId: admin.userId },
+      { actorUserId: admin.userId },
+    );
+
+    expect(findById(await open("people"), "peers")).toMatchObject({
+      rows: [{ compact: { title: MALFORMED } }],
+    });
+    expect(findById(await open("invitations"), "invitations")).toBeDefined();
+
+    await service.unlinkExternalPeer(
+      { peerId: MALFORMED, userId: admin.userId },
+      { actorUserId: admin.userId },
+    );
+    expect(JSON.stringify(await open("people"))).not.toContain(MALFORMED);
+  });
+
+  it("is refused when an admin types it", async () => {
+    const { service, invite } = await invitationsTab();
+
+    await expect(
+      invite({
+        deliveryType: "by-hand",
+        deliveryMode: "manual",
+        peerId: MALFORMED,
+      }),
+    ).rejects.toThrow();
 
     expect(await service.listUsers()).toHaveLength(1);
   });

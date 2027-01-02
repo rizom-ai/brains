@@ -16,6 +16,12 @@ describe("peerOriginLabel", () => {
   it("keeps identifiers it cannot shorten", () => {
     expect(peerOriginLabel("did:plc:2x7kqz")).toBe("did:plc:2x7kqz");
     expect(peerOriginLabel("velt.coop")).toBe("velt.coop");
+    expect(peerOriginLabel("did:web:100%.example")).toBe(
+      "did:web:100%.example",
+    );
+    expect(peerOriginLabel("did:web:velt.coop:100%")).toBe(
+      "did:web:velt.coop:100%",
+    );
   });
 });
 

@@ -15,7 +15,10 @@ import {
   type OperatorViewBlock,
   type ReadDefinition,
 } from "@brains/sdk/services";
-import { personDisplayNameSchema } from "@brains/contracts";
+import {
+  externalPeerIdSchema,
+  personDisplayNameSchema,
+} from "@brains/contracts";
 import { capitalize } from "@brains/utils/string-utils";
 import { z } from "@brains/utils/zod";
 import { randomUUID } from "node:crypto";
@@ -55,7 +58,7 @@ const peersQuerySchema: PeersQuerySchema = z.strictObject({
 });
 const inviteInputSchema = z.strictObject({
   idempotencyKey: z.string().min(1),
-  peerId: z.string().trim().min(1).max(2_000),
+  peerId: externalPeerIdSchema,
   displayName: personDisplayNameSchema,
   role: z.enum(["admin", "trusted"]),
   deliveryType: z.string().trim().min(1).max(64),
@@ -65,7 +68,7 @@ const inviteInputSchema = z.strictObject({
 });
 type LinkInputSchema = Strict<{ peerId: z.ZodString; userId: z.ZodString }>;
 const linkInputSchema: LinkInputSchema = z.strictObject({
-  peerId: z.string().trim().min(1).max(2_000),
+  peerId: externalPeerIdSchema,
   userId: z.string().min(1),
 });
 

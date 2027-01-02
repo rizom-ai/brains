@@ -89,6 +89,9 @@ export interface CountedNetwork {
   readonly limited: boolean;
 }
 
+/** What every visitor at a local address counts under. */
+export const LOCAL_NETWORK: CountedNetwork = { name: "local", limited: false };
+
 /**
  * Whose limits a visitor draws on, by the address the host resolved; undefined
  * when it resolved none. Every limit on one network asks this, so that none of
@@ -97,7 +100,7 @@ export interface CountedNetwork {
 export function countedNetwork(
   address: string | undefined,
 ): CountedNetwork | undefined {
-  if (isLocalAddress(address)) return { name: "local", limited: false };
+  if (isLocalAddress(address)) return LOCAL_NETWORK;
   const name = peerNetwork(address);
   return name ? { name, limited: true } : undefined;
 }

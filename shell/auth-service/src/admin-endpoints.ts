@@ -18,6 +18,7 @@ import {
   type AuthInvitationSummary,
   type AuthPasskeySummary,
   type AuthSetupDeliveryInput,
+  externalPeerIdSchema,
   personDisplayNameSchema,
 } from "@brains/contracts";
 import type { AuthIdentityType } from "./identity-store";
@@ -188,7 +189,7 @@ const adminMutationSchema = z.union([
       displayName: personDisplayNameSchema,
       role: roleSchema,
       delivery: setupDeliverySchema,
-      peerId: z.string().trim().min(1).max(2_000).optional(),
+      peerId: externalPeerIdSchema.optional(),
     })
     .refine(({ role, peerId }) => role !== "public" || peerId === undefined),
   z.strictObject({
@@ -206,7 +207,7 @@ const adminMutationSchema = z.union([
   z.strictObject({
     action: z.literal(AUTH_ADMIN_MUTATION_ACTIONS.linkExternalPeer),
     confirmation: z.literal(AUTH_ADMIN_MUTATION_ACTIONS.linkExternalPeer),
-    peerId: z.string().trim().min(1).max(2_000),
+    peerId: externalPeerIdSchema,
     userId: z.string().min(1),
   }),
   z.strictObject({

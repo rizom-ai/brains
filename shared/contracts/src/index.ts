@@ -387,6 +387,7 @@ export {
 } from "./auth-admin";
 export {
   AUTH_ACCOUNT_MUTATION_ACTIONS,
+  externalPeerIdSchema,
   personDisplayNameSchema,
   type AuthAccountAppPassword,
   type AuthAccountAppPasswordSecret,
@@ -852,8 +853,11 @@ export {
   documentDescribeJobInputSchema,
   documentKeepJobContract,
   documentKeepJobInputSchema,
+  keptFileMachine,
+  keptFileState,
   type DocumentDescribeJobInput,
   type DocumentKeepJobInput,
+  type KeptFileState,
 } from "./document-jobs";
 export {
   reasoningEffortSchema,

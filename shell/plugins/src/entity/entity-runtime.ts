@@ -310,6 +310,11 @@ export interface EntityRuntimeAssets {
     id: string,
     record: {
       readonly metadata: EntityMetadataInput<TDefinition["metadata"]>;
+      /**
+       * How visible a new record is. One that is there keeps whoever may
+       * read it, unless `replace` names the version this was decided on and
+       * the record is kept for no group.
+       */
       readonly visibility?: EntityVisibility | undefined;
       /** Replace only this stored revision, never create or upsert. */
       readonly replace?: EntityOf<TDefinition> | undefined;

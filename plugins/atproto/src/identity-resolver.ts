@@ -4,6 +4,7 @@ import type {
   AtprotoPdsClientLike,
 } from "@brains/atproto-contracts";
 import { didWebDocumentUrl, PublicRepoReader } from "@brains/atproto-client";
+import { didWebParts } from "@brains/utils/percent-encoding";
 import type {
   GuardedFetch,
   ResolveHostname,
@@ -143,7 +144,7 @@ export class AtprotoIdentityResolver {
 }
 
 export function didWebHostname(did: string): string {
-  const [host] = did.slice("did:web:".length).split(":");
+  const host = didWebParts(did)?.[0];
   if (!host) throw new DiscoveryRejectionError(`Invalid did:web value: ${did}`);
-  return decodeURIComponent(host);
+  return host;
 }

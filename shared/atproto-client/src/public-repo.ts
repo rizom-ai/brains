@@ -1,4 +1,5 @@
 import type { AtprotoPdsClientLike } from "@brains/atproto-contracts";
+import { didWebParts } from "@brains/utils/percent-encoding";
 import {
   assertSafePublicHttpsUrl,
   type ResolveHostname,
@@ -194,9 +195,9 @@ export class PublicRepoReader {
 
 /** Where a `did:web` DID's document is served. */
 export function didWebDocumentUrl(did: string): string {
-  const parts = did.slice("did:web:".length).split(":").map(decodeURIComponent);
+  const parts = didWebParts(did);
+  if (!parts) throw new Error(`Invalid did:web value: ${did}`);
   const [host, ...pathParts] = parts;
-  if (!host) throw new Error(`Invalid did:web value: ${did}`);
   if (pathParts.length === 0) return `https://${host}/.well-known/did.json`;
   return `https://${host}/${pathParts.join("/")}/did.json`;
 }
