@@ -1,6 +1,9 @@
 import { createExternalActorId, roomGroupContract } from "@brains/contracts";
-import type { InterfaceRuntime } from "@brains/sdk/internal/interface-runtime";
-import { resolveOwnIdentity, type ChatIdentityAccess } from "./chat-identity";
+import type {
+  ChannelIdentityAccess,
+  InterfaceRuntime,
+} from "@brains/sdk/internal/interface-runtime";
+import { resolveOwnIdentity } from "./chat-identity";
 import type { ChatConfig } from "./config";
 import type { DiscordConnection } from "./discord-connection";
 import {
@@ -23,7 +26,7 @@ interface ChatPlacesDeps {
   effective: ChatConfig;
   discord: DiscordConnection;
   threadRegistry: ThreadRegistry;
-  identityAccess: () => ChatIdentityAccess | undefined;
+  identityAccess: () => ChannelIdentityAccess | undefined;
 }
 
 /** Who can read along where chat writes, by each bot's settings. */
