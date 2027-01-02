@@ -187,6 +187,35 @@ describe.each(unconnected)(
       );
     }, 60_000);
 
+    it("names an entry its .gitignore keeps out of the history", async () => {
+      const { checkout, harness, tools, studio } = await start(
+        undefined,
+        config,
+      );
+      writeFileSync(join(checkout, ".gitignore"), "private-*\n");
+      const service = harness.getEntityService();
+      await service.upsertEntity({
+        entity: createTestEntity("note", { id: "private-plan", content: "P" }),
+      });
+      await waitUntil(
+        async () => !(await service.hasPendingEntityExports()),
+        "the export",
+        { timeoutMs: 20_000 },
+      );
+
+      expect(await ask(tools, "directory-sync_status")).toMatchObject({
+        git: {
+          localHistory: {
+            hasChanges: false,
+            leftOutByGitignore: ["private-plan.md"],
+          },
+        },
+      });
+      expect(
+        JSON.stringify(await studio.registered.at(-1)?.dataProvider(admin)),
+      ).toContain("1 file is left out of the history");
+    }, 60_000);
+
     it("says it keeps local history, and reports nothing wrong", async () => {
       const { harness, tools, studio } = await start(undefined, config);
 

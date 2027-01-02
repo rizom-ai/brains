@@ -1,6 +1,6 @@
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { simpleGit, type SimpleGit } from "simple-git";
+import type { SimpleGit } from "simple-git";
 import { getErrorMessage } from "@brains/utils/error";
 import type { Logger } from "@brains/utils/logger";
 import type { NotSyncing } from "../../types/results";
@@ -12,7 +12,7 @@ import {
   type OwnerGitTarget,
 } from "../owner-git-policy";
 import { commitGitChanges, pushGitChanges } from "./git-commit";
-import { MANAGED_GIT_CONFIG_ARGS } from "./git-credentials";
+import { managedGit } from "./managed-git";
 import { isAncestor } from "./git-reconciliation-state";
 import { attachRemote } from "./git-repository";
 import { runGitCommandWithStallTimeout, type GitNetwork } from "./git-stall";
@@ -134,10 +134,7 @@ export async function returnToDeployment(options: {
   logger: Logger;
 }): Promise<void> {
   const { dataDir, remoteUrl, branch, logger } = options;
-  const git = simpleGit(dataDir, {
-    config: MANAGED_GIT_CONFIG_ARGS,
-    unsafe: { allowUnsafeHooksPath: true },
-  });
+  const git = managedGit(dataDir);
   const former = await readFile(formerHead(dataDir), "utf8").then(
     (text) => text.trim(),
     () => undefined,

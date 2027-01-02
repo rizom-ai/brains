@@ -131,6 +131,7 @@ export function createMockDirectorySync(
     removeOrphanedEntities: mock(async () => ({ deleted: 0, errors: [] })),
     fileOps: {
       isEntityFile: mock(() => true),
+      getAllSyncFiles: mock(async () => []),
       readStoredText: mock(async () => ""),
       readEntity: mock(async (): Promise<RawEntity> => ({
         entityType: "topic",
