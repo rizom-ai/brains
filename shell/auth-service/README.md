@@ -55,6 +55,7 @@ Anybody can fail to sign in, so what a failure may do is limited (`src/failed-si
 - **Counted:** 30 in ten minutes from one network (an IPv4 /24 or IPv6 /64, of the visitor's address as the host resolves it), and 1,000 from all of them. Past that nothing is written, and a failed passkey is answered 429 with `Retry-After`.
 - **Written down:** the first 5 of a day from one network, and the first 20 from all of them, have an entry each in the access log. The others share one entry a day per action, with their `count`. That is at most 20 entries and two shared ones a day, however many requests come.
 - **A local address** has only the limits for all networks, in both cases.
+- **Asking to sign in** is open to anybody and has no limit, because it leaves nothing behind (`src/sign-in-challenge.ts`). The challenge says itself when it is over, ten minutes after it was given, under a mark made with a key drawn from the brain's signing key. It is written down only when somebody signs in on it, so that it works once, and forgotten when it is over.
 
 ## Signing in through another brain
 
