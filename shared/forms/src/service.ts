@@ -349,6 +349,7 @@ export class FormService<E extends BaseEntity = BaseEntity> {
    * unless a version is already stored for it, and the form is written again
    * without the block, each step stating the id its place gave it. A move
    * that fails is retried on the next load; the block is served meanwhile.
+   * One whose form somebody changed writes nothing: that change loads again.
    */
   private async moveTranslations(
     runtime: FormRuntime,
@@ -383,7 +384,7 @@ export class FormService<E extends BaseEntity = BaseEntity> {
               metadata: {},
             },
           });
-      await entities.updateEntity({
+      const { skipReason } = await entities.updateEntity({
         entity: {
           ...entity,
           content: generateMarkdown(
@@ -400,7 +401,9 @@ export class FormService<E extends BaseEntity = BaseEntity> {
             content,
           ),
         },
+        options: { expectedContentHash: entity.contentHash },
       });
+      if (skipReason === "content-conflict") return;
       runtime.logger.info("Moved a form's translations to language versions", {
         form: definition.id,
       });
