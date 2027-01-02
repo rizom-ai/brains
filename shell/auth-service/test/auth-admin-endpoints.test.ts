@@ -1104,6 +1104,40 @@ describe("auth admin API", () => {
     );
   });
 
+  it("refuses an external peer whose did:web id cannot be read", async () => {
+    const service = await createService();
+    const admin = await service.createUser({
+      displayName: "Admin",
+      role: "admin",
+    });
+    const session = await service.createAuthSession(admin.userId);
+    const mutate = (body: Record<string, unknown>): Promise<Response> =>
+      service.handleRequest(
+        adminRequest("/auth/admin/mutations", session.cookie, body),
+      );
+    const peerId = "did:web:100%.example";
+
+    const linked = await mutate({
+      action: "linkExternalPeer",
+      confirmation: "linkExternalPeer",
+      peerId,
+      userId: admin.userId,
+    });
+    const invited = await mutate({
+      action: "createInvitation",
+      confirmation: "createInvitation",
+      idempotencyKey: "invite-100",
+      peerId,
+      displayName: "Mira Reyes",
+      role: "trusted",
+      delivery: { type: "discord", subject: "1442828818493735015" },
+    });
+
+    expect([linked.status, invited.status]).toEqual([400, 400]);
+    expect(await service.listUsers()).toHaveLength(1);
+    expect(await service.listPersonExternalPeers(admin.personId)).toEqual([]);
+  });
+
   it("links and unlinks an existing account's independent external peer", async () => {
     const service = await createService();
     const admin = await service.createUser({

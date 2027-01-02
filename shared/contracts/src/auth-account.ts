@@ -1,3 +1,4 @@
+import { didWebParts } from "@brains/utils/percent-encoding";
 import { z } from "@brains/utils/zod";
 import type { AuthAppPasswordAccess } from "./auth-access";
 
@@ -10,6 +11,20 @@ export const personDisplayNameSchema: z.ZodString = z
   .trim()
   .min(1)
   .max(160);
+
+/**
+ * The id of another brain, as an admin enters it. A `did:web` one names a
+ * domain, so it has to be one that can be read.
+ */
+export const externalPeerIdSchema: z.ZodString = z
+  .string()
+  .trim()
+  .min(1)
+  .max(2_000)
+  .refine(
+    (id) => !id.startsWith("did:web:") || didWebParts(id) !== undefined,
+    "This did:web id cannot be read. Check its percent signs.",
+  );
 
 /** Browser-safe, session-derived own-account contracts. */
 export const AUTH_ACCOUNT_MUTATION_ACTIONS = {

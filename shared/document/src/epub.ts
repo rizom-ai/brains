@@ -1,3 +1,4 @@
+import { percentDecoded } from "@brains/utils/percent-encoding";
 import { isEpubBytes } from "./lib/epub-signature";
 import { readZip } from "./lib/unzip";
 
@@ -65,7 +66,8 @@ function resolvePath(packagePath: string, href: string): string {
   const base = packagePath.includes("/")
     ? packagePath.slice(0, packagePath.lastIndexOf("/") + 1)
     : "";
-  return `${base}${decodeURIComponent(href.split("#")[0] ?? "")}`
+  const file = href.split("#")[0] ?? "";
+  return `${base}${percentDecoded(file) ?? file}`
     .split("/")
     .reduce<string[]>(
       (parts, part) =>
