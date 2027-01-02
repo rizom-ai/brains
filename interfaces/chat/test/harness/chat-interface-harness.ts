@@ -30,7 +30,7 @@ import type {
 import type { Mock } from "bun:test";
 import type { ActionEvent, Adapter, CardElement, StateAdapter } from "chat";
 import type { ChatInterfaceDeps } from "../../src/chat-interface";
-import type { ChatIdentityAccess } from "../../src/chat-identity";
+import type { ChannelIdentityAccess } from "@brains/plugins";
 
 export const discordExternalIdentity: {
   kind: "external";
@@ -603,7 +603,7 @@ export const authState: AuthStateAccess = {
  * order. mock.module here is reserved for the genuinely external chat SDK and
  * adapter packages below.
  */
-function harnessIdentityAccess(): ChatIdentityAccess | undefined {
+function harnessIdentityAccess(): ChannelIdentityAccess | undefined {
   const resolver = authState.resolveIdentityAccess;
   return resolver ? { resolveIdentityAccess: resolver } : undefined;
 }
@@ -639,7 +639,7 @@ function isChatInterfaceInstance(
  */
 export function createChatPlugin(
   config: ChatConfigInput = {},
-  identityAccess?: () => ChatIdentityAccess | undefined,
+  identityAccess?: () => ChannelIdentityAccess | undefined,
   deps: Omit<ChatInterfaceDeps, "identityAccess"> = {},
 ): ChatInterfaceInstance {
   const [plugin] = instantiatePluginPackageDefinition(
