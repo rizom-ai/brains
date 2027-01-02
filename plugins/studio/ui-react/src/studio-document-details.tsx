@@ -228,6 +228,9 @@ function facts(details: DocumentDetails): Array<[string, string]> {
     ...(details.madeBy
       ? [["Added by", details.madeBy] satisfies [string, string]]
       : []),
+    ...(details.changedBy
+      ? [["Last changed by", details.changedBy] satisfies [string, string]]
+      : []),
   ];
 }
 
