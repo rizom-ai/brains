@@ -167,14 +167,17 @@ export const paperstageCreate: EntityCreateRouting<
     resolve: async (context) => {
       const converted = await fromDeck(context);
       if (converted) return converted;
-      // Anything else is written by the generation.
-      const { prompt, title } = context.input;
+      // Anything else is written by the generation, from the entries it names.
+      const { prompt, title, sourceEntityType, sourceEntityIds } =
+        context.input;
       return {
         delegate: {
           job: "generation",
           input: {
             ...(prompt !== undefined && { prompt }),
             ...(title !== undefined && { title }),
+            ...(sourceEntityType !== undefined && { sourceEntityType }),
+            ...(sourceEntityIds !== undefined && { sourceEntityIds }),
           },
         },
       };

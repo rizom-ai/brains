@@ -167,6 +167,17 @@ export interface AuthBackend {
     authorizeUrl: string;
     userId: string;
   }): Promise<string>;
+
+  /**
+   * Say which account a provisioned client signed a person in to. The brain
+   * takes it for the one their username names, and a client whose accounts
+   * outlive the brain's people can have given them another.
+   */
+  recordSignInAccount(input: {
+    clientId: string;
+    userId: string;
+    account: string;
+  }): Promise<void>;
 }
 
 /** Access to the brain's auth backend, when the brain runs one. */

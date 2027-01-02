@@ -1,5 +1,33 @@
 # @brains/site-personal
 
+## 0.2.0-alpha.1340
+
+### Patch Changes
+
+- Updated dependencies [[`c259d59`](https://github.com/rizom-ai/brains/commit/c259d5931ae8bb263a49a8e2b05f44b4f9a593e9)]:
+  - @brains/blog@0.2.0-alpha.1340
+  - @brains/sdk@0.2.0-alpha.1340
+  - @brains/profile@0.2.0-alpha.1340
+  - @brains/site-info@0.2.0-alpha.1340
+  - @brains/site-engine@0.2.0-alpha.1340
+  - @rizom/brain-ui@0.2.0-alpha.1340
+  - @brains/site-composition@0.2.0-alpha.1340
+  - @brains/utils@0.2.0-alpha.1340
+
+## 0.2.0-alpha.1339
+
+### Patch Changes
+
+- Updated dependencies [[`01fa09d`](https://github.com/rizom-ai/brains/commit/01fa09da44267035417b58dcc399f27e5dc24bb5)]:
+  - @brains/sdk@0.2.0-alpha.1339
+  - @brains/blog@0.2.0-alpha.1339
+  - @brains/profile@0.2.0-alpha.1339
+  - @brains/site-info@0.2.0-alpha.1339
+  - @brains/site-engine@0.2.0-alpha.1339
+  - @rizom/brain-ui@0.2.0-alpha.1339
+  - @brains/site-composition@0.2.0-alpha.1339
+  - @brains/utils@0.2.0-alpha.1339
+
 ## 0.2.0-alpha.1338
 
 ### Patch Changes

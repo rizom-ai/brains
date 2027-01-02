@@ -56,6 +56,8 @@ interface Brain {
   sync: DirectorySync;
   base: SyncBaseStore;
   recorded: RecordConflictRequest[];
+  /** What people were told of files that lost and that no conflict holds. */
+  reported: Array<{ path: string; message: string }>;
   /** Whether the conflict service answers; a brain without it holds nothing. */
   conflictsAvailable: boolean;
 }
@@ -91,6 +93,12 @@ describe("directory-sync against the version it last synced", () => {
       new PlainAdapter("piece"),
       { binaryStorage: "asset" },
     );
+    registry.registerEntityType(
+      "form",
+      baseEntitySchema,
+      new PlainAdapter("form"),
+      { storage: "yaml" },
+    );
     for (const type of ["post", "conflict"]) {
       registry.registerEntityType(
         type,
@@ -109,6 +117,7 @@ describe("directory-sync against the version it last synced", () => {
     });
     const base = memorySyncBase();
     const recorded: RecordConflictRequest[] = [];
+    const reported: Brain["reported"] = [];
     const syncPath = join(root, "brain-data");
     mkdirSync(syncPath, { recursive: true });
     brain = {
@@ -116,6 +125,7 @@ describe("directory-sync against the version it last synced", () => {
       service,
       base,
       recorded,
+      reported,
       conflictsAvailable: true,
       sync: new DirectorySync({
         syncPath,
@@ -128,6 +138,9 @@ describe("directory-sync against the version it last synced", () => {
             if (!brain.conflictsAvailable) return false;
             recorded.push(request);
             return true;
+          },
+          report: async (path, message): Promise<void> => {
+            reported.push({ path, message });
           },
         },
       }),
@@ -513,6 +526,16 @@ describe("directory-sync against the version it last synced", () => {
       expect(brain.recorded[0]?.declaredVisibility).toBe("restricted");
     });
 
+    it("is kept for Admins alone when its header cannot be read, and stops no later sync", async () => {
+      await synced();
+      const conflict = pulled("---\ntags: [one\n---\nDraft\n");
+
+      expect(await brain.sync.recordPullConflicts([conflict])).toEqual([
+        conflict.id,
+      ]);
+      expect(brain.recorded[0]?.declaredVisibility).toBe("restricted");
+    });
+
     it("stays unacknowledged while nothing can hold the conflict", async () => {
       await synced();
       brain.conflictsAvailable = false;
@@ -520,6 +543,63 @@ describe("directory-sync against the version it last synced", () => {
       expect(
         await brain.sync.recordPullConflicts([pulled("Edited remotely\n")]),
       ).toEqual([]);
+    });
+
+    it("becomes a conflict that reads as its entity's document when its file is YAML", async () => {
+      await brain.service.createEntity({
+        entity: {
+          id: "contact",
+          entityType: "form",
+          content: "---\nintro: The owner's words.\n---\n",
+          visibility: "restricted",
+          metadata: {},
+        },
+      });
+      const conflict = pulled(
+        "intro: A colleague's words.\nvisibility: shared\n",
+        "form/contact.yaml",
+      );
+
+      expect(await brain.sync.recordPullConflicts([conflict])).toEqual([
+        conflict.id,
+      ]);
+      expect(brain.recorded).toMatchObject([
+        {
+          entityType: "form",
+          entityId: "contact",
+          text: "---\nintro: A colleague's words.\nvisibility: shared\n---\n",
+          declaredVisibility: "shared",
+        },
+      ]);
+    });
+
+    it("is told of, by its file, when it is a document's details", async () => {
+      await brain.service.createEntity({
+        entity: {
+          id: "contract",
+          entityType: "document",
+          content: "",
+          visibility: "restricted",
+          metadata: { filename: "ours.pdf", status: "failed" },
+        },
+      });
+      const lost = pulled(
+        '{ "filename": "theirs.pdf" }\n',
+        "document/contract.pdf.meta.json",
+      );
+      const gone = pulled("{}\n", "document/gone.pdf.meta.json");
+
+      expect(await brain.sync.recordPullConflicts([lost, gone])).toEqual([
+        lost.id,
+        gone.id,
+      ]);
+      expect(brain.recorded).toEqual([]);
+      expect(brain.reported).toEqual([
+        {
+          path: "document/contract.pdf.meta.json",
+          message: expect.stringContaining("in the repository's history"),
+        },
+      ]);
     });
 
     it("is dropped when its file belongs to no entity", async () => {

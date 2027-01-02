@@ -1,5 +1,25 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1340
+
+### Patch Changes
+
+- [#2222](https://github.com/rizom-ai/brains/pull/2222) [`c259d59`](https://github.com/rizom-ai/brains/commit/c259d5931ae8bb263a49a8e2b05f44b4f9a593e9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A deck, a note or a paperstage made from another entry is now written from that entry's text. Before, the brain was given the entry's title only and made up the rest.
+
+## 0.2.0-alpha.1339
+
+### Patch Changes
+
+- [#2215](https://github.com/rizom-ai/brains/pull/2215) [`b4c2149`](https://github.com/rizom-ai/brains/commit/b4c21496aa79251449bf9f0b50d8a3ed1ba87b72) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On a brain with its own Matrix homeserver, a person who was deleted no longer comes back as the next person of the same name. Their username is never given out again. Before, the brain took the deleted person's Matrix account for the new person's: messages from the old account counted as the new person's, with their rights, and invitations meant for the new person went to the old account.
+
+  Deleting a person now also signs their Matrix account out of every app, when `BRAIN_ENCRYPTION_KEY` is set. Element used to stay signed in.
+
+  Where this had gone wrong already, the brain puts it right at its next start: it asks which account the person has, and records that one.
+
+- [#2217](https://github.com/rizom-ai/brains/pull/2217) [`77bdecf`](https://github.com/rizom-ai/brains/commit/77bdecfae91a51dd635bc6e4807efb5e41cf1491) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Making a PDF or a carousel no longer fetches addresses inside the server's own network. A picture in the text of an entry is fetched only from a public address over HTTPS, as the brain's other downloads are. Before, a post with a picture at an internal address, for example in text that came from a mail or a link, had the server ask for it and put the answer in the PDF. A picture at a plain `http://` address is now left out.
+
+- [#2219](https://github.com/rizom-ai/brains/pull/2219) [`01fa09d`](https://github.com/rizom-ai/brains/commit/01fa09da44267035417b58dcc399f27e5dc24bb5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Suspending a person now also works in message interfaces made with `defineMessageInterface`. Their account there counts as Public at once, whatever `brain.yaml` grants it. Before, only Discord, Slack and Matrix asked People who an account belongs to. Any other interface looked at the configuration alone, so a suspended person kept their access, and an account an Admin had attached to a person gave them nothing. Their messages are now also recorded as that person's.
+
 ## 0.2.0-alpha.1338
 
 ### Patch Changes

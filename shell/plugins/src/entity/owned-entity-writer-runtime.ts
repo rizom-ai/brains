@@ -356,20 +356,23 @@ export function createOwnedAssetWriter<TCall extends OwnedWriteCall>(
       readonly metadata: unknown;
       readonly visibility?: ContentVisibility | undefined;
       readonly replace?: BaseEntity | undefined;
+      readonly deduplicate?: boolean | undefined;
     },
     asset: StagedAsset,
   ): Promise<{ readonly entityId: string }> {
     const declared = binding.owned(definition);
     const call = binding.currentCall();
     const metadata = parseOwnedMetadata(declared, record.metadata);
-    const snapshot = await entityService.getEntityWriteSnapshot({
-      entityType: declared.type,
-      id,
-      visibilityScope: internalFullScope(
-        "an asset save writes over the record its id names; no bytes returned",
-      ),
-    });
-    const { replace } = record;
+    const { replace, deduplicate } = record;
+    const snapshot = deduplicate
+      ? null
+      : await entityService.getEntityWriteSnapshot({
+          entityType: declared.type,
+          id,
+          visibilityScope: internalFullScope(
+            "an asset save writes over the record its id names; no bytes returned",
+          ),
+        });
     if (
       replace &&
       (!snapshot || replace.id !== id || replace.entityType !== declared.type)
@@ -422,7 +425,9 @@ export function createOwnedAssetWriter<TCall extends OwnedWriteCall>(
       },
       stagedAsset: asset,
       options: {
-        conditionalWrite: { expectedRevision: null },
+        ...(deduplicate
+          ? { deduplicateId: true }
+          : { conditionalWrite: { expectedRevision: null } }),
         eventContext: call.eventContext,
       },
     });

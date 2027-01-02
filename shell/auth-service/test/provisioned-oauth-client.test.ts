@@ -257,6 +257,26 @@ async function signInThrough(
   );
 }
 
+async function matrixBrain(): Promise<AuthService> {
+  const service = new AuthService({
+    storageDir: await tempStorageDir(),
+    issuer: ISSUER,
+    isChannelTypeRegistered: (type): boolean => type === "matrix",
+  });
+  await service.provisionOAuthClient(MATRIX_CLIENT);
+  return service;
+}
+
+/** The Matrix accounts that count as the person's now. */
+async function matrixAccounts(
+  service: AuthService,
+  userId: string,
+): Promise<(string | undefined)[]> {
+  return (await service.listUserIdentities(userId))
+    .filter(({ type, revokedAt }) => type === "matrix" && !revokedAt)
+    .map(({ label }) => label);
+}
+
 describe("a provisioned client's identity claim", () => {
   it("records the identity a sign-in through the client proves, once and verified", async () => {
     const service = new AuthService({
@@ -288,6 +308,86 @@ describe("a provisioned client's identity claim", () => {
         }),
       ],
     });
+  });
+
+  it("never gives a deleted person's account to the next one of that name", async () => {
+    const service = await matrixBrain();
+    const { subject: actorUserId } = await service.createAuthSession();
+    const first = await service.createUser({ displayName: "Yara Kim" });
+    await signInThrough(service, MATRIX_CLIENT, first.userId);
+    await service.updateUserStatus(first.userId, "suspended", { actorUserId });
+    await service.deleteSuspendedUser(first.userId, { actorUserId });
+
+    const second = await service.createUser({
+      displayName: "Yara Kim",
+      role: "admin",
+    });
+    await signInThrough(service, MATRIX_CLIENT, second.userId);
+
+    expect(await matrixAccounts(service, second.userId)).toEqual([
+      "@yara-kim-2:brain.example.com",
+    ]);
+    // Whoever still writes from the first one's account is nobody here.
+    expect(
+      await service.resolveIdentityAccess({
+        type: "matrix",
+        subject: "@yara-kim:brain.example.com",
+      }),
+    ).toEqual({ state: "unbound" });
+  });
+
+  it("goes by the account the client signed the person in to", async () => {
+    const service = await matrixBrain();
+    const user = await service.createUser({ displayName: "Yara Kim" });
+    await signInThrough(service, MATRIX_CLIENT, user.userId);
+
+    // The homeserver had a @yara-kim of its own, so it made another account.
+    await service.recordSignInAccount({
+      clientId: MATRIX_CLIENT.clientId,
+      userId: user.userId,
+      account: "@k3v9:brain.example.com",
+    });
+
+    expect(await matrixAccounts(service, user.userId)).toEqual([
+      "@k3v9:brain.example.com",
+    ]);
+    expect(
+      await service.resolveIdentityAccess({
+        type: "matrix",
+        subject: "@yara-kim:brain.example.com",
+      }),
+    ).toEqual({ state: "denied" });
+
+    // The next sign-in, and the next one of that name, keep to it.
+    await signInThrough(service, MATRIX_CLIENT, user.userId);
+    expect(await matrixAccounts(service, user.userId)).toEqual([
+      "@k3v9:brain.example.com",
+    ]);
+    const namesake = await service.createUser({ displayName: "Yara Kim" });
+    await signInThrough(service, MATRIX_CLIENT, namesake.userId);
+    expect(await matrixAccounts(service, namesake.userId)).toEqual([
+      "@yara-kim-2:brain.example.com",
+    ]);
+  });
+
+  it("changes nothing when the account is the one it expected, or another client's", async () => {
+    const service = await matrixBrain();
+    const user = await service.createUser({ displayName: "Yara Kim" });
+    await signInThrough(service, MATRIX_CLIENT, user.userId);
+    const before = await service.listUserIdentities(user.userId);
+
+    for (const account of [
+      "@yara-kim:brain.example.com",
+      "@yara:elsewhere.example",
+    ]) {
+      await service.recordSignInAccount({
+        clientId: MATRIX_CLIENT.clientId,
+        userId: user.userId,
+        account,
+      });
+    }
+
+    expect(await service.listUserIdentities(user.userId)).toEqual(before);
   });
 
   it("records nothing for a client that declares no identity", async () => {

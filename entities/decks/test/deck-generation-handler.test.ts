@@ -70,6 +70,44 @@ describe("the deck generation", () => {
     );
   }
 
+  describe("from a source entity", () => {
+    it("writes the deck from the source's text", async () => {
+      harness.getMockShell().addEntities([
+        createTestEntity("post", {
+          id: "on-slowness",
+          content: "Slowness is a craft, not a delay.",
+          metadata: { title: "On slowness" },
+        }),
+        createTestEntity("post", {
+          id: "on-haste",
+          content: "Haste costs twice.",
+          metadata: { title: "On haste" },
+        }),
+      ]);
+      await run({
+        prompt: "Turn these posts into a deck",
+        sourceEntityType: "post",
+        sourceEntityIds: ["on-slowness", "on-haste"],
+      });
+      expect(configs[0]?.prompt).toBe(
+        "Turn these posts into a deck\n\nMake the presentation from this source material:\n\n## On slowness\n\nSlowness is a craft, not a delay.\n\n---\n\n## On haste\n\nHaste costs twice.",
+      );
+    });
+
+    it("fails when the source is gone, before asking the AI", async () => {
+      const result = await run({
+        prompt: "Turn these posts into a deck",
+        sourceEntityType: "post",
+        sourceEntityIds: ["missing"],
+      });
+      expect(result).toMatchObject({
+        success: false,
+        error: "Source not found: post/missing",
+      });
+      expect(configs).toEqual([]);
+    });
+  });
+
   describe("generation context", () => {
     it("passes anchor voice style guidance into deck generation", async () => {
       await run({ prompt: "Create a deck about resilient systems" });
