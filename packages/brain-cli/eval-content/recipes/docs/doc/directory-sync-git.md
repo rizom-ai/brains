@@ -48,7 +48,7 @@ This history lives on the same disk as the brain. It is not a [backup](/guides/s
 the repository is empty
   -> it receives the whole local history
 the repository holds the history this one came from
-  -> the two are merged; the local commits are pushed with the brain's next change
+  -> the two are merged, and the local commits are pushed
 the repository holds other content
   -> refused, unless whenBothHaveContent says which side to keep
 files were purged from the local history since
@@ -446,8 +446,13 @@ git commit -m "Pre-pull commit: preserving local changes"
 git fetch origin main
 git merge --no-edit refs/remotes/origin/main
 
+# Push what the repository lacks: a merge, a file changed by hand.
+git push origin main
+
 # Import resulting files into the Brain DB.
 ```
+
+When the push fails, what was pulled is still imported. The commits stay on this server, **Sync** says why, and the next sync pushes them.
 
 Any entity changes caused by the import are later handled by the normal export and auto-commit path.
 
@@ -458,6 +463,7 @@ When `autoSync` and git sync are enabled, directory-sync periodically pulls remo
 ```bash
 git fetch origin main
 git merge --no-edit refs/remotes/origin/main
+git push origin main # only when the repository lacks a commit
 ```
 
 If files changed, it queues imports through the job system. Resulting entity changes are committed and pushed by auto-commit. `syncInterval` sets the period in minutes (default 2).

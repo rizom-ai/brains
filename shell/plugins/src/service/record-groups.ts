@@ -149,7 +149,11 @@ export async function changeGroups(
     return { replaced, written: replaced, record };
   const result = await deps.entityService.updateEntity({
     entity: { ...record, groups },
-    options: { expectedContentHash: replaced, carriesNoReadContent: true },
+    options: {
+      expectedContentHash: replaced,
+      readAudience: record,
+      carriesNoReadContent: true,
+    },
   });
   if (result.skipReason !== "content-conflict") {
     const now = await readRecord(deps, address);

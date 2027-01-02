@@ -1,5 +1,47 @@
 # @brains/agent-discovery
 
+## 0.2.0-alpha.1352
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1352
+  - @brains/dashboard@0.2.0-alpha.1352
+  - @rizom/brain-ui@0.2.0-alpha.1352
+  - @brains/atproto-contracts@0.2.0-alpha.1352
+  - @brains/content-formatters@0.2.0-alpha.1352
+  - @brains/contracts@0.2.0-alpha.1352
+  - @brains/http-signatures@0.2.0-alpha.1352
+  - @brains/utils@0.2.0-alpha.1352
+
+## 0.2.0-alpha.1351
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1351
+  - @brains/dashboard@0.2.0-alpha.1351
+  - @rizom/brain-ui@0.2.0-alpha.1351
+  - @brains/atproto-contracts@0.2.0-alpha.1351
+  - @brains/content-formatters@0.2.0-alpha.1351
+  - @brains/contracts@0.2.0-alpha.1351
+  - @brains/http-signatures@0.2.0-alpha.1351
+  - @brains/utils@0.2.0-alpha.1351
+
+## 0.2.0-alpha.1350
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1350
+  - @rizom/brain-ui@0.2.0-alpha.1350
+  - @brains/dashboard@0.2.0-alpha.1350
+  - @brains/atproto-contracts@0.2.0-alpha.1350
+  - @brains/content-formatters@0.2.0-alpha.1350
+  - @brains/contracts@0.2.0-alpha.1350
+  - @brains/http-signatures@0.2.0-alpha.1350
+  - @brains/utils@0.2.0-alpha.1350
+
 ## 0.2.0-alpha.1349
 
 ### Patch Changes

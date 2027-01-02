@@ -78,7 +78,11 @@ function prepareSearchQuery(
   logger?: Logger,
   maxChars: number = MAX_SEARCH_QUERY_CHARS,
 ): string {
-  const normalizedQuery = query.trim().replace(/\s+/g, " ");
+  // A NUL would end the statement's text before its closing quote.
+  const normalizedQuery = query
+    .replaceAll("\0", " ")
+    .trim()
+    .replace(/\s+/g, " ");
 
   if (normalizedQuery.length <= maxChars) {
     return normalizedQuery;

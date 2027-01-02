@@ -156,6 +156,7 @@ const picture: EntityDefinition<"picture", typeof pictureMetadata> =
             case "rename": {
               const current = await entities.get(picture, input.id);
               if (!current) throw new Error("missing");
+              await meanwhile?.();
               await entities.update(picture, current, {
                 metadata: { ...current.metadata, title: "Renamed" },
               });
@@ -415,6 +416,37 @@ describe("entity runtime assets", () => {
       });
     },
   );
+
+  it("leaves a stored file alone once its details changed, though its bytes did not", async () => {
+    const { shell, service, db } = await install();
+    await run(shell, { action: "save", id: "first" });
+    const before = await service.getEntityRaw({
+      entityType: "picture",
+      id: "first",
+      source: true,
+    });
+    if (!before) throw new Error("missing");
+    meanwhile = (): Promise<unknown> =>
+      service.updateEntity({
+        entity: {
+          ...before,
+          metadata: { ...before.metadata, title: "Its owner's words" },
+          visibility: "restricted",
+        },
+      });
+
+    const refusal = await run(shell, { action: "rename", id: "first" }).catch(
+      (error: unknown) => error,
+    );
+
+    meanwhile = undefined;
+    expect(String(refusal)).toContain("changed after it was read");
+    const [row] = (
+      await db.execute("SELECT metadata, visibility FROM entities")
+    ).rows;
+    expect(String(row?.["metadata"])).toContain("Its owner's words");
+    expect(row?.["visibility"]).toBe("restricted");
+  });
 
   it("reads any type's record as its stored reference", async () => {
     const { shell } = await install();
