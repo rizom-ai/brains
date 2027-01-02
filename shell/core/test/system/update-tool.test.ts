@@ -112,6 +112,8 @@ const updateEntityRequestSchema = z.looseObject({
           runId: z.string().optional(),
           toolCallId: z.string().optional(),
           userPermissionLevel: z.string().optional(),
+          actor: z.unknown().optional(),
+          interfaceType: z.string().optional(),
         })
         .optional(),
     })
@@ -425,6 +427,8 @@ describe("system_update tool", () => {
       runId: "run-1",
       toolCallId: "call-1",
       userPermissionLevel: "admin",
+      actor: { kind: "user", userId: "test" },
+      interfaceType: "test",
     });
   });
 

@@ -1,0 +1,1 @@
+ALTER TABLE `entities` ADD `created_by` text;

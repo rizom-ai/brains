@@ -38,6 +38,7 @@ import {
   studioCollectionQuerySchema,
   studioCollectionQueryFromParams,
 } from "./collection-query";
+import { recordMakerDisclosure } from "./record-maker";
 import type { StudioContext } from "./studio-context";
 import { postSourceId } from "./post-draft";
 import { entityDisplayTitle } from "./entity-display-title";
@@ -261,6 +262,7 @@ export async function handleGetEntities(
         ...(reference && { reference }),
         ...(await sharingDisclosure(context, access, entity)),
         ...otherBrainsDisclosure(access, entity),
+        ...(await recordMakerDisclosure(context, entity)),
       },
     });
   }

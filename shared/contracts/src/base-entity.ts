@@ -1,4 +1,5 @@
 import { z } from "@brains/utils/zod";
+import type { ActorRef } from "./actor-ref";
 import {
   contentVisibilitySchema,
   type ContentVisibility,
@@ -110,6 +111,14 @@ export interface BaseEntity<TMetadata = Record<string, unknown>> {
    * adds to it, unless it says it states it (`statesFromBrains`).
    */
   fromBrains?: string[];
+  /**
+   * Who made the record: the person, agent, service or other brain whose
+   * write created it; absent when the brain was not told, as for a file
+   * that arrived through the content repository. The entity service owns
+   * it: it is taken from the write that creates the record, never from
+   * what the writer says, and no later write changes it.
+   */
+  createdBy?: ActorRef | undefined;
   metadata: TMetadata;
   /** Read-time policy, not a stored property of this entry. */
   frozen?: boolean | undefined;
