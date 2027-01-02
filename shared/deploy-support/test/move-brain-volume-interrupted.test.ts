@@ -1,6 +1,6 @@
 import { createTempDir } from "@brains/test-utils";
 import { runProcess, type ProcessResult } from "@brains/utils/run-process";
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, setDefaultTimeout } from "bun:test";
 import { existsSync } from "node:fs";
 import {
   chmod,
@@ -14,6 +14,10 @@ import { join } from "node:path";
 import { renderMoveBrainVolumeScript } from "../src/deploy-scripts/move-brain-volume";
 import { BRAIN_VOLUME_DIRECTORIES } from "../src/deploy-scripts/prepare-brain-volume";
 
+// Nothing here waits, but each move starts a few hundred processes, and a busy
+// runner took three seconds for one.
+setDefaultTimeout(20_000);
+
 /** Killed as if the server lost power, when the command names this. */
 const killedAt = (what: string): string =>
   `if [ -e "$ROOT/kill" ] && [[ "$0 $*" == *"$(cat "$ROOT/kill")"* ]]; then rm "$ROOT/kill"; kill -9 "$(cat "$ROOT/pid")"; sleep 1; fi\n${what}`;
@@ -22,6 +26,8 @@ const killedAt = (what: string): string =>
 const COMMANDS: Record<string, string> = {
   id: "echo 0",
   sleep: "exit 0",
+  // Two rounds of every wait: ninety take longer than a test may.
+  seq: "echo 1; echo 2",
   sync: "exit 0",
   fallocate: 'touch "${@: -1}"',
   "mkfs.btrfs": "exit 0",
