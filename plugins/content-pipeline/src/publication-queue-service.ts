@@ -103,6 +103,8 @@ export class PublicationQueueService {
   private readonly queueManager: QueueManager;
   private readonly store: ClassRuntimeStateStore<PublicationQueueRecord>;
   private readonly holds: ReturnType<typeof publicationHolds>;
+  /** Records of types this start cannot publish, kept for one that can. */
+  private readonly setAside = new Set<string>();
   private mutationTail: Promise<void> = Promise.resolve();
 
   constructor(context: PipelineContext, queueManager: QueueManager) {
@@ -298,10 +300,11 @@ export class PublicationQueueService {
     // Takes its turn at once, so whatever is asked of the queue after the
     // change sees the entry released.
     await this.runExclusive(async () => {
+      const key = recordKey(entityType, entityId);
       const waiting = (await this.queueManager.list(entityType)).some(
         (entry) => entry.entityId === entityId,
       );
-      if (!waiting) return;
+      if (!waiting && !this.setAside.has(key)) return;
       const entity = await this.context.entityService.getEntityRaw({
         entityType,
         id: entityId,
@@ -309,7 +312,8 @@ export class PublicationQueueService {
       });
       if (entity?.metadata["status"] === "queued") return;
       await this.queueManager.remove(entityType, entityId);
-      await this.store.delete(recordKey(entityType, entityId));
+      await this.store.delete(key);
+      this.setAside.delete(key);
       await this.persistCurrentOrder(entityType);
     });
   }
@@ -406,6 +410,9 @@ export class PublicationQueueService {
    * Rebuild the in-memory projection and drop orphaned runtime records. A
    * queued entity with no record is held, never admitted: a chosen time
    * lives only in the record, so it cannot be told from one queued in turn.
+   *
+   * Only the types given: one that has no provider at this start, as when
+   * its key is missing, keeps its records for a start that has it.
    */
   async reconcile(entityTypes: string[]): Promise<void> {
     await this.runExclusive(async () => {
@@ -455,7 +462,8 @@ export class PublicationQueueService {
 
       for (const record of await this.listStored()) {
         const key = recordKey(record.entityType, record.entityId);
-        if (!queuedEntities.has(key)) await this.store.delete(key);
+        if (!entityTypes.includes(record.entityType)) this.setAside.add(key);
+        else if (!queuedEntities.has(key)) await this.store.delete(key);
       }
 
       const records = (await this.listStored()).filter((record) =>
