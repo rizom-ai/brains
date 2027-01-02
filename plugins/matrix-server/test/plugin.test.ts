@@ -115,6 +115,8 @@ async function installed(
     setUpBotKeys?: MatrixServerDeps["setUpBotKeys"];
     devices?: DeviceProcess;
     peerRoomsRoundMs?: number;
+    /** The brain before a restart, whose state this one goes on with. */
+    before?: ReturnType<typeof createMockShell>;
   } = {},
 ): Promise<{
   plugins: Plugin[];
@@ -125,7 +127,11 @@ async function installed(
 }> {
   const CONFIG = await freshConfig();
   const shell = createMockShell({ encryptionKey: KEYS_SECRET });
-  const { brainName } = options;
+  const { brainName, before } = options;
+  if (before) {
+    const state = before.getRuntimeState();
+    shell.getRuntimeState = (): typeof state => state;
+  }
   if (brainName) {
     const identity = shell.getIdentity();
     shell.getIdentity = (): typeof identity => ({
@@ -139,6 +145,7 @@ async function installed(
       provisionOAuthClient: async (input) => {
         provisioned.push(input);
       },
+      recordSignInAccount: async () => undefined,
       ...options.auth,
     }),
   );
@@ -392,6 +399,110 @@ describe("the brain's device on each person's account", () => {
     // The hearts the homeserver put after their name go.
     await until(() => renamed.length > 0);
     expect(renamed).toEqual(['{"displayname":"usr_ada"}']);
+  });
+});
+
+type Shell = ReturnType<typeof createMockShell>;
+
+describe("the account the homeserver gives a person", () => {
+  const callback = "https://brain.example.com/callback";
+
+  /** A homeserver where somebody had Ada's name before her. */
+  const homeserver =
+    (ended: string[]): Fetch =>
+    async (input, init) => {
+      const { pathname } = new URL(String(input));
+      if (pathname.includes("/logout")) {
+        ended.push(
+          `${new Headers(init?.headers).get("authorization")} ${pathname}`,
+        );
+        return Response.json({});
+      }
+      if (pathname.includes("/login/sso/redirect/")) {
+        return new Response(null, {
+          status: 302,
+          headers: { location: "https://brain.example.com/authorize" },
+        });
+      }
+      if (pathname === "/callback") {
+        return new Response(
+          `<a href="http://127.0.0.1:9/x?loginToken=LT">Continue</a>`,
+        );
+      }
+      if (String(init?.body ?? "").includes("m.login.token")) {
+        return Response.json({
+          user_id: "@k3v9:brain.example.com",
+          access_token: "AT",
+          device_id: "DEV",
+        });
+      }
+      return Response.json({ access_token: "t" });
+    };
+
+  it("is told to the brain, which took it for the one their username names", async () => {
+    const recorded: unknown[] = [];
+    const { opened, process: devices } = deviceProcess();
+    const start = async (before?: Shell): Promise<Shell> => {
+      const { plugins, shell } = await installed({
+        fetch: homeserver([]),
+        auth: {
+          listUsers: async () => [person("usr_ada", "active")],
+          authorizeForUser: async () => callback,
+          recordSignInAccount: async (input) => void recorded.push(input),
+        },
+        devices,
+        ...(before && { before }),
+      });
+      await Promise.all(
+        plugins.map((plugin) => plugin.ready?.() ?? Promise.resolve()),
+      );
+      return shell;
+    };
+    const account = {
+      clientId: "matrix-homeserver",
+      userId: "usr_ada",
+      account: "@k3v9:brain.example.com",
+    };
+
+    const brain = await start();
+    await until(() => opened.length > 0);
+    expect(recorded).toEqual([account]);
+
+    // Also one it was given before the brain asked.
+    recorded.length = 0;
+    await start(brain);
+    expect(recorded).toEqual([account]);
+  });
+
+  it("is signed out everywhere once they are removed", async () => {
+    const ended: string[] = [];
+    const { opened, process } = deviceProcess();
+    const start = async (
+      people: AuthPrincipal[],
+      before?: Shell,
+    ): Promise<Shell> => {
+      const { plugins, shell } = await installed({
+        fetch: homeserver(ended),
+        auth: {
+          listUsers: async () => people,
+          authorizeForUser: async () => callback,
+          recordSignInAccount: async () => undefined,
+        },
+        devices: { ...process, remove: async () => undefined },
+        ...(before && { before }),
+      });
+      await Promise.all(
+        plugins.map((plugin) => plugin.ready?.() ?? Promise.resolve()),
+      );
+      return shell;
+    };
+    const brain = await start([person("usr_ada", "active")]);
+    await until(() => opened.length > 0);
+
+    await start([person("usr_eve", "suspended")], brain);
+    await until(() => ended.length > 0);
+
+    expect(ended).toEqual(["Bearer AT /_matrix/client/v3/logout/all"]);
   });
 });
 

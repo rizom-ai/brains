@@ -121,9 +121,11 @@ class World {
           await this.replacing(recoveryKey);
         },
       },
-      logout: async (accessToken): Promise<void> => {
+      logout: async (accessToken, everywhere = false): Promise<void> => {
         if (this.logoutFails) throw new Error("homeserver down");
-        this.events.push(`log out ${accessToken}`);
+        this.events.push(
+          `log out ${everywhere ? "everywhere with " : ""}${accessToken}`,
+        );
       },
       onStarted: (userId, session): void =>
         void this.events.push(`started ${userId} ${session.accessToken}`),
@@ -513,7 +515,8 @@ describe("the brain's devices on people's accounts", () => {
     world.now += 60_000;
     await world.devices.round();
     expect(world.events).toContain("remove @ada:brain");
-    expect(world.events).toContain("log out my token");
+    // Their own app is signed in to the same account.
+    expect(world.events).toContain("log out everywhere with my token");
     expect([...world.state.keys()]).toEqual(["eve"]);
     expect([...world.running.keys()]).toEqual(["@eve:brain"]);
   });
