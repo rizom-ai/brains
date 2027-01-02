@@ -1464,7 +1464,9 @@ volumes:
       expect(workflow).not.toContain("VERSION: latest");
       expect(workflow).toContain("Verify origin TLS");
       expect(workflow).toContain("Dump remote proxy diagnostics");
-      expect(workflow).toContain("docker logs kamal-proxy --tail 200");
+      expect(workflow).toContain(
+        "kamal setup --skip-push 2>&1 | bun deploy/scripts/deploy-log.ts",
+      );
       expect(workflow).not.toContain("--resolve");
       expect(workflow).toContain('"https://$BRAIN_DOMAIN/health/live"');
       expect(workflow).toContain('check "https://$PREVIEW_DOMAIN/"');

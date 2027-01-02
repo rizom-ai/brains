@@ -1,5 +1,75 @@
 # @brains/plugins
 
+## 0.2.0-alpha.1352
+
+### Patch Changes
+
+- Updated dependencies [[`416f7d9`](https://github.com/rizom-ai/brains/commit/416f7d910e59e3864e3d2e5045667269dfd358e6)]:
+  - @brains/entity-service@0.2.0-alpha.1352
+  - @brains/ai-service@0.2.0-alpha.1352
+  - @brains/content-service@0.2.0-alpha.1352
+  - @brains/identity-service@0.2.0-alpha.1352
+  - @brains/atproto-contracts@0.2.0-alpha.1352
+  - @brains/content-formatters@0.2.0-alpha.1352
+  - @brains/contracts@0.2.0-alpha.1352
+  - @brains/operation-context@0.2.0-alpha.1352
+  - @brains/site-composition@0.2.0-alpha.1352
+  - @brains/utils@0.2.0-alpha.1352
+  - @brains/conversation-service@0.2.0-alpha.1352
+  - @brains/job-queue@0.2.0-alpha.1352
+  - @brains/mcp-service@0.2.0-alpha.1352
+  - @brains/messaging-service@0.2.0-alpha.1352
+  - @brains/recurring-checks@0.2.0-alpha.1352
+  - @brains/runtime-state@0.2.0-alpha.1352
+  - @brains/templates@0.2.0-alpha.1352
+
+## 0.2.0-alpha.1351
+
+### Patch Changes
+
+- [#2234](https://github.com/rizom-ai/brains/pull/2234) [`2f11df6`](https://github.com/rizom-ai/brains/commit/2f11df663d3e2375f3be36b238586861265da8a4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An image or PDF you make private stays private when something else was changing it at that moment. A new file arriving over the drive, or a description the brain was writing, could be saved on an older reading of the image and put its earlier visibility back, so that everyone could see it again. Such a save is now refused: the drive answers that the file changed, and the brain reads the image again before it writes. The same holds for an image you took away from a group.
+- Updated dependencies [[`2f11df6`](https://github.com/rizom-ai/brains/commit/2f11df663d3e2375f3be36b238586861265da8a4)]:
+  - @brains/entity-service@0.2.0-alpha.1351
+  - @brains/ai-service@0.2.0-alpha.1351
+  - @brains/content-service@0.2.0-alpha.1351
+  - @brains/identity-service@0.2.0-alpha.1351
+  - @brains/atproto-contracts@0.2.0-alpha.1351
+  - @brains/content-formatters@0.2.0-alpha.1351
+  - @brains/contracts@0.2.0-alpha.1351
+  - @brains/operation-context@0.2.0-alpha.1351
+  - @brains/site-composition@0.2.0-alpha.1351
+  - @brains/utils@0.2.0-alpha.1351
+  - @brains/conversation-service@0.2.0-alpha.1351
+  - @brains/job-queue@0.2.0-alpha.1351
+  - @brains/mcp-service@0.2.0-alpha.1351
+  - @brains/messaging-service@0.2.0-alpha.1351
+  - @brains/recurring-checks@0.2.0-alpha.1351
+  - @brains/runtime-state@0.2.0-alpha.1351
+  - @brains/templates@0.2.0-alpha.1351
+
+## 0.2.0-alpha.1350
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1350
+  - @brains/content-formatters@0.2.0-alpha.1350
+  - @brains/contracts@0.2.0-alpha.1350
+  - @brains/operation-context@0.2.0-alpha.1350
+  - @brains/site-composition@0.2.0-alpha.1350
+  - @brains/utils@0.2.0-alpha.1350
+  - @brains/ai-service@0.2.0-alpha.1350
+  - @brains/content-service@0.2.0-alpha.1350
+  - @brains/conversation-service@0.2.0-alpha.1350
+  - @brains/entity-service@0.2.0-alpha.1350
+  - @brains/identity-service@0.2.0-alpha.1350
+  - @brains/job-queue@0.2.0-alpha.1350
+  - @brains/mcp-service@0.2.0-alpha.1350
+  - @brains/messaging-service@0.2.0-alpha.1350
+  - @brains/recurring-checks@0.2.0-alpha.1350
+  - @brains/runtime-state@0.2.0-alpha.1350
+  - @brains/templates@0.2.0-alpha.1350
+
 ## 0.2.0-alpha.1349
 
 ### Patch Changes

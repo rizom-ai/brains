@@ -3,13 +3,14 @@ import {
   headerlessDocument,
   readMarkdownFrontmatter,
 } from "@brains/utils/markdown-frontmatter";
-import { RefusedTextError } from "@brains/utils/unkept-text";
+import { excerpt, RefusedTextError } from "@brains/utils/unkept-text";
 import {
   framedDocument,
   headerText,
   type EntitySerializer,
 } from "./entity-serializer";
 import { EntityValidationError } from "./errors";
+import { NUL, withoutNul } from "./nul-character";
 import type { BaseEntity, EntityJobOptions } from "./types";
 import { sameBodyText } from "./unkept-body-text";
 
@@ -73,6 +74,16 @@ function overTextOf(markdown: string, replaced: string): string {
   );
 }
 
+/** Why a text with a NUL is refused: where the first one stands. */
+function nulMessage(document: string): string {
+  const [line = ""] = (document.split(NUL)[0] ?? "").split("\n").slice(-1);
+  const where =
+    line.trim() === ""
+      ? "A line of the text"
+      : `The text after ${excerpt(line)}`;
+  return `${where} cannot be kept: a NUL character stands there. Remove it, and save again.`;
+}
+
 /**
  * The document a write stores, which never loses words a person wrote.
  *
@@ -85,6 +96,9 @@ function overTextOf(markdown: string, replaced: string): string {
  * fields, and the words the body states them in. A row an earlier release
  * stored with text that has no place keeps its body as it is, unless the
  * body states the changed field: that one is refused.
+ *
+ * A NUL character refuses a person's text too: the words compared here are
+ * those handed to the database, which gives back none that follow one.
  */
 export function documentKeepingText(
   serializer: EntitySerializer,
@@ -92,6 +106,19 @@ export function documentKeepingText(
   { entity, markdown, replaced, bodyWrittenBy }: WrittenText,
 ): string {
   const { entityType } = entity;
+  if (markdown.includes(NUL)) {
+    if (bodyWrittenBy !== "brain")
+      throw new EntityValidationError(
+        entityType,
+        new RefusedTextError([nulMessage(markdown)]),
+      );
+    return documentKeepingText(serializer, logger, {
+      entity: { ...entity, content: withoutNul(entity.content) },
+      markdown: withoutNul(markdown),
+      replaced,
+      bodyWrittenBy,
+    });
+  }
   const unkept = (written: string, stored: string): string[] =>
     serializer.unkeptText(written, stored, entityType);
 
