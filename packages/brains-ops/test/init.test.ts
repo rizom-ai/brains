@@ -614,6 +614,13 @@ describe("initPilotRepo", () => {
     const settleIndex = deployWorkflow.indexOf(
       "bun deploy/scripts/keep-brain-config.ts --settle\n",
     );
+    // What Kamal and the server print can hold a sign-in link.
+    expect(deployWorkflow).toContain(
+      "shell: bash\n        run: bundle exec kamal setup --skip-push -c deploy/kamal/deploy.yml 2>&1 | bun deploy/scripts/deploy-log.ts\n",
+    );
+    expect(deployWorkflow).toContain(
+      "tail -n 50\n          ' 2>&1 | bun deploy/scripts/deploy-log.ts\n",
+    );
     expect(keepIndex).toBeGreaterThan(-1);
     expect(backupIndex).toBeGreaterThan(keepIndex);
     expect(lockIndex).toBeGreaterThan(backupIndex);

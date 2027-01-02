@@ -1,5 +1,9 @@
 import { appendFileSync } from "node:fs";
+import { redact } from "./deploy-log";
 import { ASSET_FAILURE_PREFIX } from "./predeploy-backup-capture";
+
+/** What the last failed capture left of its check of the brain's assets. */
+export const ASSET_REPORT = "asset-verify.json";
 
 /** The asset counts a backup reports, read back from its output. */
 export interface PredeployAssetSummary {
@@ -57,9 +61,17 @@ export function predeployBackupLogLines(
   ];
 }
 
+/** An entry's ID is often its title, so the log counts the entries instead. */
+function countEntries(line: string): string {
+  return line.replace(/ \((.*)\): /, (_, entries: string) => {
+    const count = entries.split(", ").length;
+    return ` (${count} ${count === 1 ? "entry" : "entries"}, named on the server in /opt/brain-state/backups/${ASSET_REPORT}): `;
+  });
+}
+
 /**
  * What the deploy log shows for a backup that failed: the asset counts the
- * capture reached, and each failed asset with the entities referencing it.
+ * capture reached, and each failed asset with how many entries reference it.
  */
 export function predeployBackupFailureLines(
   stdout: string,
@@ -73,9 +85,20 @@ export function predeployBackupFailureLines(
       .filter((line) => line.startsWith(ASSET_FAILURE_PREFIX))
       .map(
         (line) =>
-          `::error title=Pre-deploy backup::${line.slice("pre-deploy snapshot: ".length).trim()}`,
+          `::error title=Pre-deploy backup::${countEntries(line.slice("pre-deploy snapshot: ".length).trim())}`,
       ),
   ];
+}
+
+/** Why a backup failed, in the server's own words and without what is private. */
+export function predeployBackupDiagnostic(stderr: string): string {
+  return stderr
+    .split("\n")
+    .filter((line) => !line.startsWith(ASSET_FAILURE_PREFIX))
+    .map(redact)
+    .join("\n")
+    .trim()
+    .slice(0, 1000);
 }
 
 /** The runtime's own notices from a successful capture, as workflow warnings;

@@ -2,6 +2,7 @@ import type { CallerAccess } from "@brains/content-service";
 import { SdkError, type ActorRef } from "@brains/contracts";
 import {
   assetRefSchema,
+  EntityWriteConflictError,
   entityRevision,
   generationMachine,
   generationState,
@@ -251,42 +252,50 @@ export function createOwnedEntityWriter<TCall extends OwnedWriteCall>(
       const stored = snapshot.entity;
       const generationFailure = recordsFailure(stored, change.metadata);
       // Empty placeholders can share a content hash. A late failure belongs
-      // only to the pending revision that started the work.
-      const firstFailure =
-        generationFailure && record.metadata["status"] === "pending";
-      const written = await entityService.updateEntity({
-        entity: {
-          ...stored,
-          content: change.content ?? stored.content,
-          metadata: parseOwnedMetadata(
-            declared,
-            change.metadata ?? record.metadata,
-          ),
-        },
-        options: {
-          eventContext: call.eventContext,
-          ...(firstFailure
-            ? {
-                conditionalWrite: {
-                  expectedRevision: revisionRead(declared, record, snapshot),
-                },
-              }
-            : { expectedContentHash: record.contentHash }),
-          ...(generationFailure && {
-            generationFailure: true,
-            ...(change.content === undefined && {
-              carriesNoReadContent: true,
+      // only to the pending revision that started the work. The hash of a
+      // stored file is that of its bytes, and says nothing of its details.
+      const byRevision =
+        (generationFailure && record.metadata["status"] === "pending") ||
+        declared.config?.binaryStorage === "asset";
+      const written = await entityService
+        .updateEntity({
+          entity: {
+            ...stored,
+            content: change.content ?? stored.content,
+            metadata: parseOwnedMetadata(
+              declared,
+              change.metadata ?? record.metadata,
+            ),
+          },
+          options: {
+            eventContext: call.eventContext,
+            ...(byRevision
+              ? {
+                  conditionalWrite: {
+                    expectedRevision: revisionRead(declared, record, snapshot),
+                  },
+                }
+              : { expectedContentHash: record.contentHash }),
+            ...(generationFailure && {
+              generationFailure: true,
+              ...(change.content === undefined && {
+                carriesNoReadContent: true,
+              }),
             }),
-          }),
-          ...(change.content !== undefined &&
-            change.contentForm !== undefined && {
-              contentForm: change.contentForm,
+            ...(change.content !== undefined &&
+              change.contentForm !== undefined && {
+                contentForm: change.contentForm,
+              }),
+            ...(change.content !== undefined && {
+              bodyWrittenBy: change.bodyWrittenBy,
             }),
-          ...(change.content !== undefined && {
-            bodyWrittenBy: change.bodyWrittenBy,
-          }),
-        },
-      });
+          },
+        })
+        .catch((error: unknown) => {
+          throw error instanceof EntityWriteConflictError
+            ? conflict(declared.type, record.id)
+            : error;
+        });
       if (written.skipReason === "content-conflict") {
         throw conflict(declared.type, record.id);
       }
@@ -398,7 +407,10 @@ export function createOwnedAssetWriter<TCall extends OwnedWriteCall>(
                   expectedRevision: revisionRead(declared, replace, snapshot),
                 },
               }
-            : { expectedContentHash: stored.contentHash }),
+            : {
+                expectedContentHash: stored.contentHash,
+                readAudience: stored,
+              }),
           eventContext: call.eventContext,
         },
       });

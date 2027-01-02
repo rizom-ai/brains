@@ -11,7 +11,8 @@ import { getErrorMessage } from "@brains/utils/error";
  *
  * Uses queueSyncBatch (non-blocking) instead of sync() (blocking). The runtime
  * owns the fixed-cadence schedule, prevents overlapping cycles, and drains an
- * active cycle during shutdown. Git commit+push remains auto-commit's job.
+ * active cycle during shutdown. The pull pushes the commits it makes itself;
+ * what an import changes is for auto-commit.
  */
 export interface PeriodicGitSyncOptions {
   gitSync: IGitSync;
