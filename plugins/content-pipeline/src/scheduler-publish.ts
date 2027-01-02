@@ -9,7 +9,7 @@ import type { SchedulerMessagePublisher } from "./types/scheduler";
 import type { QueueEntry, UnrecordedFailure } from "./queue-manager";
 import type { RetryTracker } from "./retry-tracker";
 import {
-  PUBLISH_FAILED,
+  publishFailure,
   type PublishEntityExecutor,
   type PublishEntitySuccess,
 } from "./publish-executor";
@@ -96,9 +96,6 @@ export async function executeWithProvider(
     deps.retryTracker.recordFailure(entry.entityId, errorMessage);
     const retryInfo = deps.retryTracker.getRetryInfo(entry.entityId);
 
-    // What a provider threw is for the log, not for the Failed column: it
-    // can name hosts and credentials. A person reads what a direct publish
-    // that threw would tell them.
     deps.logger?.error("A scheduled publish failed", {
       entityType: entry.entityType,
       entityId: entry.entityId,
@@ -109,7 +106,7 @@ export async function executeWithProvider(
     await announceFailed(deps, {
       entityType: entry.entityType,
       entityId: entry.entityId,
-      error: PUBLISH_FAILED,
+      error: publishFailure(error),
       retryCount: retryInfo?.retryCount ?? 1,
       willRetry: false,
     });

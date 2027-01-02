@@ -26,7 +26,7 @@ import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
 import type { Logger } from "@brains/utils/logger";
 import type { PublicationQueueService } from "../publication-queue-service";
 import {
-  PUBLISH_FAILED,
+  publishFailure,
   type PublishEntityExecutor,
 } from "../publish-executor";
 import {
@@ -103,14 +103,12 @@ async function handlePublishRequest(
   const outcome = await deps.publishExecutor
     .publish({ entityType: request.entityType, id: request.id })
     .catch((error: unknown) => {
-      // What a provider threw is for the log, not for the asker: it can
-      // name hosts and credentials.
       deps.logger.error("A requested publish failed", {
         entityType: request.entityType,
         id: request.id,
         error: getErrorMessage(error),
       });
-      throw refused(PUBLISH_FAILED, error);
+      throw refused(publishFailure(error), error);
     });
   if ("error" in outcome) throw refused(outcome.error);
   const { url } = outcome.result;

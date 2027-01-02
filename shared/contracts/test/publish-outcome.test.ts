@@ -4,6 +4,8 @@ import {
   isPublishNotSent,
   publishCallError,
   PublishNotSentError,
+  publishRefusal,
+  publishRefusalReason,
 } from "../src";
 
 describe("what became of a publish", () => {
@@ -47,11 +49,35 @@ describe("what became of a publish", () => {
     expect(await beforePublishing(() => 1)).toBe(1);
   });
 
+  it("keeps what may be shown of a refusal, and of nothing else", async () => {
+    const reason = "Posts are at most 300 characters; this one has 420";
+    const refused = await beforePublishing(() => {
+      throw publishRefusal(reason);
+    }).catch((thrown: unknown) => thrown);
+    expect(isPublishNotSent(refused)).toBe(true);
+    expect(refused).toMatchObject({ message: reason });
+    expect(publishRefusalReason(refused)).toBe(reason);
+
+    const provider = publishCallError(new Error("10.0.0.7 said no"), 401);
+    expect(isPublishNotSent(provider)).toBe(true);
+    expect(publishRefusalReason(provider)).toBeUndefined();
+    expect(
+      publishRefusalReason(
+        Object.assign(new Error("It timed out"), { publicMessage: "No" }),
+      ),
+    ).toBeUndefined();
+  });
+
   it("is told by name, so a package with its own copy is understood", () => {
     const foreign = Object.assign(new Error("No"), {
       name: "PublishNotSentError",
     });
     expect(isPublishNotSent(foreign)).toBe(true);
+    expect(
+      publishRefusalReason(
+        Object.assign(foreign, { publicMessage: "Shorter" }),
+      ),
+    ).toBe("Shorter");
     expect(isPublishNotSent(new PublishNotSentError("No"))).toBe(true);
   });
 });

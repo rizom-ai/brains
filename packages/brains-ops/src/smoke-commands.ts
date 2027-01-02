@@ -28,7 +28,7 @@ export const directorySyncStress: OpsCommand = defineCommand({
     "artifacts-dir": {
       type: "string",
       placeholder: "<path>",
-      description: "Directory for JSON, Markdown, samples, and logs",
+      description: "Directory for JSON, Markdown, and samples",
     },
   },
   run: async ({ args, flags }, dependencies): Promise<CommandResult> => {
