@@ -103,6 +103,7 @@ function apiFor(server: Server): StudioApi {
           filename: `${found.id}.pdf`,
           contentHash: "hash",
           version: "version",
+          ...(found.id === "field-report" && { madeBy: "Niels" }),
           usedIn:
             found.id === "field-report"
               ? [{ entityType: "post", id: "launch", title: "Launch post" }]
@@ -198,6 +199,7 @@ it("opens a document with its file, title, facts and where it is used", async ()
   expect(panel?.textContent).toContain("12 pages");
   expect(panel?.textContent).toContain("2.4 MB");
   expect(panel?.textContent).toContain("field-report.pdf");
+  expect(panel?.textContent).toContain("Added byNiels");
   const download = panel?.querySelector<HTMLAnchorElement>("a[download]");
   expect(download?.getAttribute("href")).toBe(
     "/studio/api/document?id=field-report&download=1",

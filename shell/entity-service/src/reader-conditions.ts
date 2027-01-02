@@ -34,6 +34,11 @@ export function readAsPeerBrain<T>(run: () => T): T {
  */
 export const readForOthers: <T>(run: () => T) => T = readAsPeerBrain;
 
+/** Whether what is being read now is read for another brain. */
+export function isPeerBrainRead(): boolean {
+  return peerBrainReads?.getStore() === true;
+}
+
 /** An entry written from no other brain's words, or cleared by its owner. */
 const ownWords = (): SQL => isNull(entities.fromBrains);
 

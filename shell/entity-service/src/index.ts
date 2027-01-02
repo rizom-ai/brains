@@ -64,6 +64,7 @@ export {
 } from "./entity-write-contracts";
 export type { EntityWriteSnapshot } from "./types";
 export { entityRevision } from "./entity-revision";
+export { readAs } from "./typed-read";
 export {
   entityMutationReceiptKeySchema,
   entityMutationReceiptSchema,

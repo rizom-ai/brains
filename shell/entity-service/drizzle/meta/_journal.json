@@ -169,6 +169,13 @@
       "when": 1798799246082,
       "tag": "0023_entity_attachments",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1798861582740,
+      "tag": "0024_entity_created_by",
+      "breakpoints": true
     }
   ]
 }

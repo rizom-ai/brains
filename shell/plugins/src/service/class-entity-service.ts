@@ -1,9 +1,10 @@
-import type {
-  BaseEntity,
-  EntitySchema,
-  GetEntityRequest,
-  ListEntitiesRequest,
-  SearchResult,
+import {
+  readAs,
+  type BaseEntity,
+  type EntitySchema,
+  type GetEntityRequest,
+  type ListEntitiesRequest,
+  type SearchResult,
 } from "@brains/entity-service";
 import type {
   ServiceEntityReads,
@@ -59,7 +60,7 @@ export function classEntityServiceOf(
     schema?: EntitySchema<BaseEntity>,
   ): Promise<BaseEntity | null> {
     const entity = await entityReads.getEntity(request);
-    return entity && schema ? schema.parse(entity) : entity;
+    return entity && schema ? readAs(schema, entity) : entity;
   }
   function listEntities(request: ListEntitiesRequest): Promise<BaseEntity[]>;
   function listEntities<T extends BaseEntity>(
@@ -71,7 +72,7 @@ export function classEntityServiceOf(
     schema?: EntitySchema<BaseEntity>,
   ): Promise<BaseEntity[]> {
     const entities = await entityReads.listEntities(request);
-    return schema ? entities.map((entity) => schema.parse(entity)) : entities;
+    return schema ? entities.map((entity) => readAs(schema, entity)) : entities;
   }
   function search(request: SearchRequest): Promise<SearchResult<BaseEntity>[]>;
   function search<T extends BaseEntity>(
@@ -86,7 +87,7 @@ export function classEntityServiceOf(
     return schema
       ? results.map((result) => ({
           ...result,
-          entity: schema.parse(result.entity),
+          entity: readAs(schema, result.entity),
         }))
       : results;
   }
