@@ -1,5 +1,32 @@
 # @brains/entity-service
 
+## 0.2.0-alpha.1351
+
+### Patch Changes
+
+- [#2234](https://github.com/rizom-ai/brains/pull/2234) [`2f11df6`](https://github.com/rizom-ai/brains/commit/2f11df663d3e2375f3be36b238586861265da8a4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An image or PDF you make private stays private when something else was changing it at that moment. A new file arriving over the drive, or a description the brain was writing, could be saved on an older reading of the image and put its earlier visibility back, so that everyone could see it again. Such a save is now refused: the drive answers that the file changed, and the brain reads the image again before it writes. The same holds for an image you took away from a group.
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1351
+  - @brains/contracts@0.2.0-alpha.1351
+  - @brains/db@0.2.0-alpha.1351
+  - @brains/operation-context@0.2.0-alpha.1351
+  - @brains/utils@0.2.0-alpha.1351
+  - @brains/job-queue@0.2.0-alpha.1351
+  - @brains/messaging-service@0.2.0-alpha.1351
+
+## 0.2.0-alpha.1350
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1350
+  - @brains/contracts@0.2.0-alpha.1350
+  - @brains/db@0.2.0-alpha.1350
+  - @brains/operation-context@0.2.0-alpha.1350
+  - @brains/utils@0.2.0-alpha.1350
+  - @brains/job-queue@0.2.0-alpha.1350
+  - @brains/messaging-service@0.2.0-alpha.1350
+
 ## 0.2.0-alpha.1349
 
 ### Patch Changes

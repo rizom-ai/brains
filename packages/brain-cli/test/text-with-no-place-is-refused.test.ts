@@ -321,6 +321,52 @@ describe.each([
   });
 });
 
+// The database gives a text back only up to one, whatever its type.
+describe("a note with a NUL character", () => {
+  const body = "We agreed\u0000 to meet again.";
+  const named = "The text after “We agreed” cannot be kept: a NUL character";
+
+  test("is refused in Studio", async () => {
+    const refused = await studio("POST", {
+      entityType: "note",
+      idPath: ["nul-by-studio"],
+      frontmatter: { title: "Minutes" },
+      body,
+    });
+
+    expect(refused.status).toBe(400);
+    expect(JSON.stringify(await refused.json())).toContain(named);
+    expect(await stored("note", "nul-by-studio")).toBeNull();
+  });
+
+  test("is refused over the drive", async () => {
+    await app
+      .getShell()
+      .getEntityService()
+      .createEntityFromMarkdown({
+        input: { entityType: "note", id: "minutes", markdown: "We met." },
+      });
+    const refused = await http("PUT", "/dav/minutes.md", {
+      headers: { authorization: drive },
+      body,
+    });
+
+    expect(refused.status).toBe(422);
+    expect(await refused.text()).toContain(named);
+    expect((await stored("note", "minutes"))?.content).toContain("We met.");
+  });
+
+  test("is refused when an assistant creates it", async () => {
+    expect(
+      await agreed("system_create", {
+        entityType: "note",
+        title: "Second meeting",
+        source: { kind: "text", content: body },
+      }),
+    ).toMatchObject({ success: false, error: expect.stringContaining(named) });
+  });
+});
+
 describe("a guide an earlier release stored with such a sentence", () => {
   const change = { ...GUIDE, order: 2 };
   const older = async (id: string): Promise<string> => {
