@@ -107,14 +107,18 @@ export function createMockEntityService(
   };
 
   // As the real service: only this brain's own people are told who made a
-  // record, which a scope wider than public says.
+  // record and who last changed it, which a scope wider than public says.
   const toldMaker = (
     entity: BaseEntity,
     scope: BaseEntity["visibility"] = "public",
   ): BaseEntity => {
     // Untouched when there is nothing to leave out: a copy reads every field.
-    if (scope !== "public" || entity.createdBy === undefined) return entity;
-    const { createdBy: _maker, ...rest } = entity;
+    if (
+      scope !== "public" ||
+      (entity.createdBy === undefined && entity.updatedBy === undefined)
+    )
+      return entity;
+    const { createdBy: _maker, updatedBy: _changer, ...rest } = entity;
     return rest;
   };
 
@@ -307,6 +311,7 @@ export function createMockEntityService(
         groups,
         fromBrains,
         createdBy: _claimed,
+        updatedBy: _claimedChange,
         ...input
       } = request.entity;
       const maker = request.options?.eventContext?.actor;
@@ -437,10 +442,14 @@ export function createMockEntityService(
         );
         return { entityId: entity.id, jobId: "", skipped: true, contentHash };
       }
-      // No later write changes who made it.
+      // No later write changes who made it, and only a named writer that is
+      // not one of the brain's own services changes who last changed it.
+      const writer = request.options?.eventContext?.actor;
       store.entities.set(store.entityKey(entity.entityType, entity.id), {
         ...entity,
         createdBy: existing?.createdBy,
+        updatedBy:
+          writer && writer.kind !== "service" ? writer : existing?.updatedBy,
         content,
         metadata,
         contentHash,
