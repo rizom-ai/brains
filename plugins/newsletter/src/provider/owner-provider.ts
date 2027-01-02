@@ -15,6 +15,8 @@ import {
   beforePublishing,
   isPublishNotSent,
   PublishNotSentError,
+  publishRefusal,
+  publishRefusalReason,
 } from "@brains/contracts";
 import type { ConnectionDetails } from "@brains/contracts/owner-connection";
 import type { FetchLike } from "@brains/utils/fetch-like";
@@ -208,7 +210,7 @@ export function ownerNewsletterPackage(
       });
       async function active(): Promise<NewsletterDeliveryProvider> {
         const value = await connection.active();
-        if (!value) throw new Error("Newsletter delivery is not active");
+        if (!value) throw publishRefusal("Newsletter delivery is not active");
         return provider(value);
       }
       async function run<T>(
@@ -221,7 +223,9 @@ export function ownerNewsletterPackage(
         } catch (error) {
           const message = "Newsletter provider request failed";
           throw isPublishNotSent(error)
-            ? new PublishNotSentError(message)
+            ? new PublishNotSentError(message, {
+                publicMessage: publishRefusalReason(error),
+              })
             : new Error(message);
         }
       }

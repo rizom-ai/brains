@@ -391,11 +391,8 @@ describe("inbound email intake", () => {
 
   it("advances past an unparseable message so later mail can flow", async () => {
     const poisonMessage: InboundEmailSourceMessage = {
-      uid: 1,
-      source: new TextEncoder().encode(
-        "Subject: Missing sender\r\n\r\nThis message cannot be parsed.",
-      ),
-      receivedAt: mailboxReceivedAt,
+      ...(await fixtureMessage(1, "plain.eml")),
+      receivedAt: new Date("no time at all"),
     };
     const plainMessage = await fixtureMessage(2, "plain.eml");
     const requestedUids: number[] = [];
