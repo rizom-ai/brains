@@ -231,15 +231,18 @@ if [ "$available_bytes" -lt "$required_bytes" ]; then
   exit 1
 fi
 
-started_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-stamp="$(date -u +%Y%m%dT%H%M%SZ)"
 target_label="\${TARGET_VERSION:0:12}"
-snapshot_id="predeploy-\${TARGET_HANDLE}-\${target_label}-\${stamp}"
+# A name holds the second it was made in. When the last run took this one,
+# the next second is free.
+name_snapshot() {
+  started_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  snapshot_id="predeploy-\${TARGET_HANDLE}-\${target_label}-$(date -u -d "$started_at" +%Y%m%dT%H%M%SZ)"
+  [ ! -e "$backup_root/$snapshot_id" ]
+}
+until name_snapshot; do sleep 1; done
 incomplete="\${backup_root}/\${snapshot_id}.incomplete"
 final="\${backup_root}/\${snapshot_id}"
 container_backup="/data/backups/\${snapshot_id}.incomplete"
-test ! -e "$incomplete"
-test ! -e "$final"
 # A failed or interrupted run removes its own half-written copy; once the
 # snapshot is finalized there is nothing left to remove.
 trap 'start_again; rm -rf -- "$incomplete"' EXIT

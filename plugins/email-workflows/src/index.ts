@@ -34,7 +34,6 @@ export {
   type MailItemEntity,
 } from "./entity/schemas/mail-item";
 export {
-  createAutomatedMailItemProjection,
   createMailItemProjection,
   createUnclassifiedMailItemProjection,
   withMailThreadOrdinal,

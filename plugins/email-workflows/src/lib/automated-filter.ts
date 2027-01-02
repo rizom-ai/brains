@@ -18,8 +18,8 @@ const machineLocalParts = new Set([
  * `X-Auto-Response-Suppress` header, a sender local part that names a
  * machine (`noreply`, `mailer-daemon`, `notifications` and the like), or a
  * sender the owner listed in `automatedSenders`: a full address, or a bare
- * domain that also covers its subdomains. Automated mail is filed without
- * a model call, at low priority, and left out of the default Inbox.
+ * domain that also covers its subdomains. Automated mail leaves no item
+ * and reaches no model.
  */
 export function isAutomatedMail(
   email: InboundEmail,
