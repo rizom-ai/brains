@@ -17,6 +17,7 @@ import { z } from "@brains/utils/zod";
 import type { IDirectorySync, IGitSync } from "../types";
 import type { DirectorySyncOperationStatusService } from "./directory-sync-operation-status";
 import { requestDirectorySync } from "./request-directory-sync";
+import { leftOutFiles } from "./left-out-files";
 import { notConnectedReason } from "./git-connect-refusal";
 import type { DirectorySyncCore } from "./sync-context";
 import { buildEntityPath, containmentOf } from "./entity-paths";
@@ -206,6 +207,7 @@ export async function readStatus(
     : undefined;
   const startup = snapshot?.lastStartupRun;
   const git = deps.gitSync ? await deps.gitSync.getStatus() : undefined;
+  const leftOut = git ? await leftOutFiles(deps.directorySync, git) : [];
   const refusal = deps.gitConnectRefusal?.();
   const noHistory = deps.noHistory?.();
   return {
@@ -243,6 +245,7 @@ export async function readStatus(
               branch: git.branch,
               hasChanges: git.hasChanges,
               ...(git.lastCommit ? { lastCommit: git.lastCommit } : {}),
+              ...(leftOut.length > 0 && { leftOutByGitignore: leftOut }),
             },
           }
         : {
@@ -255,6 +258,7 @@ export async function readStatus(
             connected: git.connected,
             ...(git.notSyncing ? { notSyncing: git.notSyncing } : {}),
             ...(git.moving ? { moving: git.moving } : {}),
+            ...(leftOut.length > 0 && { leftOutByGitignore: leftOut }),
             // Not reached, or reached and refused by a sync since.
             ...(git.isRepo && !git.connected && !git.notSyncing
               ? {

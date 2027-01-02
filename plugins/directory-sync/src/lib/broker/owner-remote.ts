@@ -1,4 +1,3 @@
-import { simpleGit } from "simple-git";
 import { getErrorMessage } from "@brains/utils/error";
 import type { Logger } from "@brains/utils/logger";
 import type { NotSyncing } from "../../types/results";
@@ -25,10 +24,8 @@ import {
   type SavedOwnerGit,
 } from "../owner-git-policy";
 import { returnToDeployment, type RepositoryMove } from "./owner-move";
-import {
-  buildGitCredentialEnv,
-  MANAGED_GIT_CONFIG_ARGS,
-} from "./git-credentials";
+import { buildGitCredentialEnv } from "./git-credentials";
+import { managedGit } from "./managed-git";
 import { GitStallError, type GitNetwork } from "./git-stall";
 
 /** The repository connected in Studio, as one operation finds it. */
@@ -361,10 +358,7 @@ async function permit(
     return token;
   };
   const token = await current();
-  const git = simpleGit(dataDir, {
-    config: MANAGED_GIT_CONFIG_ARGS,
-    unsafe: { allowUnsafeHooksPath: true },
-  });
+  const git = managedGit(dataDir);
   const empty = await inspect(async (args) => (await git.raw(args)).trim());
   const id = await verifyOwnerGit(github, target.repo, token, empty);
   if (id !== target.repositoryId)
@@ -381,8 +375,6 @@ async function permit(
   return {
     ...env,
     GIT_ALLOW_PROTOCOL: github.protocol,
-    GIT_CONFIG_NOSYSTEM: "1",
-    GIT_CONFIG_GLOBAL: "/dev/null",
     GIT_CONFIG_COUNT: String(n + 1),
     [`GIT_CONFIG_KEY_${n}`]: "http.followRedirects",
     [`GIT_CONFIG_VALUE_${n}`]: "false",

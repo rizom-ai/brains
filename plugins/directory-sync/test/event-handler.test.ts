@@ -16,6 +16,7 @@ describe("EventHandler", () => {
     mockFileOperations = {
       getEntityDeletePaths: mock().mockReturnValue([]),
       isEntityFile: mock().mockReturnValue(true),
+      getAllSyncFiles: mock().mockResolvedValue([]),
       readStoredText: mock().mockResolvedValue(""),
       parseEntityFromPath: mock().mockReturnValue({
         entityType: "topic",

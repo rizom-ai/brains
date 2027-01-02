@@ -207,6 +207,8 @@ git config pull.rebase false
 
 The remote URL is stored without credentials; the token is supplied to each git command and never written to `.git/config`. Git hooks and automatic maintenance never run in the checkout.
 
+The brain's Git reads no settings of the computer or of whoever runs the brain: no `~/.gitconfig`, no system configuration, no personal ignore or attributes file. Signing, line endings and merging therefore work the same everywhere. A setting the content does need, such as a proxy or a certificate for the remote, goes in the checkout's own configuration: `git -C brain-data config http.proxy <address>`.
+
 ### When the repository lacks the branch
 
 `git.branch` is `main` unless you set it, and older repositories often use `master`. A repository that has branches, but not the configured one, is not connected. The brain runs on its own content, and its changes are not in the repository. The refusal is logged at startup, shown under **Sync** in Studio, reported by `directory-sync_status` (`git.refused`) and degrades the `directory-sync:git-connection` check of `/health/operate`. Set `git.branch` to the branch that holds the content, or make the missing branch in the repository, then restart.
@@ -363,6 +365,17 @@ a Markdown or YAML file is not UTF-8, or holds a NUL character
   -> it is not imported, and an issue under **Sync** and in directory-sync_status names the file
   -> an entity whose file it is stays in the brain, and the file is not written over
        -> an issue names the file; once it is saved as UTF-8 it is imported
+```
+
+### <a name="ignored-files"></a>Files an ignore rule matches
+
+The checkout follows the `.gitignore` in the repository, and the brain never changes that file. An entry whose file matches a rule is written to the folder, and is in no commit and in no copy of the repository.
+
+```text
+a rule in .gitignore matches the file of an entry
+  -> **Sync** in Studio names it as left out of the repository,
+     and directory-sync_status lists it under git.leftOutByGitignore
+  -> change the rule, and the next commit takes the file along
 ```
 
 ### Symbolic links

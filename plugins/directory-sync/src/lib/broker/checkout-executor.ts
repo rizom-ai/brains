@@ -1,4 +1,4 @@
-import { simpleGit, type SimpleGit } from "simple-git";
+import type { SimpleGit } from "simple-git";
 import type { Logger } from "@brains/utils/logger";
 import { SerialQueue } from "@brains/utils/serial-queue";
 import { commitGitChanges, pushGitChanges } from "./git-commit";
@@ -24,10 +24,8 @@ import {
 } from "./git-reconciliation-state";
 import type { ReconciliationIdentity } from "./git-reconciliation-state";
 import { getGitStatus, hasGitLocalChanges } from "./git-status";
-import {
-  buildGitCredentialEnv,
-  MANAGED_GIT_CONFIG_ARGS,
-} from "./git-credentials";
+import { buildGitCredentialEnv } from "./git-credentials";
+import { managedGit } from "./managed-git";
 import { isMutatingOperation, parseGitOperationResult } from "./operations";
 import type { GitOperation, GitOperationResult } from "./operations";
 import type {
@@ -47,7 +45,7 @@ import type { WhenBothHaveContent } from "../../types/config";
  * interleaving reproduced in `test/git/operation-atomicity.test.ts`, where one
  * owner's commit captured the other owner's file.
  *
- * `simple-git` is constructed here and nowhere else. It is a Git adapter, not
+ * `simple-git` is constructed by `managedGit` and nowhere else. It is a Git adapter, not
  * an ownership or recovery boundary: if Bun loses a child completion, its
  * Promise simply never settles, the queue turn stays held, and the operation
  * stays owned rather than being retried or unlocked. Detecting and recovering
@@ -155,13 +153,8 @@ export class CheckoutOperationExecutor {
 
   get #client(): SimpleGit {
     // Local operations are managed too: a `pre-commit` hook runs inside
-    // the checkout turn just as surely as a network one does. The rules
-    // travel as environment-supplied config, the same way the credential
-    // does, so nothing lands in argv or in the repository.
-    this.#git ??= simpleGit(this.#options.dataDir, {
-      config: MANAGED_GIT_CONFIG_ARGS,
-      unsafe: { allowUnsafeHooksPath: true },
-    });
+    // the checkout turn just as surely as a network one does.
+    this.#git ??= managedGit(this.#options.dataDir);
     return this.#git;
   }
 

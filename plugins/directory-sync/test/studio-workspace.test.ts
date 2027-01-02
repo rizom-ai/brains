@@ -418,6 +418,72 @@ describe("directory-sync Studio workspace", () => {
     ).toBe(false);
   });
 
+  it("names the files an ignore rule keeps out of the repository", async () => {
+    const { context, getRegistration } = await createProviderContext();
+    const operationStatus = new DirectorySyncOperationStatusService(
+      context.runtimeState,
+      context.jobs,
+      context.logger,
+      "/tmp/brain-data",
+    );
+    await operationStatus.initialize();
+    const files = createMockDirectorySync();
+    const directorySync = createMockDirectorySync({
+      fileOps: {
+        ...files.fileOps,
+        getAllSyncFiles: async () => [
+          "drafts/one.md",
+          "image/map.png",
+          "private-plan.md",
+          "seen.md",
+        ],
+      },
+    });
+    const git = createMockGitSync({
+      getStatus: async () => ({
+        isRepo: true,
+        connected: true,
+        hasChanges: false,
+        ahead: 0,
+        behind: 0,
+        branch: "main",
+        remote: "https://github.com/org/repo.git",
+        files: [],
+        // A file of no entry, such as a system's own, is nobody's loss.
+        ignored: [".DS_Store", "drafts/", "image/map.png", "private-plan.md"],
+      }),
+    });
+    const provider = new DirectorySyncWorkspaceProvider({
+      context,
+      config: directorySyncConfigSchema.parse({ git: { repo: "org/repo" } }),
+      operationStatus,
+      getDirectorySync: (): IDirectorySync => directorySync,
+      getGitSync: (): IGitSync => git,
+    });
+    await provider.registerStudioWorkspace();
+    const registration = getRegistration();
+    if (!registration) throw new Error("Missing sync workspace");
+
+    const { view } = z
+      .object({
+        view: z.object({
+          blocks: z.array(z.looseObject({ id: z.string() })),
+          status: z.unknown(),
+        }),
+      })
+      .parse(await registration.dataProvider(adminActor));
+
+    expect(view.blocks.find(({ id }) => id === "sync-left-out")).toMatchObject({
+      type: "notice",
+      tone: "warn",
+      title: "3 files are left out of the repository",
+      text: "A rule in .gitignore matches what is listed here, so only this server has it. To include it, change the rule.",
+      details: ["drafts/one.md", "image/map.png", "private-plan.md"],
+    });
+    // The rule is somebody's choice: syncing works as it is set up.
+    expect(view.status).toEqual({ label: "In order", tone: "good" });
+  });
+
   it("routes Sync now through the shared queued request and enforces admin permission", async () => {
     const { context, getRegistration, enqueue } = await createProviderContext();
     const operationStatus = new DirectorySyncOperationStatusService(
