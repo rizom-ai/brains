@@ -225,6 +225,12 @@ function facts(details: DocumentDetails): Array<[string, string]> {
       ? [["Text", readingLabel(details.reading)] satisfies [string, string]]
       : []),
     ["Updated", formatDay(details.updated)],
+    ...(details.madeBy
+      ? [["Added by", details.madeBy] satisfies [string, string]]
+      : []),
+    ...(details.changedBy
+      ? [["Last changed by", details.changedBy] satisfies [string, string]]
+      : []),
   ];
 }
 

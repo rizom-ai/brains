@@ -13,6 +13,7 @@ import type {
   SqliteJsonColumn,
   SqliteTextColumn,
 } from "@brains/db";
+import type { ActorRef } from "@brains/contracts";
 
 type EntityTextColumn<
   TName extends string,
@@ -88,6 +89,20 @@ type EntitiesTable = SQLiteTableWithColumns<{
       false,
       { $type: string[] }
     >;
+    createdBy: SqliteJsonColumn<
+      "entities",
+      "created_by",
+      ActorRef,
+      false,
+      { $type: ActorRef }
+    >;
+    updatedBy: SqliteJsonColumn<
+      "entities",
+      "updated_by",
+      ActorRef,
+      false,
+      { $type: ActorRef }
+    >;
     metadata: EntityJsonColumn<
       "metadata",
       Record<string, unknown>,
@@ -139,6 +154,11 @@ export const entities: EntitiesTable = sqliteTable(
     // Those of them it names only for the entry it quotes, and gives up when
     // that entry does. Never leaves the store. NULL when none.
     quotedBrains: text("quoted_brains", { mode: "json" }).$type<string[]>(),
+
+    // Who made the record, from the write that created it; never from what
+    // the writer says, and no update sets it. NULL when the brain was not told.
+    createdBy: text("created_by", { mode: "json" }).$type<ActorRef>(),
+    updatedBy: text("updated_by", { mode: "json" }).$type<ActorRef>(),
 
     // Metadata from frontmatter (includes title, tags, and entity-specific fields)
     metadata: text("metadata", { mode: "json" })

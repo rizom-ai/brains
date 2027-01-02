@@ -2,6 +2,7 @@ import { sameBrains } from "@brains/contracts";
 import {
   getVisibleContentVisibilities,
   entityRevision,
+  readAs,
   EntityWriteConflictError,
   normalizeContentVisibility,
   startingVisibility,
@@ -105,6 +106,22 @@ export function createMockEntityService(
       levels.has(visibility) && (scope !== "public" || !fromBrains?.length);
   };
 
+  // As the real service: only this brain's own people are told who made a
+  // record and who last changed it, which a scope wider than public says.
+  const toldMaker = (
+    entity: BaseEntity,
+    scope: BaseEntity["visibility"] = "public",
+  ): BaseEntity => {
+    // Untouched when there is nothing to leave out: a copy reads every field.
+    if (
+      scope !== "public" ||
+      (entity.createdBy === undefined && entity.updatedBy === undefined)
+    )
+      return entity;
+    const { createdBy: _maker, updatedBy: _changer, ...rest } = entity;
+    return rest;
+  };
+
   // Overloaded like the real service: without a schema reads return the
   // stored BaseEntity view; with one they parse, so T is proven not asserted.
   async function getEntityFake(
@@ -124,9 +141,12 @@ export function createMockEntityService(
     if (!entity) return null;
     if (!readableAt(request.visibilityScope)(entity)) return null;
     if (request.publishedOnly && !isPublished(entity)) return null;
-    const read = readEntity(entity, request.source);
+    const read = readEntity(
+      toldMaker(entity, request.visibilityScope),
+      request.source,
+    );
     if (!read) return null;
-    return schema ? schema.parse(read) : read;
+    return schema ? readAs(schema, read) : read;
   }
 
   // Mirrors the real query layer's ORDER BY: system fields come from the
@@ -263,8 +283,14 @@ export function createMockEntityService(
     const results = filterEntitiesFake(request)
       .sort((left, right) => compareBySortFields(left, right, sortFields))
       .slice(offset, limit === undefined ? undefined : offset + limit)
-      .flatMap((entity) => readEntity(entity, request.options?.source) ?? []);
-    return schema ? results.map((entity) => schema.parse(entity)) : results;
+      .flatMap(
+        (entity) =>
+          readEntity(
+            toldMaker(entity, request.options?.filter?.visibilityScope),
+            request.options?.source,
+          ) ?? [],
+      );
+    return schema ? results.map((entity) => readAs(schema, entity)) : results;
   }
 
   const startsAt = (entityType: string): BaseEntity["visibility"] =>
@@ -280,7 +306,15 @@ export function createMockEntityService(
       // `EntityInput<T>` leaves id, timestamps and contentHash to the service,
       // so the fake fills them the way the real one does rather than assuming
       // the caller passed a complete entity.
-      const { groups, fromBrains, ...input } = request.entity;
+      // Who made it is whoever the write is for, whatever the entity says.
+      const {
+        groups,
+        fromBrains,
+        createdBy: _claimed,
+        updatedBy: _claimedChange,
+        ...input
+      } = request.entity;
+      const maker = request.options?.eventContext?.actor;
       const now = new Date().toISOString();
       const id = input.id ?? `entity-${Date.now()}`;
       if (
@@ -303,6 +337,7 @@ export function createMockEntityService(
         contentHash: "",
         ...(groups && { groups }),
         ...(fromBrains && { fromBrains }),
+        ...(maker && { createdBy: maker }),
       };
       store.types.add(entity.entityType);
       const { content, metadata } = store.serialize(
@@ -407,8 +442,14 @@ export function createMockEntityService(
         );
         return { entityId: entity.id, jobId: "", skipped: true, contentHash };
       }
+      // No later write changes who made it, and only a named writer that is
+      // not one of the brain's own services changes who last changed it.
+      const writer = request.options?.eventContext?.actor;
       store.entities.set(store.entityKey(entity.entityType, entity.id), {
         ...entity,
+        createdBy: existing?.createdBy,
+        updatedBy:
+          writer && writer.kind !== "service" ? writer : existing?.updatedBy,
         content,
         metadata,
         contentHash,

@@ -59,6 +59,8 @@ export const ENTITY_SYSTEM_FIELDS: readonly (keyof BaseEntity)[] = [
   "visibility",
   "groups",
   "fromBrains",
+  "createdBy",
+  "updatedBy",
 ];
 
 /**

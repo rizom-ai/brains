@@ -341,7 +341,7 @@ async function executePromptGenerate(
       options: {
         generationStub: "generation",
         deduplicateId: true,
-        ...(eventContext ? { eventContext } : {}),
+        eventContext,
       },
     });
     resolvedEntityId = result.entityId;

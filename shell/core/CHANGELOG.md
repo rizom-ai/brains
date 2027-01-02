@@ -1,5 +1,24 @@
 # @brains/core
 
+## 0.2.0-alpha.1348
+
+### Patch Changes
+
+- [#2230](https://github.com/rizom-ai/brains/pull/2230) [`c963bc7`](https://github.com/rizom-ai/brains/commit/c963bc78982b23a3fbef578cb5e3093167944dae) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain now keeps who added each record. Until now a decision recorded by hand said only "Recorded by hand", and no note, document or other record said who made it. A record's page in Studio now says "Added by" with the member's name, a document's page lists it among its facts, and the Memory page says "Recorded by Niels" where it said "Recorded by hand". The name comes from whoever was signed in when the record was made, in Studio, in a conversation, over MCP, or through the drive that Obsidian and Neovim use; it is not taken from what the record says of itself, and later changes leave it alone. Only the brain's own members are told: visitors and other brains are not. Records made before this, and files that arrive through the content repository, name nobody.
+- Updated dependencies [[`c963bc7`](https://github.com/rizom-ai/brains/commit/c963bc78982b23a3fbef578cb5e3093167944dae)]:
+  - @brains/plugins@0.2.0-alpha.1348
+  - @brains/image@0.2.0-alpha.1348
+  - @brains/http-host@0.2.0-alpha.1348
+  - @brains/atproto-contracts@0.2.0-alpha.1348
+  - @brains/contracts@0.2.0-alpha.1348
+  - @brains/operation-context@0.2.0-alpha.1348
+  - @brains/site-composition@0.2.0-alpha.1348
+  - @brains/utils@0.2.0-alpha.1348
+  - @brains/recurring-checks@0.2.0-alpha.1348
+  - @brains/runtime-state@0.2.0-alpha.1348
+  - @brains/scheduler@0.2.0-alpha.1348
+  - @brains/templates@0.2.0-alpha.1348
+
 ## 0.2.0-alpha.1347
 
 ### Patch Changes
