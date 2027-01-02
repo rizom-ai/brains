@@ -1121,6 +1121,17 @@ describe("waiting for news in the room", () => {
     expect(watching).toHaveLength(2);
   });
 
+  it("ends at once when the brain is stopping, and holds nobody after", async () => {
+    rooms = new TeamRooms({ ...deps, waitMs: 60_000 });
+    const first = await ask();
+    const waiting = ask(first);
+    // It waits once the room is known to be theirs.
+    await Bun.sleep(5);
+    rooms.close();
+    expect(await waiting).toBe(first);
+    expect(await ask(first)).toBe(first);
+  });
+
   it("stops following when nobody asks any more; who returns reads again", async () => {
     const first = await ask();
     await Bun.sleep(50);

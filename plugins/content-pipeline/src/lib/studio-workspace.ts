@@ -107,7 +107,7 @@ async function requirePublicationEntity(
       publicMessage: `No publish provider registered for ${input.entityType}`,
     });
   }
-  const entity = await context.entityService.getEntity({
+  const entity = await context.entityService.getEntityRaw({
     entityType: input.entityType,
     id: input.entityId,
     visibilityScope: permissionToVisibilityScope(caller.permission),
@@ -475,7 +475,7 @@ async function toAbsoluteQueuePosition(
   const viewEntries = [];
   for (const entry of await queueManager.list(entityType)) {
     if (entry.publishAt) continue; // Scheduled has its own column, not a queue slot.
-    const entity = await context.entityService.getEntity({
+    const entity = await context.entityService.getEntityRaw({
       entityType,
       id: entry.entityId,
       visibilityScope: permissionToVisibilityScope(caller.permission),

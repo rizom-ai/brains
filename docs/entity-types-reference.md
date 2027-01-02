@@ -569,7 +569,7 @@ Key frontmatter:
 
 ### `image`
 
-Image entities store images as durable assets. The entity's content is an `asset://sha256/<digest>` reference; the bytes are kept content-addressed in the brain database's asset tables, in 1 MiB chunks, beside the entity row. When synced, each image is written as an image file in `brain-data/image/`. An image is generated (`system_generate` with `standalone-image` or `cover-image`), rendered from another entity's attachment, or promoted from a PNG, JPEG, GIF, or WebP upload. Rows stored inline as `data:` URLs before assets are moved into assets with `brain assets:migrate`.
+Image entities store images as durable assets. The entity's content is an `asset://sha256/<digest>` reference; the bytes are kept content-addressed in the brain database's asset tables, in 1 MiB chunks, beside the entity row. When synced, each image is written as an image file in `brain-data/image/`. An image is generated (`system_generate` with `standalone-image` or `cover-image`), rendered from another entity's attachment, or promoted from a PNG, JPEG, GIF, or WebP upload. A generated image never replaces a stored one that only has the same title: it gets the next free id. Generating the cover of an entry again replaces the cover generated for that entry before. Rows stored inline as `data:` URLs before assets are moved into assets with `brain assets:migrate`.
 
 Key metadata:
 

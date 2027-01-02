@@ -14,12 +14,14 @@ import type { Logger } from "@brains/utils/logger";
  * brain's entity action policy, the attachments other packages provide,
  * the job queue, and its queue's runtime state under the namespace the
  * class named.
+ *
+ * Every read is as stored: what it reads it writes back or sends on, and an
+ * ordinary read holds the bytes of the pictures a text shows.
  */
 export interface PipelineContext {
   readonly logger: Logger;
   readonly entityService: Pick<
     ServiceEntityReads,
-    | "getEntity"
     | "getEntityRaw"
     | "listEntities"
     | "readAsset"

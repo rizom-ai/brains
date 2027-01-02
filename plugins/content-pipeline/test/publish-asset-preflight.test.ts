@@ -261,7 +261,8 @@ Body`,
     await preflight.ensureOrRetry(createPublishedPost());
     await waitUntil(
       () =>
-        mockCalls(context.entityService.getEntity) > 0 && refusals.count === 1,
+        mockCalls(context.entityService.getEntityRaw) > 0 &&
+        refusals.count === 1,
       "the retry to re-read the entity",
     );
     await retries.dispose();

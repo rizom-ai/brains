@@ -24,10 +24,20 @@ export class ChangeFeed {
   private count = 0;
   private kept: EntryChange[] = [];
   private readonly waiting = new Set<() => void>();
+  private closed = false;
 
   tell(change: EntryChange): void {
     this.count += 1;
     this.kept = [...this.kept, change].slice(-KEPT);
+    for (const wake of this.waiting) wake();
+  }
+
+  /**
+   * The brain is stopping: whoever waits is answered now, and nobody is held
+   * from here on, so no open page keeps the brain from stopping.
+   */
+  close(): void {
+    this.closed = true;
     for (const wake of this.waiting) wake();
   }
 
@@ -37,7 +47,7 @@ export class ChangeFeed {
     limitMs: number,
     signal?: AbortSignal,
   ): Promise<FeedNews> {
-    if (seen === this.seen()) {
+    if (seen === this.seen() && !this.closed) {
       const news = Promise.withResolvers<void>();
       const timer = setTimeout(news.resolve, limitMs);
       const stop = (): void => news.resolve();

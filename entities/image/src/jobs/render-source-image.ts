@@ -144,16 +144,22 @@ export function renderSourceImageJob(
             ...(data.dedupKey && { dedupKey: data.dedupKey }),
           },
         );
-        await saveStagedImage(runtime.assets, image(), data.imageId, staged);
+        const imageId = await saveStagedImage(
+          runtime.assets,
+          image(),
+          data.imageId,
+          staged,
+          true,
+        );
 
-        await updateTarget(runtime, data, data.imageId);
+        await updateTarget(runtime, data, imageId);
 
         await progress.report({
           progress: PROGRESS_STEPS.COMPLETE,
           message: "Image render complete",
         });
 
-        return { success: true, imageId: data.imageId, reused: false };
+        return { success: true, imageId, reused: false };
       } catch (error) {
         runtime.logger.error("Source image render job failed", {
           error: getErrorMessage(error),

@@ -103,7 +103,7 @@ export async function prepareGitRepository(
       ...(onProgress ? { onProgress } : {}),
       ...(signal ? { signal } : {}),
     });
-    if (built === "refused") return { refused: "both-have-content" };
+    if (typeof built === "object") return built;
     adopted = built === "adopted";
   }
 
@@ -208,7 +208,7 @@ async function prepareRepositoryFromRemote(options: {
   whenBothHaveContent: WhenBothHaveContent;
   onProgress?: (() => void) | undefined;
   signal?: AbortSignal | undefined;
-}): Promise<"built" | "adopted" | "refused"> {
+}): Promise<"built" | "adopted" | GitConnectRefusal> {
   const {
     logger,
     dataDir,
@@ -226,7 +226,7 @@ async function prepareRepositoryFromRemote(options: {
     return "built";
   };
 
-  let remoteHasHistory: boolean;
+  let branches: string[];
   try {
     const refs = await runGitCommandWithStallTimeout(
       {
@@ -238,7 +238,9 @@ async function prepareRepositoryFromRemote(options: {
       ["ls-remote", "--heads", remoteUrl],
       signal,
     );
-    remoteHasHistory = refs.trim().length > 0;
+    branches = [...refs.matchAll(/\trefs\/heads\/(.+)$/gm)].flatMap(
+      ([, name]) => (name ? [name] : []),
+    );
   } catch {
     if (signal?.aborted) throw signal.reason;
     const decided = await markerText(dataDir, "building");
@@ -273,9 +275,13 @@ async function prepareRepositoryFromRemote(options: {
     return "built";
   }
 
-  if (!remoteHasHistory) {
+  if (branches.length === 0) {
     return initLocally("Remote is empty, initializing locally");
   }
+  // Its content is on a branch nobody named. Starting one of the brain's own
+  // beside it would leave that content out without a word.
+  if (!branches.includes(branch))
+    return { refused: "branch-missing", branches };
 
   // The remote has content. A checkout an earlier start left unfinished is
   // finished as it was decided then. Otherwise the directory is not a
@@ -286,7 +292,7 @@ async function prepareRepositoryFromRemote(options: {
   const bothHaveContent =
     unfinished === undefined && (await holdsFiles(dataDir));
   if (bothHaveContent && options.whenBothHaveContent === "refuse") {
-    return "refused";
+    return { refused: "both-have-content" };
   }
   const keepBrain =
     unfinished === KEEPING_BRAIN ||

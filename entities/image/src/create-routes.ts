@@ -26,6 +26,7 @@ import {
   getUploadImageIdentity,
   isSupportedImageMediaType,
 } from "./lib/upload-promotion";
+import { fillsImage } from "./lib/processed-image";
 import { uploadPromotionJobContract } from "./jobs/promote-upload";
 
 interface Resolution {
@@ -105,6 +106,7 @@ function pendingImage(input: {
     content: entityData.content,
     metadata: entityData.metadata,
     generationStub: input.sourceUploadId ? "upload" : "generation",
+    fills: (existing) => fillsImage(existing, entityData.metadata),
     ...(input.visibility !== undefined && { visibility: input.visibility }),
   };
 }
@@ -143,9 +145,14 @@ async function routeGeneration(
       }),
       job: {
         contract: imageGenerateJobContract,
-        data: { prompt, imageId: entityId, ...(title && { title }) },
+        data: ({ entityId: imageId }) => ({
+          prompt,
+          imageId,
+          ...(title && { title }),
+        }),
       },
-      attachment: buildPredictedImageAttachment(entityId),
+      attachment: ({ entityId: imageId }) =>
+        buildPredictedImageAttachment(imageId),
     });
   }
 
@@ -181,9 +188,9 @@ async function routeGeneration(
     }),
     job: {
       contract: imageGenerateJobContract,
-      data: {
+      data: ({ entityId: imageId }) => ({
         prompt,
-        imageId: entityId,
+        imageId,
         ...(input.title && { title: input.title }),
         targetEntityType,
         targetEntityId: target.id,
@@ -192,9 +199,10 @@ async function routeGeneration(
             ? target.metadata["title"]
             : target.id,
         ...(entityContent && { entityContent }),
-      },
+      }),
     },
-    attachment: buildPredictedImageAttachment(entityId),
+    attachment: ({ entityId: imageId }) =>
+      buildPredictedImageAttachment(imageId),
   });
 }
 
@@ -254,12 +262,12 @@ async function routeAttachment(
     id: source.id,
   });
   const dedupKey = current ? `${base}:${current.contentHash}` : base;
-  const imageId = getPredictedSourceImageId(sourceInput);
+  const entityId = getPredictedSourceImageId(sourceInput);
   return runtime.queued({
-    entityId: imageId,
+    entityId,
     placeholder: pendingImage({
-      title: imageId,
-      alt: imageId,
+      title: entityId,
+      alt: entityId,
       sourceEntityType: sourceInput.sourceEntityType,
       sourceEntityId: sourceInput.sourceEntityId,
       attachmentType,
@@ -268,7 +276,7 @@ async function routeAttachment(
     }),
     job: {
       contract: imageRenderSourceJobContract,
-      data: {
+      data: ({ entityId: imageId }) => ({
         ...sourceInput,
         imageId,
         dedupKey,
@@ -278,9 +286,10 @@ async function routeAttachment(
         ...(attachmentType === "og-image" && {
           targetImageField: "ogImageId",
         }),
-      },
+      }),
     },
-    attachment: buildPredictedImageAttachment(imageId, attachmentType),
+    attachment: ({ entityId: imageId }) =>
+      buildPredictedImageAttachment(imageId, attachmentType),
   });
 }
 

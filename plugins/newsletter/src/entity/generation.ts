@@ -10,6 +10,7 @@ import {
   type EntityRuntime,
 } from "@brains/sdk/internal/entity-runtime";
 import { slugify } from "@brains/utils/string-utils";
+import { wikiLinkMarkdown } from "@brains/utils/wiki-link";
 import { z } from "@brains/utils/zod";
 import type {
   NewsletterMetadata,
@@ -127,11 +128,8 @@ async function writeIssue(
       progress: 10,
       message: `Fetching ${sourceEntityIds.length} source entities`,
     });
-    const posts = await sourcePosts(
-      runtime,
-      sourceEntityType ?? "post",
-      sourceEntityIds,
-    );
+    const type = sourceEntityType ?? "post";
+    const posts = await sourcePosts(runtime, type, sourceEntityIds);
     if (posts.length === 0) {
       throw new GenerationRefused(
         `No source entities found for IDs: ${sourceEntityIds.join(", ")}`,
@@ -144,14 +142,14 @@ async function writeIssue(
     const postSummaries = posts
       .map(
         (p) =>
-          `## ${p.metadata.title}\n\n${p.metadata.excerpt ?? p.content.slice(0, 500)}`,
+          `## ${p.metadata.title}\n\nLink: ${wikiLinkMarkdown({ type, id: p.id, words: p.metadata.title })}\n\n${p.metadata.excerpt ?? p.content.slice(0, 500)}`,
       )
       .join("\n\n---\n\n");
     const baseInstructions = `Write a newsletter that presents these blog posts:
 
 ${postSummaries}
 
-Summarize each post and link to it.`;
+Summarize each post and link to it with the link given for it, exactly as it is written. Only the words after the | may change.`;
     const generated = await writeWithAI(
       context,
       prompt

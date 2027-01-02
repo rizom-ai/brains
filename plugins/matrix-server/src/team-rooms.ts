@@ -82,6 +82,7 @@ const RETRY_MS = 1_000;
 export class TeamRooms {
   private readonly deps: TeamRoomsDeps;
   private readonly feeds = new Map<string, RoomFeed>();
+  private closed = false;
   private readonly live = new RoomActivity();
   private readonly glimpses: RoomGlimpses;
   private readonly opening = new KeyedSerialQueue();
@@ -905,7 +906,16 @@ export class TeamRooms {
         stopped: (): void => void this.feeds.delete(key),
       });
     this.feeds.set(key, feed);
-    return feed.wait(seen, this.deps.waitMs ?? WAIT_MS);
+    return feed.wait(seen, this.closed ? 0 : (this.deps.waitMs ?? WAIT_MS));
+  }
+
+  /**
+   * The brain is stopping: whoever waits is answered now, and nobody is held
+   * from here on, so no open page keeps the brain from stopping.
+   */
+  close(): void {
+    this.closed = true;
+    for (const feed of this.feeds.values()) feed.release();
   }
 
   /** Their account; whether they are in the room, the homeserver knows. */

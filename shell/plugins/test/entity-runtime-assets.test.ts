@@ -44,6 +44,7 @@ const pictureMetadata = z.object({
 const actionSchema = z.object({
   action: z.enum([
     "save",
+    "save-beside",
     "finish",
     "fail",
     "save-other-type",
@@ -85,12 +86,16 @@ const picture: EntityDefinition<"picture", typeof pictureMetadata> =
           const { input, entities } = context;
           const assets = entityRuntime(context).assets;
           switch (input.action) {
-            case "save": {
+            case "save":
+            case "save-beside": {
               const staged = await assets.stage(PNG);
               seen = await assets.save(
                 picture,
                 input.id,
-                { metadata: { title: input.id, status: "draft" } },
+                {
+                  metadata: { title: input.id, status: "draft" },
+                  deduplicate: input.action === "save-beside",
+                },
                 staged,
               );
               return {};
@@ -330,6 +335,27 @@ describe("entity runtime assets", () => {
     });
     expect(saved?.metadata).toEqual({ title: "pending", status: "draft" });
     expect(saved?.visibility).toBe("restricted");
+  });
+
+  it("saves beside an existing record when asked to, under the next free id", async () => {
+    const { shell, service, db } = await install();
+    await service.createEntity({
+      entity: {
+        id: "taken",
+        entityType: "picture",
+        content: "",
+        metadata: { title: "Somebody's" },
+        visibility: "restricted",
+      },
+    });
+
+    await run(shell, { action: "save-beside", id: "taken" });
+    expect(seen).toEqual({ entityId: "taken-2" });
+    await run(shell, { action: "save-beside", id: "free" });
+    expect(seen).toEqual({ entityId: "free" });
+
+    expect(await storedContent(db, "taken")).toBe("");
+    expect(await storedContent(db, "taken-2")).toMatch(/^asset:\/\//);
   });
 
   describe.each(["finish", "fail"] as const)(

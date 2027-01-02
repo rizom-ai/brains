@@ -1,5 +1,101 @@
 # @brains/newsletter
 
+## 0.2.0-alpha.1345
+
+### Patch Changes
+
+- [#2224](https://github.com/rizom-ai/brains/pull/2224) [`0f62681`](https://github.com/rizom-ai/brains/commit/0f62681098b09a8f371b3fe6dffe70eb7c735926) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Links and pictures in a newsletter now work in the mail. Links to entries lead to their page on the site, links within the site have their full address, and pictures are shown, served by the brain at `/newsletter-pictures/<id>`. A draft, an entry without a page or a picture that is not public is there by its words. The plain-text part keeps its paragraphs and gives each link's address. An issue written from posts links to those posts, where it had to guess their addresses before.
+
+  Publishing an entry no longer writes the bytes of its pictures into its text, and no longer hands them to the service it publishes to. Both also happened to a picture that is not public.
+
+- Updated dependencies [[`0f62681`](https://github.com/rizom-ai/brains/commit/0f62681098b09a8f371b3fe6dffe70eb7c735926)]:
+  - @brains/utils@0.2.0-alpha.1345
+  - @brains/sdk@0.2.0-alpha.1345
+  - @rizom/brain-ui@0.2.0-alpha.1345
+  - @brains/atproto-contracts@0.2.0-alpha.1345
+  - @brains/contracts@0.2.0-alpha.1345
+  - @brains/forms@0.2.0-alpha.1345
+  - @brains/image@0.2.0-alpha.1345
+  - @brains/site-composition@0.2.0-alpha.1345
+
+## 0.2.0-alpha.1344
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1344
+  - @rizom/brain-ui@0.2.0-alpha.1344
+  - @brains/atproto-contracts@0.2.0-alpha.1344
+  - @brains/contracts@0.2.0-alpha.1344
+  - @brains/forms@0.2.0-alpha.1344
+  - @brains/site-composition@0.2.0-alpha.1344
+  - @brains/utils@0.2.0-alpha.1344
+
+## 0.2.0-alpha.1343
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1343
+  - @brains/forms@0.2.0-alpha.1343
+  - @rizom/brain-ui@0.2.0-alpha.1343
+  - @brains/atproto-contracts@0.2.0-alpha.1343
+  - @brains/contracts@0.2.0-alpha.1343
+  - @brains/site-composition@0.2.0-alpha.1343
+  - @brains/utils@0.2.0-alpha.1343
+
+## 0.2.0-alpha.1342
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1342
+  - @rizom/brain-ui@0.2.0-alpha.1342
+  - @brains/atproto-contracts@0.2.0-alpha.1342
+  - @brains/contracts@0.2.0-alpha.1342
+  - @brains/forms@0.2.0-alpha.1342
+  - @brains/site-composition@0.2.0-alpha.1342
+  - @brains/utils@0.2.0-alpha.1342
+
+## 0.2.0-alpha.1341
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1341
+  - @brains/forms@0.2.0-alpha.1341
+  - @rizom/brain-ui@0.2.0-alpha.1341
+  - @brains/atproto-contracts@0.2.0-alpha.1341
+  - @brains/contracts@0.2.0-alpha.1341
+  - @brains/site-composition@0.2.0-alpha.1341
+  - @brains/utils@0.2.0-alpha.1341
+
+## 0.2.0-alpha.1340
+
+### Patch Changes
+
+- Updated dependencies [[`c259d59`](https://github.com/rizom-ai/brains/commit/c259d5931ae8bb263a49a8e2b05f44b4f9a593e9)]:
+  - @brains/sdk@0.2.0-alpha.1340
+  - @brains/forms@0.2.0-alpha.1340
+  - @rizom/brain-ui@0.2.0-alpha.1340
+  - @brains/atproto-contracts@0.2.0-alpha.1340
+  - @brains/contracts@0.2.0-alpha.1340
+  - @brains/site-composition@0.2.0-alpha.1340
+  - @brains/utils@0.2.0-alpha.1340
+
+## 0.2.0-alpha.1339
+
+### Patch Changes
+
+- Updated dependencies [[`01fa09d`](https://github.com/rizom-ai/brains/commit/01fa09da44267035417b58dcc399f27e5dc24bb5)]:
+  - @brains/sdk@0.2.0-alpha.1339
+  - @brains/forms@0.2.0-alpha.1339
+  - @rizom/brain-ui@0.2.0-alpha.1339
+  - @brains/atproto-contracts@0.2.0-alpha.1339
+  - @brains/contracts@0.2.0-alpha.1339
+  - @brains/site-composition@0.2.0-alpha.1339
+  - @brains/utils@0.2.0-alpha.1339
+
 ## 0.2.0-alpha.1338
 
 ### Patch Changes

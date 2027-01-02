@@ -136,8 +136,6 @@ elif homeserver_answers; then
   (set -e; back_up_homeserver)
   if [ "$?" -ne 0 ]; then
     copies_homeserver=true
-    # Docker does not restart a container by itself once it was sent a signal.
-    stopped+=("\${SERVICE_NAME}-matrix")
   fi
   set -e
 else

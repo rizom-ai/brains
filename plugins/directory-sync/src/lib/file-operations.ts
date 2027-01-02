@@ -69,6 +69,7 @@ import { fileDigest, pathExists } from "./fs-utils";
 import { isPresent, linkOnPath, refuseLinks } from "./content-links";
 import { isErrnoException } from "@brains/utils/predicates";
 import { OversizedFileError } from "./oversized-file-error";
+import { readTextFile } from "./text-file";
 import type { PendingDeleteTarget } from "./pending-delete-registry";
 import { documentOf, unkeptOf } from "./unkept-file-text";
 
@@ -280,7 +281,7 @@ export class FileOperations {
    */
   async readStoredText(filePath: string): Promise<string> {
     await refuseLinks(this.syncPath, filePath);
-    const text = await readFile(filePath, "utf-8");
+    const text = await readTextFile(this.syncPath, filePath);
     return filePath.endsWith(".yaml") ? contentOfYamlFile(text) : text;
   }
 
@@ -589,7 +590,7 @@ export class FileOperations {
         : serialized;
 
       if (await pathExists(filePath)) {
-        const currentContent = await readFile(filePath, "utf-8");
+        const currentContent = await readTextFile(this.syncPath, filePath);
         const currentHash = computeContentHash(currentContent);
         const newHash = computeContentHash(contentToWrite);
 

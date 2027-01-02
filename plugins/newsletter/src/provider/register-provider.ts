@@ -1,8 +1,10 @@
 import {
+  beforePublishing,
   newsletterSubscribersContract,
   publishCompletedChannel,
   publishRegisterContract,
   type NewsletterSubscriberChangeResult,
+  type PublishProvider,
 } from "@brains/contracts";
 import { siteBuilderSlotsContract } from "@brains/site-composition";
 import {
@@ -21,6 +23,7 @@ import {
   SIGNUP_NEEDS_MAIL,
   type SignupRuntime,
 } from "./signup";
+import { issueForReaders, type IssueRuntime } from "./issue-for-readers";
 import { queuePostNewsletter } from "./publish-handler";
 
 export interface NewsletterProviderRegistration {
@@ -39,6 +42,24 @@ const SIGNUP_TAKEN: Readonly<Record<SignupConfirmation, string>> = {
   none: "Thanks, we have your request. If you're coming back, check your email to confirm.",
 };
 
+/** The provider, handed each issue as its readers can use it. */
+function sendingForReaders(
+  provider: NewsletterDeliveryProvider,
+  runtime: IssueRuntime,
+): PublishProvider {
+  const { findPublished } = provider;
+  return {
+    name: provider.name,
+    publish: async (content, ...rest) =>
+      provider.publish(
+        await beforePublishing(() => issueForReaders(content, runtime)),
+        ...rest,
+      ),
+    ...(findPublished && { findPublished: findPublished.bind(provider) }),
+    validateCredentials: () => provider.validateCredentials(),
+  };
+}
+
 /**
  * Register the selected newsletter provider's shared runtime integrations,
  * as the provider classes did: publishing for newsletters once every
@@ -51,7 +72,8 @@ export function registerNewsletterProvider(
     ServiceRuntime,
     "listen" | "answer" | "entityReads" | "entityWrites" | "ready"
   > &
-    SignupRuntime,
+    SignupRuntime &
+    IssueRuntime,
   provider: NewsletterDeliveryProvider,
   options: NewsletterProviderRegistration,
 ): NewsletterSignups {
@@ -68,7 +90,7 @@ export function registerNewsletterProvider(
     async () => {
       await runtime.messaging.command(publishRegisterContract, {
         entityType: "newsletter",
-        provider,
+        provider: sendingForReaders(provider, runtime),
         config: { publishTimestampField: "sentAt" },
       });
       logger.info("Newsletter provider registered", {

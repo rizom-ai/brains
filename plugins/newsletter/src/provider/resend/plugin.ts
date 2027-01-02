@@ -16,6 +16,7 @@ import {
 } from "../subscribe-route";
 import type { WebRouteDefinition } from "@brains/sdk/internal/interface-runtime";
 import { confirmRoutes } from "../confirm-route";
+import { pictureRoutes } from "../pictures";
 import { registerNewsletterProvider } from "../register-provider";
 import type { NewsletterSignups } from "../signup";
 import { createNewsletterSubscriberTools } from "../tools";
@@ -61,7 +62,7 @@ function isConfigured(config: ResendPluginConfig): boolean {
 interface ResendState extends SignupState {
   readonly provider: ResendNewsletterProvider | undefined;
   readonly signups?: NewsletterSignups;
-  readonly confirming?: WebRouteDefinition[];
+  readonly routes?: WebRouteDefinition[];
 }
 
 /**
@@ -101,7 +102,7 @@ export function createResendPackage(
       return {
         provider,
         signups,
-        confirming: confirmRoutes(signups, runtime),
+        routes: [...confirmRoutes(signups, runtime), ...pictureRoutes(runtime)],
         admission: signupAdmission(runtime),
       };
     },
@@ -116,6 +117,6 @@ export function createResendPackage(
       ({ config, state }) =>
         isConfigured(config) ? [subscribeRoute(state)] : [],
     ),
-    ({ state }) => state.confirming ?? [],
+    ({ state }) => state.routes ?? [],
   );
 }

@@ -1,11 +1,20 @@
 import { expect, test } from "bun:test";
 import type { EntitySharingTarget } from "@brains/contracts";
+import { shuttingDownChannel } from "@brains/plugins";
 import { createMockShell } from "@brains/plugins/test";
 import { createTestEntity } from "@brains/entity-service/test";
 import { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
+import { entryNewsSchema } from "../src/change-contract";
 import { ChangeFeed } from "../src/change-feed";
 import { createEditorRoutes } from "../src/editor-routes";
 import type { StudioContext } from "../src/studio-context";
+import {
+  apiRequest,
+  createEditorTestShell,
+  createSessionCookie,
+  findRoute,
+  registerPlugin,
+} from "./editor-api-fixture";
 import { studioContextOn } from "./studio-plugins";
 
 async function newsFor(
@@ -137,4 +146,27 @@ test("a deleted entry is told to those who could read it", async () => {
 test("whoever is not signed in, or only visits, hears nothing", async () => {
   expect((await newsFor(undefined, both)).status).toBe(401);
   expect((await newsFor("public", both)).status).toBe(403);
+});
+
+test("an open page is answered at once when the brain is stopping", async () => {
+  const shell = createEditorTestShell();
+  const cookie = await createSessionCookie(shell);
+  const plugin = await registerPlugin(shell);
+  const ask = async (query: string): Promise<unknown> =>
+    (
+      await findRoute(plugin, "/studio/api/changes").handler(
+        apiRequest(`/studio/api/changes${query}`, { cookie }),
+      )
+    ).json();
+  const { seen } = entryNewsSchema.parse(await ask(""));
+  const waiting = ask(`?seen=${seen}`);
+
+  await shell.getMessageBus().send({
+    type: shuttingDownChannel.name,
+    payload: { timestamp: new Date().toISOString() },
+    sender: "shell",
+    broadcast: true,
+  });
+
+  expect(await waiting).toMatchObject({ seen, changes: [], missed: false });
 });

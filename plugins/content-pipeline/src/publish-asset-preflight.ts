@@ -64,7 +64,7 @@ export class PublishAssetPreflight {
     entityType: string,
     id: string,
   ): Promise<void> {
-    const current = await this.deps.context.entityService.getEntity({
+    const current = await this.deps.context.entityService.getEntityRaw({
       entityType,
       id,
     });
