@@ -1,5 +1,13 @@
 # @brains/obsidian-plugin
 
+## 0.2.0-alpha.1345
+
+### Patch Changes
+
+- Updated dependencies [[`0f62681`](https://github.com/rizom-ai/brains/commit/0f62681098b09a8f371b3fe6dffe70eb7c735926)]:
+  - @brains/utils@0.2.0-alpha.1345
+  - @brains/vault-sync@0.2.0-alpha.1345
+
 ## 0.2.0-alpha.1344
 
 ### Patch Changes
