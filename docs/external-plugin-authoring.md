@@ -640,7 +640,10 @@ recipient schema once. A conversational listener calls
 lazy attachment function. Implement `send` and optional `edit`; implement
 `deliver` for manual outbound delivery. Conversation mapping, permissions,
 confirmation routing, attachment policy, progress, and shutdown are not
-transport responsibilities.
+transport responsibilities. Send the platform's own user id as the sender's
+`id`: it is what an Admin attaches to a person in People. A sender attached to a
+person has that person's role, and none once the person is suspended. The
+permission rules of the brain decide for everyone else.
 
 ### Sites
 
