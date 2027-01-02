@@ -3,7 +3,7 @@ id: A31
 theme: Shared team memory
 title: Keep who-said-what
 canDo: Keep a record of which person contributed each item
-feature: Actor / source metadata on messages; decisions and insights record who made them; every record keeps who added it, shown to members in Studio
+feature: Actor / source metadata on messages; decisions and insights record who made them; every record keeps who added it and who last changed it, shown to members in Studio
 packages:
   - "@brains/conversation-service"
   - "@brains/conversation-memory"
