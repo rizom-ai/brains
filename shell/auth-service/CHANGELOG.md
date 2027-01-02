@@ -1,5 +1,127 @@
 # @brains/auth-service
 
+## 0.2.0-alpha.1358
+
+### Patch Changes
+
+- [#2250](https://github.com/rizom-ai/brains/pull/2250) [`0acb429`](https://github.com/rizom-ai/brains/commit/0acb4297b794e24b16e71708eb193a5c526c5060) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A few networks can no longer use up "Sign in with your brain" for everyone else. All networks together can still start 1,000 sign-ins in ten minutes and one network 30, but only 200 of the 1,000 now go to networks that started one already. The other 800 are kept for first starts, so it takes 800 networks instead of 34 to close it. Visitors behind a proxy the brain was not told about share the 200.
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1358
+  - @brains/brand-rizom@0.2.0-alpha.1358
+  - @brains/console-theme@0.2.0-alpha.1358
+  - @brains/contracts@0.2.0-alpha.1358
+  - @brains/db@0.2.0-alpha.1358
+  - @brains/utils@0.2.0-alpha.1358
+  - @brains/plugins@0.2.0-alpha.1358
+
+## 0.2.0-alpha.1357
+
+### Patch Changes
+
+- [#2249](https://github.com/rizom-ai/brains/pull/2249) [`c7f2f48`](https://github.com/rizom-ai/brains/commit/c7f2f489fbab21f7e23c6c9f16387dfe882c998e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Asking to sign in with a passkey no longer stores anything. Every request used to leave a challenge in the brain's database for ten minutes, without a limit, so anybody could fill it. A challenge now carries its own end and the brain's mark, and is written down only once somebody signed in with it. There is still no limit on asking, so nobody can use it up and keep the owner out. A sign-in that was open in a browser while the brain was upgraded has to be started again.
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1357
+  - @brains/brand-rizom@0.2.0-alpha.1357
+  - @brains/console-theme@0.2.0-alpha.1357
+  - @brains/contracts@0.2.0-alpha.1357
+  - @brains/db@0.2.0-alpha.1357
+  - @brains/utils@0.2.0-alpha.1357
+  - @brains/plugins@0.2.0-alpha.1357
+
+## 0.2.0-alpha.1356
+
+### Patch Changes
+
+- [#2246](https://github.com/rizom-ai/brains/pull/2246) [`0524853`](https://github.com/rizom-ai/brains/commit/052485367a40a4aa8b6bed8a8e5e8e2562b0117f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A passkey answer that is wrong in any way now counts as a failed sign-in. An answer given to another website, or one the brain could not read, used to end in "Internal Server Error" without a trace in the access log. It now gets the same answer as a wrong passkey, is counted within the same limits, and the brain's log says what was wrong with it.
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1356
+  - @brains/brand-rizom@0.2.0-alpha.1356
+  - @brains/console-theme@0.2.0-alpha.1356
+  - @brains/contracts@0.2.0-alpha.1356
+  - @brains/db@0.2.0-alpha.1356
+  - @brains/utils@0.2.0-alpha.1356
+  - @brains/plugins@0.2.0-alpha.1356
+
+## 0.2.0-alpha.1355
+
+### Patch Changes
+
+- [#2231](https://github.com/rizom-ai/brains/pull/2231) [`99b8af3`](https://github.com/rizom-ai/brains/commit/99b8af31848f2daeb89e97e32f8b50bde2769eb3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A copied refresh token no longer keeps a stranger connected. When a refresh token or an authorization code is used a second time, two parties hold it. The brain refused the second use but left the connection open to whoever came first. Now the whole connection ends, with every token issued under it, and the app has to be connected again. An app whose answer was lost on the way may ask again within a minute and gets the same new token, so a broken line or a restart of the brain does not disconnect it. The same now holds for an app that refreshes several times at once: each request gets an answer, where all but one used to be refused.
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1355
+  - @brains/brand-rizom@0.2.0-alpha.1355
+  - @brains/console-theme@0.2.0-alpha.1355
+  - @brains/contracts@0.2.0-alpha.1355
+  - @brains/db@0.2.0-alpha.1355
+  - @brains/utils@0.2.0-alpha.1355
+  - @brains/plugins@0.2.0-alpha.1355
+
+## 0.2.0-alpha.1354
+
+### Patch Changes
+
+- [#2237](https://github.com/rizom-ai/brains/pull/2237) [`72338be`](https://github.com/rizom-ai/brains/commit/72338bef691707579761359cfc6734948624205f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - **Confirm delivered** stays on an invitation after the brain restarts. When you invite someone by hand and pass the link on yourself, they can register only once you confirm it. A restart or a deploy in between took the button away, and the person was told that the link was not confirmed. The brain now reads the waiting delivery from its database, so the button is there until you use it, cancel the invitation or make a new link.
+- Updated dependencies [[`72338be`](https://github.com/rizom-ai/brains/commit/72338bef691707579761359cfc6734948624205f)]:
+  - @brains/contracts@0.2.0-alpha.1354
+  - @brains/notifications@0.2.0-alpha.1354
+  - @brains/plugins@0.2.0-alpha.1354
+  - @brains/brand-rizom@0.2.0-alpha.1354
+  - @brains/console-theme@0.2.0-alpha.1354
+  - @brains/db@0.2.0-alpha.1354
+  - @brains/utils@0.2.0-alpha.1354
+
+## 0.2.0-alpha.1353
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1353
+  - @brains/brand-rizom@0.2.0-alpha.1353
+  - @brains/console-theme@0.2.0-alpha.1353
+  - @brains/contracts@0.2.0-alpha.1353
+  - @brains/db@0.2.0-alpha.1353
+  - @brains/utils@0.2.0-alpha.1353
+  - @brains/plugins@0.2.0-alpha.1353
+
+## 0.2.0-alpha.1352
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/plugins@0.2.0-alpha.1352
+  - @brains/notifications@0.2.0-alpha.1352
+  - @brains/brand-rizom@0.2.0-alpha.1352
+  - @brains/console-theme@0.2.0-alpha.1352
+  - @brains/contracts@0.2.0-alpha.1352
+  - @brains/db@0.2.0-alpha.1352
+  - @brains/utils@0.2.0-alpha.1352
+
+## 0.2.0-alpha.1351
+
+### Patch Changes
+
+- Updated dependencies [[`2f11df6`](https://github.com/rizom-ai/brains/commit/2f11df663d3e2375f3be36b238586861265da8a4)]:
+  - @brains/plugins@0.2.0-alpha.1351
+  - @brains/notifications@0.2.0-alpha.1351
+  - @brains/brand-rizom@0.2.0-alpha.1351
+  - @brains/console-theme@0.2.0-alpha.1351
+  - @brains/contracts@0.2.0-alpha.1351
+  - @brains/db@0.2.0-alpha.1351
+  - @brains/utils@0.2.0-alpha.1351
+
+## 0.2.0-alpha.1350
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1350
+  - @brains/brand-rizom@0.2.0-alpha.1350
+  - @brains/console-theme@0.2.0-alpha.1350
+  - @brains/contracts@0.2.0-alpha.1350
+  - @brains/db@0.2.0-alpha.1350
+  - @brains/utils@0.2.0-alpha.1350
+  - @brains/plugins@0.2.0-alpha.1350
+
 ## 0.2.0-alpha.1349
 
 ### Patch Changes

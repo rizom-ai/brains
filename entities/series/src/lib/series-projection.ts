@@ -14,7 +14,7 @@ import {
   generateMarkdown,
   readMarkdownFrontmatter,
 } from "@brains/utils/markdown-frontmatter";
-import { slugify } from "@brains/utils/string-utils";
+import { generateIdFromText } from "@brains/utils/string-utils";
 import {
   createSeriesBodyFormatter,
   seriesBodyText,
@@ -132,7 +132,7 @@ async function abandonedSeries(
   const named = new Set(
     everyEntry.flat().flatMap((entity) => {
       const name = getSeriesName(entity);
-      return name ? [slugify(name)] : [];
+      return name ? [generateIdFromText(name)] : [];
     }),
   );
   return new Set(described.map(({ id }) => id).filter((id) => !named.has(id)));
@@ -188,7 +188,7 @@ async function selectSeriesInput(
     })
     .sort((left, right) => left.id.localeCompare(right.id));
   const activeIds = new Set(
-    members.map(({ seriesName }) => slugify(seriesName)),
+    members.map(({ seriesName }) => generateIdFromText(seriesName)),
   );
   const unnamed = storedSeries.filter(
     ({ id, visibility }) => visibility !== "public" && !activeIds.has(id),
@@ -216,7 +216,7 @@ async function selectSeriesInput(
             )
             .map((entity) => getSeriesName(entity))
             .filter((name) => name !== undefined)
-            .map((name) => slugify(name)),
+            .map((name) => generateIdFromText(name)),
         ),
       ].sort();
   const styleGuideEntity = await context.entities.getEntity({
@@ -299,19 +299,16 @@ async function deriveSeries(
   context: Parameters<ProjectionRule["derive"]>[1],
   signal: AbortSignal,
 ): Promise<readonly ProjectionWriteIntent[]> {
-  const membersBySeries = new Map<string, typeof input.members>();
+  const membersById = new Map<string, typeof input.members>();
   for (const member of input.members) {
-    const members = membersBySeries.get(member.seriesName) ?? [];
-    members.push(member);
-    membersBySeries.set(member.seriesName, members);
+    const id = generateIdFromText(member.seriesName);
+    membersById.set(id, [...(membersById.get(id) ?? []), member]);
   }
 
   const existingById = new Map(
     input.existingSeries.map((series) => [series.id, series]),
   );
-  const activeIds = new Set(
-    [...membersBySeries.keys()].map((seriesName) => slugify(seriesName)),
-  );
+  const activeIds = new Set(membersById.keys());
   const renamedFrom = renamedSeries(input, activeIds);
   const intents: ProjectionWriteIntent[] = [];
 
@@ -343,13 +340,14 @@ async function deriveSeries(
     });
   };
 
-  for (const [seriesName, members] of [...membersBySeries.entries()].sort(
-    ([left], [right]) => left.localeCompare(right),
-  )) {
+  for (const [id, members] of membersById) {
     if (signal.aborted) throw signal.reason;
-    const id = slugify(seriesName);
     const renamed = renamedFrom.get(id);
     const existing = existingById.get(id);
+    // Posts may spell one name in two ways: the series keeps the one it has.
+    const names = members.map(({ seriesName }) => seriesName);
+    const seriesName =
+      names.find((name) => name === existing?.title) ?? names.at(-1) ?? id;
     const described = describedSeries(existing, renamed);
     // One made private keeps its words, and they stay out of what a run
     // leaves behind.

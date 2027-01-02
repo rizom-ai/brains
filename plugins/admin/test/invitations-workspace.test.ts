@@ -1,7 +1,10 @@
 import type { Plugin } from "@brains/plugins";
 import { afterEach, describe, expect, it, setSystemTime } from "bun:test";
 import { authServiceOf, authServicePlugin } from "@brains/auth-service";
-import type { StudioWorkspaceActor } from "@brains/plugins";
+import type {
+  StudioWorkspaceActor,
+  StudioWorkspaceRegistration,
+} from "@brains/plugins";
 import { createMockShell, createTempDataDir } from "@brains/plugins/test";
 
 import {
@@ -463,5 +466,95 @@ describe("Administration Invitations tab", () => {
         admin.userId,
       );
     }
+  });
+
+  it("still offers Confirm delivered for a link handed over before a restart", async () => {
+    const storageDir = await createTempDataDir("brains-admin-handed-over-");
+    const start = async (): Promise<{
+      service: ReturnType<typeof authServiceOf>;
+      workspace: StudioWorkspaceRegistration;
+      stop: () => Promise<void>;
+    }> => {
+      const shell = createMockShell({ domain: "brain.test" });
+      shell.getChannelRegistry().registerDescriptor("test", {
+        type: "manual-test",
+        displayName: "Manual test",
+        subjectLabel: "Manual address",
+        manualDelivery: true,
+      });
+      shell.getChannelRegistry().finalize();
+      const auth = authServicePlugin({ storageDir });
+      authPlugins.push(auth);
+      await auth.register(shell);
+      return {
+        service: authServiceOf(shell.getAuthRegistry()),
+        workspace: administrationTab(
+          await captureAdminWorkspaces(shell),
+          "invitations",
+        ),
+        stop: async (): Promise<void> => {
+          authPlugins.splice(authPlugins.indexOf(auth), 1);
+          await auth.shutdown?.();
+        },
+      };
+    };
+
+    const before = await start();
+    const actor = actorFor(
+      adminActor,
+      await before.service.createUser({
+        displayName: "Ada Admin",
+        role: "admin",
+      }),
+    );
+    const create = findAction(
+      await before.workspace.dataProvider(actor),
+      "Add a person",
+    );
+    if (create === null || typeof create !== "object") {
+      throw new Error("Expected create control");
+    }
+    const created = await before.workspace.actionHandler?.(
+      actionRequest(create, {
+        idempotencyKey: "nina",
+        displayName: "Nina Simone",
+        role: "trusted",
+        deliveryType: "manual-test",
+        deliverySubject: "nina@example.test",
+        deliveryMode: "manual",
+      }),
+      actor,
+    );
+    const setupUrl = resultField(created, "setupUrl");
+    if (typeof setupUrl !== "string") throw new Error("Expected setup URL");
+    await before.stop();
+
+    const after = await start();
+    const opensHerLink = async (): Promise<number> => {
+      const token = new URL(setupUrl).searchParams.get("token") ?? "";
+      const options = await after.service.handleRequest(
+        new Request(
+          `https://brain.test/webauthn/register/options?setup_token=${encodeURIComponent(token)}`,
+          { method: "POST", body: "{}" },
+        ),
+      );
+      return options.status;
+    };
+    expect(await opensHerLink()).toBe(400);
+    const invitationId = (await after.service.listAdminUsers()).find(
+      (user) => user.displayName === "Nina Simone",
+    )?.invitation?.id;
+    const review = async (): Promise<unknown> =>
+      after.workspace.dataProvider(actor, {
+        state: "pending",
+        selected: invitationId,
+      });
+    const confirm = findAction(await review(), "Confirm delivered");
+    expect(confirm).toBeDefined();
+
+    await after.workspace.actionHandler?.(actionRequest(confirm), actor);
+
+    expect(await opensHerLink()).toBe(200);
+    expect(findAction(await review(), "Confirm delivered")).toBeUndefined();
   });
 });

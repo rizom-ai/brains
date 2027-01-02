@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { Clock } from "@brains/utils/effect";
 import {
   InvalidGrantError,
+  ReusedCodeError,
   SessionEndedError,
   type AuthorizationCodePersistence,
 } from "./auth-code-store";
@@ -692,6 +693,9 @@ export class OAuthEndpoints {
         redeemedCode: code,
       });
     } catch (error) {
+      if (error instanceof ReusedCodeError) {
+        await this.refreshTokenStore.revokeRedeemedCode(code, clientId);
+      }
       if (error instanceof InvalidGrantError) {
         return oauthErrorResponse("invalid_grant", error.message);
       }

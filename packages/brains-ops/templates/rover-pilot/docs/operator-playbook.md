@@ -524,11 +524,15 @@ Discord is optional. Browser chat with passkey setup is the default pilot interf
 3. Create a **new application** for that user's brain.
 4. Add a **Bot** to the application.
 5. Copy the bot token, application public key, and application ID.
-6. Put those values in `.env` or `.env.local` while onboarding that user:
-   - `DISCORD_BOT_TOKEN=...`
-   - `DISCORD_PUBLIC_KEY=...`
-   - `DISCORD_APPLICATION_ID=...`
-7. Confirm `users/<handle>.yaml` contains `discord.enabled: true` and its secrets template contains `discordBotToken`.
+6. Put those values in `users/<handle>.secrets.yaml`:
+
+   ```yaml
+   discordBotToken: <bot-token>
+   discordPublicKey: <public-key>
+   discordApplicationId: <application-id>
+   ```
+
+7. Confirm `users/<handle>.yaml` contains `discord.enabled: true`.
 8. Encrypt the current per-user credential payload:
    - `bunx brains-ops secrets:encrypt . <handle>`
 9. Reconcile/deploy the user or cohort:
@@ -542,7 +546,7 @@ Notes:
 - Use **one Discord application credential set per user/brain**.
 - Do not reuse the same Discord application across multiple pilot users.
 - Discord-disabled users generate `anchors: []`, no `plugins.discord` block, and require no Discord secret.
-- The encrypted `users/<handle>.secrets.yaml.age` file is the durable checked-in deploy input; your local env is only the operator staging source.
+- The encrypted `users/<handle>.secrets.yaml.age` file is the durable checked-in deploy input. `secrets:encrypt` takes a user's Discord and ATProto values only from `users/<handle>.secrets.yaml` or that encrypted file, never from `DISCORD_*` or `ATPROTO_APP_PASSWORD` in your environment or `.env.local`: those can be another user's. It says so when it finds them there and leaves them.
 - Direct MCP client access should use OAuth/passkey-capable clients where possible.
 - When explaining the content workflow, describe it first as a normal **git repo** of **markdown/text files**.
 - Position **Obsidian** as optional: it is just one possible editor for those same files, not the default requirement.

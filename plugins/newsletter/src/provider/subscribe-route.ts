@@ -11,6 +11,9 @@ export interface SignupState {
 /** How many sign-ups one network may post in an hour: well below what the
  * site as a whole takes, so one network cannot close it for everyone. */
 const NETWORK_SIGNUPS_PER_HOUR = 10;
+/** Of the site's, those from networks that posted one already: a few networks
+ * cannot close it for everyone either. */
+const FURTHER_SIGNUPS_PER_HOUR = 20;
 
 /** Signup has one POST and no token exchange. Charge every attempt, including
  * malformed bodies, against the forms submission limits before reading it. */
@@ -23,7 +26,11 @@ export function signupAdmission(runtime: ServiceRuntime): FormAdmission {
       globalRequests: policy.globalSubmissions,
       networkRequests: NETWORK_SIGNUPS_PER_HOUR,
     },
-    { namespace: "newsletter.signup.admission", idPrefix: "signup" },
+    {
+      namespace: "newsletter.signup.admission",
+      idPrefix: "signup",
+      againRequests: FURTHER_SIGNUPS_PER_HOUR,
+    },
   );
 }
 
