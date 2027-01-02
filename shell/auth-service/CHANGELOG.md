@@ -1,5 +1,19 @@
 # @brains/auth-service
 
+## 0.2.0-alpha.1357
+
+### Patch Changes
+
+- [#2249](https://github.com/rizom-ai/brains/pull/2249) [`c7f2f48`](https://github.com/rizom-ai/brains/commit/c7f2f489fbab21f7e23c6c9f16387dfe882c998e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Asking to sign in with a passkey no longer stores anything. Every request used to leave a challenge in the brain's database for ten minutes, without a limit, so anybody could fill it. A challenge now carries its own end and the brain's mark, and is written down only once somebody signed in with it. There is still no limit on asking, so nobody can use it up and keep the owner out. A sign-in that was open in a browser while the brain was upgraded has to be started again.
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1357
+  - @brains/brand-rizom@0.2.0-alpha.1357
+  - @brains/console-theme@0.2.0-alpha.1357
+  - @brains/contracts@0.2.0-alpha.1357
+  - @brains/db@0.2.0-alpha.1357
+  - @brains/utils@0.2.0-alpha.1357
+  - @brains/plugins@0.2.0-alpha.1357
+
 ## 0.2.0-alpha.1356
 
 ### Patch Changes

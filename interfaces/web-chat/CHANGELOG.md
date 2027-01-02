@@ -1,5 +1,16 @@
 # @brains/web-chat
 
+## 0.2.0-alpha.1357
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1357
+  - @brains/app-ui-react@0.2.0-alpha.1357
+  - @brains/console-theme@0.2.0-alpha.1357
+  - @brains/contracts@0.2.0-alpha.1357
+  - @brains/utils@0.2.0-alpha.1357
+
 ## 0.2.0-alpha.1356
 
 ### Patch Changes
