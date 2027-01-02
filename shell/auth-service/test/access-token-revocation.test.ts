@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it, setSystemTime } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -402,5 +402,193 @@ describe("an approval not yet used", () => {
       redeemedCode: code,
     });
     await expect(issued).rejects.toThrow("no longer valid");
+  });
+});
+
+describe("a refresh token or code used again", () => {
+  afterEach(() => {
+    setSystemTime();
+  });
+
+  function wait(seconds: number): void {
+    setSystemTime(Date.now() + seconds * 1000);
+  }
+
+  function tryRefresh(
+    service: AuthService,
+    { clientId, refresh_token }: Connection,
+  ): Promise<Response> {
+    return service.handleRequest(
+      form("/token", {
+        grant_type: "refresh_token",
+        client_id: clientId,
+        refresh_token,
+      }),
+    );
+  }
+
+  it("ends the whole connection, and no other, when somebody else used the refresh token", async () => {
+    const { service } = await makeBrain();
+    const { cookie } = await service.createAuthSession();
+    const kept = await connect(service, cookie);
+    const copied = await connect(service, cookie);
+    const thief = await refresh(service, copied);
+    wait(61);
+
+    const answer = await tryRefresh(service, copied);
+
+    expect(answer.status).toBe(400);
+    expect(await answer.json()).toMatchObject({ error: "invalid_grant" });
+    for (const { access_token } of [copied, thief]) {
+      expect(await accepted(service, access_token)).toEqual(REFUSED);
+    }
+    expect((await tryRefresh(service, thief)).status).toBe(400);
+    expect(await accepted(service, kept.access_token)).toEqual(WORKS);
+    expect((await tryRefresh(service, kept)).status).toBe(200);
+  });
+
+  it("gives a client that lost the answer the same one again for a minute", async () => {
+    const { service } = await makeBrain();
+    const { cookie } = await service.createAuthSession();
+    const first = await connect(service, cookie);
+    const lost = await refresh(service, first);
+    wait(60);
+
+    const again = await refresh(service, first);
+
+    expect(again.refresh_token).toBe(lost.refresh_token);
+    expect(await accepted(service, again.access_token)).toEqual(WORKS);
+    wait(15 * 60);
+    const next = await refresh(service, again);
+    expect(next.refresh_token).not.toBe(again.refresh_token);
+    expect(await accepted(service, next.access_token)).toEqual(WORKS);
+  });
+
+  it("gives the same answer again after the brain restarted", async () => {
+    const { service, storageDir } = await makeBrain();
+    const { cookie } = await service.createAuthSession();
+    const first = await connect(service, cookie);
+    const lost = await refresh(service, first);
+    await service.close();
+    const restarted = new AuthService({ storageDir, issuer: ORIGIN });
+    cleanups.unshift(() => restarted.close());
+
+    const again = await refresh(restarted, first);
+
+    expect(again.refresh_token).toBe(lost.refresh_token);
+    expect(await accepted(restarted, again.access_token)).toEqual(WORKS);
+  });
+
+  it("keeps a client that refreshed several times at once", async () => {
+    const { service } = await makeBrain();
+    const { cookie } = await service.createAuthSession();
+    const first = await connect(service, cookie);
+
+    const answers = await Promise.all(
+      Array.from({ length: 4 }, () => refresh(service, first)),
+    );
+
+    expect(new Set(answers.map((each) => each.refresh_token)).size).toBe(1);
+    const [any] = answers;
+    if (!any) throw new Error("expected an answer");
+    wait(15 * 60);
+    const next = await refresh(service, any);
+    expect(await accepted(service, next.access_token)).toEqual(WORKS);
+  });
+
+  it("ends the connection at once when the answer was used, so not lost", async () => {
+    const { service } = await makeBrain();
+    const { cookie } = await service.createAuthSession();
+    const copied = await connect(service, cookie);
+    const thief = await refresh(service, await refresh(service, copied));
+
+    expect((await tryRefresh(service, copied)).status).toBe(400);
+
+    expect(await accepted(service, thief.access_token)).toEqual(REFUSED);
+    expect((await tryRefresh(service, thief)).status).toBe(400);
+  });
+
+  it("finds a thief within the minute at the next refresh", async () => {
+    const { service } = await makeBrain();
+    const { cookie } = await service.createAuthSession();
+    const copied = await connect(service, cookie);
+    const thief = await refresh(service, copied);
+    const client = await refresh(service, copied);
+    wait(15 * 60);
+    const thiefsNext = await refresh(service, thief);
+    wait(61);
+
+    expect((await tryRefresh(service, client)).status).toBe(400);
+
+    expect(await accepted(service, thiefsNext.access_token)).toEqual(REFUSED);
+    expect((await tryRefresh(service, thiefsNext)).status).toBe(400);
+  });
+
+  it("ends the connection a code gave when the code comes again", async () => {
+    const { service } = await makeBrain();
+    const { cookie } = await service.createAuthSession();
+    const approved = await approve(service, cookie);
+    const first: Connection = {
+      clientId: approved.clientId,
+      ...tokensSchema.parse(await (await redeem(service, approved)).json()),
+    };
+    const second = await refresh(service, first);
+    wait(61);
+
+    const answer = await redeem(service, approved);
+
+    expect(answer.status).toBe(400);
+    expect(await answer.json()).toMatchObject({ error: "invalid_grant" });
+    for (const { access_token } of [first, second]) {
+      expect(await accepted(service, access_token)).toEqual(REFUSED);
+    }
+    expect((await tryRefresh(service, second)).status).toBe(400);
+  });
+
+  it("gives a client that lost the answer to its code the same connection", async () => {
+    const { service } = await makeBrain();
+    const { cookie } = await service.createAuthSession();
+    const approved = await approve(service, cookie);
+    const lost = tokensSchema.parse(
+      await (await redeem(service, approved)).json(),
+    );
+    wait(60);
+    const again = tokensSchema.parse(
+      await (await redeem(service, approved)).json(),
+    );
+
+    expect(again.refresh_token).toBe(lost.refresh_token);
+    expect(await accepted(service, again.access_token)).toEqual(WORKS);
+
+    // Once the client has gone on, the answer was not lost.
+    const next = await refresh(service, {
+      clientId: approved.clientId,
+      ...again,
+    });
+    expect((await redeem(service, approved)).status).toBe(400);
+    expect(await accepted(service, next.access_token)).toEqual(REFUSED);
+  });
+
+  it("ends nothing for somebody who has the code alone", async () => {
+    const { service } = await makeBrain();
+    const { cookie } = await service.createAuthSession();
+    const approved = await approve(service, cookie);
+    const { access_token } = tokensSchema.parse(
+      await (await redeem(service, approved)).json(),
+    );
+    wait(61);
+
+    const answer = await service.handleRequest(
+      form("/token", {
+        grant_type: "authorization_code",
+        client_id: approved.clientId,
+        redirect_uri: REDIRECT,
+        code: approved.code,
+        code_verifier: `${VERIFIER.slice(0, -1)}x`,
+      }),
+    );
+
+    expect(answer.status).toBe(400);
+    expect(await accepted(service, access_token)).toEqual(WORKS);
   });
 });

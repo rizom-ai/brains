@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHmac, hkdfSync, randomUUID } from "node:crypto";
 import { hashToken } from "./token-hash";
 import { nowSeconds } from "@brains/utils/date";
 import {
@@ -6,9 +6,19 @@ import {
   type StateMachine,
 } from "@brains/utils/state-machine";
 import { and, eq, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
-import { InvalidGrantError, isApprovalStanding } from "./auth-code-store";
-import type { AuthRuntimeDatabase, AuthRuntimeWriter } from "./runtime-db";
+import {
+  InvalidGrantError,
+  isApprovalStanding,
+  ReusedCodeError,
+} from "./auth-code-store";
+import { AuthKeyStore } from "./key-store";
+import type {
+  AuthRuntimeDatabase,
+  AuthRuntimeDB,
+  AuthRuntimeWriter,
+} from "./runtime-db";
 import { oauthAuthCodes, oauthRefreshTokens } from "./runtime-schema";
+import { isWithinReuseGrace } from "./reuse-grace";
 import {
   allOf,
   inStates,
@@ -23,6 +33,9 @@ export type RefreshTokenState = "active" | "rotated" | "expired" | "revoked";
 /**
  * A refresh token. Each use rotates it into a new one, which carries the
  * connection on, so a connection ends by revoking the last one of its line.
+ * One that was rotated and comes again is held by two parties, so that ends
+ * the connection too. Only a client that lost the answer may ask for it again:
+ * shortly after, and while the new token was not used.
  */
 export const refreshTokenMachine: StateMachine<
   RefreshTokenState,
@@ -94,6 +107,11 @@ function rotationsOf(tokenHash: string): SQL {
     SELECT token_hash FROM rotation`;
 }
 
+/** Whether a refresh token is this one or one it was rotated into. */
+function isOfConnection(tokenHash: string): SQL {
+  return sql`${oauthRefreshTokens.tokenHash} in (${rotationsOf(tokenHash)})`;
+}
+
 export interface RefreshTokenRecord {
   id: string;
   token_hash: string;
@@ -130,7 +148,13 @@ export interface ConsumedRefreshToken {
 
 export interface RefreshTokenPersistence {
   issueToken(input: IssueRefreshTokenInput): Promise<IssuedRefreshToken>;
+  /**
+   * The same replacement again for a client that lost the answer; any other
+   * second use ends the connection.
+   */
   rotateToken(token: string, clientId: string): Promise<ConsumedRefreshToken>;
+  /** Ends the connection a code was redeemed for. */
+  revokeRedeemedCode(code: string, clientId: string): Promise<boolean>;
   /**
    * Ends the connection a refresh token belongs to, also when it was rotated
    * since: whoever hands in an older one means the connection. False when
@@ -156,14 +180,36 @@ function createRefreshToken(): string {
 
 export class RuntimeRefreshTokenStore implements RefreshTokenPersistence {
   private readonly database: AuthRuntimeDatabase;
+  private readonly keys: Pick<AuthKeyStore, "getPrivateJwk">;
 
-  constructor(database: AuthRuntimeDatabase) {
+  constructor(
+    database: AuthRuntimeDatabase,
+    keys: Pick<AuthKeyStore, "getPrivateJwk"> = new AuthKeyStore(database),
+  ) {
     this.database = database;
+    this.keys = keys;
+  }
+
+  /**
+   * The refresh token that a code or an earlier refresh token is exchanged
+   * for. It is always the same one, so it can be given again to a client that
+   * lost the answer although only its hash is stored. Working it out takes
+   * the brain's own key.
+   */
+  private async successorOf(credential: string): Promise<string> {
+    const { d } = await this.keys.getPrivateJwk();
+    const key = hkdfSync("sha256", d, "", "rizom refresh token successor", 32);
+    return `ort_${createHmac("sha256", Buffer.from(key)).update(credential).digest("base64url")}`;
   }
 
   async issueToken(input: IssueRefreshTokenInput): Promise<IssuedRefreshToken> {
-    const issued = createIssuedRefreshToken(input);
     const { redeemedCode } = input;
+    const issued = createIssuedRefreshToken(
+      input,
+      redeemedCode === undefined
+        ? createRefreshToken()
+        : await this.successorOf(redeemedCode),
+    );
     await this.database.db.transaction(async (tx) => {
       if (redeemedCode !== undefined) {
         const [code] = await tx
@@ -181,7 +227,13 @@ export class RuntimeRefreshTokenStore implements RefreshTokenPersistence {
       }
       await tx
         .insert(oauthRefreshTokens)
-        .values(refreshTokenToRow(issued.record));
+        .values(refreshTokenToRow(issued.record))
+        .onConflictDoNothing();
+      // Already there when the client redeems the code again. Once it was used,
+      // the first answer was not lost.
+      if (!(await findActive(tx, issued.record.token_hash))) {
+        throw new ReusedCodeError();
+      }
     });
     return issued;
   }
@@ -191,7 +243,8 @@ export class RuntimeRefreshTokenStore implements RefreshTokenPersistence {
     clientId: string,
   ): Promise<ConsumedRefreshToken> {
     const tokenHash = hashToken(token);
-    return this.database.db.transaction(async (tx) => {
+    const successor = await this.successorOf(token);
+    const rotated = await this.database.db.transaction(async (tx) => {
       const [existing] = await tx
         .select()
         .from(oauthRefreshTokens)
@@ -203,19 +256,38 @@ export class RuntimeRefreshTokenStore implements RefreshTokenPersistence {
       if (existing.clientId !== clientId) {
         throw new InvalidRefreshTokenError("Refresh token client mismatch");
       }
-      if (existing.revokedAt !== null) {
-        throw new InvalidRefreshTokenError("Refresh token revoked");
-      }
       const now = nowSeconds();
+      if (existing.revokedAt !== null) {
+        if (existing.replacedByHash === null) {
+          throw new InvalidRefreshTokenError("Refresh token revoked");
+        }
+        const unused = isWithinReuseGrace(existing.revokedAt, now)
+          ? await findActive(tx, hashToken(successor))
+          : undefined;
+        if (!unused) {
+          await revokeRefreshTokens(tx, isOfConnection(tokenHash), now);
+          return undefined;
+        }
+        return {
+          consumed: refreshTokenFromRow(existing),
+          replacement: {
+            token: successor,
+            record: refreshTokenFromRow(unused),
+          },
+        };
+      }
       if (existing.expiresAt <= now) {
         throw new InvalidRefreshTokenError("Refresh token expired");
       }
 
-      const replacement = createIssuedRefreshToken({
-        clientId: existing.clientId,
-        subject: existing.userId,
-        ...(existing.scope ? { scope: existing.scope } : {}),
-      });
+      const replacement = createIssuedRefreshToken(
+        {
+          clientId: existing.clientId,
+          subject: existing.userId,
+          ...(existing.scope ? { scope: existing.scope } : {}),
+        },
+        successor,
+      );
       const updated = await tx
         .update(oauthRefreshTokens)
         .set({
@@ -249,10 +321,21 @@ export class RuntimeRefreshTokenStore implements RefreshTokenPersistence {
         replacement,
       };
     });
+    // Thrown out here, so that what ended the connection is not rolled back.
+    if (!rotated) {
+      throw new InvalidRefreshTokenError(
+        "Refresh token already used; the connection has ended",
+      );
+    }
+    return rotated;
+  }
+
+  async revokeRedeemedCode(code: string, clientId: string): Promise<boolean> {
+    return this.revokeToken(await this.successorOf(code), clientId);
   }
 
   async revokeToken(token: string, clientId?: string): Promise<boolean> {
-    const ofConnection = sql`${oauthRefreshTokens.tokenHash} in (${rotationsOf(hashToken(token))})`;
+    const ofConnection = isOfConnection(hashToken(token));
     const revoked = await revokeRefreshTokens(
       this.database.db,
       clientId
@@ -269,10 +352,7 @@ export class RuntimeRefreshTokenStore implements RefreshTokenPersistence {
       .select({ tokenHash: oauthRefreshTokens.tokenHash })
       .from(oauthRefreshTokens)
       .where(
-        and(
-          sql`${oauthRefreshTokens.tokenHash} in (${rotationsOf(tokenHash)})`,
-          isNull(oauthRefreshTokens.revokedAt),
-        ),
+        and(isOfConnection(tokenHash), isNull(oauthRefreshTokens.revokedAt)),
       )
       .limit(1);
     return live.length > 0;
@@ -294,10 +374,27 @@ export class RuntimeRefreshTokenStore implements RefreshTokenPersistence {
   }
 }
 
+async function findActive(
+  reader: Pick<AuthRuntimeDB, "select">,
+  tokenHash: string,
+): Promise<typeof oauthRefreshTokens.$inferSelect | undefined> {
+  const [row] = await reader
+    .select()
+    .from(oauthRefreshTokens)
+    .where(
+      allOf(
+        eq(oauthRefreshTokens.tokenHash, tokenHash),
+        inStates(storedRefreshTokens, ["active"], nowSeconds()),
+      ),
+    )
+    .limit(1);
+  return row;
+}
+
 function createIssuedRefreshToken(
   input: IssueRefreshTokenInput,
+  token: string,
 ): IssuedRefreshToken {
-  const token = createRefreshToken();
   const issuedAt = nowSeconds();
   const record: RefreshTokenRecord = {
     id: randomUUID(),
