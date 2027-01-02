@@ -6,13 +6,11 @@ import {
 import type { UserPermissionLevel } from "@brains/sdk/interfaces";
 import {
   matchSpaceSelector,
+  type ChannelIdentityAccess,
+  type ChannelPermissionLookup,
   type ChatContext,
 } from "@brains/sdk/internal/interface-runtime";
-import {
-  resolveOwnIdentity,
-  type ChatIdentityAccess,
-  type ChatPermissionLookup,
-} from "./chat-identity";
+import { resolveOwnIdentity } from "./chat-identity";
 import {
   getSpaceId,
   listsChannel,
@@ -84,8 +82,8 @@ export interface PlacedThread extends RoutedThread {
 interface PlaceLevelsDeps {
   policyOf: (thread: PlacedThread) => PlacePolicy | undefined;
   spaces: () => readonly string[];
-  permissions: ChatPermissionLookup;
-  identityAccess: () => ChatIdentityAccess | undefined;
+  permissions: ChannelPermissionLookup;
+  identityAccess: () => ChannelIdentityAccess | undefined;
   /** Whose Matrix room this is, with these people in it. */
   roomOf: (roomId: string, present: string[]) => Promise<KeptRoom>;
   logger: {

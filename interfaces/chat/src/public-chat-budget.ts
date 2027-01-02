@@ -4,8 +4,10 @@ import {
   spendSettleContract,
   type AgentResponse,
 } from "@brains/contracts";
-import type { InterfaceRuntime } from "@brains/sdk/internal/interface-runtime";
-import type { ChatIdentityResolution } from "./chat-identity";
+import type {
+  ChannelIdentity,
+  InterfaceRuntime,
+} from "@brains/sdk/internal/interface-runtime";
 import { toPlatformText } from "./chat-platform";
 import type { ChatThread } from "./types";
 
@@ -18,7 +20,7 @@ export async function postBudgetRefusal(thread: ChatThread): Promise<void> {
 /** Null means no credit: tell the sender, without running an agent turn. */
 export async function withPublicChatBudget<T extends AgentResponse | void>(
   host: Pick<InterfaceRuntime, "request">,
-  identity: ChatIdentityResolution,
+  identity: ChannelIdentity,
   run: () => Promise<T>,
 ): Promise<T | null> {
   if (identity.isAnchor || identity.permissionLevel !== "public") return run();

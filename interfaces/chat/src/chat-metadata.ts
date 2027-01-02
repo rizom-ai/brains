@@ -1,10 +1,10 @@
 import type { AuthPrincipal } from "@brains/contracts";
-import { createExternalActorId } from "@brains/contracts";
 import type { UserPermissionLevel } from "@brains/sdk/interfaces";
 import {
   buildCoalescedInput,
   buildMessageActorMetadata,
   buildMessageSourceMetadata,
+  channelActorRef,
   type ConversationMessageActor,
 } from "@brains/sdk/internal/interface-runtime";
 import {
@@ -190,29 +190,13 @@ export function buildChatActionEventMetadata(
   };
 }
 
-/**
- * A speaker bound to a brain account is attributed to that account, so their
- * messages stay linked across interfaces. Unbound speakers keep the
- * platform-scoped external id.
- */
 function buildChatActorMetadata(
   platform: string,
   actor: ChatActorInput,
   principal: AuthPrincipal | undefined,
 ): ConversationMessageActor {
   return buildMessageActorMetadata({
-    identity: principal
-      ? {
-          kind: "user",
-          userId: principal.userId,
-          ...(principal.canonicalId
-            ? { canonicalId: principal.canonicalId }
-            : {}),
-        }
-      : {
-          kind: "external",
-          externalActorId: createExternalActorId(platform, actor.userId),
-        },
+    identity: channelActorRef(platform, actor.userId, principal),
     interfaceType: platform,
     displayName: principal?.displayName ?? (actor.fullName || actor.userName),
     username: actor.userName,
