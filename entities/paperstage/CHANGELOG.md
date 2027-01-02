@@ -1,5 +1,18 @@
 # @brains/storyfold
 
+## 0.2.0-alpha.1340
+
+### Patch Changes
+
+- [#2222](https://github.com/rizom-ai/brains/pull/2222) [`c259d59`](https://github.com/rizom-ai/brains/commit/c259d5931ae8bb263a49a8e2b05f44b4f9a593e9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A deck, a note or a paperstage made from another entry is now written from that entry's text. Before, the brain was given the entry's title only and made up the rest.
+- Updated dependencies [[`c259d59`](https://github.com/rizom-ai/brains/commit/c259d5931ae8bb263a49a8e2b05f44b4f9a593e9)]:
+  - @brains/sdk@0.2.0-alpha.1340
+  - @brains/image@0.2.0-alpha.1340
+  - @brains/media-page-composer@0.2.0-alpha.1340
+  - @rizom/brain-ui@0.2.0-alpha.1340
+  - @brains/contracts@0.2.0-alpha.1340
+  - @brains/paperstage-format@0.2.0-alpha.1340
+
 ## 0.2.0-alpha.1339
 
 ### Patch Changes

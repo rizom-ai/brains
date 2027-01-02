@@ -1,6 +1,6 @@
 {
   "name": "@rizom/brain-ui",
-  "version": "0.2.0-alpha.1339",
+  "version": "0.2.0-alpha.1340",
   "description": "React components for Rizom Brain sites and plugin views",
   "type": "module",
   "exports": {

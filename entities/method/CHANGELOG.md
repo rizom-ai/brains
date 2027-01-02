@@ -1,5 +1,12 @@
 # @brains/method
 
+## 0.2.0-alpha.1340
+
+### Patch Changes
+
+- Updated dependencies [[`c259d59`](https://github.com/rizom-ai/brains/commit/c259d5931ae8bb263a49a8e2b05f44b4f9a593e9)]:
+  - @brains/sdk@0.2.0-alpha.1340
+
 ## 0.2.0-alpha.1339
 
 ### Patch Changes

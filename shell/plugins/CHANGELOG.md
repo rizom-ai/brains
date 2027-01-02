@@ -1,5 +1,29 @@
 # @brains/plugins
 
+## 0.2.0-alpha.1340
+
+### Patch Changes
+
+- [#2222](https://github.com/rizom-ai/brains/pull/2222) [`c259d59`](https://github.com/rizom-ai/brains/commit/c259d5931ae8bb263a49a8e2b05f44b4f9a593e9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A deck, a note or a paperstage made from another entry is now written from that entry's text. Before, the brain was given the entry's title only and made up the rest.
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1340
+  - @brains/content-formatters@0.2.0-alpha.1340
+  - @brains/contracts@0.2.0-alpha.1340
+  - @brains/operation-context@0.2.0-alpha.1340
+  - @brains/site-composition@0.2.0-alpha.1340
+  - @brains/utils@0.2.0-alpha.1340
+  - @brains/ai-service@0.2.0-alpha.1340
+  - @brains/content-service@0.2.0-alpha.1340
+  - @brains/conversation-service@0.2.0-alpha.1340
+  - @brains/entity-service@0.2.0-alpha.1340
+  - @brains/identity-service@0.2.0-alpha.1340
+  - @brains/job-queue@0.2.0-alpha.1340
+  - @brains/mcp-service@0.2.0-alpha.1340
+  - @brains/messaging-service@0.2.0-alpha.1340
+  - @brains/recurring-checks@0.2.0-alpha.1340
+  - @brains/runtime-state@0.2.0-alpha.1340
+  - @brains/templates@0.2.0-alpha.1340
+
 ## 0.2.0-alpha.1339
 
 ### Patch Changes
