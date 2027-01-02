@@ -110,13 +110,29 @@ export type GitSyncStatus = z.output<typeof gitSyncStatusSchema>;
 
 /**
  * A first connection that was not made: the content directory and the
- * repository both hold content, and nobody said which to keep. Nothing was
- * checked out, cleaned or deleted.
+ * repository both hold content, and nobody said which to keep, or the
+ * repository has branches and not the configured one. Nothing was checked
+ * out, cleaned or deleted.
  */
-export const gitConnectRefusalSchema: z.ZodObject<
-  { refused: z.ZodLiteral<"both-have-content"> },
-  z.core.$strict
-> = z.strictObject({ refused: z.literal("both-have-content") });
+export const gitConnectRefusalSchema: z.ZodDiscriminatedUnion<
+  [
+    z.ZodObject<{ refused: z.ZodLiteral<"both-have-content"> }, z.core.$strict>,
+    z.ZodObject<
+      {
+        refused: z.ZodLiteral<"branch-missing">;
+        branches: z.ZodArray<z.ZodString>;
+      },
+      z.core.$strict
+    >,
+  ]
+> = z.discriminatedUnion("refused", [
+  z.strictObject({ refused: z.literal("both-have-content") }),
+  z.strictObject({
+    refused: z.literal("branch-missing"),
+    /** The branches the repository has, in its order. */
+    branches: z.array(z.string()),
+  }),
+]);
 
 export type GitConnectRefusal = z.output<typeof gitConnectRefusalSchema>;
 

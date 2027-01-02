@@ -1,4 +1,8 @@
 import { z } from "@brains/utils/zod";
+import {
+  DOCUMENT_SIDECAR_SUFFIX,
+  isDocumentSidecarFile,
+} from "./document-file-utils";
 import { GIT_CONNECT_REFUSED_AT_SYNC } from "./git-connect-refusal";
 
 const issueKindSchema: z.ZodEnum<{
@@ -41,6 +45,24 @@ export type DirectorySyncIssue = z.output<typeof directorySyncIssueSchema>;
 
 export function isImportIssue(issue: DirectorySyncIssue): boolean {
   return issue.kind === "import" || issue.kind === "quarantined";
+}
+
+/**
+ * Whether an import of these files looked at the one an issue stands for. A
+ * document's details are imported with the document. What a pull said of them
+ * stands through the import of its own run, or nobody would see it.
+ */
+export function isLookedAt(
+  issue: DirectorySyncIssue,
+  files: ReadonlySet<string>,
+  runStartedAt: string | undefined,
+): boolean {
+  if (issue.path === undefined) return false;
+  if (!isDocumentSidecarFile(issue.path)) return files.has(issue.path);
+  return (
+    files.has(issue.path.slice(0, -DOCUMENT_SIDECAR_SUFFIX.length)) &&
+    (runStartedAt === undefined || issue.occurredAt < runStartedAt)
+  );
 }
 
 /**

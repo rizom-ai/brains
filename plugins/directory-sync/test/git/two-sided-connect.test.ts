@@ -127,6 +127,7 @@ describe("connecting a repository with commits to a brain with content", () => {
   async function remoteWithReadme(
     others: Record<string, string> = {},
     repository: string = remoteDir,
+    branch: string = "main",
   ): Promise<void> {
     const seed = join(root, "seed");
     rmSync(seed, { recursive: true, force: true });
@@ -149,17 +150,19 @@ describe("connecting a repository with commits to a brain with content", () => {
       ],
       seed,
     );
-    await runGit(["push", "origin", "HEAD:main"], seed);
+    await runGit(["push", "origin", `HEAD:${branch}`], seed);
   }
 
   const connect = (
     whenBothHaveContent?: "refuse" | "keep-brain" | "keep-repository",
     gitUrl: string = remoteDir,
+    branch: string = "main",
   ): ReturnType<typeof createBrokerGitSync> =>
     createBrokerGitSync({
       logger: createSilentLogger(),
       dataDir,
       gitUrl,
+      branch,
       authorName: "Test",
       authorEmail: "test@example.com",
       ...(whenBothHaveContent ? { whenBothHaveContent } : {}),
@@ -272,6 +275,49 @@ describe("connecting a repository with commits to a brain with content", () => {
     expect(await posts()).toEqual([]);
     expect(await remote()).toEqual({ files: ["README.md"], commits: 1 });
   }, 60_000);
+
+  describe("a repository without the configured branch", () => {
+    // Reproduced before the fix: fetching the branch failed, and with it the
+    // whole plugin, while the brain started and reported itself as well.
+    it("is refused by naming the branches it has, and nothing is changed", async () => {
+      await brainWithContent();
+      await remoteWithReadme({}, remoteDir, "master");
+      await remoteWithReadme({ "extra.md": "More\n" }, remoteDir, "drafts/a");
+
+      const refusal = await (await connect("keep-repository")).initialize();
+
+      expect(refusal).toEqual({
+        refused: "branch-missing",
+        branches: ["drafts/a", "master"],
+      });
+      expect(existsSync(file(".git"))).toBe(false);
+      await brainIsIntact();
+      expect(
+        await runGit(["for-each-ref", "--format=%(refname)"], remoteDir),
+      ).toBe("refs/heads/drafts/a\nrefs/heads/master\n");
+    }, 60_000);
+
+    it("is connected once its branch is configured", async () => {
+      await remoteWithReadme({}, remoteDir, "master");
+      expect(await (await connect()).initialize()).toMatchObject({
+        refused: "branch-missing",
+      });
+
+      const gitSync = await connect(undefined, remoteDir, "master");
+
+      expect(await gitSync.initialize()).toBeUndefined();
+      expect(readFileSync(file("README.md"), "utf8")).toBe("# Content\n");
+    }, 60_000);
+
+    it("is not taken for one whose branch name only ends the same", async () => {
+      await remoteWithReadme({}, remoteDir, "old/main");
+
+      expect(await (await connect()).initialize()).toEqual({
+        refused: "branch-missing",
+        branches: ["old/main"],
+      });
+    }, 60_000);
+  });
 
   describe("connections with content on one side only", () => {
     it("clones into an empty content directory", async () => {

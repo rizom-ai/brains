@@ -15,6 +15,7 @@ import { renderPredeployBackupRemoteScript } from "../src/deploy-scripts/create-
 import { healthWatchdogScript } from "../src/deploy-scripts/install-health-watchdog";
 import { BRAIN_VOLUME_DIRECTORIES } from "../src/deploy-scripts/prepare-brain-volume";
 import { parsePredeployBackupOutput } from "../src/deploy-scripts/predeploy-backup-report";
+import { startHomeserverProcess } from "./homeserver-process";
 
 // The copy is compared with GNU tar, and runs only on the Linux deploy host.
 const LINUX = process.platform === "linux";
@@ -38,6 +39,13 @@ function container(id: string, status: string, health = "none"): void {
   write(join(containers, id, "status"), status);
   write(join(containers, id, "health"), health);
   write(join(containers, id, "finished"), `2027-01-01T10:00:00Z ${id}\n`);
+}
+
+/** A homeserver that runs, and what it does when asked for a backup. */
+async function homeserver(onBackup: string): Promise<void> {
+  container("brain-matrix", "running");
+  const pid = await startHomeserverProcess(onBackup);
+  write(join(containers, "brain-matrix/pid"), String(pid));
 }
 
 const statusOf = (id: string): string =>
@@ -76,6 +84,7 @@ case "$1" in
     case "$*" in
       *FinishedAt*) for id in *; do [ ! -f "$id/finished" ] || cat "$id/finished"; done ;;
       *State.Status*) cat "$id/status" ;;
+      *State.Pid*) cat "$id/pid" ;;
       *State.Health*) cat "$id/health" ;;
       *json*) echo '{}' ;;
       *) echo sha256:image ;;
@@ -101,13 +110,6 @@ case "$1" in
       case "$arg" in BACKUP_DIR=*) dir="$BACKUPS/\${arg##*/}" ;; esac
     done
     printf '{\\n  "outcome": "verified"\\n}\\n' >"$dir/manifest.json" ;;
-  kill)
-    # It exits on its own, and Docker leaves a container it signaled down.
-    if [ -n "\${HOMESERVER_HANGS:-}" ]; then
-      echo exited >"$last/status"
-    else
-      touch "$SERVER/brain-matrix/backup/meta/2"
-    fi ;;
 esac
 `;
 
@@ -140,7 +142,6 @@ async function backup(env: Record<string, string> = {}): Promise<{
         CONTAINERS: containers,
         CALLS: join(root, "calls"),
         SCRATCH: root,
-        SERVER: server,
         BACKUPS: join(server, "brain-state/backups"),
         BRAIN_WATCHDOG_LOCK_PATH: join(root, "watchdog.lock"),
         ...env,
@@ -439,10 +440,10 @@ describe.skipIf(!LINUX)("its homeserver, when the brain is down", () => {
 
   it("is copied with the brain when it runs but makes no backup", async () => {
     write(join(server, "brain-matrix/db/CURRENT"), "MANIFEST-000005\n");
-    container("brain-matrix", "running");
+    await homeserver("true");
     command("sleep", "");
 
-    const result = await backup({ HOMESERVER_HANGS: "1" });
+    const result = await backup();
 
     expect(result).toMatchObject({ exitCode: 0 });
     expect(await copied(result.snapshot)).toEqual({
@@ -455,7 +456,7 @@ describe.skipIf(!LINUX)("its homeserver, when the brain is down", () => {
   it("backs itself up, and is never stopped, while it runs", async () => {
     write(join(server, "brain-matrix/db/CURRENT"), "MANIFEST-000005\n");
     write(join(server, "brain-matrix/backup/meta/1"), "older");
-    container("brain-matrix", "running");
+    await homeserver(`touch "${server}/brain-matrix/backup/meta/2"`);
 
     const result = await backup();
 

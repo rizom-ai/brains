@@ -1,5 +1,132 @@
 # @brains/plugins
 
+## 0.2.0-alpha.1343
+
+### Patch Changes
+
+- Updated dependencies [[`34cfeab`](https://github.com/rizom-ai/brains/commit/34cfeab0d5d45b949d86c030be33441be25b0e84)]:
+  - @brains/entity-service@0.2.0-alpha.1343
+  - @brains/ai-service@0.2.0-alpha.1343
+  - @brains/content-service@0.2.0-alpha.1343
+  - @brains/identity-service@0.2.0-alpha.1343
+  - @brains/atproto-contracts@0.2.0-alpha.1343
+  - @brains/content-formatters@0.2.0-alpha.1343
+  - @brains/contracts@0.2.0-alpha.1343
+  - @brains/operation-context@0.2.0-alpha.1343
+  - @brains/site-composition@0.2.0-alpha.1343
+  - @brains/utils@0.2.0-alpha.1343
+  - @brains/conversation-service@0.2.0-alpha.1343
+  - @brains/job-queue@0.2.0-alpha.1343
+  - @brains/mcp-service@0.2.0-alpha.1343
+  - @brains/messaging-service@0.2.0-alpha.1343
+  - @brains/recurring-checks@0.2.0-alpha.1343
+  - @brains/runtime-state@0.2.0-alpha.1343
+  - @brains/templates@0.2.0-alpha.1343
+
+## 0.2.0-alpha.1342
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1342
+  - @brains/content-formatters@0.2.0-alpha.1342
+  - @brains/contracts@0.2.0-alpha.1342
+  - @brains/operation-context@0.2.0-alpha.1342
+  - @brains/site-composition@0.2.0-alpha.1342
+  - @brains/utils@0.2.0-alpha.1342
+  - @brains/ai-service@0.2.0-alpha.1342
+  - @brains/content-service@0.2.0-alpha.1342
+  - @brains/conversation-service@0.2.0-alpha.1342
+  - @brains/entity-service@0.2.0-alpha.1342
+  - @brains/identity-service@0.2.0-alpha.1342
+  - @brains/job-queue@0.2.0-alpha.1342
+  - @brains/mcp-service@0.2.0-alpha.1342
+  - @brains/messaging-service@0.2.0-alpha.1342
+  - @brains/recurring-checks@0.2.0-alpha.1342
+  - @brains/runtime-state@0.2.0-alpha.1342
+  - @brains/templates@0.2.0-alpha.1342
+
+## 0.2.0-alpha.1341
+
+### Patch Changes
+
+- [#2213](https://github.com/rizom-ai/brains/pull/2213) [`482219e`](https://github.com/rizom-ai/brains/commit/482219e1f3bad73fa7ec5ff47ae2b114fcc1b358) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Generating an image never writes over a picture that only has the same name. Before, asking for an image titled "Passport" replaced a photo saved as "Passport", with its description, and every page that showed the photo showed the new image. That also happened when the photo was private and the person asking could not see it, and when a social post or a generated entry got a graphic whose name was taken. The new image now gets the next free name, such as `passport-2`, and the photo stays as it was.
+
+  Asking again for the cover of an entry still replaces the cover that was generated for that entry before, and an image that failed is still tried again in place.
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1341
+  - @brains/content-formatters@0.2.0-alpha.1341
+  - @brains/contracts@0.2.0-alpha.1341
+  - @brains/operation-context@0.2.0-alpha.1341
+  - @brains/site-composition@0.2.0-alpha.1341
+  - @brains/utils@0.2.0-alpha.1341
+  - @brains/ai-service@0.2.0-alpha.1341
+  - @brains/content-service@0.2.0-alpha.1341
+  - @brains/conversation-service@0.2.0-alpha.1341
+  - @brains/entity-service@0.2.0-alpha.1341
+  - @brains/identity-service@0.2.0-alpha.1341
+  - @brains/job-queue@0.2.0-alpha.1341
+  - @brains/mcp-service@0.2.0-alpha.1341
+  - @brains/messaging-service@0.2.0-alpha.1341
+  - @brains/recurring-checks@0.2.0-alpha.1341
+  - @brains/runtime-state@0.2.0-alpha.1341
+  - @brains/templates@0.2.0-alpha.1341
+
+## 0.2.0-alpha.1340
+
+### Patch Changes
+
+- [#2222](https://github.com/rizom-ai/brains/pull/2222) [`c259d59`](https://github.com/rizom-ai/brains/commit/c259d5931ae8bb263a49a8e2b05f44b4f9a593e9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A deck, a note or a paperstage made from another entry is now written from that entry's text. Before, the brain was given the entry's title only and made up the rest.
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1340
+  - @brains/content-formatters@0.2.0-alpha.1340
+  - @brains/contracts@0.2.0-alpha.1340
+  - @brains/operation-context@0.2.0-alpha.1340
+  - @brains/site-composition@0.2.0-alpha.1340
+  - @brains/utils@0.2.0-alpha.1340
+  - @brains/ai-service@0.2.0-alpha.1340
+  - @brains/content-service@0.2.0-alpha.1340
+  - @brains/conversation-service@0.2.0-alpha.1340
+  - @brains/entity-service@0.2.0-alpha.1340
+  - @brains/identity-service@0.2.0-alpha.1340
+  - @brains/job-queue@0.2.0-alpha.1340
+  - @brains/mcp-service@0.2.0-alpha.1340
+  - @brains/messaging-service@0.2.0-alpha.1340
+  - @brains/recurring-checks@0.2.0-alpha.1340
+  - @brains/runtime-state@0.2.0-alpha.1340
+  - @brains/templates@0.2.0-alpha.1340
+
+## 0.2.0-alpha.1339
+
+### Patch Changes
+
+- [#2215](https://github.com/rizom-ai/brains/pull/2215) [`b4c2149`](https://github.com/rizom-ai/brains/commit/b4c21496aa79251449bf9f0b50d8a3ed1ba87b72) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On a brain with its own Matrix homeserver, a person who was deleted no longer comes back as the next person of the same name. Their username is never given out again. Before, the brain took the deleted person's Matrix account for the new person's: messages from the old account counted as the new person's, with their rights, and invitations meant for the new person went to the old account.
+
+  Deleting a person now also signs their Matrix account out of every app, when `BRAIN_ENCRYPTION_KEY` is set. Element used to stay signed in.
+
+  Where this had gone wrong already, the brain puts it right at its next start: it asks which account the person has, and records that one.
+
+- [#2219](https://github.com/rizom-ai/brains/pull/2219) [`01fa09d`](https://github.com/rizom-ai/brains/commit/01fa09da44267035417b58dcc399f27e5dc24bb5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Suspending a person now also works in message interfaces made with `defineMessageInterface`. Their account there counts as Public at once, whatever `brain.yaml` grants it. Before, only Discord, Slack and Matrix asked People who an account belongs to. Any other interface looked at the configuration alone, so a suspended person kept their access, and an account an Admin had attached to a person gave them nothing. Their messages are now also recorded as that person's.
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1339
+  - @brains/content-formatters@0.2.0-alpha.1339
+  - @brains/contracts@0.2.0-alpha.1339
+  - @brains/operation-context@0.2.0-alpha.1339
+  - @brains/site-composition@0.2.0-alpha.1339
+  - @brains/utils@0.2.0-alpha.1339
+  - @brains/ai-service@0.2.0-alpha.1339
+  - @brains/content-service@0.2.0-alpha.1339
+  - @brains/conversation-service@0.2.0-alpha.1339
+  - @brains/entity-service@0.2.0-alpha.1339
+  - @brains/identity-service@0.2.0-alpha.1339
+  - @brains/job-queue@0.2.0-alpha.1339
+  - @brains/mcp-service@0.2.0-alpha.1339
+  - @brains/messaging-service@0.2.0-alpha.1339
+  - @brains/recurring-checks@0.2.0-alpha.1339
+  - @brains/runtime-state@0.2.0-alpha.1339
+  - @brains/templates@0.2.0-alpha.1339
+
 ## 0.2.0-alpha.1338
 
 ### Patch Changes

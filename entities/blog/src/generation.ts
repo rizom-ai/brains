@@ -1,4 +1,4 @@
-import { generationResultSchema, recordFields } from "@brains/contracts";
+import { generationResultSchema } from "@brains/contracts";
 import type {
   EntityGenerationContext,
   EntityGenerationDeclaration,
@@ -7,6 +7,7 @@ import type {
 import {
   ensureUniqueTitle,
   entityRuntime,
+  readSourceMaterial,
   uniqueTitleContext,
   type EntityRuntime,
 } from "@brains/sdk/internal/entity-runtime";
@@ -100,49 +101,6 @@ interface Generated {
 /** A failure the generation answers with, as the class failed early. */
 class GenerationRefused extends Error {}
 
-/**
- * The text of the entities a generation is based on, so the post is written
- * from them rather than from whatever a knowledge search on the prompt finds.
- * The sources were resolved at the caller's scope, which the run reads at.
- */
-async function readSourceMaterial(
-  runtime: EntityRuntime,
-  data: BlogGenerationJobData,
-): Promise<string | undefined> {
-  const ids = data.sourceEntityIds ?? [];
-  if (ids.length === 0) return undefined;
-  const entityType = data.sourceEntityType;
-  if (!entityType) {
-    throw new GenerationRefused(
-      "sourceEntityType is required with sourceEntityIds",
-    );
-  }
-  const sources = await Promise.all(
-    ids.map(async (id) => ({
-      id,
-      entity: await runtime.anyEntities.getEntity({ entityType, id }),
-    })),
-  );
-  const missing = sources.filter(({ entity }) => !entity).map(({ id }) => id);
-  if (missing.length > 0) {
-    throw new GenerationRefused(
-      `Source not found: ${missing.map((id) => `${entityType}/${id}`).join(", ")}`,
-    );
-  }
-  // Each source is read in the form its type's reads hand it back: a body
-  // is text whatever it opens with, a document carries its header.
-  const form = runtime.anyEntities.getEntityReadForm(entityType);
-  return sources
-    .flatMap(({ id, entity }) => {
-      if (!entity) return [];
-      const title = entity.metadata["title"];
-      return [
-        `## ${typeof title === "string" ? title : id}\n\n${recordFields(entity, form).body}`,
-      ];
-    })
-    .join("\n\n---\n\n");
-}
-
 /** The title, body and excerpt: given, a skeleton, or written by the AI. */
 async function writePost(
   context: EntityGenerationContext<BlogGenerationJobData>,
@@ -175,8 +133,9 @@ async function writePost(
     });
     const defaultPrompt =
       "Write an insightful blog post about a topic from my knowledge base that would be valuable to share";
-    const sourceMaterial = await readSourceMaterial(runtime, input);
-    const generationPrompt = `${prompt ?? defaultPrompt}${seriesName ? `\n\nNote: This is part of a series called "${seriesName}".` : ""}${sourceMaterial ? `\n\nWrite the post from this source material:\n\n${sourceMaterial}` : ""}`;
+    const source = await readSourceMaterial(runtime.anyEntities, input);
+    if ("error" in source) throw new GenerationRefused(source.error);
+    const generationPrompt = `${prompt ?? defaultPrompt}${seriesName ? `\n\nNote: This is part of a series called "${seriesName}".` : ""}${source.text ? `\n\nWrite the post from this source material:\n\n${source.text}` : ""}`;
     const generated = await ai.generate(
       {
         template: "generation",

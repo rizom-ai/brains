@@ -1,8 +1,5 @@
-import {
-  CONFLICT_ENTITY_TYPE,
-  recordConflictContract,
-} from "@brains/contracts";
-import { runtimeStateSyncBase } from "./lib/sync-base";
+import { CONFLICT_ENTITY_TYPE } from "@brains/contracts";
+import { brainSyncConflicts } from "./lib/sync-conflicts";
 import { resolve } from "node:path";
 import type { DirectorySyncContext } from "./lib/sync-context";
 import type { FirstPartyJobHandler } from "@brains/sdk/internal/service-runtime";
@@ -16,7 +13,7 @@ import {
 } from "./lib/broker/health";
 import { resolveGitRemoteUrl } from "./lib/git-options";
 import { checkoutBranch } from "./lib/local-checkout";
-import { GIT_CONNECT_REFUSED } from "./lib/git-connect-refusal";
+import { GIT_CONNECT_REFUSED, refusalMessage } from "./lib/git-connect-refusal";
 import {
   createOwnerRecoveryReplay,
   createOwnerRecovery,
@@ -469,7 +466,8 @@ export class DirectorySyncService implements OwnerGitSync {
     gitSync: BrokerGitSync,
   ): Promise<string | undefined> {
     if (this.isGitConfigured()) {
-      return (await gitSync.initialize()) ? GIT_CONNECT_REFUSED : undefined;
+      const refused = await gitSync.initialize();
+      return refused && refusalMessage(refused, this.config.git?.branch);
     }
     try {
       await gitSync.initialize();
@@ -649,7 +647,7 @@ export class DirectorySyncService implements OwnerGitSync {
     context: DirectorySyncContext,
     syncPath: string,
   ): DirectorySync {
-    const directorySync = new DirectorySync(
+    return new DirectorySync(
       {
         syncPath,
         autoSync: this.config.autoSync,
@@ -661,22 +659,10 @@ export class DirectorySyncService implements OwnerGitSync {
         maxAssetImportBytes: this.config.maxAssetImportBytes,
         entityService: context.entityService,
         logger: context.logger,
-        conflicts: {
-          base: runtimeStateSyncBase(context.runtimeState),
-          // Unanswered when the conflict service is not running here; the
-          // file then stays as it is until one answers.
-          record: async (request): Promise<boolean> =>
-            (
-              await context.runtime.messaging.request(
-                recordConflictContract,
-                request,
-              )
-            ).status === "answered",
-        },
+        conflicts: brainSyncConflicts(context, () => this.operationStatus),
       },
       this.pendingDeletes,
     );
-    return directorySync;
   }
 
   /**
