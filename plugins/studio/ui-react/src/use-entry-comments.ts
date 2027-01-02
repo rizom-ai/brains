@@ -8,6 +8,7 @@ import { CommentDrafts } from "./comment-drafts";
 import { studioPrincipalId } from "./ui-utils";
 import { ApiError, type StudioApi } from "./api";
 import { markedThreads, withThread, withoutProposal } from "./comment-model";
+import { pauseForNews } from "./news-pause";
 
 /** The entry whose comments are shown. */
 export interface CommentedEntry {
@@ -130,7 +131,9 @@ export function useStudioComments(
       // Asked before reading, so nothing is missed between the two.
       if (next !== seen && !(await take())) return;
       setAway(false);
-      return follow(next === seen ? next : (cursor ?? next));
+      if (next !== seen) return follow(cursor ?? next);
+      await pauseForNews(signal);
+      return follow(next);
     };
     const keepFollowing = async (): Promise<void> => {
       try {

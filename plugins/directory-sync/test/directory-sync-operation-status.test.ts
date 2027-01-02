@@ -3,7 +3,7 @@ import {
   createMockShell,
 } from "@brains/plugins/test";
 import { describe, expect, it, mock } from "bun:test";
-import { mkdtemp, rm, symlink, unlink } from "node:fs/promises";
+import { mkdtemp, rm, symlink, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { BatchJobManager, JobQueueService } from "@brains/job-queue";
@@ -361,6 +361,51 @@ describe("DirectorySyncOperationStatusService", () => {
     await unlink(join(syncPath, "leak.md"));
     await service.addImportResult(nothing, other);
     expect((await service.getSnapshot()).issues).toEqual([]);
+    await rm(syncPath, { recursive: true, force: true });
+  });
+
+  it("keeps what a pull said of a document's details through its own import, until the next one", async () => {
+    const syncPath = await mkdtemp(join(tmpdir(), "status-details-"));
+    const details = "contract.pdf.meta.json";
+    await writeFile(join(syncPath, details), "{}");
+    let now = Date.parse("2027-01-01T10:00:00.000Z");
+    const service = createService(
+      createContext(),
+      { now: () => now },
+      syncPath,
+    );
+    await service.initialize();
+    const nothing = {
+      imported: 0,
+      skipped: 0,
+      failed: 0,
+      quarantined: 0,
+      quarantinedFiles: [],
+      errors: [],
+      jobIds: [],
+    };
+    const document = { batchId: "batch", paths: ["contract.pdf"] };
+    const paths = async (): Promise<(string | undefined)[]> =>
+      (await service.getSnapshot()).issues.map(({ path }) => path);
+    const pull = await service.startRun("periodic", "importing");
+    if (!pull) throw new Error("Expected a tracked run");
+    now += 1_000;
+    await service.recordIssue({
+      kind: "import",
+      path: details,
+      message: "Lost",
+    });
+
+    await service.addImportResult(nothing, document);
+    await service.completeRun(pull, "Pulled");
+    expect(await paths()).toEqual([details]);
+
+    now += 1_000;
+    await service.addImportResult(nothing, { ...document, paths: ["b.md"] });
+    expect(await paths()).toEqual([details]);
+    await service.startRun("watcher", "importing");
+    await service.addImportResult(nothing, document);
+    expect(await paths()).toEqual([]);
     await rm(syncPath, { recursive: true, force: true });
   });
 

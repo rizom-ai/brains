@@ -6,6 +6,10 @@ import {
   type EntityReader,
 } from "@brains/sdk/entities";
 import {
+  entityRuntime,
+  readSourceMaterial,
+} from "@brains/sdk/internal/entity-runtime";
+import {
   STAGE_NAME,
   parsePaperstage,
   slugify,
@@ -123,11 +127,15 @@ export const paperstageGenerationInputSchema: z.ZodObject<{
   title: z.ZodOptional<z.ZodString>;
   event: z.ZodOptional<z.ZodString>;
   stage: z.ZodOptional<z.ZodString>;
+  sourceEntityType: z.ZodOptional<z.ZodString>;
+  sourceEntityIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
 }> = z.object({
   prompt: z.string().optional(),
   title: z.string().optional(),
   event: z.string().optional(),
   stage: z.string().regex(STAGE_NAME).optional(),
+  sourceEntityType: z.string().optional(),
+  sourceEntityIds: z.array(z.string()).optional(),
 });
 
 export type PaperstageGenerationInput = z.output<
@@ -148,20 +156,24 @@ export interface PaperstageWriter {
 }
 
 /**
- * The model's outline for a prompt, told of the cut-outs it may use. An
- * outline the parser finds fault with is written once more, the model told
- * what was found.
+ * The model's outline for a prompt, told of the cut-outs it may use and of the
+ * text it is to be written from, if any. An outline the parser finds fault with
+ * is written once more, the model told what was found.
  */
 export async function writePaperstage(
   ai: PaperstageWriter,
   cutouts: string,
   input: PaperstageGenerationInput,
+  sourceText?: string,
 ): Promise<GeneratedPaperstage> {
   const ask = [
     input.prompt ??
       "A presentation about an important idea from my knowledge base",
     input.title ? `Title it "${input.title}".` : "",
     input.event ? `It is for "${input.event}".` : "",
+    sourceText
+      ? `Write the paperstage from this source material:\n\n${sourceText}`
+      : "",
     `Available cut-outs:\n${cutouts}`,
   ]
     .filter(Boolean)
@@ -222,11 +234,17 @@ export const paperstageGeneration: EntityGenerationDeclaration<
   typeof paperstageMetadataSchema
 > = {
   input: paperstageGenerationInputSchema,
-  generate: async ({ input, ai, entities, progress }) => {
+  generate: async (context) => {
+    const { input, ai, entities, progress } = context;
+    const source = await readSourceMaterial(
+      entityRuntime(context).anyEntities,
+      input,
+    );
+    if ("error" in source) return { success: false, error: source.error };
     await progress.report({ progress: 10, message: "Writing the paperstage" });
     const cutouts = describeCutouts(await listCutouts(entities));
     const result = paperstageResult(
-      await writePaperstage(ai, cutouts, input),
+      await writePaperstage(ai, cutouts, input, source.text),
       input,
     );
     await progress.report({ progress: 90, message: "Paperstage written" });

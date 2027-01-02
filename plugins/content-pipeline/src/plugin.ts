@@ -70,7 +70,6 @@ function pipelineContextOf(runtime: ServiceRuntime): PipelineContext {
   return {
     logger: runtime.logger,
     entityService: {
-      getEntity: runtime.entityReads.getEntity,
       getEntityRaw: runtime.entityReads.getEntityRaw,
       hasEntityType: runtime.entityReads.hasEntityType,
       listEntities: runtime.entityReads.listEntities,

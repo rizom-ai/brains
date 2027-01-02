@@ -229,9 +229,14 @@ describe("ImageGenerationJobHandler", () => {
       ).toEqual(["sunset-image"]);
     });
 
-    it("should update existing image in place when regenerating", async () => {
+    it("should update a target's earlier cover in place when regenerating", async () => {
       const jobs = await open();
-      // Setup: existing image with same ID
+      await seedPost(jobs.service, {
+        id: "my-post",
+        title: "My Post",
+        slug: "my-post",
+      });
+      // Setup: a cover made for the same post
       const OLD_DATA_URL = `data:image/png;base64,${VALID_PNG_BASE64.replace("A", "B")}`;
       await jobs.service.createEntity({
         entity: {
@@ -239,12 +244,26 @@ describe("ImageGenerationJobHandler", () => {
           entityType: "image",
           content: OLD_DATA_URL,
           visibility: "public",
-          metadata: { title: "Old Image", format: "png", width: 1, height: 1 },
+          metadata: {
+            title: "Old Image",
+            format: "png",
+            width: 1,
+            height: 1,
+            attachmentType: "generated",
+            sourceEntityType: "post",
+            sourceEntityId: "my-post",
+          },
         },
       });
       const created = (await jobs.stored("image", "sunset-image"))?.created;
 
-      const result = await generate(jobs, createValidJobData());
+      const result = await generate(
+        jobs,
+        createValidJobData({
+          targetEntityType: "post",
+          targetEntityId: "my-post",
+        }),
+      );
 
       expect(result.success).toBe(true);
       const stored = await jobs.stored("image", "sunset-image");

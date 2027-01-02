@@ -30,6 +30,7 @@ import { importImageFile } from "./image-file-import";
 import { isImageFile } from "./image-file-utils";
 import { persistImportEntity } from "./import-persistence";
 import { OversizedFileError } from "./oversized-file-error";
+import { NotUtf8Error } from "./text-file";
 import { declaredVisibility, isOpened } from "./unkept-file-text";
 import {
   createImportResult,
@@ -161,7 +162,8 @@ async function importFile(
   } catch (error) {
     if (
       error instanceof OversizedFileError ||
-      error instanceof LinkedPathError
+      error instanceof LinkedPathError ||
+      error instanceof NotUtf8Error
     ) {
       recordSkippedImport(result);
       recordImportIssue(result, filePath, error.message);

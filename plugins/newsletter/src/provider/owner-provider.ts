@@ -22,6 +22,7 @@ import type { Logger } from "@brains/utils/logger";
 import { ButtondownNewsletterProvider } from "./buttondown-provider";
 import { ResendNewsletterProvider } from "./resend/resend-provider";
 import { confirmRoutes } from "./confirm-route";
+import { pictureRoutes } from "./pictures";
 import { registerNewsletterProvider } from "./register-provider";
 import type { NewsletterSignups } from "./signup";
 import {
@@ -259,7 +260,11 @@ export function ownerNewsletterPackage(
       return {
         provider: live,
         signups,
-        routes: [...connection.routes(), ...confirmRoutes(signups, runtime)],
+        routes: [
+          ...connection.routes(),
+          ...confirmRoutes(signups, runtime),
+          ...pictureRoutes(runtime),
+        ],
         admission: signupAdmission(runtime),
       };
     },

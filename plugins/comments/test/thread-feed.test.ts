@@ -25,6 +25,15 @@ describe("the thread feed", () => {
     expect(await feed.wait("note", "a", next, 5)).toBe(next);
   });
 
+  it("lets whoever waits go when the brain is stopping, and holds nobody after", async () => {
+    const feed = new ThreadFeed();
+    const seen = await feed.wait("note", "a", undefined, 10_000);
+    const waiting = feed.wait("note", "a", seen, 60_000);
+    feed.close();
+    expect(await waiting).toBe(seen);
+    expect(await feed.wait("note", "a", seen, 60_000)).toBe(seen);
+  });
+
   it("answers with nothing new once the wait is over", async () => {
     const feed = new ThreadFeed();
     const seen = await feed.wait("note", "a", undefined, 10_000);

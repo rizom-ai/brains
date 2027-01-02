@@ -66,3 +66,11 @@ export async function assertEntityWriteCondition(
 
 /** The stored row changed between a write's check and its transaction. */
 export class StaleEntityUpdateError extends Error {}
+
+/** No row is stored under the id a write updates, or no longer. */
+export class EntityNotFoundError extends Error {
+  constructor(entity: { entityType: string; id: string }) {
+    super(`Entity not found: ${entity.entityType}:${entity.id}`);
+    this.name = "EntityNotFoundError";
+  }
+}

@@ -1,5 +1,89 @@
 # @brains/image-plugin
 
+## 0.2.0-alpha.1346
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1346
+  - @brains/contracts@0.2.0-alpha.1346
+  - @brains/image@0.2.0-alpha.1346
+  - @brains/utils@0.2.0-alpha.1346
+
+## 0.2.0-alpha.1345
+
+### Patch Changes
+
+- Updated dependencies [[`0f62681`](https://github.com/rizom-ai/brains/commit/0f62681098b09a8f371b3fe6dffe70eb7c735926)]:
+  - @brains/utils@0.2.0-alpha.1345
+  - @brains/sdk@0.2.0-alpha.1345
+  - @brains/contracts@0.2.0-alpha.1345
+  - @brains/image@0.2.0-alpha.1345
+
+## 0.2.0-alpha.1344
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1344
+  - @brains/contracts@0.2.0-alpha.1344
+  - @brains/image@0.2.0-alpha.1344
+  - @brains/utils@0.2.0-alpha.1344
+
+## 0.2.0-alpha.1343
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1343
+  - @brains/image@0.2.0-alpha.1343
+  - @brains/contracts@0.2.0-alpha.1343
+  - @brains/utils@0.2.0-alpha.1343
+
+## 0.2.0-alpha.1342
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1342
+  - @brains/contracts@0.2.0-alpha.1342
+  - @brains/image@0.2.0-alpha.1342
+  - @brains/utils@0.2.0-alpha.1342
+
+## 0.2.0-alpha.1341
+
+### Patch Changes
+
+- [#2213](https://github.com/rizom-ai/brains/pull/2213) [`482219e`](https://github.com/rizom-ai/brains/commit/482219e1f3bad73fa7ec5ff47ae2b114fcc1b358) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Generating an image never writes over a picture that only has the same name. Before, asking for an image titled "Passport" replaced a photo saved as "Passport", with its description, and every page that showed the photo showed the new image. That also happened when the photo was private and the person asking could not see it, and when a social post or a generated entry got a graphic whose name was taken. The new image now gets the next free name, such as `passport-2`, and the photo stays as it was.
+
+  Asking again for the cover of an entry still replaces the cover that was generated for that entry before, and an image that failed is still tried again in place.
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1341
+  - @brains/image@0.2.0-alpha.1341
+  - @brains/contracts@0.2.0-alpha.1341
+  - @brains/utils@0.2.0-alpha.1341
+
+## 0.2.0-alpha.1340
+
+### Patch Changes
+
+- Updated dependencies [[`c259d59`](https://github.com/rizom-ai/brains/commit/c259d5931ae8bb263a49a8e2b05f44b4f9a593e9)]:
+  - @brains/sdk@0.2.0-alpha.1340
+  - @brains/image@0.2.0-alpha.1340
+  - @brains/contracts@0.2.0-alpha.1340
+  - @brains/utils@0.2.0-alpha.1340
+
+## 0.2.0-alpha.1339
+
+### Patch Changes
+
+- Updated dependencies [[`01fa09d`](https://github.com/rizom-ai/brains/commit/01fa09da44267035417b58dcc399f27e5dc24bb5)]:
+  - @brains/sdk@0.2.0-alpha.1339
+  - @brains/image@0.2.0-alpha.1339
+  - @brains/contracts@0.2.0-alpha.1339
+  - @brains/utils@0.2.0-alpha.1339
+
 ## 0.2.0-alpha.1338
 
 ### Patch Changes

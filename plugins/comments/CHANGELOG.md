@@ -1,5 +1,78 @@
 # @brains/comments
 
+## 0.2.0-alpha.1346
+
+### Patch Changes
+
+- [#2227](https://github.com/rizom-ai/brains/pull/2227) [`959038e`](https://github.com/rizom-ai/brains/commit/959038ea9b063711ea458f289e220a25784d5f92) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain now stops at once while someone has an entry or a room open in Studio. The open page waits for news of comments or messages, 25 seconds at a time, and the brain waited for that answer before it stopped. A restart or deploy could take 25 seconds longer because of it, and a server that gives a container less time than that ended the brain by force. Open pages are now answered when the brain begins to stop, and ask again once it is back.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1346
+  - @brains/contracts@0.2.0-alpha.1346
+  - @brains/utils@0.2.0-alpha.1346
+
+## 0.2.0-alpha.1345
+
+### Patch Changes
+
+- Updated dependencies [[`0f62681`](https://github.com/rizom-ai/brains/commit/0f62681098b09a8f371b3fe6dffe70eb7c735926)]:
+  - @brains/utils@0.2.0-alpha.1345
+  - @brains/sdk@0.2.0-alpha.1345
+  - @brains/contracts@0.2.0-alpha.1345
+
+## 0.2.0-alpha.1344
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1344
+  - @brains/contracts@0.2.0-alpha.1344
+  - @brains/utils@0.2.0-alpha.1344
+
+## 0.2.0-alpha.1343
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1343
+  - @brains/contracts@0.2.0-alpha.1343
+  - @brains/utils@0.2.0-alpha.1343
+
+## 0.2.0-alpha.1342
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1342
+  - @brains/contracts@0.2.0-alpha.1342
+  - @brains/utils@0.2.0-alpha.1342
+
+## 0.2.0-alpha.1341
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1341
+  - @brains/contracts@0.2.0-alpha.1341
+  - @brains/utils@0.2.0-alpha.1341
+
+## 0.2.0-alpha.1340
+
+### Patch Changes
+
+- Updated dependencies [[`c259d59`](https://github.com/rizom-ai/brains/commit/c259d5931ae8bb263a49a8e2b05f44b4f9a593e9)]:
+  - @brains/sdk@0.2.0-alpha.1340
+  - @brains/contracts@0.2.0-alpha.1340
+  - @brains/utils@0.2.0-alpha.1340
+
+## 0.2.0-alpha.1339
+
+### Patch Changes
+
+- Updated dependencies [[`01fa09d`](https://github.com/rizom-ai/brains/commit/01fa09da44267035417b58dcc399f27e5dc24bb5)]:
+  - @brains/sdk@0.2.0-alpha.1339
+  - @brains/contracts@0.2.0-alpha.1339
+  - @brains/utils@0.2.0-alpha.1339
+
 ## 0.2.0-alpha.1338
 
 ### Patch Changes

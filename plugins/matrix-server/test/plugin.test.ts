@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import {
   identityChangedChannel,
   instantiatePluginPackageDefinition,
+  shuttingDownChannel,
   type Plugin,
   type WebRouteDefinition,
 } from "@brains/plugins";
@@ -15,6 +16,7 @@ import {
   peopleChangedChannel,
   matrixBotCredentialsContract,
   roomsListContract,
+  roomWaitContract,
   type AuthIdentityDetail,
   type AuthPrincipal,
   type ProvisionOAuthClientInput,
@@ -636,6 +638,25 @@ describe("the team's room", () => {
       },
     });
     expect(await roomsOf("usr_cy")).toMatchObject({ data: { rooms: [] } });
+
+    // A page with the room open does not keep the brain from stopping.
+    const news = async (seen?: string): Promise<unknown> =>
+      shell.getMessageBus().send({
+        type: roomWaitContract.name,
+        payload: { userId: "usr_ada", roomId: "!team:brain.example.com", seen },
+        sender: "studio",
+      });
+    const { seen } = z
+      .object({ data: z.object({ seen: z.string() }) })
+      .parse(await news()).data;
+    const waiting = news(seen);
+    await shell.getMessageBus().send({
+      type: shuttingDownChannel.name,
+      payload: { timestamp: new Date().toISOString() },
+      sender: "shell",
+      broadcast: true,
+    });
+    expect(await waiting).toMatchObject({ data: { seen } });
 
     // Someone who loses access is out at once, not a round later.
     adaStatus = "suspended";

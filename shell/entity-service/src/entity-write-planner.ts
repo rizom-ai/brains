@@ -29,7 +29,10 @@ import {
   entityWriteConditionSchema,
   EntityWriteConflictError,
 } from "./entity-write-contracts";
-import type { EntityWritePrecondition } from "./entity-write-state";
+import {
+  EntityNotFoundError,
+  type EntityWritePrecondition,
+} from "./entity-write-state";
 import { withheldFields, withStoredFields } from "./frontmatter-extensions";
 import { takenOver, writesUngenerated } from "./generation-take-over";
 import { startingVisibility } from "./publish-policy";
@@ -621,9 +624,7 @@ export class EntityWritePlanner {
           precondition.entityType,
           precondition.entityId,
         );
-      throw new Error(
-        `Entity not found: ${validatedEntity.entityType}:${validatedEntity.id}`,
-      );
+      throw new EntityNotFoundError(validatedEntity);
     }
 
     if (

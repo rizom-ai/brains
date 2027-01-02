@@ -200,6 +200,8 @@ describe("the newsletter generation", () => {
       const prompt = configs[0]?.prompt ?? "";
       expect(prompt).toContain("First Post");
       expect(prompt).toContain("Introduction to the topic");
+      // The model knows no address: the link it is given leads to the page.
+      expect(prompt).toContain("Link: [[post/post-1|First Post]]");
       for (const voiceRule of ["engaging", "compelling", "friendly sign-off"]) {
         expect(prompt).not.toContain(voiceRule);
       }

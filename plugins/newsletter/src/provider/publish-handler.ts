@@ -39,7 +39,8 @@ export async function queuePostNewsletter(
 ): Promise<PostNewsletterResult> {
   if (republished) return { skipped: "It was published before" };
 
-  const found = await entityReads.getEntity({
+  // As stored: an ordinary read holds the bytes of the pictures in its text.
+  const found = await entityReads.getEntityRaw({
     entityType: "post",
     id: entityId,
   });
@@ -48,8 +49,8 @@ export async function queuePostNewsletter(
   const post = blogPostSourceSchema.parse(found);
 
   const id = postNewsletterId(post.id);
-  const readIssue = (): ReturnType<typeof entityReads.getEntity> =>
-    entityReads.getEntity({
+  const readIssue = (): ReturnType<typeof entityReads.getEntityRaw> =>
+    entityReads.getEntityRaw({
       entityType: "newsletter",
       id,
       visibilityScope: internalFullScope("one newsletter for each post"),
