@@ -1,5 +1,19 @@
 # @brains/auth-service
 
+## 0.2.0-alpha.1355
+
+### Patch Changes
+
+- [#2231](https://github.com/rizom-ai/brains/pull/2231) [`99b8af3`](https://github.com/rizom-ai/brains/commit/99b8af31848f2daeb89e97e32f8b50bde2769eb3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A copied refresh token no longer keeps a stranger connected. When a refresh token or an authorization code is used a second time, two parties hold it. The brain refused the second use but left the connection open to whoever came first. Now the whole connection ends, with every token issued under it, and the app has to be connected again. An app whose answer was lost on the way may ask again within a minute and gets the same new token, so a broken line or a restart of the brain does not disconnect it. The same now holds for an app that refreshes several times at once: each request gets an answer, where all but one used to be refused.
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1355
+  - @brains/brand-rizom@0.2.0-alpha.1355
+  - @brains/console-theme@0.2.0-alpha.1355
+  - @brains/contracts@0.2.0-alpha.1355
+  - @brains/db@0.2.0-alpha.1355
+  - @brains/utils@0.2.0-alpha.1355
+  - @brains/plugins@0.2.0-alpha.1355
+
 ## 0.2.0-alpha.1354
 
 ### Patch Changes
