@@ -476,6 +476,53 @@ describe("a queued create that lands beside a taken id", () => {
   });
 });
 
+describe("a queued create that says which records its job may fill", () => {
+  const queue = async (status: string): Promise<unknown> => {
+    const { shell, service } = await install();
+    await service.createEntity({
+      entity: {
+        id: "dot",
+        entityType: "scan",
+        content: "done",
+        metadata: { title: "Somebody's", status },
+        visibility: "restricted",
+      },
+    });
+    answer = (context): { readonly refuse: string } =>
+      entityRuntime(context).queued({
+        entityId: "dot",
+        placeholder: {
+          content: "pending",
+          metadata: { title: "Dot", status: "pending" },
+          fills: ({ metadata }) => metadata["status"] === "pending",
+        },
+        job: {
+          contract: scanContract,
+          data: ({ entityId }) => ({ scanId: entityId, prompt: "A dot" }),
+        },
+      });
+    const { result } = z
+      .object({ result: z.object({ data: z.looseObject({}) }) })
+      .parse(await create(shell));
+    const [job] = await shell.getJobQueueService().getActiveJobs();
+    const kept = await service.getEntity({
+      entityType: "scan",
+      id: "dot",
+      visibilityScope: "restricted",
+    });
+    expect(kept?.metadata["title"]).toBe("Somebody's");
+    return [result.data["entityId"], JSON.parse(job?.data ?? "{}")["scanId"]];
+  };
+
+  it("fills one it may fill", async () => {
+    expect(await queue("pending")).toEqual(["dot", "dot"]);
+  });
+
+  it("leaves any other as it is, and lands beside it", async () => {
+    expect(await queue("draft")).toEqual(["dot-2", "dot-2"]);
+  });
+});
+
 describe("a stored create", () => {
   it("stores the record under the next free id and answers created with its link", async () => {
     const { shell, service } = await install();

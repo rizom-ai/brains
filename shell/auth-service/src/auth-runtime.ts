@@ -155,7 +155,7 @@ export class AuthRuntime {
   private readonly accountSettingsSealer: Sealer | undefined;
   private readonly onAccountDeleted: ((actorId: string) => void) | undefined;
   private readonly logger: Logger | undefined;
-  private readonly signInIdentities: SignInIdentities;
+  readonly signInIdentities: SignInIdentities;
   private accountSettingsStore: AuthAccountSettingsStore | undefined;
   private lifecycle: AuthLifecycle = { state: "stopped" };
   /** Starts again when a failed call closed the runtime and the next opens it. */

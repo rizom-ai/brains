@@ -15,7 +15,7 @@ import {
   type DurableEntityExportIntent,
 } from "./durable-entity-export";
 
-import { LinkedPathError } from "./content-links";
+import { EntityPlacementError } from "./entity-placement-error";
 import type {
   PendingDelete,
   PendingDeleteTarget,
@@ -217,9 +217,9 @@ export class DurableEntityExportDispatcher {
             // refusal. Status-store failures must keep the intent retryable.
             this.logger.warn("Entity placement refused", { error });
             const next =
-              error instanceof LinkedPathError
-                ? " Then save this entry again."
-                : "";
+              error instanceof EntityPlacementError
+                ? ""
+                : " Then save this entry again.";
             // It is refused now, whatever an earlier try failed on.
             await this.operationStatus?.clearEntityIssues({
               entityType: entity.entityType,

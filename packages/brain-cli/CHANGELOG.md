@@ -1,5 +1,47 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1342
+
+### Patch Changes
+
+- [#2220](https://github.com/rizom-ai/brains/pull/2220) [`2327351`](https://github.com/rizom-ai/brains/commit/2327351c5b734b5c2b0b3088f53fd6bbebf6612a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A Markdown or YAML file that is not saved as UTF-8 is now left alone. Older Windows programs write such files. Before, the brain imported one with damaged letters ("Caf? na?ve"), or cut it off at the first unreadable character, and the next edit wrote that over the original in the folder and in the repository.
+
+  The file now keeps every byte. It is not imported and not written over, and **Settings → Sync** names it and says what to do. Save it as UTF-8 and it is imported. Other files sync as usual.
+
+## 0.2.0-alpha.1341
+
+### Patch Changes
+
+- [#2218](https://github.com/rizom-ai/brains/pull/2218) [`c5ccd73`](https://github.com/rizom-ai/brains/commit/c5ccd7340280a446d4edb460bbf23e9c0a7622c9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When a Git pull meets a change the brain made to the same lines, the brain's version now stays for every kind of entry. Before, that held for Markdown files only. A form, a language version, a reference or a Studio grouping that was edited on both sides took the repository's text, and the edit made in the brain was gone without a word. The repository's text is now kept as a conflict in the Inbox, as it already was for notes and posts.
+
+  A document's details are merged one by one. If you make a PDF private while a colleague corrects its file name in the repository, the PDF is private and has the new name; before, it was shared again. When both sides change the same detail, the brain's stays and **Settings → Sync** names the file.
+
+  A conflicting file whose header is broken no longer stops every later sync. Its text goes to the Inbox, for Admins only.
+
+- [#2213](https://github.com/rizom-ai/brains/pull/2213) [`482219e`](https://github.com/rizom-ai/brains/commit/482219e1f3bad73fa7ec5ff47ae2b114fcc1b358) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Generating an image never writes over a picture that only has the same name. Before, asking for an image titled "Passport" replaced a photo saved as "Passport", with its description, and every page that showed the photo showed the new image. That also happened when the photo was private and the person asking could not see it, and when a social post or a generated entry got a graphic whose name was taken. The new image now gets the next free name, such as `passport-2`, and the photo stays as it was.
+
+  Asking again for the cover of an entry still replaces the cover that was generated for that entry before, and an image that failed is still tried again in place.
+
+## 0.2.0-alpha.1340
+
+### Patch Changes
+
+- [#2222](https://github.com/rizom-ai/brains/pull/2222) [`c259d59`](https://github.com/rizom-ai/brains/commit/c259d5931ae8bb263a49a8e2b05f44b4f9a593e9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A deck, a note or a paperstage made from another entry is now written from that entry's text. Before, the brain was given the entry's title only and made up the rest.
+
+## 0.2.0-alpha.1339
+
+### Patch Changes
+
+- [#2215](https://github.com/rizom-ai/brains/pull/2215) [`b4c2149`](https://github.com/rizom-ai/brains/commit/b4c21496aa79251449bf9f0b50d8a3ed1ba87b72) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On a brain with its own Matrix homeserver, a person who was deleted no longer comes back as the next person of the same name. Their username is never given out again. Before, the brain took the deleted person's Matrix account for the new person's: messages from the old account counted as the new person's, with their rights, and invitations meant for the new person went to the old account.
+
+  Deleting a person now also signs their Matrix account out of every app, when `BRAIN_ENCRYPTION_KEY` is set. Element used to stay signed in.
+
+  Where this had gone wrong already, the brain puts it right at its next start: it asks which account the person has, and records that one.
+
+- [#2217](https://github.com/rizom-ai/brains/pull/2217) [`77bdecf`](https://github.com/rizom-ai/brains/commit/77bdecfae91a51dd635bc6e4807efb5e41cf1491) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Making a PDF or a carousel no longer fetches addresses inside the server's own network. A picture in the text of an entry is fetched only from a public address over HTTPS, as the brain's other downloads are. Before, a post with a picture at an internal address, for example in text that came from a mail or a link, had the server ask for it and put the answer in the PDF. A picture at a plain `http://` address is now left out.
+
+- [#2219](https://github.com/rizom-ai/brains/pull/2219) [`01fa09d`](https://github.com/rizom-ai/brains/commit/01fa09da44267035417b58dcc399f27e5dc24bb5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Suspending a person now also works in message interfaces made with `defineMessageInterface`. Their account there counts as Public at once, whatever `brain.yaml` grants it. Before, only Discord, Slack and Matrix asked People who an account belongs to. Any other interface looked at the configuration alone, so a suspended person kept their access, and an account an Admin had attached to a person gave them nothing. Their messages are now also recorded as that person's.
+
 ## 0.2.0-alpha.1338
 
 ### Patch Changes

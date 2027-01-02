@@ -47,7 +47,8 @@ interface ImageGenerationResult {
  * blocked by image API latency:
  * 1. Checks if image generation is available
  * 2. Generates the image, in the style guide's visual direction
- * 3. Saves it over its pending placeholder, or as a new image
+ * 3. Saves it over its pending placeholder or the target's earlier cover, or
+ *    as a new image
  * 4. Optionally points the target entity's coverImageId at it
  */
 export function generateImageJob(
@@ -64,7 +65,7 @@ export function generateImageJob(
         (targetEntityId
           ? `cover-${targetEntityId}`
           : prompt.slice(0, 60).trim());
-      const imageId = data.imageId ?? slugify(title);
+      const wantedId = data.imageId ?? slugify(title);
       runtime.logger.debug("Starting image generation job", {
         title,
         hasTarget: !!targetEntityType,
@@ -156,7 +157,13 @@ ${entityContent}`,
             ...(targetEntityId && { sourceEntityId: targetEntityId }),
           },
         );
-        await saveStagedImage(runtime.assets, image(), imageId, staged);
+        const imageId = await saveStagedImage(
+          runtime.assets,
+          image(),
+          wantedId,
+          staged,
+          data.imageId !== undefined,
+        );
         runtime.logger.debug("Created image entity", { imageId });
 
         // Step 4: Optionally update target entity
@@ -208,7 +215,7 @@ ${entityContent}`,
           entities,
           runtime.assets,
           image(),
-          imageId,
+          wantedId,
           getErrorMessage(error),
         );
         return JobResult.failure(error);

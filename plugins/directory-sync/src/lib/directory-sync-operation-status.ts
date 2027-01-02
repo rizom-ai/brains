@@ -29,6 +29,7 @@ import {
 import {
   directorySyncIssueSchema,
   isImportIssue,
+  isLookedAt,
   MAX_ISSUE_PATH_LENGTH,
   sanitizeMessage,
   standingKind,
@@ -415,7 +416,8 @@ export class DirectorySyncOperationStatusService {
           !isImportIssue(issue) ||
           (covered &&
             (issue.path === undefined ||
-              (!covered.has(issue.path) && !gone.has(issue.path)))),
+              (!isLookedAt(issue, covered, status.activeRun?.startedAt) &&
+                !gone.has(issue.path)))),
       );
       for (const issue of issueInputs) this.prependIssue(status, issue);
     });

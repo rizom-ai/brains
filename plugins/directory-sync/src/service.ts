@@ -1,8 +1,5 @@
-import {
-  CONFLICT_ENTITY_TYPE,
-  recordConflictContract,
-} from "@brains/contracts";
-import { runtimeStateSyncBase } from "./lib/sync-base";
+import { CONFLICT_ENTITY_TYPE } from "@brains/contracts";
+import { brainSyncConflicts } from "./lib/sync-conflicts";
 import { resolve } from "node:path";
 import type { DirectorySyncContext } from "./lib/sync-context";
 import type { FirstPartyJobHandler } from "@brains/sdk/internal/service-runtime";
@@ -662,18 +659,7 @@ export class DirectorySyncService implements OwnerGitSync {
         maxAssetImportBytes: this.config.maxAssetImportBytes,
         entityService: context.entityService,
         logger: context.logger,
-        conflicts: {
-          base: runtimeStateSyncBase(context.runtimeState),
-          // Unanswered when the conflict service is not running here; the
-          // file then stays as it is until one answers.
-          record: async (request): Promise<boolean> =>
-            (
-              await context.runtime.messaging.request(
-                recordConflictContract,
-                request,
-              )
-            ).status === "answered",
-        },
+        conflicts: brainSyncConflicts(context, () => this.operationStatus),
       },
       this.pendingDeletes,
     );

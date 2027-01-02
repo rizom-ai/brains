@@ -47,7 +47,7 @@ interface MovedEntity {
   newId: string;
 }
 
-async function storedRow(
+export async function storedRow(
   transaction: EntityTransaction,
   entityType: string,
   id: string,

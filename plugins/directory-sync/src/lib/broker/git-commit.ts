@@ -1,8 +1,12 @@
+import { join } from "node:path";
 import type { SimpleGit } from "simple-git";
+import { DOCUMENT_SIDECAR_SUFFIX } from "@brains/entity-placement";
 import { getErrorMessage } from "@brains/utils/error";
 import type { Logger } from "@brains/utils/logger";
+import { writeFileAtomic } from "../atomic-write";
 import { GitStallError, runGitCommandWithStallTimeout } from "./git-stall";
 import type { GitNetwork } from "./git-stall";
+import { mergeDocumentDetails } from "./merge-document-details";
 import { spoolPullConflict } from "./pull-conflict-spool";
 
 /** Stage and commit all changes. */
@@ -69,17 +73,28 @@ export async function pushGitChanges(
   logger.info("Pushed changes to remote");
 }
 
-/** Whether the index holds this side of a conflicted file. */
-const hasSide = (git: SimpleGit, side: 2 | 3, file: string): Promise<boolean> =>
+/** Whether the index holds this side of a conflicted file: 1 is what both started from. */
+const hasSide = (
+  git: SimpleGit,
+  side: 1 | 2 | 3,
+  file: string,
+): Promise<boolean> =>
   git.raw(["cat-file", "-e", `:${side}:${file}`]).then(
     () => true,
     () => false,
   );
 
+/** Whether a file holds text the brain writes: entries, and documents' details. */
+const isTextFile = (file: string): boolean =>
+  [".md", ".yaml", DOCUMENT_SIDECAR_SUFFIX].some((suffix) =>
+    file.endsWith(suffix),
+  );
+
 /**
  * Settle the files git left unmerged; git's index, never a file's text, says
  * what is in conflict. Text both sides changed keeps the brain's side, and
- * the remote's text is spooled to become a conflict. A file the remote
+ * the remote's text is spooled to become a conflict; the details file of a
+ * document also takes the fields only the remote changed. A file the remote
  * deleted and the brain changed stays. A file the brain deleted and the
  * remote changed comes back. A binary file takes the remote's side, as it
  * always did: it has no text to keep.
@@ -96,13 +111,26 @@ export async function settleUnmergedFiles(
   for (const file of files) {
     const ours = await hasSide(git, 2, file);
     const theirs = await hasSide(git, 3, file);
-    if (ours && theirs && file.endsWith(".md")) {
-      await spoolPullConflict(baseDir, {
-        path: file,
-        text: await git.show([`:3:${file}`]),
-        remoteCommit: mergeHead ?? (await git.revparse([`:3:${file}`])).trim(),
-      });
+    if (ours && theirs && isTextFile(file)) {
+      const text = await git.show([`:3:${file}`]);
+      const details = file.endsWith(DOCUMENT_SIDECAR_SUFFIX)
+        ? mergeDocumentDetails({
+            base: (await hasSide(git, 1, file))
+              ? await git.show([`:1:${file}`])
+              : undefined,
+            brain: await git.show([`:2:${file}`]),
+            remote: text,
+          })
+        : undefined;
+      if (!details?.complete)
+        await spoolPullConflict(baseDir, {
+          path: file,
+          text,
+          remoteCommit:
+            mergeHead ?? (await git.revparse([`:3:${file}`])).trim(),
+        });
       await git.raw(["checkout", "--ours", "--", file]);
+      if (details) await writeFileAtomic(join(baseDir, file), details.text);
     } else if (ours && !theirs) {
       await git.raw(["checkout", "--ours", "--", file]);
     } else if (theirs) {
