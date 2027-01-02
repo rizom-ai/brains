@@ -42,6 +42,16 @@ describe("the feed of changes", () => {
     expect((await new ChangeFeed().wait(seen, 5)).missed).toBe(true);
   });
 
+  test("whoever waits is let go when the brain is stopping, and nobody is held after", async () => {
+    const feed = new ChangeFeed();
+    const { seen } = await feed.wait(undefined, 5);
+    const waiting = feed.wait(seen, 60_000);
+    feed.close();
+    const nothing = { seen, changes: [], missed: false };
+    expect(await waiting).toEqual(nothing);
+    expect(await feed.wait(seen, 60_000)).toEqual(nothing);
+  });
+
   test("whoever leaves stops waiting", async () => {
     const feed = new ChangeFeed();
     const { seen } = await feed.wait(undefined, 5);

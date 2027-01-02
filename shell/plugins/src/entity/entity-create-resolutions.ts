@@ -1,5 +1,6 @@
 import type { JobContract } from "@brains/contracts";
 import type {
+  BaseEntity,
   CreateResultAttachment,
   StubSource,
 } from "@brains/entity-service";
@@ -63,6 +64,12 @@ export interface QueuedCreate {
          * names, the id written.
          */
         readonly deduplicate?: boolean | undefined;
+        /**
+         * Whether the job may fill the record that has `entityId` already.
+         * One it may not fill stays as it is, and the placeholder is written
+         * as a deduplicated one. Unset, any record is filled.
+         */
+        readonly fills?: ((existing: BaseEntity) => boolean) | undefined;
       }
     | undefined;
   readonly job: {

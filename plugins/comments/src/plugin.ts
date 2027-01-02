@@ -216,6 +216,9 @@ export const commentsPackage: ServicePackageDefinition<
       runtime.listen(entityCreatedChannel, told, { mode: "observe" });
       runtime.listen(entityUpdatedChannel, told, { mode: "observe" });
       runtime.listen(entityDeletedChannel, told, { mode: "observe" });
+      runtime.listen(SYSTEM_CHANNELS.shuttingDown, () => feed.close(), {
+        mode: "observe",
+      });
 
       runtime.answer(
         commentListContract,

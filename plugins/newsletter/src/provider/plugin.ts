@@ -7,9 +7,12 @@ import {
   serviceRuntime,
   withApiRoutes,
   withTools,
+  withWebRoutes,
 } from "@brains/sdk/internal/service-runtime";
+import type { WebRouteDefinition } from "@brains/sdk/internal/interface-runtime";
 import { ButtondownNewsletterProvider } from "./buttondown-provider";
 import type { ButtondownClientDeps } from "./lib/buttondown-client";
+import { pictureRoutes } from "./pictures";
 import { registerNewsletterProvider } from "./register-provider";
 import type { NewsletterSignups } from "./signup";
 import {
@@ -46,6 +49,7 @@ export type ButtondownPluginConfigInput = z.input<
 interface ButtondownState extends SignupState {
   readonly provider: ButtondownNewsletterProvider | undefined;
   readonly signups?: NewsletterSignups;
+  readonly routes?: WebRouteDefinition[];
 }
 
 /**
@@ -74,17 +78,25 @@ export function createButtondownPackage(
         signupAction: `/api/${runtime.pluginId}/subscribe`,
         autoSendOnPublish: config.autoSendOnPublish,
       });
-      return { provider, signups, admission: signupAdmission(runtime) };
+      return {
+        provider,
+        signups,
+        routes: pictureRoutes(runtime),
+        admission: signupAdmission(runtime),
+      };
     },
   });
-  return withApiRoutes<typeof buttondownConfigSchema, ButtondownState>(
-    withTools<typeof buttondownConfigSchema, ButtondownState>(
-      service,
-      ({ state }) =>
-        state.provider && state.signups
-          ? createNewsletterSubscriberTools(state.provider, state.signups)
-          : [],
+  return withWebRoutes<typeof buttondownConfigSchema, ButtondownState>(
+    withApiRoutes<typeof buttondownConfigSchema, ButtondownState>(
+      withTools<typeof buttondownConfigSchema, ButtondownState>(
+        service,
+        ({ state }) =>
+          state.provider && state.signups
+            ? createNewsletterSubscriberTools(state.provider, state.signups)
+            : [],
+      ),
+      ({ config, state }) => (config.apiKey ? [subscribeRoute(state)] : []),
     ),
-    ({ config, state }) => (config.apiKey ? [subscribeRoute(state)] : []),
+    ({ state }) => state.routes ?? [],
   );
 }

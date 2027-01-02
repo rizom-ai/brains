@@ -149,7 +149,8 @@ export interface IGitSync {
   /**
    * Prepare the checkout. Answers a refusal, having changed nothing, when
    * the content directory and the repository both hold content and no
-   * choice between them is configured.
+   * choice between them is configured, or when the repository has branches
+   * and not the configured one.
    */
   initialize(): Promise<GitConnectRefusal | undefined>;
   hasRemote(): boolean;

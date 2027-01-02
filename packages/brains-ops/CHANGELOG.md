@@ -1,5 +1,37 @@
 # @brains/ops
 
+## 0.2.0-alpha.1345
+
+No changes in this release.
+
+## 0.2.0-alpha.1344
+
+### Patch Changes
+
+- [#2214](https://github.com/rizom-ai/brains/pull/2214) [`f9f68cb`](https://github.com/rizom-ai/brains/commit/f9f68cbbb43a5b31e41a3eb5f9b494697d6f726f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Matrix homeserver starts again by itself after a deploy. The pre-deploy backup asked it for a backup with `docker kill --signal USR2`. Docker takes that for a manual stop, so it no longer started the homeserver when it crashed. Nobody could use the brain's rooms until someone started it. The server now sends the signal to the process itself.
+
+  In an existing deployment, take over `deploy/scripts/create-predeploy-backup.ts` and `deploy/scripts/predeploy-backup-remote-steps.ts` together, with `brain init . --deploy` or `brains-ops upgrade .` in a fleet repository. After the next deploy, run `docker restart <service>-matrix` once on each server with a homeserver: Docker forgets the earlier signal only then.
+
+## 0.2.0-alpha.1343
+
+No changes in this release.
+
+## 0.2.0-alpha.1342
+
+No changes in this release.
+
+## 0.2.0-alpha.1341
+
+No changes in this release.
+
+## 0.2.0-alpha.1340
+
+No changes in this release.
+
+## 0.2.0-alpha.1339
+
+No changes in this release.
+
 ## 0.2.0-alpha.1338
 
 No changes in this release.

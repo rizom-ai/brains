@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "bun:test";
+import { spyOnEntityGet } from "@brains/entity-service/test";
 import { createMockLogger } from "@brains/test-utils";
 import type { BaseEntity } from "@brains/plugins";
 import {
@@ -106,6 +107,29 @@ describe("the newsletter of a published post", () => {
         },
       },
     ]);
+  });
+
+  it("shows the post's pictures as the post does, without their bytes", async () => {
+    const { harness, publish, newsletters } = await installed();
+    const post = {
+      entityType: "post",
+      content: "![The city](entity://image/city)",
+      visibility: "public" as const,
+      metadata: { title: "Dusk", slug: "dusk", status: "published" },
+    };
+    harness.addEntities([{ ...post, id: "Dusk" }]);
+    // An ordinary read of a real store puts the picture's bytes in the text.
+    const service = harness.getEntityService();
+    const stored = await service.getEntity({ entityType: "post", id: "Dusk" });
+    spyOnEntityGet(service).mockImplementation(async ({ entityType }) =>
+      stored && entityType === "post"
+        ? { ...stored, content: "![The city](data:image/png;base64,AAAA)" }
+        : null,
+    );
+
+    await publish("Dusk");
+
+    expect(await newsletters()).toMatchObject([{ content: post.content }]);
   });
 
   it("is written once when its post is announced twice at the same time", async () => {

@@ -23,6 +23,7 @@ import { jsonResponse } from "./editor-response";
 import { studioEntryContext } from "./entry-context";
 import type { UserPermissionLevel } from "@brains/sdk/interfaces";
 import {
+  SYSTEM_CHANNELS,
   studioOverviewContributionRegisterContract,
   studioOverviewContributionUnregisterContract,
   type EntityChangePayload,
@@ -490,6 +491,9 @@ const studioService = defineServicePlugin(
           }),
         { mode: "observe" },
       );
+      runtime.listen(SYSTEM_CHANNELS.shuttingDown, () => changes.close(), {
+        mode: "observe",
+      });
       runtime.answer(
         consoleJumpDestinationsContract,
         async ({ request: { permissionLevel } }) =>

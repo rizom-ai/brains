@@ -60,6 +60,7 @@ import { and, eq } from "drizzle-orm";
 import { EntityWriteConflictError } from "./entity-write-contracts";
 import {
   assertEntityWriteCondition,
+  EntityNotFoundError,
   StaleEntityUpdateError,
 } from "./entity-write-state";
 import { entityRevision } from "./entity-revision";
@@ -77,7 +78,7 @@ import {
   type FollowedWrite,
 } from "./entity-followers";
 import { EntityDeletion, type ReserveUnusedArtifact } from "./entity-deletion";
-import { EntityRenamer } from "./entity-renamer";
+import { EntityRenamer, storedRow } from "./entity-renamer";
 import { assertStaysOnTheSite } from "./public-entry-guard";
 
 function isUniqueConstraintError(error: unknown): boolean {
@@ -540,7 +541,7 @@ export class EntityMutations {
   private async refreshUnchangedEntity(
     plan: EntityUpdatePlan,
   ): Promise<EntityMutationResult> {
-    const { entity, options, contentHash } = plan;
+    const { entity, options, precondition, contentHash } = plan;
     await this.projectionStore.transferEntityAuthority(
       {
         entityType: entity.entityType,
@@ -548,6 +549,11 @@ export class EntityMutations {
       },
       async (transaction) => {
         options?.signal?.throwIfAborted();
+        // Deleted or renamed since it was planned: it has no file to write.
+        if (!(await storedRow(transaction, entity.entityType, entity.id)))
+          throw precondition
+            ? new EntityWriteConflictError(entity.entityType, entity.id)
+            : new EntityNotFoundError(entity);
         await plan.assertGroupingsCurrent();
         await this.recorder.bindAssetContent(
           transaction,
@@ -674,16 +680,16 @@ export class EntityMutations {
                   : undefined,
               ),
             );
-          if (
-            (precondition || options?.expectedContentHash !== undefined) &&
-            Number(updateResult.rowsAffected) === 0
-          ) {
+          if (Number(updateResult.rowsAffected) === 0) {
             if (precondition)
               throw new EntityWriteConflictError(
                 precondition.entityType,
                 precondition.entityId,
               );
-            throw new StaleEntityUpdateError();
+            if (options?.expectedContentHash !== undefined)
+              throw new StaleEntityUpdateError();
+            // Deleted or renamed since it was planned: nothing was saved.
+            throw new EntityNotFoundError(entity);
           }
           if (fold) {
             await transaction
@@ -824,12 +830,17 @@ export class EntityMutations {
     );
 
     if (exists) {
-      const result = await this.updateEntity({
-        entity,
-        ...(stagedAsset !== undefined && { stagedAsset }),
-        ...(options !== undefined && { options }),
-      });
-      return { ...result, created: false };
+      try {
+        const result = await this.updateEntity({
+          entity,
+          ...(stagedAsset !== undefined && { stagedAsset }),
+          ...(options !== undefined && { options }),
+        });
+        return { ...result, created: false };
+      } catch (error) {
+        // Deleted or renamed since the check: it is created after all.
+        if (!(error instanceof EntityNotFoundError)) throw error;
+      }
     }
 
     try {

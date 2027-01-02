@@ -1,5 +1,82 @@
 # @brains/job-queue
 
+## 0.2.0-alpha.1345
+
+### Patch Changes
+
+- Updated dependencies [[`0f62681`](https://github.com/rizom-ai/brains/commit/0f62681098b09a8f371b3fe6dffe70eb7c735926)]:
+  - @brains/utils@0.2.0-alpha.1345
+  - @brains/contracts@0.2.0-alpha.1345
+  - @brains/db@0.2.0-alpha.1345
+  - @brains/mcp-service@0.2.0-alpha.1345
+  - @brains/operation-context@0.2.0-alpha.1345
+
+## 0.2.0-alpha.1344
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1344
+  - @brains/db@0.2.0-alpha.1344
+  - @brains/operation-context@0.2.0-alpha.1344
+  - @brains/utils@0.2.0-alpha.1344
+  - @brains/mcp-service@0.2.0-alpha.1344
+
+## 0.2.0-alpha.1343
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1343
+  - @brains/db@0.2.0-alpha.1343
+  - @brains/operation-context@0.2.0-alpha.1343
+  - @brains/utils@0.2.0-alpha.1343
+  - @brains/mcp-service@0.2.0-alpha.1343
+
+## 0.2.0-alpha.1342
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1342
+  - @brains/db@0.2.0-alpha.1342
+  - @brains/operation-context@0.2.0-alpha.1342
+  - @brains/utils@0.2.0-alpha.1342
+  - @brains/mcp-service@0.2.0-alpha.1342
+
+## 0.2.0-alpha.1341
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1341
+  - @brains/db@0.2.0-alpha.1341
+  - @brains/operation-context@0.2.0-alpha.1341
+  - @brains/utils@0.2.0-alpha.1341
+  - @brains/mcp-service@0.2.0-alpha.1341
+
+## 0.2.0-alpha.1340
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1340
+  - @brains/db@0.2.0-alpha.1340
+  - @brains/operation-context@0.2.0-alpha.1340
+  - @brains/utils@0.2.0-alpha.1340
+  - @brains/mcp-service@0.2.0-alpha.1340
+
+## 0.2.0-alpha.1339
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1339
+  - @brains/db@0.2.0-alpha.1339
+  - @brains/operation-context@0.2.0-alpha.1339
+  - @brains/utils@0.2.0-alpha.1339
+  - @brains/mcp-service@0.2.0-alpha.1339
+
 ## 0.2.0-alpha.1338
 
 ### Patch Changes

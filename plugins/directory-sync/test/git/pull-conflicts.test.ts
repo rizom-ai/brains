@@ -8,7 +8,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { createSilentLogger } from "@brains/test-utils";
 import type { IGitSync } from "../../src/types";
 import { checkpointOf } from "../fixtures";
@@ -120,6 +120,136 @@ describe("a pull over changes the brain made", () => {
     ]);
     // The checkout is clean and ahead of the remote: nothing is left to merge.
     expect((await runGit(["status", "--porcelain"], dataDir)).trim()).toBe("");
+  });
+
+  /** Both sides start from `base`; the brain then writes one text and the remote the other. */
+  const bothChange = async (
+    path: string,
+    texts: { base: string; brain: string; remote: string },
+  ): Promise<{ kept: string; lost: string[] }> => {
+    mkdirSync(dirname(local(path)), { recursive: true });
+    writeFileSync(local(path), texts.base);
+    await gitSync.commit("base");
+    await gitSync.push();
+    await runGit(["pull"], cloneDir);
+    writeFileSync(local(path), texts.brain);
+    await gitSync.commit("the brain's export");
+    writeFileSync(remote(path), texts.remote);
+    await pushRemote("remote edit");
+
+    const { conflicts = [] } = await gitSync.pull();
+
+    expect((await runGit(["status", "--porcelain"], dataDir)).trim()).toBe("");
+    expect(conflicts.map((conflict) => conflict.path)).toEqual(
+      conflicts.map(() => path),
+    );
+    return {
+      kept: readFileSync(local(path), "utf8"),
+      lost: conflicts.map(({ text: lost }) => lost),
+    };
+  };
+
+  it("keeps the brain's side of an entry stored as YAML, and hands back the remote's", async () => {
+    const form = (intro: string): string =>
+      `title: Contact\nintro: ${intro}\nsubmitLabel: Send\n`;
+
+    expect(
+      await bothChange("form/contact.yaml", {
+        base: form("Write to us."),
+        brain: form("The owner's words."),
+        remote: form("A colleague's words."),
+      }),
+    ).toEqual({
+      kept: form("The owner's words."),
+      lost: [form("A colleague's words.")],
+    });
+  });
+
+  describe("to the details file of a document", () => {
+    const details = (fields: Record<string, unknown>): string =>
+      `${JSON.stringify(fields, null, 2)}\n`;
+    const base = {
+      visibility: "shared",
+      filename: "contract.pdf",
+      origin: "uploaded",
+    };
+    const change = (
+      brain: Record<string, unknown>,
+      remoteText: string,
+      start: Record<string, unknown> = base,
+    ): Promise<{ kept: string; lost: string[] }> =>
+      bothChange("document/contract.pdf.meta.json", {
+        base: details(start),
+        brain: details(brain),
+        remote: remoteText,
+      });
+
+    it("takes the fields each side changed, so a document made private stays private", async () => {
+      expect(
+        await change(
+          { ...base, visibility: "restricted" },
+          details({ ...base, filename: "contract-2027.pdf" }),
+        ),
+      ).toEqual({
+        kept: details({
+          ...base,
+          visibility: "restricted",
+          filename: "contract-2027.pdf",
+        }),
+        lost: [],
+      });
+    });
+
+    it("takes a document the remote made private, beside what the brain changed", async () => {
+      expect(
+        await change(
+          { ...base, filename: "contract-2027.pdf" },
+          details({ ...base, visibility: "restricted" }),
+        ),
+      ).toEqual({
+        kept: details({
+          ...base,
+          visibility: "restricted",
+          filename: "contract-2027.pdf",
+        }),
+        lost: [],
+      });
+    });
+
+    it("keeps the brain's value of a field both changed, and hands back the remote's details", async () => {
+      const theirs = details({
+        ...base,
+        filename: "theirs.pdf",
+        description: "From the repository.",
+      });
+      expect(await change({ ...base, filename: "ours.pdf" }, theirs)).toEqual({
+        kept: details({
+          ...base,
+          filename: "ours.pdf",
+          description: "From the repository.",
+        }),
+        lost: [theirs],
+      });
+    });
+
+    it("keeps who may read it as the brain has it when both changed that, groups included", async () => {
+      // As the brain writes them: a public document states no audience.
+      const { visibility, ...open } = base;
+      const theirs = details({ visibility, groups: ["board"], ...open });
+      expect(await change(open, theirs)).toEqual({
+        kept: details(open),
+        lost: [theirs],
+      });
+    });
+
+    it("keeps the brain's details whole when the remote's cannot be read", async () => {
+      const ours = { ...base, visibility: "restricted" };
+      const broken = '{\n  "visibility": "public",\n  "filename":\n';
+      expect(await change(ours, broken)).toEqual({
+        kept: details(ours),
+        lost: [broken],
+      });
+    });
   });
 
   it("hands a remote text back on every pull until it is acknowledged", async () => {

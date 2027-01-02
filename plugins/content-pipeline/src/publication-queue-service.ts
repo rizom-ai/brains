@@ -305,7 +305,7 @@ export class PublicationQueueService {
         (entry) => entry.entityId === entityId,
       );
       if (!waiting && !this.setAside.has(key)) return;
-      const entity = await this.context.entityService.getEntity({
+      const entity = await this.context.entityService.getEntityRaw({
         entityType,
         id: entityId,
         visibilityScope: internalFullScope("publication queue bookkeeping"),
@@ -343,7 +343,7 @@ export class PublicationQueueService {
           ?.result
       )
         return;
-      const entity = await this.context.entityService.getEntity({
+      const entity = await this.context.entityService.getEntityRaw({
         entityType,
         id: entityId,
         visibilityScope: internalFullScope("publication queue bookkeeping"),
@@ -384,7 +384,7 @@ export class PublicationQueueService {
     error: string,
   ): Promise<void> {
     await this.runExclusive(async () => {
-      const entity = await this.context.entityService.getEntity({
+      const entity = await this.context.entityService.getEntityRaw({
         entityType,
         id: entityId,
         visibilityScope: internalFullScope("publish failure bookkeeping"),
@@ -567,7 +567,7 @@ export class PublicationQueueService {
     entityType: string,
     entityId: string,
   ): Promise<BaseEntity> {
-    const entity = await this.context.entityService.getEntity({
+    const entity = await this.context.entityService.getEntityRaw({
       entityType,
       id: entityId,
       visibilityScope: internalFullScope(

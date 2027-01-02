@@ -198,6 +198,10 @@ MANIFEST
  * They are written once and never changed, so a second name for each is a
  * copy that takes no room. Refuses the deploy when none
  * appears, as the rest of the predeploy backup does.
+ *
+ * The host sends the signal. After a `docker kill`, whatever the signal, Docker
+ * no longer starts the container when it crashes or the server reboots, and the
+ * image holds only Tuwunel, so `docker exec` has no `kill` to run.
  */
 export function renderHomeserverBackupStep(
   options: { dir?: string; waitSeconds?: number } = {},
@@ -213,7 +217,13 @@ if docker ps --filter "name=^\${homeserver}$" --format '{{.Names}}' | grep -qx "
   }
   before="$(latest_homeserver_backup)"
   before="\${before:-0}"
-  docker kill --signal USR2 "$homeserver" >/dev/null
+  homeserver_pid="$(docker inspect "$homeserver" --format '{{.State.Pid}}')"
+  # Zero while it restarts, and a signal to zero goes to this script itself.
+  if [ "$homeserver_pid" -le 0 ]; then
+    echo "pre-deploy snapshot: the homeserver is not running" >&2
+    exit 1
+  fi
+  kill -USR2 "$homeserver_pid"
   after="$before"
   for attempt in $(seq 1 ${waitSeconds}); do
     after="$(latest_homeserver_backup)"

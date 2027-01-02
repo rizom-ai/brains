@@ -16,8 +16,9 @@ describe("renderNewsletterEmail", () => {
     expect(result.html).toContain("<strong>latest</strong>");
     expect(result.html).not.toContain("<script>alert");
     expect(result.html).toContain("This week&#39;s update");
-    expect(result.text).toContain("Hello");
-    expect(result.text).toContain("latest");
+    expect(result.text).toBe(
+      "Hello\n\nRead the latest post (https://example.com).",
+    );
   });
 });
 

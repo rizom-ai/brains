@@ -313,6 +313,8 @@ export interface EntityRuntimeAssets {
       readonly visibility?: EntityVisibility | undefined;
       /** Replace only this stored revision, never create or upsert. */
       readonly replace?: EntityOf<TDefinition> | undefined;
+      /** Save a new record, under the next free id when this one is taken. */
+      readonly deduplicate?: boolean | undefined;
     },
     asset: StagedAsset,
   ): Promise<{ readonly entityId: string }>;
