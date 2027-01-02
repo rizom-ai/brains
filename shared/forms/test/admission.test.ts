@@ -111,6 +111,61 @@ describe("a visitor the host could not tell from others", () => {
   });
 });
 
+describe("a form that keeps requests for networks that had none", () => {
+  const few = { ...policy, globalRequests: 10, networkRequests: 5 };
+  const admission = (now: () => number = (): number => start): FormAdmission =>
+    new FormAdmission(
+      createMemoryRuntimeStateNamespace(),
+      few,
+      { ...FORM, againRequests: 3 },
+      now,
+    );
+  const ask = (form: FormAdmission, peers: string[]): Promise<string[]> =>
+    peers.reduce<Promise<string[]>>(
+      async (before, peer) => [
+        ...(await before),
+        (await form.checkRequest(peer)).kind,
+      ],
+      Promise.resolve([]),
+    );
+  const first = (index: number): string => `198.51.${index}.1`;
+
+  it("gives the further ones to a few, and the rest to first ones only", async () => {
+    let now = start;
+    const form = admission(() => now);
+    expect(
+      await ask(form, [network, network, network, network, network]),
+    ).toEqual(["allowed", "allowed", "allowed", "allowed", "denied"]);
+    expect(await ask(form, [0, 1, 2, 3, 4, 5].map(first))).toEqual(
+      Array(6).fill("allowed"),
+    );
+    expect(await ask(form, [first(6)])).toEqual(["denied"]);
+    now += policy.windowSeconds * 1000;
+    expect(await ask(form, [network, network])).toEqual(["allowed", "allowed"]);
+  });
+
+  it("counts visitors it cannot tell apart among the further ones", async () => {
+    const form = admission();
+    const proxy = "10.0.0.2";
+    expect(await ask(form, [proxy, network, proxy, proxy, proxy])).toEqual([
+      "allowed",
+      "allowed",
+      "allowed",
+      "allowed",
+      "denied",
+    ]);
+    expect(await ask(form, [network, first(0)])).toEqual(["denied", "allowed"]);
+  });
+
+  it("does not take a network that only opened the form for one that asked", async () => {
+    const form = admission();
+    expect((await form.issue(network)).kind).toBe("issued");
+    expect(await ask(form, [network, network, network, network])).toEqual(
+      Array(4).fill("allowed"),
+    );
+  });
+});
+
 describe("contact admission", () => {
   it("requires explicit bounded policy and trusted socket identity", async () => {
     const state = createMemoryRuntimeStateNamespace();

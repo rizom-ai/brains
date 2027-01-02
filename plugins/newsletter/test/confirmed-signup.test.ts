@@ -392,6 +392,29 @@ describe("a public newsletter sign-up on Resend", () => {
     expect(b.mails).toHaveLength(100);
   });
 
+  it("still mails a visitor after ten networks posted all they can", async () => {
+    const b = await brain();
+    const route = b.plugin.getApiRoutes?.()[0];
+    if (!route?.admit) throw new Error("No signup admission");
+    const { admit } = route;
+    /** One post of the form, as the host handles it. */
+    const post = async (email: string, visitor: string): Promise<boolean> => {
+      if ((await admit(visitor)) !== null) return false;
+      const taken = await b.signUp(email);
+      return "success" in taken && taken.success;
+    };
+    for (const index of Array(100).keys())
+      await post(`made-up${index}@example.com`, `198.51.${index % 10}.1`);
+    expect(b.mails).toHaveLength(30);
+
+    expect(await post("new@example.com", "203.0.113.7")).toBe(true);
+    expect(b.mails.at(-1)?.to).toBe("new@example.com");
+
+    setSystemTime(Date.now() + 3_600_000 + 1);
+    expect(await post("later@example.com", "198.51.0.1")).toBe(true);
+    expect(await post("again@example.com", "198.51.0.1")).toBe(true);
+  });
+
   it("does not count a mail that was not sent", async () => {
     const b = await brain();
     b.transport.works = false;
