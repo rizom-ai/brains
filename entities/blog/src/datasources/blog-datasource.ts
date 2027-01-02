@@ -10,7 +10,7 @@ import {
   type EntityOf,
   type EntityReader,
 } from "@brains/sdk/entities";
-import { slugify } from "@brains/utils/string-utils";
+import { generateIdFromText } from "@brains/utils/string-utils";
 import { postWithData } from "../lib/post-markdown";
 import type {
   BlogPostWithData,
@@ -56,7 +56,7 @@ function postData(entity: EntityOf<PostDefinition>): BlogPostTransformed {
     ...post,
     frontmatter: { ...post.frontmatter, seriesName },
     metadata: { ...post.metadata, seriesName },
-    seriesUrl: `/series/${slugify(seriesName)}`,
+    seriesUrl: `/series/${generateIdFromText(seriesName)}`,
   };
 }
 

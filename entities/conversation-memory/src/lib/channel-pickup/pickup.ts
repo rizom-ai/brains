@@ -41,6 +41,7 @@ import { claimEntityType, pickUpClaims } from "./claims";
 import { proposeComments, type CommentPickupDeps } from "./comments";
 import {
   claimPickup,
+  giveBackPickup,
   holdsClaim,
   passPickup,
   pickupMachine,
@@ -328,7 +329,8 @@ function announcement(card: NoticeCard): string {
  * when insights are picked up, insights.
  * The bookmark alone decides what is processed: a run claims the range,
  * writes what it found (idempotently, by source message), and only then
- * moves the bookmark.
+ * moves the bookmark. A run that fails gives the range back, so the next try
+ * does not take it for another run's.
  */
 export async function pickUpChannel(
   teamDeps: ChannelPickupDeps,
@@ -341,7 +343,6 @@ export async function pickUpChannel(
   const now = teamDeps.now?.() ?? new Date();
   const count = await teamDeps.conversations.countMessages(conversationId);
   const stored = await teamDeps.bookmarks.get(conversationId);
-  const current: ChannelBookmark = stored ?? { processedThrough: 0 };
   const state = pickupState(stored, count, {
     now,
     claimTimeoutMs: teamDeps.claimTimeoutMs,
@@ -356,14 +357,47 @@ export async function pickUpChannel(
     jobId,
     at: now.toISOString(),
   });
-  const stillClaimed = async (): Promise<boolean> =>
-    holdsClaim(await teamDeps.bookmarks.get(conversationId), claimed);
   const won = stored
     ? await teamDeps.bookmarks.compareAndSet(conversationId, stored, claimed)
     : await teamDeps.bookmarks.setIfNotExists(conversationId, claimed);
   if (!won) return { status: "claimed-elsewhere" };
+  try {
+    return await readClaimed(teamDeps, {
+      conversation,
+      conversationId,
+      jobId,
+      now,
+      count,
+      claimed,
+    });
+  } catch (error) {
+    await updateBookmark(teamDeps.bookmarks, conversationId, (latest) =>
+      giveBackPickup(latest, claimed),
+    ).catch(() => false); // The run's own error is the one to report.
+    throw error;
+  }
+}
 
-  const from = current.processedThrough + 1;
+/** What `pickUpChannel` does with the range it claimed. */
+async function readClaimed(
+  teamDeps: ChannelPickupDeps,
+  run: {
+    conversation: NonNullable<
+      Awaited<ReturnType<ChannelPickupDeps["conversations"]["get"]>>
+    >;
+    conversationId: string;
+    jobId: string;
+    now: Date;
+    /** How many messages there were when the range was claimed. */
+    count: number;
+    /** The bookmark as this run left it when it took the range. */
+    claimed: ChannelBookmark;
+  },
+): Promise<ChannelPickupResult> {
+  const { conversation, conversationId, jobId, now, count, claimed } = run;
+  const stillClaimed = async (): Promise<boolean> =>
+    holdsClaim(await teamDeps.bookmarks.get(conversationId), claimed);
+  const from = claimed.processedThrough + 1;
   const contextSize = teamDeps.contextSize ?? DEFAULT_CONTEXT_SIZE;
   const firstRead = Math.max(1, from - contextSize);
   const messages = await teamDeps.conversations.getMessages(conversationId, {
@@ -524,7 +558,7 @@ export async function pickUpChannel(
     channelId: conversation.channelId,
     ...(channelName ? { channelName } : {}),
   } as const;
-  const rejected = new Set(current.rejected ?? []);
+  const rejected = new Set(claimed.rejected ?? []);
   const named = items.map((item, index) => ({
     item,
     id: flatId(
@@ -656,7 +690,7 @@ export async function pickUpChannel(
             context: heardContext,
             fresh: heardFresh,
             rejected,
-            own: current.own ?? {},
+            own: claimed.own ?? {},
             stillClaimed,
           },
         )
