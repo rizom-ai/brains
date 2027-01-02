@@ -35,6 +35,8 @@ const START_LIMITS: AttemptLimits = {
   overall: 1_000,
   windowSeconds: PENDING_TTL_SECONDS,
 };
+/** Of strangers' starts, those by networks that started one already. */
+const STRANGERS_AGAIN = 200;
 /** What a refused start is told to wait. */
 export const BRAIN_SIGN_IN_RETRY_AFTER_SECONDS: number =
   START_LIMITS.windowSeconds;
@@ -296,7 +298,10 @@ export class BrainSignIn {
     };
     this.now = options.now ?? Date.now;
     this.starts = {
-      strangers: new AttemptLimiter(START_LIMITS, this.now),
+      strangers: new AttemptLimiter(
+        { ...START_LIMITS, again: STRANGERS_AGAIN },
+        this.now,
+      ),
       known: new AttemptLimiter(START_LIMITS, this.now),
     };
   }
