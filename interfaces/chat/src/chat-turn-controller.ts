@@ -7,6 +7,8 @@ import {
 import {
   captureUrlViaAgent,
   matchSpaceSelector,
+  type ChannelIdentity,
+  type ChannelIdentityAccess,
 } from "@brains/sdk/internal/interface-runtime";
 import type { ActionEvent, Message, MessageContext } from "chat";
 import type {
@@ -19,10 +21,6 @@ import { answeringTo } from "./answering";
 import type { ChatInputBuilder } from "./chat-input-builder";
 import { roomEntryAttachment, type ReadEntry } from "./room-entry";
 import { isOfTeam, resolveOwnIdentity, resolveSpeaker } from "./chat-identity";
-import type {
-  ChatIdentityAccess,
-  ChatIdentityResolution,
-} from "./chat-identity";
 import { postBudgetRefusal, withPublicChatBudget } from "./public-chat-budget";
 import {
   APPROVAL_CANCEL_ACTION,
@@ -106,7 +104,7 @@ interface ChatTurnControllerDeps {
   uploadCoordinator: ChatUploadCoordinator;
   responseCoordinator: ChatResponseCoordinator;
   /** Resolved per call so production reads the auth service mounted at boot. */
-  identityAccess: () => ChatIdentityAccess | undefined;
+  identityAccess: () => ChannelIdentityAccess | undefined;
   /** Whether a message was removed for good, and may not be stored again. */
   isForgotten: (messageId: string) => Promise<boolean>;
   /** Whether the brain proposes comments from rooms about an entry. */
@@ -434,7 +432,7 @@ export class ChatTurnController {
   private async answer(
     turn: {
       thread: ChatThread;
-      identity: ChatIdentityResolution;
+      identity: ChannelIdentity;
       asker: Asker;
       place: Place;
     },
@@ -588,7 +586,7 @@ export class ChatTurnController {
     platform: ChatPlatform,
     thread: ChatThread,
     author: Pick<Message["author"], "userId" | "isMe" | "isBot">,
-  ): Promise<ChatIdentityResolution> {
+  ): Promise<ChannelIdentity> {
     return resolveSpeaker(
       {
         permissions: this.deps.host.context.permissions,
@@ -928,7 +926,7 @@ export class ChatTurnController {
           {
             agent: host.agent,
             permissions: {
-              getUserLevel: (): ChatIdentityResolution["permissionLevel"] =>
+              getUserLevel: (): ChannelIdentity["permissionLevel"] =>
                 identity.permissionLevel,
             },
           },

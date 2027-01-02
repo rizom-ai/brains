@@ -2,6 +2,7 @@ import {
   interfaceRuntime,
   shuttingDownChannel,
   withWebRoutes,
+  type ChannelIdentityAccess,
   type InterfaceRuntime,
 } from "@brains/sdk/internal/interface-runtime";
 import type { ResolveHostname } from "@brains/utils/safe-public-fetch";
@@ -53,7 +54,6 @@ import { openForgottenMessages } from "./forgotten-messages";
 import type { TellSlackDoor } from "./door-slack-adapter";
 import { prepareMatrixBot } from "./matrix-homeserver";
 import { matrixInviteDecision } from "./matrix-invites";
-import type { ChatIdentityAccess } from "./chat-identity";
 import { limitEveryRoomHistory } from "./matrix-history";
 import { ChatTurnController } from "./chat-turn-controller";
 import { clearDiscordMessageComponents } from "./discord-message-components";
@@ -84,7 +84,7 @@ export interface ChatInterfaceDeps {
    * supply a linked principal directly; production reads the brain's auth
    * backend, per call, because auth-service binds it after registration.
    */
-  identityAccess?: (() => ChatIdentityAccess | undefined) | undefined;
+  identityAccess?: (() => ChannelIdentityAccess | undefined) | undefined;
   /** The timer a failed start is tried again on; a test hands a fake clock. */
   scheduleRetry?: RetrySchedule | undefined;
 }
@@ -150,7 +150,7 @@ export function createChatInterface(
         logger.warn(message);
       const identityAccess =
         deps.identityAccess ??
-        ((): ChatIdentityAccess | undefined => runtime.auth());
+        ((): ChannelIdentityAccess | undefined => runtime.auth());
       const forgottenMessages = openForgottenMessages(
         runtime.classRuntimeState,
       );
