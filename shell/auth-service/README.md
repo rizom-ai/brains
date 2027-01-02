@@ -49,7 +49,7 @@ On plain `http://localhost` the first three drop the prefix and `Secure`, becaus
 
 ## Failed sign-ins
 
-Anybody can fail to sign in, so what a failure may do is limited (`src/failed-sign-ins.ts`). A failure is a passkey that does not verify, or a return from another brain that does not sign anyone in.
+Anybody can fail to sign in, so what a failure may do is limited (`src/failed-sign-ins.ts`). A failure is a passkey that does not verify, for whatever reason, or a return from another brain that does not sign anyone in.
 
 - **Only failures are counted, after the check.** A passkey saved for this brain signs in whatever failed before, from the attacker's own network and behind an unnamed proxy too. Setup links and returns from another brain that succeed are not touched either. No count is kept per account or per passkey: a stranger could use it up for the owner.
 - **Counted:** 30 in ten minutes from one network (an IPv4 /24 or IPv6 /64, of the visitor's address as the host resolves it), and 1,000 from all of them. Past that nothing is written, and a failed passkey is answered 429 with `Retry-After`.
