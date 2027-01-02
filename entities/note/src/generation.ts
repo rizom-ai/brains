@@ -5,6 +5,7 @@ import type {
 import {
   ensureUniqueTitle,
   entityRuntime,
+  readSourceMaterial,
   uniqueTitleContext,
 } from "@brains/sdk/internal/entity-runtime";
 import { slugify } from "@brains/utils/string-utils";
@@ -15,9 +16,13 @@ import type { noteMetadataSchema } from "./schemas/note";
 export const noteGenerationJobSchema: z.ZodObject<{
   prompt: z.ZodString;
   title: z.ZodOptional<z.ZodString>;
+  sourceEntityType: z.ZodOptional<z.ZodString>;
+  sourceEntityIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
 }> = z.object({
   prompt: z.string(),
   title: z.string().optional(),
+  sourceEntityType: z.string().optional(),
+  sourceEntityIds: z.array(z.string()).optional(),
 });
 
 export type NoteGenerationJobData = z.output<typeof noteGenerationJobSchema>;
@@ -29,9 +34,9 @@ export const generatedNoteSchema: z.ZodObject<{
 }> = z.object({ title: z.string(), body: z.string() });
 
 /**
- * The note's `note:generation`: a note written from a prompt through the
- * note's generation template, under a title that is free, saved beside any
- * note that already has its id.
+ * The note's `note:generation`: a note written from a prompt, and from the
+ * sources it names, through the note's generation template, under a title that
+ * is free, saved beside any note that already has its id.
  */
 export const noteGeneration: EntityGenerationDeclaration<
   typeof noteGenerationJobSchema,
@@ -43,6 +48,8 @@ export const noteGeneration: EntityGenerationDeclaration<
   ): Promise<EntityGenerationResult<typeof noteMetadataSchema>> => {
     const { input, ai, progress } = context;
     const runtime = entityRuntime(context);
+    const source = await readSourceMaterial(runtime.anyEntities, input);
+    if ("error" in source) return { success: false, error: source.error };
     await progress.report({
       progress: 10,
       message: "Generating note content with AI",
@@ -50,7 +57,7 @@ export const noteGeneration: EntityGenerationDeclaration<
     const generated = await ai.generate(
       {
         template: "generation",
-        prompt: input.prompt,
+        prompt: `${input.prompt}${source.text ? `\n\nWrite the note from this source material:\n\n${source.text}` : ""}`,
         representedIdentity: "none",
       },
       generatedNoteSchema,

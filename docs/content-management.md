@@ -217,7 +217,7 @@ Some entity types own generation or capture workflows:
 
 - links can be created from a URL and captured/summarized through `system_create`
 - images can be preserved from uploads through `system_create` or generated from prompts through `system_generate`
-- posts, decks, newsletters, and social posts can be generated from prompts or resolved source entities through `system_generate`
+- posts, notes, decks, paperstages, newsletters, and social posts can be generated from prompts or resolved source entities through `system_generate`
 - topics, skills, and SWOT entries are usually derived from existing content
 
 Create and generate requests use the standard confirmation flow before anything is persisted or queued. After confirmation, a generation call may return `{ status: "generating", jobId }` instead of an immediate entity. Check job status through runtime tools or wait for progress in MCP/chat clients.

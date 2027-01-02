@@ -1,3 +1,5 @@
+import type { GitConnectRefusal } from "../types/results";
+
 /**
  * What an operator reads when a first connection was refused: in the startup
  * log, in sync status, in operational health and in Studio's Sync page.
@@ -5,6 +7,27 @@
  */
 export const GIT_CONNECT_REFUSED =
   "Git sync is off: the content directory and the repository both hold content, so nothing was checked out or deleted. Choose in plugins.directory-sync.git.whenBothHaveContent: keep-brain (the brain's content becomes the repository's) or keep-repository (the repository's content replaces the brain's), or connect an empty repository. Then restart.";
+
+/** How many of a repository's branches are named, and how long a name may be. */
+const NAMED_BRANCHES = 3;
+const NAMED_BRANCH_LENGTH = 30;
+
+const shortened = (name: string): string =>
+  name.length > NAMED_BRANCH_LENGTH
+    ? `${name.slice(0, NAMED_BRANCH_LENGTH)}…`
+    : name;
+
+/** What an operator reads, in the same places, when a start was refused. */
+export function refusalMessage(
+  refusal: GitConnectRefusal,
+  branch: string = "main",
+): string {
+  if (refusal.refused === "both-have-content") return GIT_CONNECT_REFUSED;
+  const { branches } = refusal;
+  const others = branches.length - NAMED_BRANCHES;
+  const named = branches.slice(0, NAMED_BRANCHES).map(shortened).join(", ");
+  return `Git sync is off: the repository has no branch "${shortened(branch)}". It has: ${named}${others > 0 ? ` and ${others} more` : ""}. Nothing was checked out or changed. Set plugins.directory-sync.git.branch to the branch that holds the content, or make the missing one in the repository. Then restart.`;
+}
 
 /**
  * The same refusal, made by a sync on a running brain that reached the

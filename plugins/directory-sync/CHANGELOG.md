@@ -1,5 +1,97 @@
 # @brains/directory-sync
 
+## 0.2.0-alpha.1344
+
+### Patch Changes
+
+- [#2228](https://github.com/rizom-ai/brains/pull/2228) [`7c98bc9`](https://github.com/rizom-ai/brains/commit/7c98bc9d8c1f272560e5cb99baed7b850d56ae68) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A new brain whose content repository has no `main` branch now says so. Older repositories often use `master`. Before, the brain started and reported itself as healthy, but syncing was missing altogether: entries were written to no file and no repository, and only the log said why.
+
+  The brain now keeps its files as usual and runs without Git. **Settings → Sync**, the sync status and the health check say that the repository has no such branch and name the ones it has. Set `git.branch` in `brain.yaml` to the right one and restart.
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1344
+  - @brains/content-formatters@0.2.0-alpha.1344
+  - @brains/contracts@0.2.0-alpha.1344
+  - @brains/document@0.2.0-alpha.1344
+  - @brains/entity-placement@0.2.0-alpha.1344
+  - @brains/image@0.2.0-alpha.1344
+  - @brains/utils@0.2.0-alpha.1344
+
+## 0.2.0-alpha.1343
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1343
+  - @brains/document@0.2.0-alpha.1343
+  - @brains/image@0.2.0-alpha.1343
+  - @brains/entity-placement@0.2.0-alpha.1343
+  - @brains/content-formatters@0.2.0-alpha.1343
+  - @brains/contracts@0.2.0-alpha.1343
+  - @brains/utils@0.2.0-alpha.1343
+
+## 0.2.0-alpha.1342
+
+### Patch Changes
+
+- [#2220](https://github.com/rizom-ai/brains/pull/2220) [`2327351`](https://github.com/rizom-ai/brains/commit/2327351c5b734b5c2b0b3088f53fd6bbebf6612a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A Markdown or YAML file that is not saved as UTF-8 is now left alone. Older Windows programs write such files. Before, the brain imported one with damaged letters ("Caf? na?ve"), or cut it off at the first unreadable character, and the next edit wrote that over the original in the folder and in the repository.
+
+  The file now keeps every byte. It is not imported and not written over, and **Settings → Sync** names it and says what to do. Save it as UTF-8 and it is imported. Other files sync as usual.
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1342
+  - @brains/content-formatters@0.2.0-alpha.1342
+  - @brains/contracts@0.2.0-alpha.1342
+  - @brains/document@0.2.0-alpha.1342
+  - @brains/entity-placement@0.2.0-alpha.1342
+  - @brains/image@0.2.0-alpha.1342
+  - @brains/utils@0.2.0-alpha.1342
+
+## 0.2.0-alpha.1341
+
+### Patch Changes
+
+- [#2218](https://github.com/rizom-ai/brains/pull/2218) [`c5ccd73`](https://github.com/rizom-ai/brains/commit/c5ccd7340280a446d4edb460bbf23e9c0a7622c9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When a Git pull meets a change the brain made to the same lines, the brain's version now stays for every kind of entry. Before, that held for Markdown files only. A form, a language version, a reference or a Studio grouping that was edited on both sides took the repository's text, and the edit made in the brain was gone without a word. The repository's text is now kept as a conflict in the Inbox, as it already was for notes and posts.
+
+  A document's details are merged one by one. If you make a PDF private while a colleague corrects its file name in the repository, the PDF is private and has the new name; before, it was shared again. When both sides change the same detail, the brain's stays and **Settings → Sync** names the file.
+
+  A conflicting file whose header is broken no longer stops every later sync. Its text goes to the Inbox, for Admins only.
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1341
+  - @brains/image@0.2.0-alpha.1341
+  - @brains/entity-placement@0.2.0-alpha.1341
+  - @brains/content-formatters@0.2.0-alpha.1341
+  - @brains/contracts@0.2.0-alpha.1341
+  - @brains/document@0.2.0-alpha.1341
+  - @brains/utils@0.2.0-alpha.1341
+
+## 0.2.0-alpha.1340
+
+### Patch Changes
+
+- Updated dependencies [[`c259d59`](https://github.com/rizom-ai/brains/commit/c259d5931ae8bb263a49a8e2b05f44b4f9a593e9)]:
+  - @brains/sdk@0.2.0-alpha.1340
+  - @brains/image@0.2.0-alpha.1340
+  - @brains/entity-placement@0.2.0-alpha.1340
+  - @brains/content-formatters@0.2.0-alpha.1340
+  - @brains/contracts@0.2.0-alpha.1340
+  - @brains/document@0.2.0-alpha.1340
+  - @brains/utils@0.2.0-alpha.1340
+
+## 0.2.0-alpha.1339
+
+### Patch Changes
+
+- Updated dependencies [[`01fa09d`](https://github.com/rizom-ai/brains/commit/01fa09da44267035417b58dcc399f27e5dc24bb5)]:
+  - @brains/sdk@0.2.0-alpha.1339
+  - @brains/image@0.2.0-alpha.1339
+  - @brains/entity-placement@0.2.0-alpha.1339
+  - @brains/content-formatters@0.2.0-alpha.1339
+  - @brains/contracts@0.2.0-alpha.1339
+  - @brains/document@0.2.0-alpha.1339
+  - @brains/utils@0.2.0-alpha.1339
+
 ## 0.2.0-alpha.1338
 
 ### Patch Changes

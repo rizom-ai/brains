@@ -1,5 +1,87 @@
 # @brains/entity-service
 
+## 0.2.0-alpha.1344
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1344
+  - @brains/contracts@0.2.0-alpha.1344
+  - @brains/db@0.2.0-alpha.1344
+  - @brains/operation-context@0.2.0-alpha.1344
+  - @brains/utils@0.2.0-alpha.1344
+  - @brains/job-queue@0.2.0-alpha.1344
+  - @brains/messaging-service@0.2.0-alpha.1344
+
+## 0.2.0-alpha.1343
+
+### Patch Changes
+
+- [#2225](https://github.com/rizom-ai/brains/pull/2225) [`34cfeab`](https://github.com/rizom-ai/brains/commit/34cfeab0d5d45b949d86c030be33441be25b0e84) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A change that reaches an entry just after it was deleted or renamed is no longer reported as saved. Background work that updates an entry, such as keeping a book's EPUB or a plugin of your own, could write at the moment someone deleted it. The text went nowhere, the answer said it was saved, and the log kept repeating that a file could not be written.
+
+  Such a write now fails with "Entity not found", as it already did when the entry was gone before it began. A plugin that creates or replaces an entry in one call (`upsertEntity`) gets the entry created.
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1343
+  - @brains/contracts@0.2.0-alpha.1343
+  - @brains/db@0.2.0-alpha.1343
+  - @brains/operation-context@0.2.0-alpha.1343
+  - @brains/utils@0.2.0-alpha.1343
+  - @brains/job-queue@0.2.0-alpha.1343
+  - @brains/messaging-service@0.2.0-alpha.1343
+
+## 0.2.0-alpha.1342
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1342
+  - @brains/contracts@0.2.0-alpha.1342
+  - @brains/db@0.2.0-alpha.1342
+  - @brains/operation-context@0.2.0-alpha.1342
+  - @brains/utils@0.2.0-alpha.1342
+  - @brains/job-queue@0.2.0-alpha.1342
+  - @brains/messaging-service@0.2.0-alpha.1342
+
+## 0.2.0-alpha.1341
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1341
+  - @brains/contracts@0.2.0-alpha.1341
+  - @brains/db@0.2.0-alpha.1341
+  - @brains/operation-context@0.2.0-alpha.1341
+  - @brains/utils@0.2.0-alpha.1341
+  - @brains/job-queue@0.2.0-alpha.1341
+  - @brains/messaging-service@0.2.0-alpha.1341
+
+## 0.2.0-alpha.1340
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1340
+  - @brains/contracts@0.2.0-alpha.1340
+  - @brains/db@0.2.0-alpha.1340
+  - @brains/operation-context@0.2.0-alpha.1340
+  - @brains/utils@0.2.0-alpha.1340
+  - @brains/job-queue@0.2.0-alpha.1340
+  - @brains/messaging-service@0.2.0-alpha.1340
+
+## 0.2.0-alpha.1339
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1339
+  - @brains/contracts@0.2.0-alpha.1339
+  - @brains/db@0.2.0-alpha.1339
+  - @brains/operation-context@0.2.0-alpha.1339
+  - @brains/utils@0.2.0-alpha.1339
+  - @brains/job-queue@0.2.0-alpha.1339
+  - @brains/messaging-service@0.2.0-alpha.1339
+
 ## 0.2.0-alpha.1338
 
 ### Patch Changes

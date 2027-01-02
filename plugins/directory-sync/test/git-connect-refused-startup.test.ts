@@ -33,6 +33,7 @@ import {
   GIT_CONNECT_REFUSED,
   GIT_CONNECT_REFUSED_AT_SYNC,
   GIT_NOT_CONNECTED_YET,
+  refusalMessage,
 } from "../src/lib/git-connect-refusal";
 import type { DirectorySyncConfigInput } from "../src/types";
 import { runGit } from "./git/real-git";
@@ -66,7 +67,12 @@ interface Started {
 
 /** With `refusedBefore`, the start before this one recorded its refusal. */
 async function start(
-  options: { whenBothHaveContent?: "keep-brain"; refusedBefore?: boolean } = {},
+  options: {
+    whenBothHaveContent?: "keep-brain";
+    refusedBefore?: boolean;
+    /** The branch the repository's commits are on. */
+    remoteBranch?: string;
+  } = {},
 ): Promise<Started> {
   const { whenBothHaveContent } = options;
   const root = mkdtempSync(join(tmpdir(), "test-connect-refused-"));
@@ -94,7 +100,10 @@ async function start(
     ],
     seed,
   );
-  await runGit(["push", "origin", "HEAD:main"], seed);
+  await runGit(
+    ["push", "origin", `HEAD:${options.remoteBranch ?? "main"}`],
+    seed,
+  );
 
   const socketPath = gitBrokerSocketPath(join(root, "runtime"));
   const config: DirectorySyncConfigInput = {
@@ -236,6 +245,22 @@ describe("a start that refuses to connect the repository", () => {
       expect(GIT_CONNECT_REFUSED).toContain(part);
   });
 
+  it("names a few of many branches, within a recorded issue", () => {
+    const branches = Array.from(
+      { length: 12 },
+      (_, index) => `${index}-${"long".repeat(50)}`,
+    );
+    const text = refusalMessage(
+      { refused: "branch-missing", branches },
+      "x".repeat(200),
+    );
+
+    expect(text.length).toBeLessThanOrEqual(400);
+    expect(text).toContain("0-long");
+    expect(text).toContain("and 9 more");
+    expect(text).toEndWith("Then restart.");
+  });
+
   it("starts on the brain's own content, without Git, and reports why", async () => {
     const { checkout, harness, plugin, tools } = await start();
 
@@ -269,6 +294,30 @@ describe("a start that refuses to connect the repository", () => {
         refused: GIT_CONNECT_REFUSED,
       }).slice(1, -1),
     );
+  }, 60_000);
+
+  it("starts without Git when the repository lacks the branch, and says which it has", async () => {
+    const { harness, plugin, tools } = await start({ remoteBranch: "master" });
+
+    expect(plugin.hasGitSync()).toBe(false);
+    const [reason, ...others] = await connectionIssues(harness);
+    expect(others).toEqual([]);
+    for (const part of [
+      'has no branch "main"',
+      "It has: master.",
+      "Nothing was checked out or changed",
+      "plugins.directory-sync.git.branch",
+    ])
+      expect(reason).toContain(part);
+    expect(await connectionHealth(harness)).toMatchObject({
+      status: "degraded",
+      message: reason,
+    });
+    expect(await gitStatus(tools)).toEqual({
+      configured: true,
+      connected: false,
+      refused: reason,
+    });
   }, 60_000);
 
   it("clears the report once a later start connects", async () => {

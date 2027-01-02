@@ -293,7 +293,7 @@ export class PublishExecutor implements PublishEntityExecutor {
   private async attemptedEntity(
     attempt: PublishAttempt,
   ): Promise<BaseEntity | null> {
-    return this.deps.context.entityService.getEntity({
+    return this.deps.context.entityService.getEntityRaw({
       entityType: attempt.entityType,
       id: attempt.entityId,
       visibilityScope: internalFullScope("interrupted publish bookkeeping"),
@@ -742,7 +742,7 @@ export class PublishExecutor implements PublishEntityExecutor {
     // why a non-public entity cannot be published; an unscoped read sees
     // public entities only and would report it as missing.
     if (id) {
-      const entity = await this.deps.context.entityService.getEntity({
+      const entity = await this.deps.context.entityService.getEntityRaw({
         entityType,
         id,
         visibilityScope: internalFullScope(

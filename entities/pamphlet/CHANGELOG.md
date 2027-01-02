@@ -1,5 +1,71 @@
 # @brains/pamphlet
 
+## 0.2.0-alpha.1344
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1344
+  - @rizom/brain-ui@0.2.0-alpha.1344
+  - @brains/media-page-composer@0.2.0-alpha.1344
+  - @brains/media-renderer@0.2.0-alpha.1344
+  - @brains/utils@0.2.0-alpha.1344
+
+## 0.2.0-alpha.1343
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1343
+  - @brains/media-page-composer@0.2.0-alpha.1343
+  - @rizom/brain-ui@0.2.0-alpha.1343
+  - @brains/media-renderer@0.2.0-alpha.1343
+  - @brains/utils@0.2.0-alpha.1343
+
+## 0.2.0-alpha.1342
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1342
+  - @rizom/brain-ui@0.2.0-alpha.1342
+  - @brains/media-page-composer@0.2.0-alpha.1342
+  - @brains/media-renderer@0.2.0-alpha.1342
+  - @brains/utils@0.2.0-alpha.1342
+
+## 0.2.0-alpha.1341
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1341
+  - @brains/media-page-composer@0.2.0-alpha.1341
+  - @rizom/brain-ui@0.2.0-alpha.1341
+  - @brains/media-renderer@0.2.0-alpha.1341
+  - @brains/utils@0.2.0-alpha.1341
+
+## 0.2.0-alpha.1340
+
+### Patch Changes
+
+- Updated dependencies [[`c259d59`](https://github.com/rizom-ai/brains/commit/c259d5931ae8bb263a49a8e2b05f44b4f9a593e9)]:
+  - @brains/sdk@0.2.0-alpha.1340
+  - @brains/media-page-composer@0.2.0-alpha.1340
+  - @rizom/brain-ui@0.2.0-alpha.1340
+  - @brains/media-renderer@0.2.0-alpha.1340
+  - @brains/utils@0.2.0-alpha.1340
+
+## 0.2.0-alpha.1339
+
+### Patch Changes
+
+- Updated dependencies [[`77bdecf`](https://github.com/rizom-ai/brains/commit/77bdecfae91a51dd635bc6e4807efb5e41cf1491), [`01fa09d`](https://github.com/rizom-ai/brains/commit/01fa09da44267035417b58dcc399f27e5dc24bb5)]:
+  - @brains/media-renderer@0.2.0-alpha.1339
+  - @brains/sdk@0.2.0-alpha.1339
+  - @brains/media-page-composer@0.2.0-alpha.1339
+  - @rizom/brain-ui@0.2.0-alpha.1339
+  - @brains/utils@0.2.0-alpha.1339
+
 ## 0.2.0-alpha.1338
 
 ### Patch Changes

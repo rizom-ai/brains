@@ -1,5 +1,5 @@
 import { markdownToHtml } from "@rizom/brain-ui/internal";
-import { stripMarkdown } from "@brains/utils/markdown";
+import { markdownToText } from "@brains/utils/markdown-mail";
 import { escapeHtml } from "@brains/utils/string-utils";
 
 export interface RenderNewsletterEmailInput {
@@ -32,7 +32,7 @@ export function renderNewsletterEmail(
     ? `
     <footer class="footer"><a href="${escapeHtml(unsubscribeUrl)}">Unsubscribe</a></footer>`
     : "";
-  const text = stripMarkdown(input.content);
+  const text = markdownToText(input.content);
 
   return {
     html: `<!doctype html>
