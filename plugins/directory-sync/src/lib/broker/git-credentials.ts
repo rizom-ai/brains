@@ -31,6 +31,53 @@ export const GIT_NON_INTERACTIVE_ENV: Readonly<Record<string, string>> = {
 };
 
 /**
+ * Git without the settings of the computer and of whoever runs the brain.
+ * They are made for somebody's own work, and some of them stop or change
+ * what the brain commits: a signature asked for, a merge refused, line ends
+ * rewritten. A setting meant for the content goes in the checkout's own
+ * configuration, which still counts.
+ */
+export const ISOLATED_GIT_ENV: Readonly<Record<string, string>> = {
+  GIT_CONFIG_NOSYSTEM: "1",
+  GIT_CONFIG_GLOBAL: "/dev/null",
+  GIT_ATTR_NOSYSTEM: "1",
+};
+
+/** Whether Git reaches this address through the file system. */
+function isLocalRemote(remoteUrl: string): boolean {
+  return remoteUrl.includes("://")
+    ? remoteUrl.startsWith("file://")
+    : remoteUrl !== "" && !/^[^/]+:/u.test(remoteUrl);
+}
+
+/**
+ * The Git that serves a repository on this computer, started by the transfer.
+ * It is the other side, and not the brain's: it keeps the computer's settings,
+ * as one on a server keeps the server's. Git serves the repository of another
+ * account only where `safe.directory` in those settings names it, because it
+ * runs that repository's hooks, and the brain does not decide that for them.
+ */
+export function localServer(
+  remoteUrl: string,
+  service: "upload-pack" | "receive-pack",
+): string | undefined {
+  if (!isLocalRemote(remoteUrl)) return undefined;
+  const names = Object.keys(ISOLATED_GIT_ENV);
+  const own = names.flatMap((name) => {
+    const value = process.env[name];
+    return value === undefined
+      ? []
+      : [`${name}='${value.replaceAll("'", "'\\''")}'`];
+  });
+  return [
+    "env",
+    ...names.map((name) => `-u ${name}`),
+    ...own,
+    `git-${service}`,
+  ].join(" ");
+}
+
+/**
  * Configuration every managed Git process runs under.
  *
  * Hooks are arbitrary code the broker did not sanction, running inside the
@@ -39,10 +86,18 @@ export const GIT_NON_INTERACTIVE_ENV: Readonly<Record<string, string>> = {
  * outlive the group. Automatic maintenance can do the same by forking work
  * that outlasts the command that triggered it. Neither can escape what
  * never runs.
+ *
+ * Somebody's own ignore and attributes files are read from their usual place
+ * without any setting, so they are named away here. The content folder may
+ * belong to another account, as a mounted one does: Git takes that it is
+ * trusted from nobody else once it reads no other settings.
  */
 export const MANAGED_GIT_CONFIG: ReadonlyArray<readonly [string, string]> = [
   ["core.hooksPath", "/dev/null"],
   ["maintenance.auto", "false"],
+  ["core.excludesFile", "/dev/null"],
+  ["core.attributesFile", "/dev/null"],
+  ["safe.directory", "*"],
 ];
 
 /**
@@ -82,8 +137,18 @@ export function buildGitCredentialEnv(
     ]);
   }
 
+  const uploadPack = localServer(remoteUrl, "upload-pack");
+  const receivePack = localServer(remoteUrl, "receive-pack");
+  if (uploadPack && receivePack) {
+    config.push(
+      ["remote.origin.uploadpack", uploadPack],
+      ["remote.origin.receivepack", receivePack],
+    );
+  }
+
   return {
     ...GIT_NON_INTERACTIVE_ENV,
+    ...ISOLATED_GIT_ENV,
     GIT_CONFIG_COUNT: String(config.length),
     ...Object.fromEntries(
       config.flatMap(([key, value], index) => [

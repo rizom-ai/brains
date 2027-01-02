@@ -1,5 +1,104 @@
 # @brains/newsletter
 
+## 0.2.0-alpha.1360
+
+### Patch Changes
+
+- Updated dependencies [[`84dc45a`](https://github.com/rizom-ai/brains/commit/84dc45a6e9d3d7c903649a8745cd14e3b35bcf2a)]:
+  - @brains/contracts@0.2.0-alpha.1360
+  - @brains/utils@0.2.0-alpha.1360
+  - @brains/sdk@0.2.0-alpha.1360
+  - @rizom/brain-ui@0.2.0-alpha.1360
+  - @brains/atproto-contracts@0.2.0-alpha.1360
+  - @brains/forms@0.2.0-alpha.1360
+  - @brains/site-composition@0.2.0-alpha.1360
+  - @brains/image@0.2.0-alpha.1360
+
+## 0.2.0-alpha.1359
+
+### Patch Changes
+
+- [#2251](https://github.com/rizom-ai/brains/pull/2251) [`d0357e4`](https://github.com/rizom-ai/brains/commit/d0357e44b0a4ae6d525e547ca0719bd0ef230a1f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A few networks can no longer use up the newsletter's sign-ups for everyone else. The form still takes 100 attempts an hour and 10 from one network, but only 20 of the 100 now go to networks that made one already. The other 80 are kept for first attempts, so it takes 80 networks instead of 10 to close the form and the brain's confirmation mails. Visitors behind a proxy the brain was not told about share the 20, where they shared 100 before: set `http.proxy` to match your proxy.
+- Updated dependencies [[`d0357e4`](https://github.com/rizom-ai/brains/commit/d0357e44b0a4ae6d525e547ca0719bd0ef230a1f)]:
+  - @brains/utils@0.2.0-alpha.1359
+  - @brains/forms@0.2.0-alpha.1359
+  - @brains/sdk@0.2.0-alpha.1359
+  - @rizom/brain-ui@0.2.0-alpha.1359
+  - @brains/atproto-contracts@0.2.0-alpha.1359
+  - @brains/contracts@0.2.0-alpha.1359
+  - @brains/image@0.2.0-alpha.1359
+  - @brains/site-composition@0.2.0-alpha.1359
+
+## 0.2.0-alpha.1358
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1358
+  - @rizom/brain-ui@0.2.0-alpha.1358
+  - @brains/atproto-contracts@0.2.0-alpha.1358
+  - @brains/contracts@0.2.0-alpha.1358
+  - @brains/forms@0.2.0-alpha.1358
+  - @brains/image@0.2.0-alpha.1358
+  - @brains/site-composition@0.2.0-alpha.1358
+  - @brains/utils@0.2.0-alpha.1358
+
+## 0.2.0-alpha.1357
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1357
+  - @rizom/brain-ui@0.2.0-alpha.1357
+  - @brains/atproto-contracts@0.2.0-alpha.1357
+  - @brains/contracts@0.2.0-alpha.1357
+  - @brains/forms@0.2.0-alpha.1357
+  - @brains/image@0.2.0-alpha.1357
+  - @brains/site-composition@0.2.0-alpha.1357
+  - @brains/utils@0.2.0-alpha.1357
+
+## 0.2.0-alpha.1356
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1356
+  - @rizom/brain-ui@0.2.0-alpha.1356
+  - @brains/atproto-contracts@0.2.0-alpha.1356
+  - @brains/contracts@0.2.0-alpha.1356
+  - @brains/forms@0.2.0-alpha.1356
+  - @brains/image@0.2.0-alpha.1356
+  - @brains/site-composition@0.2.0-alpha.1356
+  - @brains/utils@0.2.0-alpha.1356
+
+## 0.2.0-alpha.1355
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1355
+  - @rizom/brain-ui@0.2.0-alpha.1355
+  - @brains/atproto-contracts@0.2.0-alpha.1355
+  - @brains/contracts@0.2.0-alpha.1355
+  - @brains/forms@0.2.0-alpha.1355
+  - @brains/image@0.2.0-alpha.1355
+  - @brains/site-composition@0.2.0-alpha.1355
+  - @brains/utils@0.2.0-alpha.1355
+
+## 0.2.0-alpha.1354
+
+### Patch Changes
+
+- Updated dependencies [[`72338be`](https://github.com/rizom-ai/brains/commit/72338bef691707579761359cfc6734948624205f)]:
+  - @brains/contracts@0.2.0-alpha.1354
+  - @brains/sdk@0.2.0-alpha.1354
+  - @rizom/brain-ui@0.2.0-alpha.1354
+  - @brains/atproto-contracts@0.2.0-alpha.1354
+  - @brains/forms@0.2.0-alpha.1354
+  - @brains/site-composition@0.2.0-alpha.1354
+  - @brains/image@0.2.0-alpha.1354
+  - @brains/utils@0.2.0-alpha.1354
+
 ## 0.2.0-alpha.1353
 
 ### Patch Changes

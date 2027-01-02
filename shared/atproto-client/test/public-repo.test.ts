@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import type { FetchLike } from "@brains/utils/fetch-like";
 import { UnsafePublicResourceError } from "@brains/utils/safe-public-fetch";
-import { PublicRepoReader, RepoGoneError } from "../src";
+import { didWebDocumentUrl, PublicRepoReader, RepoGoneError } from "../src";
 
 const REPO = "did:plc:author";
 const PDS = "https://pds.author.example";
@@ -185,5 +185,19 @@ describe("PublicRepoReader", () => {
     await expect(
       repo.getRecord({ collection: POSTS, rkey: "gone" }),
     ).rejects.toThrow("Could not locate record");
+  });
+});
+
+describe("where a did:web document is served", () => {
+  it("decodes the host and the path", () => {
+    expect(didWebDocumentUrl("did:web:localhost%3A8080:ids:ada")).toBe(
+      "https://localhost:8080/ids/ada/did.json",
+    );
+  });
+
+  it("names the id when it cannot be read", () => {
+    expect(() => didWebDocumentUrl("did:web:100%.example")).toThrow(
+      "Invalid did:web value: did:web:100%.example",
+    );
   });
 });

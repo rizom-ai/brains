@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { join, resolve } from "node:path";
 import { isBrainDataEmpty } from "./seed-content";
 import type { Logger } from "@brains/utils/logger";
+import { buildGitCredentialEnv } from "./broker/git-credentials";
 
 export interface ContentRemoteBootstrapOptions {
   gitUrl?: string | undefined;
@@ -19,7 +20,10 @@ export interface ContentRemoteBootstrapOptions {
 }
 
 async function git(cwd: string, args: string[]): Promise<void> {
-  const result = await runProcess(["git", ...args], { cwd });
+  const result = await runProcess(["git", ...args], {
+    cwd,
+    env: { ...process.env, ...buildGitCredentialEnv("", undefined) },
+  });
   if (result.exitCode !== 0) {
     const stderr = result.stderr.trim();
     const stdout = result.stdout.trim();

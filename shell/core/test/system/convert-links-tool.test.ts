@@ -146,6 +146,38 @@ describe("converting a brain's links to the one form", () => {
     });
   });
 
+  it("leaves a link with a stray percent sign and converts the others", async () => {
+    services = readable(
+      createMockSystemServices({
+        pageUrlOf: (each) =>
+          each.entityType === "post"
+            ? `https://brain.test/posts/${each.id}`
+            : undefined,
+      }),
+    );
+    services.addEntities([
+      entry("post", "notes", "Notes from the rhizome", "The notes."),
+      entry(
+        "note",
+        "links",
+        "Links",
+        "[all of it](/posts/100%), [the notes](/posts/notes#90%)",
+      ),
+    ]);
+    const convert = createSystemTools(services).find(
+      (candidate) => candidate.name === "system_convert-links",
+    );
+    if (!convert) throw new Error("system_convert-links not found");
+
+    const response = toolResponseSchema.parse(
+      await convert.handler({}, as("admin")),
+    );
+
+    if (!("needsConfirmation" in response))
+      throw new Error(`Expected a report, got ${JSON.stringify(response)}`);
+    expect(response.summary).toContain("Convert 1 link in 1 entry");
+  });
+
   it("writes Markdown links to this brain's entries in the one form, by address or by page", async () => {
     services = readable(
       createMockSystemServices({

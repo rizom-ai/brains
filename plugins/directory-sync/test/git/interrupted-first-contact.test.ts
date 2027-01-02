@@ -138,7 +138,7 @@ describe("attaching a repository from Studio, stopped on the way", () => {
   });
   afterEach(() => github.stop());
 
-  it.each(upTo(40))(
+  it.each(upTo(48))(
     "is finished by the next start when it stopped after %i Git calls",
     async (calls) => {
       await connect("");

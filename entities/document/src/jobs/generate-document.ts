@@ -1,5 +1,8 @@
 import {
   defineJobContract,
+  keptFileMachine,
+  keptFileState,
+  type BaseEntity,
   type ContentVisibility,
   type PublishMediaData,
 } from "@brains/contracts";
@@ -75,7 +78,8 @@ const documentGenerationJobSchemaShape: {
   replace: z.boolean().optional(),
   // The attachment route allocates its version's id before enqueueing.
   versionedRender: z.boolean().optional(),
-  // Who may read the document; the type's default when a request names none.
+  // Who may read a new document; the type's default when a request names
+  // none. One that is there keeps its readers, unless the brain withdrew it.
   visibility: z.enum(["public", "shared", "restricted"]).optional(),
   pageCount: z.number().int().min(0).optional(),
   maxPageCount: z.number().int().positive().optional(),
@@ -181,6 +185,10 @@ async function getDedupKey(
   return source ? `${base}:${source.contentHash}` : base;
 }
 
+/** Whether a document's file is there to use: not pending, not failed. */
+const isMade = ({ metadata }: StoredDocument): boolean =>
+  metadata.status !== "pending" && metadata.status !== "failed";
+
 /**
  * A document already made from the same source, read public as the
  * document plugin read it: a pending or failed one is not reused.
@@ -188,7 +196,6 @@ async function getDedupKey(
 async function findDocumentByDedupKey(
   runtime: EntityRuntime,
   dedupKey: string,
-  preferredDocumentId?: string,
 ): Promise<StoredDocument | undefined> {
   const documents = (
     await runtime.anyEntities.listEntities({
@@ -204,18 +211,9 @@ async function findDocumentByDedupKey(
       dedupKey,
       count: documents.length,
       ids: documents.map((d) => d.id),
-      preferredDocumentId,
     });
   }
-  const reusableDocuments = documents.filter(
-    (document) =>
-      document.metadata.status !== "pending" &&
-      document.metadata.status !== "failed",
-  );
-  return (
-    reusableDocuments.find((document) => document.id === preferredDocumentId) ??
-    reusableDocuments[0]
-  );
+  return documents.find(isMade);
 }
 
 async function resolveDocumentAttachment(
@@ -335,9 +333,15 @@ async function supersededReferences(
   );
 }
 
+/** Whether the brain took a document from the public, and may give it back. */
+const isWithdrawn = (document: BaseEntity): boolean =>
+  keptFileMachine.can(keptFileState(document), "reopen");
+
 /**
  * Save the rendered document's staged bytes over its pending placeholder,
- * or as a new one; the bytes publish with the record.
+ * or as a new one; the bytes publish with the record. Who may read one that
+ * is there stays as it is by now, except that `reopens` gives the public
+ * back what the brain withdrew before.
  */
 async function saveStagedDocument(
   runtime: EntityRuntime,
@@ -345,13 +349,20 @@ async function saveStagedDocument(
   id: string,
   staged: StagedDocumentEntity,
   visibility: DocumentGenerationJobData["visibility"],
+  reopens: boolean,
 ): Promise<void> {
+  const stored = await runtime.assets.getStored(document, id);
+  const opened = stored !== null && reopens && isWithdrawn(stored);
   await runtime.assets.save(
     document,
     id,
     {
-      metadata: documentMetadataSchema.parse(staged.entity.metadata),
-      ...(visibility !== undefined && { visibility }),
+      metadata: documentMetadataSchema.parse({
+        ...staged.entity.metadata,
+        ...(!opened && stored?.metadata.withdrawn && { withdrawn: true }),
+      }),
+      ...((opened || !stored) && visibility !== undefined && { visibility }),
+      ...(stored && { replace: stored }),
     },
     staged.stagedAsset,
   );
@@ -493,16 +504,17 @@ export function generateDocumentJob(
         waiting = documentId;
         const versionedRender =
           data.versionedRender ?? !hasRequestedDocumentIdentity;
-        if (data.replace !== true) {
-          const existing = await findDocumentByDedupKey(
-            runtime,
-            dedupKey,
-            hasRequestedDocumentIdentity ? documentId : undefined,
-          );
-          if (
-            existing &&
-            (!hasRequestedDocumentIdentity || existing.id === documentId)
-          ) {
+        const named = hasRequestedDocumentIdentity
+          ? await runtime.assets.getStored(document(), documentId)
+          : null;
+        // One withdrawn while this render runs is not given back by it.
+        const reopens =
+          data.visibility === "public" && named !== null && isWithdrawn(named);
+        if (data.replace !== true && !reopens) {
+          const existing = hasRequestedDocumentIdentity
+            ? named
+            : await findDocumentByDedupKey(runtime, dedupKey);
+          if (existing?.metadata.dedupKey === dedupKey && isMade(existing)) {
             waiting = undefined;
             if (data.targetEntityType && data.targetEntityId) {
               await attachDocumentToTarget(
@@ -591,6 +603,7 @@ export function generateDocumentJob(
           documentId,
           staged,
           data.visibility,
+          reopens,
         );
         waiting = undefined;
 

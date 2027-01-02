@@ -863,6 +863,22 @@ describe("GitSync (simplified)", () => {
       const status = await gs.getStatus();
       expect(status.isRepo).toBe(true);
       expect(status.branch).toBe("main");
+      expect(status.ignored).toBeUndefined();
+    });
+
+    it("names what an ignore rule keeps out of the commits", async () => {
+      const gs = await createGitSync();
+      await gs.initialize();
+      writeFileSync(join(dataDir, ".gitignore"), "private-*\ndrafts/\n");
+      mkdirSync(join(dataDir, "drafts"));
+      writeFileSync(join(dataDir, "drafts", "one.md"), "# One");
+      writeFileSync(join(dataDir, "private-plan.md"), "# Plan");
+      writeFileSync(join(dataDir, "seen.md"), "# Seen");
+      await gs.commit("notes");
+
+      const status = await gs.getStatus();
+      expect(status.hasChanges).toBe(false);
+      expect(status.ignored).toEqual(["drafts/", "private-plan.md"]);
     });
   });
 });

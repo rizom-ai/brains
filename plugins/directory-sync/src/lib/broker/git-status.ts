@@ -11,7 +11,7 @@ export async function getGitStatus(
   dataDir: string,
 ): Promise<GitSyncStatus> {
   try {
-    const status = await git.status();
+    const status = await git.status(["--ignored=matching"]);
     let lastCommit: string | undefined;
     try {
       const log = await git.log({ maxCount: 1 });
@@ -37,6 +37,7 @@ export async function getGitStatus(
         path: f.path,
         status: f.working_dir + f.index,
       })),
+      ...(status.ignored?.length && { ignored: status.ignored }),
     };
   } catch (error) {
     logger.error("Failed to get git status", { error });

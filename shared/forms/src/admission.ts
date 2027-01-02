@@ -10,7 +10,7 @@ import {
   type FormAdmissionPolicy,
   type FormAdmissionState,
 } from "./admission-state";
-import { countedNetwork } from "@brains/utils/network";
+import { countedNetwork, LOCAL_NETWORK } from "@brains/utils/network";
 import { sha256Hex } from "@brains/utils/hash";
 
 export type FormDenialReason =
@@ -44,6 +44,19 @@ function emptyCounters(): FormAdmissionState["global"] {
   return { requests: 0, forms: 0, submissions: 0 };
 }
 
+/** A window's requests without the first one of each network that has limits of its own. */
+function againRequested({
+  salt,
+  global,
+  networks,
+}: FormAdmissionState): number {
+  const local = sha256Hex(`${salt}:${LOCAL_NETWORK.name}`);
+  const firsts = Object.entries(networks).filter(
+    ([key, { requests }]) => key !== local && requests > 0,
+  );
+  return global.requests - firsts.length;
+}
+
 /** Where a form's admission ledger lives and how its records are named. */
 export interface FormAdmissionOptions {
   /** Runtime-state namespace of this form's ledger. */
@@ -53,6 +66,13 @@ export interface FormAdmissionOptions {
   /** What joins the prefix and the key: `-` unless the target files its
    * records in a folder per form (`:`). */
   separator?: "-" | ":" | undefined;
+  /**
+   * Of a window's requests, the ones for networks that made one already, and
+   * for visitors it cannot tell apart: none of them can be known to be new.
+   * The rest is kept for first ones, so a few networks cannot take it all.
+   * Without it, nothing is kept.
+   */
+  againRequests?: number | undefined;
 }
 
 /** Atomic form issuance and submission reservation, shared across processes.
@@ -66,6 +86,7 @@ export class FormAdmission {
   private readonly now: () => number;
   private readonly idPrefix: string;
   private readonly separator: "-" | ":";
+  private readonly againRequests: number;
 
   constructor(
     state: IRuntimeStateNamespace,
@@ -77,6 +98,7 @@ export class FormAdmission {
     this.now = now;
     this.idPrefix = options.idPrefix;
     this.separator = options.separator ?? "-";
+    this.againRequests = options.againRequests ?? this.policy.globalRequests;
     try {
       this.store = state.scoped({
         namespace: options.namespace,
@@ -109,9 +131,11 @@ export class FormAdmission {
     return this.mutate<FormRequestResult>((state) => {
       const key = sha256Hex(`${state.salt}:${network.name}`);
       const bucket = state.networks[key] ?? emptyCounters();
+      const first = network.limited && bucket.requests === 0;
       if (
         state.global.requests >= this.policy.globalRequests ||
-        (network.limited && bucket.requests >= this.policy.networkRequests)
+        (network.limited && bucket.requests >= this.policy.networkRequests) ||
+        (!first && againRequested(state) >= this.againRequests)
       )
         return { result: denied("rate-limited") };
       if (!this.hasBucketCapacity(state, key))

@@ -1,4 +1,4 @@
-import { simpleGit, type SimpleGit } from "simple-git";
+import type { SimpleGit } from "simple-git";
 import { getErrorMessage } from "@brains/utils/error";
 import type { Logger } from "@brains/utils/logger";
 import { SerialQueue } from "@brains/utils/serial-queue";
@@ -25,10 +25,9 @@ import {
 } from "./git-reconciliation-state";
 import type { ReconciliationIdentity } from "./git-reconciliation-state";
 import { getGitStatus, hasGitLocalChanges } from "./git-status";
-import {
-  buildGitCredentialEnv,
-  MANAGED_GIT_CONFIG_ARGS,
-} from "./git-credentials";
+import { buildGitCredentialEnv } from "./git-credentials";
+import { managedGit } from "./managed-git";
+import { settingsNotUsed } from "./computer-settings";
 import { isMutatingOperation, parseGitOperationResult } from "./operations";
 import type { GitOperation, GitOperationResult } from "./operations";
 import type {
@@ -48,7 +47,7 @@ import type { WhenBothHaveContent } from "../../types/config";
  * interleaving reproduced in `test/git/operation-atomicity.test.ts`, where one
  * owner's commit captured the other owner's file.
  *
- * `simple-git` is constructed here and nowhere else. It is a Git adapter, not
+ * `simple-git` is constructed by `managedGit` and nowhere else. It is a Git adapter, not
  * an ownership or recovery boundary: if Bun loses a child completion, its
  * Promise simply never settles, the queue turn stays held, and the operation
  * stays owned rather than being retried or unlocked. Detecting and recovering
@@ -103,6 +102,8 @@ export class CheckoutOperationExecutor {
   #git: SimpleGit | null = null;
   /** A start has enough to do, so it counts as the last packing. */
   #packedAt = Date.now();
+  /** What the computer sets for this repository and sync leaves alone. */
+  #settingsNotUsed: string[] = [];
   /** Why the last sync with a repository connected in Studio failed. */
   #ownerFailure: { remoteUrl: string; reason: string } | undefined;
   /** Why the last sync's own commits did not reach the one in brain.yaml. */
@@ -127,7 +128,11 @@ export class CheckoutOperationExecutor {
     // as a well-formed lie to whoever asked.
     return this.#queue.run(async () => {
       runOptions.onStart?.();
-      const value = await this.#dispatch(operation, runOptions);
+      const inUse = (await this.#options.repositoryInUse?.()) ?? {};
+      // Also when it failed: that may be for want of one of them.
+      const value = await this.#dispatch(operation, runOptions, inUse).finally(
+        () => this.#noteSettings(operation, inUse),
+      );
       // After the adapter returned, still inside the turn: holding here keeps
       // the turn owned by an operation that has already changed the checkout.
       await this.#options.afterOperation?.(operation);
@@ -158,13 +163,8 @@ export class CheckoutOperationExecutor {
 
   get #client(): SimpleGit {
     // Local operations are managed too: a `pre-commit` hook runs inside
-    // the checkout turn just as surely as a network one does. The rules
-    // travel as environment-supplied config, the same way the credential
-    // does, so nothing lands in argv or in the repository.
-    this.#git ??= simpleGit(this.#options.dataDir, {
-      config: MANAGED_GIT_CONFIG_ARGS,
-      unsafe: { allowUnsafeHooksPath: true },
-    });
+    // the checkout turn just as surely as a network one does.
+    this.#git ??= managedGit(this.#options.dataDir);
     return this.#git;
   }
 
@@ -198,9 +198,9 @@ export class CheckoutOperationExecutor {
   async #dispatch(
     operation: GitOperation,
     runOptions: OperationRunOptions,
+    inUse: RepositoryInUse,
   ): Promise<GitOperationResult> {
     const { logger, dataDir } = this.#options;
-    const inUse = (await this.#options.repositoryInUse?.()) ?? {};
     const { owner, move } = inUse;
     const { branch, remoteUrl, remoteFingerprint } = owner ?? this.#options;
     const identity: ReconciliationIdentity = { branch, remoteFingerprint };
@@ -250,6 +250,9 @@ export class CheckoutOperationExecutor {
           ...(owner
             ? this.#ownerStatus(status, owner)
             : this.#deployedStatus(status)),
+          ...(this.#settingsNotUsed.length > 0 && {
+            settingsNotUsed: this.#settingsNotUsed,
+          }),
           ...(move && { moving: this.#moveStatus(move) }),
         };
       }
@@ -375,6 +378,31 @@ export class CheckoutOperationExecutor {
           operation.filePath,
         );
     }
+  }
+
+  /** Look again after each start and sync: a setting may have been moved. */
+  async #noteSettings(
+    { name: operation }: GitOperation,
+    { owner }: RepositoryInUse,
+  ): Promise<void> {
+    if (operation !== "initialize" && operation !== "pull") return;
+    const { logger, dataDir } = this.#options;
+    const { remoteUrl } = owner ?? this.#options;
+    const names = await settingsNotUsed(dataDir, remoteUrl).catch(
+      (error: unknown) => {
+        logger.debug("The computer's Git settings could not be read", {
+          error,
+        });
+        return [];
+      },
+    );
+    if (names.some((name) => !this.#settingsNotUsed.includes(name))) {
+      logger.warn(
+        "Sync does not use these Git settings of this computer. Set what the repository needs in the content folder's own Git configuration.",
+        { settings: names },
+      );
+    }
+    this.#settingsNotUsed = names;
   }
 
   /** Sync with the repository in brain.yaml. */

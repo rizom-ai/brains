@@ -1,10 +1,11 @@
-import { simpleGit, type SimpleGit } from "simple-git";
+import type { SimpleGit } from "simple-git";
 import { mkdir, readdir, readFile, writeFile } from "fs/promises";
 import { join } from "path";
 import type { Logger } from "@brains/utils/logger";
 import type { GitConnectRefusal } from "../../types/results";
 import type { WhenBothHaveContent } from "../../types/config";
-import { MANAGED_GIT_CONFIG_ARGS } from "./git-credentials";
+import { localServer } from "./git-credentials";
+import { managedGit } from "./managed-git";
 import { runGitCommandWithStallTimeout } from "./git-stall";
 import { isAncestor } from "./git-reconciliation-state";
 import { prepareLocalHistory } from "./git-local-history";
@@ -28,14 +29,6 @@ const KEEPING_BRAIN = "keep-brain";
  */
 export type PreparedRepository =
   { git: SimpleGit; adopted: boolean } | GitConnectRefusal;
-
-/** Every local Git process here runs under the managed rules. */
-function managedGit(dataDir: string): SimpleGit {
-  return simpleGit(dataDir, {
-    config: MANAGED_GIT_CONFIG_ARGS,
-    unsafe: { allowUnsafeHooksPath: true },
-  });
-}
 
 export interface PrepareGitRepositoryOptions {
   logger: Logger;
@@ -226,6 +219,7 @@ async function prepareRepositoryFromRemote(options: {
     return "built";
   };
 
+  const server = localServer(remoteUrl, "upload-pack");
   let branches: string[];
   try {
     const refs = await runGitCommandWithStallTimeout(
@@ -235,7 +229,12 @@ async function prepareRepositoryFromRemote(options: {
         credentialEnv,
         ...(onProgress ? { onProgress } : {}),
       },
-      ["ls-remote", "--heads", remoteUrl],
+      [
+        "ls-remote",
+        "--heads",
+        ...(server ? [`--upload-pack=${server}`] : []),
+        remoteUrl,
+      ],
       signal,
     );
     branches = [...refs.matchAll(/\trefs\/heads\/(.+)$/gm)].flatMap(

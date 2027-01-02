@@ -395,9 +395,14 @@ export function createOwnedAssetWriter<TCall extends OwnedWriteCall>(
           ...stored,
           content: asset.ref,
           metadata,
-          ...(record.visibility !== undefined && {
-            visibility: record.visibility,
-          }),
+          // Whoever may read a record that is there was chosen for it. Only
+          // a caller that names the version it read may settle it anew, and
+          // never for one kept for groups, which no caller is told of.
+          ...(replace &&
+            !stored.groups?.length &&
+            record.visibility !== undefined && {
+              visibility: record.visibility,
+            }),
         },
         stagedAsset: asset,
         options: {

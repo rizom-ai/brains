@@ -41,6 +41,8 @@ export interface IFileOperations {
   getEntityDeletePaths(entityType: string, entityId: string): string[];
   /** Whether a file is an entity's, a YAML file only under a YAML type's folder. */
   isEntityFile(filePath: string): boolean;
+  /** Every file of an entry in the folder, images and documents included. */
+  getAllSyncFiles(): Promise<string[]>;
   /** A text entity's file as its stored document. */
   readStoredText(filePath: string): Promise<string>;
 }

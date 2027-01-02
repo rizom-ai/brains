@@ -30,6 +30,7 @@ import {
   sanitizeMessage,
   type DirectorySyncIssue,
 } from "./sync-issues";
+import { leftOutFiles } from "./left-out-files";
 import { runSync, syncAction } from "./sync-operations";
 import { notConnectedReason } from "./git-connect-refusal";
 import { notSyncingSchema, type NotSyncing } from "../types/results";
@@ -70,6 +71,8 @@ const directorySyncWorkspaceSnapshotSchema: z.ZodObject<{
         z.ZodObject<{ path: z.ZodString; status: z.ZodString }>
       >;
       changedFilesTruncated: z.ZodBoolean;
+      leftOut: z.ZodArray<z.ZodString>;
+      settingsNotUsed: z.ZodArray<z.ZodString>;
     }>
   >;
   automation: z.ZodObject<{
@@ -111,6 +114,10 @@ const directorySyncWorkspaceSnapshotSchema: z.ZodObject<{
         z.object({ path: z.string().min(1), status: z.string().min(1) }),
       ),
       changedFilesTruncated: z.boolean(),
+      /** The entries' files an ignore rule keeps out of every commit. */
+      leftOut: z.array(z.string().min(1)),
+      /** What the computer sets for this repository and sync does not use. */
+      settingsNotUsed: z.array(z.string().min(1)),
     })
     .nullable(),
   automation: z.object({
@@ -185,6 +192,60 @@ const HEALTH_TONES: Record<
   paused: "neutral",
   attention: "warn",
 };
+
+/** How many left out files the page names before it only counts them. */
+const MAX_LEFT_OUT_NAMED = 20;
+
+/** The files only this server holds, because of a rule somebody wrote. */
+function leftOutNotice(
+  git: DirectorySyncWorkspaceSnapshot["git"],
+): Extract<OperatorViewBlock, { type: "notice" }>[] {
+  const files = git?.leftOut ?? [];
+  if (files.length === 0) return [];
+  const count = files.length === 1 ? "1 file is" : `${files.length} files are`;
+  const [place, result] = git?.remoteLabel
+    ? ["the repository", "only this server has it"]
+    : ["the history", "no earlier version of it is kept"];
+  return [
+    {
+      type: "notice",
+      id: "sync-left-out",
+      title: `${count} left out of ${place}`,
+      text: `A rule in .gitignore matches what is listed here, so ${result}. To include it, change the rule.`,
+      tone: "warn",
+      details: [
+        ...files.slice(0, MAX_LEFT_OUT_NAMED).map(normalizeGitPath),
+        ...(files.length > MAX_LEFT_OUT_NAMED
+          ? [`${files.length - MAX_LEFT_OUT_NAMED} more`]
+          : []),
+      ],
+    },
+  ];
+}
+
+/** Why a repository only this computer's settings reach can't be reached. */
+function settingsNotice({
+  git,
+  directory,
+}: DirectorySyncWorkspaceSnapshot): Extract<
+  OperatorViewBlock,
+  { type: "notice" }
+>[] {
+  const names = git?.settingsNotUsed ?? [];
+  if (names.length === 0) return [];
+  const count =
+    names.length === 1 ? "a Git setting" : `${names.length} Git settings`;
+  return [
+    {
+      type: "notice",
+      id: "sync-settings-not-used",
+      title: `Sync does not use ${count} of this computer`,
+      text: `If this repository can't be reached, or its files are incomplete, set what it needs for the content folder alone: git config --file ${directory.displayPath}/.git/config <name> <value>. Then sync again.`,
+      tone: "warn",
+      details: names,
+    },
+  ];
+}
 
 function activeProgress(
   run: ActiveDirectorySyncRun,
@@ -411,6 +472,8 @@ const directorySyncWorkspace = defineStudioWorkspace({
     const blocks: SyncViewBlock[] = [
       ...notConnected,
       ...blockers,
+      ...settingsNotice(data),
+      ...leftOutNotice(data.git),
       {
         type: "columns",
         id: "sync-body",
@@ -575,7 +638,7 @@ export class DirectorySyncWorkspaceProvider {
         byEntityType: directory.stats.byEntityType,
         ...(lastSettledAt ? { lastSettledAt } : {}),
       },
-      git: gitStatus ? this.toSafeGitStatus(gitStatus) : null,
+      git: gitStatus ? await this.toSafeGitStatus(gitStatus) : null,
       automation: {
         autoSync: this.options.config.autoSync,
         watchIntervalMs: this.options.config.watchInterval,
@@ -635,9 +698,9 @@ export class DirectorySyncWorkspaceProvider {
     );
   }
 
-  private toSafeGitStatus(
+  private async toSafeGitStatus(
     status: GitSyncStatus,
-  ): NonNullable<DirectorySyncWorkspaceSnapshot["git"]> {
+  ): Promise<NonNullable<DirectorySyncWorkspaceSnapshot["git"]>> {
     const changedFiles = status.files.slice(0, 20).map((file) => ({
       path: normalizeGitPath(file.path),
       status: file.status.trim() || "changed",
@@ -662,6 +725,8 @@ export class DirectorySyncWorkspaceProvider {
       ...(status.lastCommit ? { lastCommit: status.lastCommit } : {}),
       changedFiles,
       changedFilesTruncated: status.files.length > changedFiles.length,
+      leftOut: await leftOutFiles(this.options.getDirectorySync(), status),
+      settingsNotUsed: status.settingsNotUsed ?? [],
     };
   }
 }

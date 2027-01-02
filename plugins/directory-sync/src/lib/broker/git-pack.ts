@@ -1,4 +1,4 @@
-import { MANAGED_GIT_CONFIG_ARGS } from "./git-credentials";
+import { buildGitCredentialEnv } from "./git-credentials";
 import { runGitCommandWithStallTimeout } from "./git-stall";
 
 /** How often a brain looks whether its history wants packing. */
@@ -20,10 +20,14 @@ const packTimeoutMs = 20 * 60 * 1000;
  */
 export async function packHistory(baseDir: string): Promise<boolean> {
   const git = (timeoutMs: number, args: string[]): Promise<string> =>
-    runGitCommandWithStallTimeout({ baseDir, timeoutMs }, [
-      ...MANAGED_GIT_CONFIG_ARGS.flatMap((setting) => ["-c", setting]),
-      ...args,
-    ]);
+    runGitCommandWithStallTimeout(
+      {
+        baseDir,
+        timeoutMs,
+        credentialEnv: buildGitCredentialEnv("", undefined),
+      },
+      args,
+    );
   const loose = Number.parseInt(await git(60_000, ["count-objects"]), 10);
   if (loose < looseObjects) return false;
   await git(packTimeoutMs, [
