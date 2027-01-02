@@ -1,5 +1,17 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1344
+
+### Patch Changes
+
+- [#2228](https://github.com/rizom-ai/brains/pull/2228) [`7c98bc9`](https://github.com/rizom-ai/brains/commit/7c98bc9d8c1f272560e5cb99baed7b850d56ae68) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A new brain whose content repository has no `main` branch now says so. Older repositories often use `master`. Before, the brain started and reported itself as healthy, but syncing was missing altogether: entries were written to no file and no repository, and only the log said why.
+
+  The brain now keeps its files as usual and runs without Git. **Settings → Sync**, the sync status and the health check say that the repository has no such branch and name the ones it has. Set `git.branch` in `brain.yaml` to the right one and restart.
+
+- [#2214](https://github.com/rizom-ai/brains/pull/2214) [`f9f68cb`](https://github.com/rizom-ai/brains/commit/f9f68cbbb43a5b31e41a3eb5f9b494697d6f726f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Matrix homeserver starts again by itself after a deploy. The pre-deploy backup asked it for a backup with `docker kill --signal USR2`. Docker takes that for a manual stop, so it no longer started the homeserver when it crashed. Nobody could use the brain's rooms until someone started it. The server now sends the signal to the process itself.
+
+  In an existing deployment, take over `deploy/scripts/create-predeploy-backup.ts` and `deploy/scripts/predeploy-backup-remote-steps.ts` together, with `brain init . --deploy` or `brains-ops upgrade .` in a fleet repository. After the next deploy, run `docker restart <service>-matrix` once on each server with a homeserver: Docker forgets the earlier signal only then.
+
 ## 0.2.0-alpha.1343
 
 ### Patch Changes

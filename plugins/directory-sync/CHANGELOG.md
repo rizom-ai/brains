@@ -1,5 +1,22 @@
 # @brains/directory-sync
 
+## 0.2.0-alpha.1344
+
+### Patch Changes
+
+- [#2228](https://github.com/rizom-ai/brains/pull/2228) [`7c98bc9`](https://github.com/rizom-ai/brains/commit/7c98bc9d8c1f272560e5cb99baed7b850d56ae68) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A new brain whose content repository has no `main` branch now says so. Older repositories often use `master`. Before, the brain started and reported itself as healthy, but syncing was missing altogether: entries were written to no file and no repository, and only the log said why.
+
+  The brain now keeps its files as usual and runs without Git. **Settings → Sync**, the sync status and the health check say that the repository has no such branch and name the ones it has. Set `git.branch` in `brain.yaml` to the right one and restart.
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1344
+  - @brains/content-formatters@0.2.0-alpha.1344
+  - @brains/contracts@0.2.0-alpha.1344
+  - @brains/document@0.2.0-alpha.1344
+  - @brains/entity-placement@0.2.0-alpha.1344
+  - @brains/image@0.2.0-alpha.1344
+  - @brains/utils@0.2.0-alpha.1344
+
 ## 0.2.0-alpha.1343
 
 ### Patch Changes
