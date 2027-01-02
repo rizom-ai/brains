@@ -1,5 +1,18 @@
 # @brains/auth-service
 
+## 0.2.0-alpha.1352
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/plugins@0.2.0-alpha.1352
+  - @brains/notifications@0.2.0-alpha.1352
+  - @brains/brand-rizom@0.2.0-alpha.1352
+  - @brains/console-theme@0.2.0-alpha.1352
+  - @brains/contracts@0.2.0-alpha.1352
+  - @brains/db@0.2.0-alpha.1352
+  - @brains/utils@0.2.0-alpha.1352
+
 ## 0.2.0-alpha.1351
 
 ### Patch Changes
