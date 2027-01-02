@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import {
   PublishNotSentError,
+  publishRefusal,
   publishRegisterContract,
   publishRequestContract,
   toSdkError,
@@ -20,6 +21,13 @@ import {
 
 const TYPE = "social-post";
 const target = { entityType: TYPE, entityId: "lost" };
+const draftPost = {
+  id: "draft",
+  entityType: TYPE,
+  visibility: "public" as const,
+  content: "---\ntitle: Draft\nstatus: draft\n---\n\nBody",
+  metadata: { title: "Draft", status: "draft" },
+};
 const SUMMARY =
   '"Lost post" may already have gone out via buttondown. Check there first: if it did, sending it again sends it twice. Send it again?';
 
@@ -46,6 +54,7 @@ interface LostPost {
     actionId: string;
     confirmationToken?: string;
     mode?: "prepare";
+    input?: typeof target;
   }) => Promise<unknown>;
   agent: (action: string, extra?: object) => Promise<unknown>;
 }
@@ -214,20 +223,43 @@ describe("an entry that may already have gone out", () => {
 });
 
 describe("an entry nothing is in doubt of", () => {
+  const draft = { entityType: TYPE, entityId: "draft" };
+
+  it.each([
+    [
+      "why when the brain itself refuses it",
+      publishRefusal("Bluesky images are at most 1 MB"),
+      "Bluesky images are at most 1 MB",
+    ],
+    [
+      "no more than that when its provider does",
+      new PublishNotSentError("host 10.0.0.7 said no"),
+      "It could not be published.",
+    ],
+  ])("published in Studio, says %s", async (_what, thrown, message) => {
+    const { harness, studio } = await lostPost(async () => {
+      throw thrown;
+    });
+    harness.addEntities([draftPost]);
+    const { token } = preparedSchema.parse(
+      await studio({ actionId: "publish", mode: "prepare", input: draft }),
+    );
+
+    const answer = await studio({
+      actionId: "publish",
+      confirmationToken: token,
+      input: draft,
+    }).catch((error: unknown) => toSdkError(error).toJSON());
+
+    expect(answer).toEqual({ code: "conflict", message });
+  });
+
   it("is not offered to be sent again, and asks nothing when it is requested", async () => {
     const { agent, harness, sent } = await lostPost();
-    harness.addEntities([
-      {
-        id: "draft",
-        entityType: TYPE,
-        visibility: "public",
-        content: "---\ntitle: Draft\nstatus: draft\n---\n\nBody",
-        metadata: { title: "Draft", status: "draft" },
-      },
-    ]);
+    harness.addEntities([draftPost]);
 
     const answer = await agent("send-again", {
-      items: [{ entityType: TYPE, entityId: "draft" }],
+      items: [draft],
     });
 
     expect(answer).not.toMatchObject({ needsConfirmation: true });
