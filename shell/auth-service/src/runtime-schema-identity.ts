@@ -131,7 +131,10 @@ export const authUsers: AuthUsersTable = sqliteTable(
       enum: ["active", "invited", "suspended"],
     }).notNull(),
     canonicalId: text("canonical_id"),
-    /** Assigned once, on first OpenID Connect use, and never changed. */
+    /**
+     * Assigned once, on first OpenID Connect use. Changed only when a client
+     * says that their account there has another name.
+     */
     username: text("username"),
     createdAt: integer("created_at").notNull(),
     updatedAt: integer("updated_at").notNull(),
@@ -151,6 +154,26 @@ export const authUsers: AuthUsersTable = sqliteTable(
       sql`${table.status} IN ('active', 'invited', 'suspended')`,
     ),
   }),
+);
+
+export type AuthRetiredUsernamesTable = AuthTable<
+  "auth_retired_usernames",
+  {
+    username: AuthTextColumn<"auth_retired_usernames", "username", true, true>;
+    retiredAt: AuthIntegerColumn<"auth_retired_usernames", "retired_at", true>;
+  }
+>;
+
+/**
+ * Usernames nobody gets any more: they name an account elsewhere, such as on
+ * the brain's homeserver, that was somebody else's.
+ */
+export const authRetiredUsernames: AuthRetiredUsernamesTable = sqliteTable(
+  "auth_retired_usernames",
+  {
+    username: text("username").primaryKey(),
+    retiredAt: integer("retired_at").notNull(),
+  },
 );
 
 export type PersonIdentityClaimsTable = AuthTable<
