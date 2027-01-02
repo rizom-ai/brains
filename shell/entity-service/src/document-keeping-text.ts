@@ -10,6 +10,7 @@ import {
   type EntitySerializer,
 } from "./entity-serializer";
 import { EntityValidationError } from "./errors";
+import { NUL, withoutNul } from "./nul-character";
 import type { BaseEntity, EntityJobOptions } from "./types";
 import { sameBodyText } from "./unkept-body-text";
 
@@ -72,12 +73,6 @@ function overTextOf(markdown: string, replaced: string): string {
       : `${header}\n${content}`,
   );
 }
-
-/** The database reads a text back only up to the first of these. */
-const NUL = "\0";
-
-/** A text the database gives back whole. */
-export const withoutNul = (text: string): string => text.replaceAll(NUL, "");
 
 /** Why a text with a NUL is refused: where the first one stands. */
 function nulMessage(document: string): string {

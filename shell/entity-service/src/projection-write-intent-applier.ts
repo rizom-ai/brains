@@ -2,7 +2,7 @@ import { deleteEntityFts, insertEntityFts } from "./entity-fts";
 import { and, eq } from "drizzle-orm";
 import { groupsAtVisibility, isVisibleWithinScope } from "@brains/contracts";
 import { computeContentHash } from "@brains/utils/hash";
-import { withoutNul } from "./document-keeping-text";
+import { withoutNul } from "./nul-character";
 import type { EntityDB } from "./db";
 import type { EntityExportStore } from "./entity-export-store";
 import type { EntityMutationAdmission } from "./mutation-admission";
