@@ -80,6 +80,7 @@ import {
 import { EntityDeletion, type ReserveUnusedArtifact } from "./entity-deletion";
 import { EntityRenamer, storedRow } from "./entity-renamer";
 import { assertStaysOnTheSite } from "./public-entry-guard";
+import { changedBy } from "./record-changer";
 
 function isUniqueConstraintError(error: unknown): boolean {
   // Drizzle wraps the LibsqlError, so walk the cause chain
@@ -672,6 +673,7 @@ export class EntityMutations {
               quotedBrains: plan.quotedBrains.length ? plan.quotedBrains : null,
               metadata,
               updated: new Date(entity.updated).getTime(),
+              ...changedBy(options?.eventContext?.actor),
             })
             .where(
               and(

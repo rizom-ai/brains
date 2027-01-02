@@ -62,6 +62,7 @@ const searchColumns = {
   groups: entities.groups,
   fromBrains: entities.fromBrains,
   createdBy: entities.createdBy,
+  updatedBy: entities.updatedBy,
   created: entities.created,
   updated: entities.updated,
   metadata: entities.metadata,
@@ -721,6 +722,7 @@ export class EntitySearch {
       groups: string[] | null;
       fromBrains: string[] | null;
       createdBy: ActorRef | null;
+      updatedBy: ActorRef | null;
       created: number;
       updated: number;
       metadata: unknown;
@@ -749,6 +751,7 @@ export class EntitySearch {
           groups: row.groups,
           fromBrains: row.fromBrains,
           createdBy: makerFor(row.createdBy, visibilityScope),
+          updatedBy: makerFor(row.updatedBy, visibilityScope),
           created: row.created,
           updated: row.updated,
           metadata,

@@ -725,11 +725,18 @@ export function StudioEditorPane(
                 <StudioEditorFields {...props} />
               </ImageWriting.Provider>
               {mode.kind === "edit" && (
-                <ProvenanceFact
-                  name="madeBy"
-                  label="Added by"
-                  value={mode.entity.madeBy}
-                />
+                <>
+                  <ProvenanceFact
+                    name="madeBy"
+                    label="Added by"
+                    value={mode.entity.madeBy}
+                  />
+                  <ProvenanceFact
+                    name="changedBy"
+                    label="Last changed by"
+                    value={mode.entity.changedBy}
+                  />
+                </>
               )}
               <StudioSyncDetails
                 syncStatus={props.syncStatus}
