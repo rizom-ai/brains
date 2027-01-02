@@ -853,8 +853,11 @@ export {
   documentDescribeJobInputSchema,
   documentKeepJobContract,
   documentKeepJobInputSchema,
+  keptFileMachine,
+  keptFileState,
   type DocumentDescribeJobInput,
   type DocumentKeepJobInput,
+  type KeptFileState,
 } from "./document-jobs";
 export {
   reasoningEffortSchema,

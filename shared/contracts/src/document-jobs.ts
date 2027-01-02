@@ -1,4 +1,9 @@
 import { z } from "@brains/utils/zod";
+import {
+  defineStateMachine,
+  type StateMachine,
+} from "@brains/utils/state-machine";
+import type { BaseEntity } from "./base-entity";
 import { defineJobContract, type JobContract } from "./job-contract";
 
 type DocumentKeepJobInputSchema = z.ZodObject<{
@@ -26,7 +31,10 @@ export const documentKeepJobInputSchema: DocumentKeepJobInputSchema = z.object({
   documentId: z.string().min(1),
   title: z.string().min(1).optional(),
   filename: z.string().min(1).optional(),
-  /** Who may read the document; the source's own readers, as a rule. */
+  /**
+   * Who may read a new document, or one the brain withdrew before; the
+   * source's own readers, as a rule. Any other keeps its readers.
+   */
   visibility: z.enum(["public", "shared", "restricted"]).optional(),
 });
 
@@ -42,6 +50,46 @@ export const documentKeepJobContract: JobContract<DocumentKeepJobInputSchema> =
     type: "document:generate",
     input: documentKeepJobInputSchema,
   });
+
+/**
+ * Whether the public may read a file kept for them of another record: it is
+ * `open` to them, `withdrawn` by the brain as they may no longer read what
+ * it was made from, or `held` by a person who chose its readers.
+ */
+export type KeptFileState = "open" | "withdrawn" | "held";
+
+/**
+ * The steps the brain itself takes: it gives back to the public what it took
+ * from them, and never what a person did.
+ */
+export const keptFileMachine: StateMachine<
+  KeptFileState,
+  "withdraw" | "reopen"
+> = defineStateMachine({
+  name: "kept file",
+  initial: ["open", "held"],
+  states: ["open", "withdrawn", "held"],
+  steps: {
+    withdraw: { from: ["open"], to: "withdrawn" },
+    reopen: { from: ["withdrawn"], to: "open" },
+  },
+});
+
+/**
+ * The state a kept file is in. The brain marks a file it withdraws in its
+ * metadata; one without the mark, or with other readers by now, is a
+ * person's choice.
+ */
+export function keptFileState(
+  file: Pick<BaseEntity, "visibility" | "groups" | "metadata">,
+): KeptFileState {
+  if (file.visibility === "public") return "open";
+  return file.metadata["withdrawn"] === true &&
+    file.visibility === "restricted" &&
+    !file.groups?.length
+    ? "withdrawn"
+    : "held";
+}
 
 type DocumentDescribeJobInputSchema = z.ZodObject<{ documentId: z.ZodString }>;
 
