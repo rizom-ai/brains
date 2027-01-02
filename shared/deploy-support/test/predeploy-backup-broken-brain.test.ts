@@ -87,6 +87,7 @@ case "$1" in
       *State.Pid*) cat "$id/pid" ;;
       *State.Health*) cat "$id/health" ;;
       *json*) echo '{}' ;;
+      *.Name*) echo "/brain-$id" ;;
       *) echo sha256:image ;;
     esac ;;
   image) echo image@sha256:digest ;;
@@ -101,6 +102,7 @@ case "$1" in
     printf '{ "version": "%s" }' "$version" >"$SCRATCH/package/package.json"
     tar -C "$SCRATCH/package" -cf - package.json ;;
   exec)
+    if [ "$2" = kamal-proxy ]; then cat "$CONTAINERS/../proxy"; exit; fi
     if [ "$2" != -i ]; then
       case "$*" in *pkg.version*) printf 1.2.3; exit 0 ;; esac
       exit "\${READINESS:-0}"
@@ -372,6 +374,55 @@ describe.skipIf(!LINUX)("the predeploy backup of a brain that is down", () => {
       "pre-deploy snapshot: a brain started while its files were copied",
     );
     expect(snapshots()).toEqual([]);
+  });
+
+  describe("with two brains running, as after a deploy that was cut off", () => {
+    beforeEach(() => {
+      brainFiles();
+      container("web-1aaaaaaa", "running", "healthy");
+      container("web-2bbbbbbb", "running", "healthy");
+    });
+
+    /** What `kamal-proxy list` prints, colors and all. */
+    const proxySendsTo = (id: string): void =>
+      write(
+        join(root, "proxy"),
+        `\u001B[1;34mbrain-web\u001B[0m  \u001B[mexample.com\u001B[0m  \u001B[m${id}:8080\u001B[0m  \u001B[mrunning\u001B[0m\n`,
+      );
+
+    it.each([
+      ["web-1aaaaaaa", "web-2bbbbbbb"],
+      ["web-2bbbbbbb", "web-1aaaaaaa"],
+    ])(
+      "names the one to stop: with visitors on %s, it is %s",
+      async (visited, idle) => {
+        proxySendsTo(visited);
+
+        const { exitCode, stderr } = await backup();
+
+        expect(exitCode).toBe(1);
+        expect(stderr).toBe(
+          `pre-deploy snapshot: 2 brains run on this server, as after a deploy that was cut off
+Visitors reach brain-${visited}. Nothing sends them to brain-${idle}.
+If no other deploy is running, stop that one on the server and deploy again: docker stop --time 30 brain-${idle}
+`,
+        );
+        expect(snapshots()).toEqual([]);
+        expect(calls().some((call) => call.startsWith("stop"))).toBe(false);
+      },
+    );
+
+    it("does not guess when the proxy names neither", async () => {
+      const { exitCode, stderr } = await backup();
+
+      expect(exitCode).toBe(1);
+      expect(stderr).toBe(
+        `pre-deploy snapshot: 2 brains run on this server, as after a deploy that was cut off
+The proxy does not say which of them visitors reach: brain-web-1aaaaaaa, brain-web-2bbbbbbb.
+If no other deploy is running, stop one of them on the server with docker stop --time 30 <name>, and deploy again: that replaces the other.
+`,
+      );
+    });
   });
 
   it("refuses when Docker does not say whether a brain runs", async () => {

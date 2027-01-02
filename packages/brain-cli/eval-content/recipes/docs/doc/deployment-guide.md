@@ -478,7 +478,7 @@ The brain refuses a request whose body is over 1 MB with status 413. Routes that
 
 ### <a name="pre-deploy-rollback-snapshot"></a>Pre-deploy rollback snapshot
 
-Existing stateful targets are captured under `/opt/brain-state/backups/` before replacement. The snapshot contains online, internally consistent SQLite captures, checksums and `quick_check` results, deployed configuration, and sanitized container metadata. It is finalized atomically only after every verification passes. A server where no brain ever wrote anything is explicitly not applicable, also when a first deploy failed there. With two brains running on one server, it stops.
+Existing stateful targets are captured under `/opt/brain-state/backups/` before replacement. The snapshot contains online, internally consistent SQLite captures, checksums and `quick_check` results, deployed configuration, and sanitized container metadata. It is finalized atomically only after every verification passes. A server where no brain ever wrote anything is explicitly not applicable, also when a first deploy failed there. With [two brains running](#two-brains) on one server, it stops.
 
 The snapshot preserves the content's exact Git refs plus staged, unstaged, untracked, and ignored state. With a content repository it also records how far the checkout is ahead of or behind it; without one it contacts no remote. A brain that keeps no Git history has its `brain-data` directory archived in `content.tar`, compared with the original files. A missing configured checkout still stops deployment.
 
@@ -493,6 +493,8 @@ The default retention is the five most recent verified snapshots per target, by 
 When the new brain does not start, Kamal stops it and the old one keeps running. The deploy then puts the old `brain.yaml` back on the server, so the old brain also starts from its own configuration after a reboot. If the old brain started during the deploy, it is restarted once, because it can have read the new file. Correct the cause and deploy again. After a failed first deploy there is no old brain, and deploying again is still all it takes.
 
 A deploy that is cut off, for example because the runner was lost, leaves its `brain.yaml` on the server. The next deploy puts the old one back before it does anything else. Until then, `/opt/brain-before-deploy/brain.yaml` is the old one.
+
+<a name="two-brains"></a>**A deploy that was cancelled halfway** can leave the old and the new brain both running. The next deploy then stops before its backup, and its log names the container visitors reach and the one to stop, with the command: `docker stop --time 30 <name>`. Run it on the server and deploy again. Nothing is lost: both use the same files. If the deploy then says that Kamal's lock is held, the cancelled one left it, so dispatch Deploy with `release_stale_lock`. Deploy never stops one of the two itself, because it cannot tell a cancelled deploy from one that is still running.
 
 **What the workflow log shows.** A public repository has public workflow logs, and a brain's log can hold sign-in links and what people wrote. The workflow log therefore has only:
 

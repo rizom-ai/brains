@@ -1699,13 +1699,16 @@ describe("document-backed runtime definitions with real adapters", () => {
     } finally {
       interrupted.mockRestore();
     }
+    // Who made a record comes from the write that creates it, never from
+    // what the writer says: a row put back by nobody names nobody.
+    const { createdBy: _maker, ...restored } = original;
     expect(
       await writer.service.getEntityRaw({
         entityType: type,
         id: type,
         visibilityScope: "shared",
       }),
-    ).toEqual(original);
+    ).toEqual(restored);
     // Exact database restores use the operator's fenced restart/rescan procedure.
     // An unchanged row is not an edit-history or completion signal.
     await reader.service.reprojectRegisteredGroupings();

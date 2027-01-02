@@ -397,6 +397,48 @@ describe("the Memory page", () => {
       expect(Date.parse(byHand?.at ?? "")).not.toBeNaN();
     });
 
+    it("names the member who recorded a decision by hand", async () => {
+      await harness.getEntityService().createEntity({
+        entity: {
+          id: "intergov",
+          entityType: "decision",
+          visibility: "shared",
+          content: "# Niels takes the intergov round\n\nFrom January.",
+          metadata: { status: "active" },
+        },
+        options: { eventContext: { actor: niels.identity } },
+      });
+
+      const listed = (await page()).items.find(
+        (item) => item.id === "intergov",
+      );
+      const { open } = await page({ selected: "intergov" });
+
+      expect(listed?.metadata?.[0]).toBe("Recorded by Niels");
+      expect(JSON.stringify(open?.blocks)).toContain("Recorded by Niels");
+    });
+
+    it("says by hand of a decision recorded by somebody who is no longer a member", async () => {
+      await harness.getEntityService().createEntity({
+        entity: {
+          id: "old-rule",
+          entityType: "decision",
+          visibility: "shared",
+          content: "# Ship on Thursdays\n\nNot Fridays.",
+          metadata: { status: "active" },
+        },
+        options: {
+          eventContext: { actor: { kind: "user", userId: "usr_gone" } },
+        },
+      });
+
+      const listed = (await page()).items.find(
+        (item) => item.id === "old-rule",
+      );
+
+      expect(listed?.metadata?.[0]).toBe("Recorded by hand");
+    });
+
     it("shows only what the reader may see", async () => {
       expect(await ids()).not.toContain("board-only");
       expect((await page({ selected: "board-only" })).open).toBeUndefined();

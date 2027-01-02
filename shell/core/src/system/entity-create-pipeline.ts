@@ -216,7 +216,7 @@ export async function runCreate(
         id,
         options: {
           reviewedStub: review.proof,
-          ...(eventContext && { eventContext }),
+          eventContext,
         },
       }))
     )

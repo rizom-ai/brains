@@ -6,6 +6,7 @@ import {
 import {
   PREDEPLOY_NOT_READY_EXIT,
   RESTORED_RECORD,
+  renderBrainToStopFunction,
   renderColdCaptureFunctions,
   renderHomeserverBackupStep,
   renderPredeployReadinessProgram,
@@ -67,6 +68,8 @@ ${renderRestoredPointFunction()}
 
 ${renderColdCaptureFunctions()}
 
+${renderBrainToStopFunction()}
+
 # A new server has no Docker yet. A Docker that does not answer may run a brain.
 up=""
 if command -v docker >/dev/null 2>&1; then
@@ -74,7 +77,8 @@ if command -v docker >/dev/null 2>&1; then
 fi
 mapfile -t containers < <(printf '%s' "$up")
 if [ "\${#containers[@]}" -gt 1 ]; then
-  echo "pre-deploy snapshot: ambiguous runtime" >&2
+  echo "pre-deploy snapshot: \${#containers[@]} brains run on this server, as after a deploy that was cut off" >&2
+  brain_to_stop "\${containers[@]}" >&2
   exit 1
 fi
 # Why the brain cannot make the snapshot itself; empty when it can.
