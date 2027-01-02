@@ -24,6 +24,7 @@ import { DoorAccounts } from "./doors/door-accounts";
 import type { DoorStore } from "./doors/door-store";
 import { doorAccountsOf, plateOf, type RoomDoors } from "./doors/room-doors";
 import { startDoors } from "./doors/start-doors";
+import { HOMESERVER_CLIENT_ID } from "./homeserver-config";
 import type { HomeserverSecrets } from "./homeserver-secrets";
 import type { MatrixServerConfig } from "./matrix-server-config";
 import { personAccounts } from "./person-accounts";
@@ -108,16 +109,51 @@ export async function startTeam(input: StartTeamInput): Promise<StartedTeam> {
     accountPage,
     onStarted,
   } = input;
-  const logout = async (accessToken: string): Promise<void> => {
-    const response = await fetchFn(`${homeserverBase}/logout`, {
-      method: "POST",
-      headers: { authorization: `Bearer ${accessToken}` },
-    });
+  const logout = async (
+    accessToken: string,
+    everywhere = false,
+  ): Promise<void> => {
+    const response = await fetchFn(
+      `${homeserverBase}/logout${everywhere ? "/all" : ""}`,
+      {
+        method: "POST",
+        headers: { authorization: `Bearer ${accessToken}` },
+      },
+    );
     // 401: the session is gone already.
     if (!response.ok && response.status !== 401) {
       throw new Error(`Matrix logout failed: ${response.status}`);
     }
   };
+  // A sign-in tells the brain whom it was for, not which account they got.
+  const recordAccount = async (
+    userId: string,
+    account: () => Promise<string | undefined>,
+  ): Promise<void> => {
+    try {
+      const matrixUserId = await account();
+      if (!matrixUserId) return;
+      await auth.recordSignInAccount({
+        clientId: HOMESERVER_CLIENT_ID,
+        userId,
+        account: matrixUserId,
+      });
+    } catch (error) {
+      runtime.logger.warn("Could not record a person's Matrix account", {
+        error,
+        userId,
+      });
+    }
+  };
+  // People who had an account before the brain asked which one it was.
+  await Promise.all(
+    (await peopleRows.list()).map(({ key: userId }) =>
+      recordAccount(
+        userId,
+        async () => (await peopleState.get(userId))?.matrixUserId,
+      ),
+    ),
+  );
   const devices = new PersonDevices({
     homeserverUrl: config.homeserverUrl,
     process: deviceProcess,
@@ -136,14 +172,17 @@ export async function startTeam(input: StartTeamInput): Promise<StartedTeam> {
       userIds: async (): Promise<string[]> =>
         (await peopleRows.list()).map(({ key }) => key),
     },
-    signIn: (userId): Promise<PersonSession> =>
-      signInAsPerson({
+    signIn: async (userId): Promise<PersonSession> => {
+      const session = await signInAsPerson({
         homeserverUrl: config.homeserverUrl,
         userId,
         authorize: (input) => auth.authorizeForUser(input),
         deviceName: "your brain",
         fetch: fetchFn,
-      }),
+      });
+      await recordAccount(userId, async () => session.userId);
+      return session;
+    },
     logout,
     otherKeys: {
       openedBy: (session, recoveryKey): Promise<OpenedSecrets> =>

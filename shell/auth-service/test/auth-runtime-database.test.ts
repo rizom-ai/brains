@@ -30,6 +30,7 @@ const currentAuthTableNames = [
   "auth_people",
   "auth_people_group_members",
   "auth_people_groups",
+  "auth_retired_usernames",
   "auth_sessions",
   "auth_users",
   "entity_grant_receipts",
