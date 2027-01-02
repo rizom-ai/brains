@@ -1,6 +1,6 @@
 import { createTempDir } from "@brains/test-utils";
 import { runProcess, type ProcessResult } from "@brains/utils/run-process";
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, setDefaultTimeout } from "bun:test";
 import { existsSync } from "node:fs";
 import {
   chmod,
@@ -13,6 +13,10 @@ import {
 import { join } from "node:path";
 import { renderMoveBrainVolumeScript } from "../src/deploy-scripts/move-brain-volume";
 import { BRAIN_VOLUME_DIRECTORIES } from "../src/deploy-scripts/prepare-brain-volume";
+
+// Nothing here waits, but each move starts a few hundred processes, and a busy
+// runner took three seconds for one.
+setDefaultTimeout(20_000);
 
 /** Killed as if the server lost power, when the command names this. */
 const killedAt = (what: string): string =>
