@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1356
+
+### Patch Changes
+
+- [#2246](https://github.com/rizom-ai/brains/pull/2246) [`0524853`](https://github.com/rizom-ai/brains/commit/052485367a40a4aa8b6bed8a8e5e8e2562b0117f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A passkey answer that is wrong in any way now counts as a failed sign-in. An answer given to another website, or one the brain could not read, used to end in "Internal Server Error" without a trace in the access log. It now gets the same answer as a wrong passkey, is counted within the same limits, and the brain's log says what was wrong with it.
+
 ## 0.2.0-alpha.1355
 
 ### Patch Changes

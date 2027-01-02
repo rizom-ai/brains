@@ -1,5 +1,14 @@
 # @brains/document
 
+## 0.2.0-alpha.1356
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1356
+  - @brains/contracts@0.2.0-alpha.1356
+  - @brains/utils@0.2.0-alpha.1356
+
 ## 0.2.0-alpha.1355
 
 ### Patch Changes
