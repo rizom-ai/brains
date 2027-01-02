@@ -108,6 +108,8 @@ A brain that is stopped, restarting, unhealthy or not ready cannot make that sna
 
 Deploy also keeps the running brain's `brain.yaml` in `/opt/brain-before-deploy` and puts it back when the new brain does not start. If the runner was lost, the next deploy for the handle puts it back first.
 
+The log of a failed deploy shows what Kamal did, what the brain itself says when it gives up (lines that start with `brain:`), the state of each container, and the proxy's own messages. The rest of the brain's log and the proxy's requests stay on the server, because they can hold sign-in links, addresses and what people wrote. Read them there with `docker logs "$(docker ps --latest --quiet --filter label=role=web)"`.
+
 Verified snapshots are finalized atomically under:
 
 ```text
@@ -198,9 +200,9 @@ Profiles are deterministic and reversible:
 - `load`: ramps to 350 probes, updates all, renames 100, updates again, then deletes all;
 - `stress`: ramps to 700 probes and renames 200 before cleanup.
 
-The workflow loads operator credentials through Bitwarden/Varlock, but it is separate from Deploy and cannot deploy an image. It creates a rollback branch before the first content write, gates on health timeouts, watchdog restarts, and external AI usage during the monitored workload window, preserves warmup and cleanup samples as evidence, uploads JSON/Markdown/runtime artifacts, and runs an independent idempotent cleanup job with `if: always()`. Once cleanup confirms that no probes remain, it also prunes retained `ops/directory-sync-stress-backup-*` branches; if probes remain, the branches stay available for recovery.
+The workflow loads operator credentials through Bitwarden/Varlock, but it is separate from Deploy and cannot deploy an image. It creates a rollback branch before the first content write, gates on health timeouts, watchdog restarts, and external AI usage during the monitored workload window, preserves warmup and cleanup samples as evidence, uploads JSON and Markdown artifacts, and runs an independent idempotent cleanup job with `if: always()`. Once cleanup confirms that no probes remain, it also prunes retained `ops/directory-sync-stress-backup-*` branches; if probes remain, the branches stay available for recovery.
 
-Treat any gated health failure, restart, OOM, residual probe, or entity-baseline drift as a failed gate. Do not restart the target during measurement. Recovery is a separate operator action after evidence collection.
+Treat any gated health failure, restart, OOM, residual probe, or entity-baseline drift as a failed gate. Do not restart the target during measurement. Recovery is a separate operator action after evidence collection. The brain's log is not among the artifacts, which anyone can download from a public repository: the run prints the command that reads it on the server.
 
 ## Health watchdog smoke gate
 
@@ -522,11 +524,15 @@ Discord is optional. Browser chat with passkey setup is the default pilot interf
 3. Create a **new application** for that user's brain.
 4. Add a **Bot** to the application.
 5. Copy the bot token, application public key, and application ID.
-6. Put those values in `.env` or `.env.local` while onboarding that user:
-   - `DISCORD_BOT_TOKEN=...`
-   - `DISCORD_PUBLIC_KEY=...`
-   - `DISCORD_APPLICATION_ID=...`
-7. Confirm `users/<handle>.yaml` contains `discord.enabled: true` and its secrets template contains `discordBotToken`.
+6. Put those values in `users/<handle>.secrets.yaml`:
+
+   ```yaml
+   discordBotToken: <bot-token>
+   discordPublicKey: <public-key>
+   discordApplicationId: <application-id>
+   ```
+
+7. Confirm `users/<handle>.yaml` contains `discord.enabled: true`.
 8. Encrypt the current per-user credential payload:
    - `bunx brains-ops secrets:encrypt . <handle>`
 9. Reconcile/deploy the user or cohort:
@@ -540,7 +546,7 @@ Notes:
 - Use **one Discord application credential set per user/brain**.
 - Do not reuse the same Discord application across multiple pilot users.
 - Discord-disabled users generate `anchors: []`, no `plugins.discord` block, and require no Discord secret.
-- The encrypted `users/<handle>.secrets.yaml.age` file is the durable checked-in deploy input; your local env is only the operator staging source.
+- The encrypted `users/<handle>.secrets.yaml.age` file is the durable checked-in deploy input. `secrets:encrypt` takes a user's Discord and ATProto values only from `users/<handle>.secrets.yaml` or that encrypted file, never from `DISCORD_*` or `ATPROTO_APP_PASSWORD` in your environment or `.env.local`: those can be another user's. It says so when it finds them there and leaves them.
 - Direct MCP client access should use OAuth/passkey-capable clients where possible.
 - When explaining the content workflow, describe it first as a normal **git repo** of **markdown/text files**.
 - Position **Obsidian** as optional: it is just one possible editor for those same files, not the default requirement.

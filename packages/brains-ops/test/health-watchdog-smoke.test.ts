@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { runProcess } from "@brains/utils/run-process";
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -76,6 +76,38 @@ describe("health watchdog fleet smoke", () => {
     expect(Buffer.from(encodedPayload ?? "", "base64").toString("utf8")).toBe(
       healthWatchdogScript,
     );
+  });
+
+  it("leaves no incident of the deployed brain among the evidence", async () => {
+    const runId = `test-${crypto.randomUUID()}`;
+    const remoteDir = `/tmp/brains-health-watchdog-smoke-${runId}`;
+    const bin = await mkdtemp(join(tmpdir(), "brains-ops-watchdog-bin-"));
+    const fixture = `20270102T000000Z-watchdog-smoke-brain-brains-watchdog-smoke-${runId}-brain-abc.log`;
+    const stubs = {
+      id: "echo 0",
+      docker: "exit 0",
+      logger: "exit 0",
+      // Meanwhile the watchdog found the deployed brain unhealthy as well. Then
+      // the smoke gives up, which still leaves its evidence to be copied.
+      systemctl: `echo 'Sign in: /setup?token=private' >"${remoteDir}/incidents/20270102T000000Z-rover-rover-web-abc.log"
+echo smoke-brain-start >"${remoteDir}/incidents/${fixture}"
+exit 1`,
+    };
+    for (const [name, body] of Object.entries(stubs))
+      await writeFile(join(bin, name), `#!/usr/bin/env bash\n${body}\n`, {
+        mode: 0o755,
+      });
+    try {
+      const result = await runProcess(["bash", "-s", "--", "run", runId], {
+        stdin: renderHealthWatchdogSmokeRemoteScript(),
+        env: { PATH: `${bin}:${process.env["PATH"] ?? ""}` },
+      });
+      expect(result.stderr).toContain("watchdog timer is not enabled");
+      expect(await readdir(join(remoteDir, "incidents"))).toEqual([fixture]);
+    } finally {
+      await rm(remoteDir, { recursive: true, force: true });
+      await rm(bin, { recursive: true, force: true });
+    }
   });
 
   it("accepts only an explicitly confirmed smoke fleet target", async () => {

@@ -603,12 +603,18 @@ openaiApiKeyOverride: ALICE_AI_KEY
     expect(plaintextTemplate).not.toContain("gitSyncToken: ");
   });
 
-  it("still supports env fallback when no plaintext per-user file exists", async () => {
-    const identity = await generateIdentity();
-    const agePublicKey = await identityToRecipient(identity);
-
-    const root = await createPilotRepo({
-      "pilot.yaml": `brainVersion: 0.2.0-alpha.1
+  describe("with one user's credentials in the operator's environment", () => {
+    /** A fleet whose users each have a bot, and the operator's own shell. */
+    async function fleet(envLocal: string): Promise<{
+      root: string;
+      encrypt: (
+        handle: string,
+        staged?: string,
+      ) => Promise<{ secrets: Record<string, string>; said: string[] }>;
+    }> {
+      const identity = await generateIdentity();
+      const root = await createPilotRepo({
+        "pilot.yaml": `brainVersion: 0.2.0-alpha.1
 bundleContract: capability-bundles-v1
 githubOrg: rizom-ai
 contentRepoPrefix: rover-
@@ -618,37 +624,92 @@ bundles:
 openaiApiKey: OPENAI_API_KEY
 gitSyncToken: GIT_SYNC_TOKEN
 contentRepoAdminToken: CONTENT_REPO_ADMIN_TOKEN
-agePublicKey: ${agePublicKey}
+agePublicKey: ${await identityToRecipient(identity)}
 `,
-      "users/alice.yaml": `handle: alice
-discord:
-  enabled: true
-`,
-      "cohorts/canary.yaml": `members:
-  - alice
-`,
-      ".env.local": [
-        "DISCORD_BOT_TOKEN=discord-token",
-        "DISCORD_PUBLIC_KEY=discord-public-key",
-        "DISCORD_APPLICATION_ID=discord-application-id",
-        "",
-      ].join("\n"),
+        "users/alice.yaml": "handle: alice\ndiscord:\n  enabled: true\n",
+        "users/bob.yaml": "handle: bob\ndiscord:\n  enabled: true\n",
+        "cohorts/canary.yaml": "members:\n  - alice\n  - bob\n",
+        ".env.local": envLocal,
+      });
+      return {
+        root,
+        encrypt: async (
+          handle,
+          staged,
+        ): Promise<{ secrets: Record<string, string>; said: string[] }> => {
+          if (staged !== undefined)
+            await writeFile(join(root, `users/${handle}.secrets.yaml`), staged);
+          const said: string[] = [];
+          await encryptPilotSecrets(root, handle, {
+            env: { AGE_SECRET_KEY: identity },
+            logger: (line) => said.push(line),
+          });
+          const secrets = await decryptYamlFile(
+            join(root, `users/${handle}.secrets.yaml.age`),
+            identity,
+          );
+          return { secrets: parseSecretsYaml(secrets), said };
+        },
+      };
+    }
+
+    const bots = (user: string): Record<string, string> => ({
+      discordBotToken: `${user}-bot`,
+      discordPublicKey: `${user}-public-key`,
+      discordApplicationId: `${user}-application`,
+      atprotoAppPassword: `${user}-app-password`,
+    });
+    const staged = (user: string): string =>
+      Object.entries(bots(user))
+        .map(([key, value]) => `${key}: ${value}\n`)
+        .join("");
+    const alicesInTheShell = [
+      "DISCORD_BOT_TOKEN=alice-bot",
+      "DISCORD_PUBLIC_KEY=alice-public-key",
+      "DISCORD_APPLICATION_ID=alice-application",
+      "ATPROTO_APP_PASSWORD=alice-app-password",
+      "",
+    ].join("\n");
+
+    it("keeps another user's own when something else of theirs changes", async () => {
+      const { encrypt } = await fleet(alicesInTheShell);
+      await encrypt("bob", staged("bob"));
+
+      const { secrets, said } = await encrypt(
+        "bob",
+        "resendApiKey: bob-resend\n",
+      );
+
+      expect(secrets).toEqual({ ...bots("bob"), resendApiKey: "bob-resend" });
+      // Somebody who changes a token there has to hear that it did nothing.
+      expect(said).toContain(
+        "Not used: DISCORD_BOT_TOKEN, DISCORD_PUBLIC_KEY, DISCORD_APPLICATION_ID, ATPROTO_APP_PASSWORD from your environment or .env.local. Each belongs to one user: to change one, put it in users/bob.secrets.yaml.",
+      );
     });
 
-    const result = await encryptPilotSecrets(root, "alice");
-    expect(result.encryptedKeys).toEqual([
-      "discordBotToken",
-      "discordPublicKey",
-      "discordApplicationId",
-    ]);
+    it("gives a new user none of them, and says where theirs go", async () => {
+      const { root, encrypt } = await fleet(alicesInTheShell);
 
-    const decrypted = await decryptYamlFile(
-      join(root, "users/alice.secrets.yaml.age"),
-      identity,
-    );
-    expect(decrypted).toContain("discordBotToken: discord-token");
-    expect(decrypted).toContain("discordPublicKey: discord-public-key");
-    expect(decrypted).toContain("discordApplicationId: discord-application-id");
+      await expect(encrypt("bob")).rejects.toThrow(
+        "Created users/bob.secrets.yaml; fill it in and rerun secrets:encrypt. Missing required secret value for discordBotToken. Set it in users/<handle>.secrets.yaml before running secrets:encrypt.",
+      );
+      expect(
+        await readFile(join(root, "users/bob.secrets.yaml"), "utf8"),
+      ).toContain(
+        "discordBotToken: \ndiscordPublicKey: \ndiscordApplicationId: ",
+      );
+    });
+
+    it("says nothing of them when there are none, or the user's are staged", async () => {
+      const quiet = await fleet("");
+      const { said } = await quiet.encrypt("bob", staged("bob"));
+      expect(said.join("\n")).not.toContain("Not used");
+
+      const { encrypt } = await fleet(alicesInTheShell);
+      const alice = await encrypt("alice", staged("alice"));
+      expect(alice.said.join("\n")).not.toContain("Not used");
+      expect(alice.secrets).toEqual(bots("alice"));
+    });
   });
 
   it("encrypts an optional Resend API key from the user's secrets file and keeps it on later merges", async () => {

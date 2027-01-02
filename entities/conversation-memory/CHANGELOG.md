@@ -1,5 +1,90 @@
 # @brains/conversation-memory
 
+## 0.2.0-alpha.1355
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/dashboard@0.2.0-alpha.1355
+  - @brains/sdk@0.2.0-alpha.1355
+  - @rizom/brain-ui@0.2.0-alpha.1355
+  - @brains/action-items@0.2.0-alpha.1355
+  - @brains/content-formatters@0.2.0-alpha.1355
+  - @brains/contracts@0.2.0-alpha.1355
+  - @brains/utils@0.2.0-alpha.1355
+  - @brains/conversation-service@0.2.0-alpha.1355
+
+## 0.2.0-alpha.1354
+
+### Patch Changes
+
+- Updated dependencies [[`72338be`](https://github.com/rizom-ai/brains/commit/72338bef691707579761359cfc6734948624205f)]:
+  - @brains/contracts@0.2.0-alpha.1354
+  - @brains/dashboard@0.2.0-alpha.1354
+  - @brains/sdk@0.2.0-alpha.1354
+  - @rizom/brain-ui@0.2.0-alpha.1354
+  - @brains/action-items@0.2.0-alpha.1354
+  - @brains/content-formatters@0.2.0-alpha.1354
+  - @brains/conversation-service@0.2.0-alpha.1354
+  - @brains/utils@0.2.0-alpha.1354
+
+## 0.2.0-alpha.1353
+
+### Patch Changes
+
+- [#2247](https://github.com/rizom-ai/brains/pull/2247) [`8ed1396`](https://github.com/rizom-ai/brains/commit/8ed1396eb138997361cfbd98703dbbcc703a3132) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A channel is read again right after the model fails. The brain reads a chat channel for action items, decisions and insights. When the model did not answer once, for example because of a rate limit, the tries that followed took the channel for one already being read and did nothing. What people said could then stay unread for up to a day. The next try, a few seconds later, now reads it.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1353
+  - @rizom/brain-ui@0.2.0-alpha.1353
+  - @brains/dashboard@0.2.0-alpha.1353
+  - @brains/action-items@0.2.0-alpha.1353
+  - @brains/content-formatters@0.2.0-alpha.1353
+  - @brains/contracts@0.2.0-alpha.1353
+  - @brains/utils@0.2.0-alpha.1353
+  - @brains/conversation-service@0.2.0-alpha.1353
+
+## 0.2.0-alpha.1352
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1352
+  - @brains/dashboard@0.2.0-alpha.1352
+  - @brains/action-items@0.2.0-alpha.1352
+  - @rizom/brain-ui@0.2.0-alpha.1352
+  - @brains/content-formatters@0.2.0-alpha.1352
+  - @brains/contracts@0.2.0-alpha.1352
+  - @brains/utils@0.2.0-alpha.1352
+  - @brains/conversation-service@0.2.0-alpha.1352
+
+## 0.2.0-alpha.1351
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1351
+  - @brains/dashboard@0.2.0-alpha.1351
+  - @brains/action-items@0.2.0-alpha.1351
+  - @rizom/brain-ui@0.2.0-alpha.1351
+  - @brains/content-formatters@0.2.0-alpha.1351
+  - @brains/contracts@0.2.0-alpha.1351
+  - @brains/utils@0.2.0-alpha.1351
+  - @brains/conversation-service@0.2.0-alpha.1351
+
+## 0.2.0-alpha.1350
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1350
+  - @rizom/brain-ui@0.2.0-alpha.1350
+  - @brains/dashboard@0.2.0-alpha.1350
+  - @brains/action-items@0.2.0-alpha.1350
+  - @brains/content-formatters@0.2.0-alpha.1350
+  - @brains/contracts@0.2.0-alpha.1350
+  - @brains/utils@0.2.0-alpha.1350
+  - @brains/conversation-service@0.2.0-alpha.1350
+
 ## 0.2.0-alpha.1349
 
 ### Patch Changes

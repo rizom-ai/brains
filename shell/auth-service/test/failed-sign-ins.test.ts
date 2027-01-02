@@ -225,6 +225,83 @@ describe("failed passkey sign-ins", () => {
   });
 });
 
+describe("an answer the WebAuthn library throws on", () => {
+  type Answer = Awaited<ReturnType<Authenticator["signIn"]>>;
+  const ELSEWHERE = "https://elsewhere.example";
+  const withResponse = (
+    answer: Answer,
+    response: Partial<Answer["response"]>,
+  ): Answer => ({ ...answer, response: { ...answer.response, ...response } });
+  /** The same answer, from a device that only saw somebody was there. */
+  const unverified = (answer: Answer): Answer => {
+    const data = Buffer.from(answer.response.authenticatorData, "base64url");
+    data[32] = 0x01;
+    return withResponse(answer, {
+      authenticatorData: data.toString("base64url"),
+    });
+  };
+
+  /** The owner's passkey on a challenge of this brain, and what became of the answer on its way. */
+  const send = async (
+    change: (answer: Answer) => Answer,
+    { origin = ORIGIN, visitor = ATTACKER } = {},
+  ): Promise<Response> => {
+    const options = optionsSchema.parse(
+      await (await post("/webauthn/auth/options", {}, visitor)).json(),
+    );
+    return post(
+      "/webauthn/auth/verify",
+      change(await passkey.signIn(options, origin)),
+      visitor,
+    );
+  };
+
+  it.each<{
+    what: string;
+    change: (answer: Answer) => Answer;
+    origin?: string;
+  }>([
+    {
+      what: "was given to another site",
+      change: (answer): Answer => answer,
+      origin: ELSEWHERE,
+    },
+    {
+      what: "names two passkeys",
+      change: (answer): Answer => ({ ...answer, rawId: "other" }),
+    },
+    {
+      what: "has no readable device data",
+      change: (answer): Answer =>
+        withResponse(answer, { authenticatorData: "AAAA" }),
+    },
+    {
+      what: "has no readable signature",
+      change: (answer): Answer => withResponse(answer, { signature: "AAAA" }),
+    },
+    { what: "did not check who was there", change: unverified },
+  ])("is a failed sign-in when it $what", async ({ change, origin }) => {
+    const response = await send(change, origin ? { origin } : {});
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      error: "access_denied",
+      error_description: "Passkey authentication failed",
+    });
+    expect(await lines(service, PASSKEY_FAILED)).toHaveLength(1);
+  });
+
+  it("counts against the network it came from, and leaves the owner in", async () => {
+    await times(PER_NETWORK, () =>
+      send((answer) => answer, { origin: ELSEWHERE }),
+    );
+    expect((await fail(ATTACKER)).status).toBe(429);
+    expect((await send((answer) => answer, { origin: ELSEWHERE })).status).toBe(
+      429,
+    );
+    expect((await signIn(passkey, ATTACKER)).status).toBe(200);
+  });
+});
+
 describe("whose limit a failed sign-in counts against", () => {
   const cloudflare = (address: string): string | undefined =>
     behindProxy({

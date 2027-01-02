@@ -1816,7 +1816,8 @@ describe("AuthService", () => {
     expect(refreshed.refresh_token).toStartWith("ort_");
     expect(refreshed.refresh_token).not.toBe(token.refresh_token);
 
-    const reusedRefreshResponse = await service.handleRequest(
+    // At once again, as after a lost answer: the same one.
+    const retriedRefreshResponse = await service.handleRequest(
       new Request("https://brain.example.com/token", {
         method: "POST",
         headers: { "content-type": "application/x-www-form-urlencoded" },
@@ -1827,7 +1828,10 @@ describe("AuthService", () => {
         }).toString(),
       }),
     );
-    expect(reusedRefreshResponse.status).toBe(400);
+    expect(retriedRefreshResponse.status).toBe(200);
+    expect((await retriedRefreshResponse.json()).refresh_token).toBe(
+      refreshed.refresh_token,
+    );
 
     const revokeResponse = await service.handleRequest(
       new Request("https://brain.example.com/revoke", {

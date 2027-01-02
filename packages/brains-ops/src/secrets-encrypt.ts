@@ -120,6 +120,19 @@ export async function encryptPilotSecrets(
     throw error;
   }
 
+  const unused = unusedUserOnlyEnvKeys(
+    env,
+    localEnvValues,
+    plaintextSecrets,
+    secrets,
+    user.discordEnabled,
+  );
+  if (unused.length > 0) {
+    logger(
+      `Not used: ${unused.join(", ")} from your environment or .env.local. Each belongs to one user: to change one, put it in ${plaintextDisplayPath}.`,
+    );
+  }
+
   const plaintext = `${toYaml(secrets).trimEnd()}\n`;
   assertPlaintextRoundTrip(plaintext, secrets);
   const encryptedKeys = objectKeys(secrets);
@@ -203,46 +216,30 @@ function buildEncryptedUserSecrets(
     options.sharedGitSyncTokenSelector,
   );
   const discordBotToken = options.discordEnabled
-    ? resolveRequiredSecretValue(
-        rootDir,
-        env,
-        localEnvValues,
+    ? requireUserOnlySecretValue(
         plaintextSecrets,
         existingSecrets,
         "discordBotToken",
-        "DISCORD_BOT_TOKEN",
       )
     : undefined;
   const discordPublicKey = options.discordEnabled
-    ? resolveRequiredSecretValue(
-        rootDir,
-        env,
-        localEnvValues,
+    ? requireUserOnlySecretValue(
         plaintextSecrets,
         existingSecrets,
         "discordPublicKey",
-        "DISCORD_PUBLIC_KEY",
       )
     : undefined;
   const discordApplicationId = options.discordEnabled
-    ? resolveRequiredSecretValue(
-        rootDir,
-        env,
-        localEnvValues,
+    ? requireUserOnlySecretValue(
         plaintextSecrets,
         existingSecrets,
         "discordApplicationId",
-        "DISCORD_APPLICATION_ID",
       )
     : undefined;
-  const atprotoAppPassword = resolveOptionalSecretValue(
-    rootDir,
-    env,
-    localEnvValues,
+  const atprotoAppPassword = resolveUserOnlySecretValue(
     plaintextSecrets,
     existingSecrets,
     "atprotoAppPassword",
-    "ATPROTO_APP_PASSWORD",
   );
   // A newsletter's Resend key grants its whole account, so it is only ever
   // the user's own: no fallback to the operator's RESEND_API_KEY, which the
@@ -337,14 +334,14 @@ function resolveRequiredSecretValue(
   plaintextKey: keyof EncryptedUserSecrets,
   fallbackEnvKey: string,
 ): string {
-  const value = resolveOptionalSecretValue(
-    rootDir,
-    env,
-    localEnvValues,
+  const value = resolveSecretValue(
     plaintextSecrets,
     existingSecrets,
     plaintextKey,
     fallbackEnvKey,
+    env,
+    localEnvValues,
+    rootDir,
   );
   if (value === undefined || value.trim().length === 0) {
     throw new Error(
@@ -359,26 +356,6 @@ function normalizePemSecret(value: string | undefined): string | undefined {
   return value?.replace(/\r\n?|\n/g, "\\n");
 }
 
-function resolveOptionalSecretValue(
-  rootDir: string,
-  env: NodeJS.ProcessEnv,
-  localEnvValues: Record<string, string>,
-  plaintextSecrets: Partial<EncryptedUserSecrets> | undefined,
-  existingSecrets: Partial<EncryptedUserSecrets> | undefined,
-  plaintextKey: keyof EncryptedUserSecrets,
-  fallbackEnvKey: string,
-): string | undefined {
-  return resolveSecretValue(
-    plaintextSecrets,
-    existingSecrets,
-    plaintextKey,
-    fallbackEnvKey,
-    env,
-    localEnvValues,
-    rootDir,
-  );
-}
-
 /** The user's staged value, else the one already encrypted; never the environment. */
 function resolveUserOnlySecretValue(
   plaintextSecrets: Partial<EncryptedUserSecrets> | undefined,
@@ -388,6 +365,57 @@ function resolveUserOnlySecretValue(
   return [plaintextSecrets?.[key], existingSecrets?.[key]].find(
     (value): value is string => value !== undefined && value.trim().length > 0,
   );
+}
+
+function requireUserOnlySecretValue(
+  plaintextSecrets: Partial<EncryptedUserSecrets> | undefined,
+  existingSecrets: Partial<EncryptedUserSecrets> | undefined,
+  key: keyof EncryptedUserSecrets,
+): string {
+  const value = resolveUserOnlySecretValue(
+    plaintextSecrets,
+    existingSecrets,
+    key,
+  );
+  if (value === undefined) {
+    throw new Error(
+      `Missing required secret value for ${key}. Set it in users/<handle>.secrets.yaml before running secrets:encrypt.`,
+    );
+  }
+  return value;
+}
+
+/**
+ * What belongs to one user's brain, by the name it has in that brain's
+ * environment. The operator's shell can hold another user's, and two brains
+ * with one Discord bot both answer as it.
+ */
+const USER_ONLY_ENV_KEYS = {
+  discordBotToken: "DISCORD_BOT_TOKEN",
+  discordPublicKey: "DISCORD_PUBLIC_KEY",
+  discordApplicationId: "DISCORD_APPLICATION_ID",
+  atprotoAppPassword: "ATPROTO_APP_PASSWORD",
+} as const satisfies Partial<Record<keyof EncryptedUserSecrets, string>>;
+
+/** Those of them the operator's environment has and this user did not get. */
+function unusedUserOnlyEnvKeys(
+  env: NodeJS.ProcessEnv,
+  localEnvValues: Record<string, string>,
+  plaintextSecrets: Partial<EncryptedUserSecrets> | undefined,
+  secrets: EncryptedUserSecrets,
+  discordEnabled: boolean,
+): string[] {
+  return objectKeys(USER_ONLY_ENV_KEYS)
+    .filter((key) => discordEnabled || key === "atprotoAppPassword")
+    .filter((key) => !plaintextSecrets?.[key]?.trim())
+    .flatMap((key) =>
+      [USER_ONLY_ENV_KEYS[key], `${USER_ONLY_ENV_KEYS[key]}_FILE`].filter(
+        (name) => {
+          const value = resolveLocalEnvValue(name, env, localEnvValues)?.trim();
+          return Boolean(value) && value !== secrets[key];
+        },
+      ),
+    );
 }
 
 function resolveSecretValue(
