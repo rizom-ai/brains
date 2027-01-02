@@ -1,4 +1,8 @@
-import { documentKeepJobContract } from "@brains/contracts";
+import {
+  documentKeepJobContract,
+  keptFileMachine,
+  keptFileState,
+} from "@brains/contracts";
 import {
   SYSTEM_CHANNELS,
   entityCreatedChannel,
@@ -17,7 +21,19 @@ const BOOK_LIMIT = 1000;
 
 type KeeperRuntime = Pick<
   ServiceRuntime,
-  "listen" | "jobs" | "entityReads" | "entityWrites" | "retries" | "logger"
+  | "listen"
+  | "jobs"
+  | "entityReads"
+  | "entityMutations"
+  | "entityWrites"
+  | "retries"
+  | "logger"
+>;
+
+type StoredEpub = NonNullable<
+  Awaited<
+    ReturnType<KeeperRuntime["entityMutations"]["getEntityWriteSnapshot"]>
+  >
 >;
 
 /** The book a section belongs to, from the slug every section carries. */
@@ -59,8 +75,9 @@ function isBookEpub(
  * Keep each public book's EPUB as a document: made again when the book or
  * one of its sections changes, withdrawn from the public when its book or
  * the last section they can read is, and removed with its book. An EPUB that
- * was being made meanwhile is held to the same once it is stored. A brain
- * without the document type keeps none.
+ * was being made meanwhile is held to the same once it is stored. One whose
+ * readers a person chose keeps them: only what is withdrawn here is given
+ * back once the public can read the book again. A brain without the document type keeps none.
  *
  * The render job decides whether anything changed, from the key the book's
  * EPUB names: a change only asks. The queue skips an ask behind a pending
@@ -70,13 +87,9 @@ export function keepBookEpubs(runtime: KeeperRuntime): void {
   const keepsDocuments = (): boolean =>
     runtime.entityReads.hasEntityType(DOCUMENT);
 
-  /** The book's EPUB document, whoever may read it. */
-  const stored = async (
-    bookId: string,
-  ): Promise<Awaited<
-    ReturnType<KeeperRuntime["entityReads"]["getEntityRaw"]>
-  > | null> => {
-    const document = await runtime.entityReads.getEntityRaw({
+  /** The book's EPUB document as stored, whoever may read it. */
+  const stored = async (bookId: string): Promise<StoredEpub | null> => {
+    const epub = await runtime.entityMutations.getEntityWriteSnapshot({
       entityType: DOCUMENT,
       id: bookEpubDocumentId(bookId),
       visibilityScope: internalFullScope(
@@ -84,17 +97,40 @@ export function keepBookEpubs(runtime: KeeperRuntime): void {
       ),
       source: true,
     });
-    return document && isBookEpub(document, bookId) ? document : null;
+    return epub && isBookEpub(epub.entity, bookId) ? epub : null;
+  };
+
+  /** Over the version read alone: one changed since is settled from there. */
+  const write = async (
+    { entity, revision }: StoredEpub,
+    changed: Partial<Pick<StoredEpub["entity"], "visibility" | "metadata">>,
+  ): Promise<void> => {
+    await runtime.entityWrites.updateEntity({
+      entity: { ...entity, ...changed },
+      options: {
+        conditionalWrite: { expectedRevision: revision },
+        carriesNoReadContent: true,
+      },
+    });
   };
 
   /** A book the public can no longer read keeps its EPUB out of their reach. */
   const withdraw = async (bookId: string): Promise<void> => {
-    const document = await stored(bookId);
-    if (document?.visibility !== "public") return;
-    await runtime.entityWrites.updateEntity({
-      entity: { ...document, visibility: "restricted" },
-      options: { carriesNoReadContent: true },
+    const epub = await stored(bookId);
+    if (!epub || !keptFileMachine.can(keptFileState(epub.entity), "withdraw"))
+      return;
+    await write(epub, {
+      visibility: "restricted",
+      metadata: { ...epub.entity.metadata, withdrawn: true },
     });
+  };
+
+  /** Its readers changed after it was withdrawn: it is not any more. */
+  const endWithdrawal = async (bookId: string): Promise<void> => {
+    const epub = await stored(bookId);
+    if (!epub) return;
+    const { withdrawn, ...metadata } = epub.entity.metadata;
+    if (withdrawn !== undefined) await write(epub, { metadata });
   };
 
   const remove = async (bookId: string): Promise<void> => {
@@ -230,10 +266,16 @@ export function keepBookEpubs(runtime: KeeperRuntime): void {
         }
         if (change.entityType === DOCUMENT) {
           const epubOf = change.entity && bookOfEpub(change.entity);
+          const ended =
+            change.entity?.metadata["withdrawn"] === true &&
+            keptFileState(change.entity) !== "withdrawn";
           // Its book may have been hidden or deleted while it was made.
           if (epubOf)
             await runtime.retries.run(
-              () => readable(epubOf).then(() => undefined),
+              async () => {
+                if (ended) await endWithdrawal(epubOf);
+                await readable(epubOf);
+              },
               `hold the EPUB of ${epubOf} to what the public may read`,
               `book-epub-stored:${epubOf}`,
             );

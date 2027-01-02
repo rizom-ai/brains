@@ -45,6 +45,8 @@ const actionSchema = z.object({
   action: z.enum([
     "save",
     "save-beside",
+    "save-for-everybody",
+    "open-to-everybody",
     "finish",
     "fail",
     "save-other-type",
@@ -95,6 +97,33 @@ const picture: EntityDefinition<"picture", typeof pictureMetadata> =
                 {
                   metadata: { title: input.id, status: "draft" },
                   deduplicate: input.action === "save-beside",
+                },
+                staged,
+              );
+              return {};
+            }
+            case "save-for-everybody": {
+              const staged = await assets.stage(PNG);
+              await assets.save(
+                picture,
+                input.id,
+                { metadata: { title: input.id }, visibility: "public" },
+                staged,
+              );
+              return {};
+            }
+            case "open-to-everybody": {
+              const read = await assets.getStored(picture, input.id);
+              if (!read) throw new Error("missing");
+              const staged = await assets.stage(PNG);
+              await meanwhile?.();
+              await assets.save(
+                picture,
+                input.id,
+                {
+                  metadata: { title: input.id },
+                  visibility: "public",
+                  replace: read,
                 },
                 staged,
               );
@@ -336,6 +365,107 @@ describe("entity runtime assets", () => {
     });
     expect(saved?.metadata).toEqual({ title: "pending", status: "draft" });
     expect(saved?.visibility).toBe("restricted");
+  });
+
+  describe("who may read a record saved for everybody", () => {
+    const readers = async (
+      service: EntityService,
+      id: string,
+    ): Promise<unknown> => {
+      const stored = await service.getEntityRaw({
+        entityType: "picture",
+        id,
+        visibilityScope: "restricted",
+      });
+      return stored && { visibility: stored.visibility, groups: stored.groups };
+    };
+    const kept = (
+      service: EntityService,
+      visibility: "shared" | "restricted",
+      groups?: string[],
+    ): Promise<unknown> =>
+      service.createEntity({
+        entity: {
+          id: "kept",
+          entityType: "picture",
+          content: "",
+          metadata: { title: "kept" },
+          visibility,
+          ...(groups && { groups }),
+        },
+      });
+    /** What a person changes between the job's read and its write. */
+    const change = async (
+      service: EntityService,
+      changed: { visibility?: "shared"; groups?: string[] },
+    ): Promise<void> => {
+      const read = await service.getEntityRaw({
+        entityType: "picture",
+        id: "kept",
+        visibilityScope: "restricted",
+      });
+      if (!read) throw new Error("missing");
+      await service.updateEntity({ entity: { ...read, ...changed } });
+    };
+
+    afterEach(() => {
+      meanwhile = undefined;
+    });
+
+    it("is everybody when it is new", async () => {
+      const { shell, service } = await install();
+      await run(shell, { action: "save-for-everybody", id: "new" });
+      expect(await readers(service, "new")).toMatchObject({
+        visibility: "public",
+      });
+    });
+
+    it.each(["shared", "restricted"] as const)(
+      "stays whoever it was when it was there, %s",
+      async (visibility) => {
+        const { shell, service, db } = await install();
+        await kept(service, visibility, ["Board"]);
+        await run(shell, { action: "save-for-everybody", id: "kept" });
+        expect(await storedContent(db, "kept")).toMatch(/^asset:\/\//);
+        expect(await readers(service, "kept")).toEqual({
+          visibility,
+          groups: ["Board"],
+        });
+      },
+    );
+
+    it("changes for the version it was decided on, and no other", async () => {
+      const { shell, service } = await install();
+      await kept(service, "restricted");
+      meanwhile = (): Promise<void> =>
+        change(service, { visibility: "shared" });
+      const refusal = await run(shell, {
+        action: "open-to-everybody",
+        id: "kept",
+      }).catch((error: unknown) => error);
+      expect(String(refusal)).toContain("changed after it was read");
+      expect(await readers(service, "kept")).toMatchObject({
+        visibility: "shared",
+      });
+
+      meanwhile = undefined;
+      await run(shell, { action: "open-to-everybody", id: "kept" });
+      expect(await readers(service, "kept")).toMatchObject({
+        visibility: "public",
+      });
+    });
+
+    it("stays a group's when it was kept for one meanwhile", async () => {
+      const { shell, service, db } = await install();
+      await kept(service, "restricted");
+      meanwhile = (): Promise<void> => change(service, { groups: ["Board"] });
+      await run(shell, { action: "open-to-everybody", id: "kept" });
+      expect(await storedContent(db, "kept")).toMatch(/^asset:\/\//);
+      expect(await readers(service, "kept")).toEqual({
+        visibility: "restricted",
+        groups: ["Board"],
+      });
+    });
   });
 
   it("saves beside an existing record when asked to, under the next free id", async () => {

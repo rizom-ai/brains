@@ -63,6 +63,7 @@ type DocumentMetadataSchema = z.ZodObject<
     attachmentType: z.ZodOptional<z.ZodString>;
     dedupKey: z.ZodOptional<z.ZodString>;
     versionedRender: z.ZodOptional<z.ZodBoolean>;
+    withdrawn: z.ZodOptional<z.ZodBoolean>;
   }
 >;
 
@@ -127,6 +128,8 @@ export const documentMetadataSchema: DocumentMetadataSchema = z.object({
   dedupKey: z.string().min(1).optional().meta({ studioWidget: "hidden" }),
   // The renderer allocated this id, not a caller keeping a fixed document.
   versionedRender: z.boolean().optional().meta({ studioWidget: "hidden" }),
+  // The brain took it from the public, not a person: see `keptFileState`.
+  withdrawn: z.boolean().optional().meta({ studioWidget: "hidden" }),
 });
 
 export type DocumentMetadata = z.output<typeof documentMetadataSchema>;
