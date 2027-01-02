@@ -1,10 +1,17 @@
+import type {
+  AttachAuthIdentityInput,
+  OAuthClientIdentityClaim,
+} from "@brains/contracts";
 import type { Logger } from "@brains/utils/logger";
 import type { RuntimeOAuthClientStore } from "./client-store";
+import { eq } from "drizzle-orm";
 import {
   hashIdentityKey,
   normalizeIdentityKey,
+  revokeIdentityClaims,
   type AuthIdentityStore,
 } from "./identity-store";
+import { authIdentities } from "./runtime-schema";
 import type { AuthUserStore } from "./user-store";
 
 export interface SignInIdentitiesOptions {
@@ -49,16 +56,14 @@ export class SignInIdentities {
       .getUserStore()
       .ensureUsername(input.subject);
     if (!user?.username) return;
-    const subject = `${claim.subjectPrefix}${user.username}${claim.subjectSuffix}`;
     try {
-      await identityStore.attachIdentity({
-        userId: user.id,
-        type: claim.type,
-        subject,
-        label: subject,
-        verifiedAt: Date.now(),
-        source: { kind: "provider", id: input.clientId },
-      });
+      await identityStore.attachIdentity(
+        provenIdentity(
+          { clientId: input.clientId, userId: user.id },
+          claim,
+          accountNamed(claim, user.username),
+        ),
+      );
     } catch (error) {
       // Recording is a side effect of the sign-in, which already succeeded.
       this.options.logger?.warn(
@@ -69,6 +74,48 @@ export class SignInIdentities {
         },
       );
     }
+  }
+
+  /**
+   * The account a client signed a person in to, as the client names it. It is
+   * the one their username names, unless somebody had that account before
+   * them: then they go by the account they got, and the other one no longer
+   * counts as theirs.
+   */
+  async recordSignInAccount(input: {
+    clientId: string;
+    userId: string;
+    account: string;
+  }): Promise<void> {
+    const { clientId, account } = input;
+    const claim = await this.options.clientStore.getIdentityClaim(clientId);
+    const identityStore = this.options.getIdentityStore();
+    const username = claim && usernameIn(claim, account);
+    if (!identityStore || !username) return;
+    const users = this.options.getUserStore();
+    const user = await users.ensureUsername(input.userId);
+    if (!user?.username || user.username === username) return;
+    const others = hashIdentityKey(
+      normalizeIdentityKey({
+        type: claim.type,
+        subject: accountNamed(claim, user.username),
+      }),
+    );
+    // One that an admin gave them as well stays theirs.
+    const mistaken = (await identityStore.listIdentities(user.id)).find(
+      ({ identityKeyHash, revokedAt, evidence }) =>
+        identityKeyHash === others &&
+        revokedAt === null &&
+        evidence.every(({ sourceId }) => sourceId === clientId),
+    );
+    await users.adoptUsername(user.id, username, async (tx) => {
+      if (mistaken)
+        await revokeIdentityClaims(tx, eq(authIdentities.id, mistaken.id));
+      await identityStore.attachIdentityIn(
+        tx,
+        provenIdentity({ clientId, userId: user.id }, claim, account),
+      );
+    });
   }
 
   /**
@@ -111,4 +158,40 @@ export class SignInIdentities {
     }
     return undefined;
   }
+}
+
+/** The account with a client that a username names. */
+function accountNamed(
+  { subjectPrefix, subjectSuffix }: OAuthClientIdentityClaim,
+  username: string,
+): string {
+  return `${subjectPrefix}${username}${subjectSuffix}`;
+}
+
+/** The username in the name of an account with a client, if it is one. */
+function usernameIn(
+  { subjectPrefix, subjectSuffix }: OAuthClientIdentityClaim,
+  account: string,
+): string | undefined {
+  return account.startsWith(subjectPrefix) &&
+    account.endsWith(subjectSuffix) &&
+    account.length > subjectPrefix.length + subjectSuffix.length
+    ? account.slice(subjectPrefix.length, account.length - subjectSuffix.length)
+    : undefined;
+}
+
+/** An account as a claim of the person's that the client proved. */
+function provenIdentity(
+  proof: { clientId: string; userId: string },
+  { type }: OAuthClientIdentityClaim,
+  account: string,
+): AttachAuthIdentityInput {
+  return {
+    userId: proof.userId,
+    type,
+    subject: account,
+    label: account,
+    verifiedAt: Date.now(),
+    source: { kind: "provider", id: proof.clientId },
+  };
 }
