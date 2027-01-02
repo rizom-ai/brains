@@ -277,7 +277,7 @@ export class AuthAdministrationService {
       this.identities.listAllIdentities(),
       this.credentials.listPasskeys(),
       this.externalPeers.listAll(),
-      this.invitations.listWithCurrentSetupExpirations(),
+      this.invitations.listWithSetupLinks(),
       this.users.getBrainAnchor(),
     ]);
     const peopleById = new Map(people.map((person) => [person.id, person]));
@@ -306,10 +306,12 @@ export class AuthAdministrationService {
           ...(profileEntityId ? { profileEntityId } : {}),
           ...(invitation
             ? {
-                invitation: invitationSummary(
-                  invitation,
-                  invitationState.expirations.get(invitation.id),
-                ),
+                invitation: invitationSummary(invitation, {
+                  expiresAt: invitationState.expirations.get(invitation.id),
+                  manualDeliveryAttemptId: invitationState.manualDeliveries.get(
+                    invitation.id,
+                  ),
+                }),
               }
             : {}),
           identities: (identitiesByPersonId.get(user.personId) ?? []).map(
@@ -530,7 +532,10 @@ function brainAnchorSummary(
 
 function invitationSummary(
   invitation: AuthInvitation,
-  expiresAt?: number,
+  {
+    expiresAt,
+    manualDeliveryAttemptId,
+  }: Pick<AuthInvitationSummary, "expiresAt" | "manualDeliveryAttemptId"> = {},
 ): AuthInvitationSummary {
   return {
     id: invitation.id,
@@ -540,6 +545,7 @@ function invitationSummary(
     createdAt: invitation.createdAt,
     updatedAt: invitation.updatedAt,
     ...(expiresAt !== undefined ? { expiresAt } : {}),
+    ...(manualDeliveryAttemptId ? { manualDeliveryAttemptId } : {}),
     ...(invitation.sentAt !== null ? { sentAt: invitation.sentAt } : {}),
     ...(invitation.claimedAt !== null
       ? { claimedAt: invitation.claimedAt }
