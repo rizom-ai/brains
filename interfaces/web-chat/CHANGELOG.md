@@ -1,5 +1,82 @@
 # @brains/web-chat
 
+## 0.2.0-alpha.1356
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1356
+  - @brains/app-ui-react@0.2.0-alpha.1356
+  - @brains/console-theme@0.2.0-alpha.1356
+  - @brains/contracts@0.2.0-alpha.1356
+  - @brains/utils@0.2.0-alpha.1356
+
+## 0.2.0-alpha.1355
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1355
+  - @brains/app-ui-react@0.2.0-alpha.1355
+  - @brains/console-theme@0.2.0-alpha.1355
+  - @brains/contracts@0.2.0-alpha.1355
+  - @brains/utils@0.2.0-alpha.1355
+
+## 0.2.0-alpha.1354
+
+### Patch Changes
+
+- Updated dependencies [[`72338be`](https://github.com/rizom-ai/brains/commit/72338bef691707579761359cfc6734948624205f)]:
+  - @brains/contracts@0.2.0-alpha.1354
+  - @brains/sdk@0.2.0-alpha.1354
+  - @brains/app-ui-react@0.2.0-alpha.1354
+  - @brains/console-theme@0.2.0-alpha.1354
+  - @brains/utils@0.2.0-alpha.1354
+
+## 0.2.0-alpha.1353
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1353
+  - @brains/app-ui-react@0.2.0-alpha.1353
+  - @brains/console-theme@0.2.0-alpha.1353
+  - @brains/contracts@0.2.0-alpha.1353
+  - @brains/utils@0.2.0-alpha.1353
+
+## 0.2.0-alpha.1352
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1352
+  - @brains/app-ui-react@0.2.0-alpha.1352
+  - @brains/console-theme@0.2.0-alpha.1352
+  - @brains/contracts@0.2.0-alpha.1352
+  - @brains/utils@0.2.0-alpha.1352
+
+## 0.2.0-alpha.1351
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1351
+  - @brains/app-ui-react@0.2.0-alpha.1351
+  - @brains/console-theme@0.2.0-alpha.1351
+  - @brains/contracts@0.2.0-alpha.1351
+  - @brains/utils@0.2.0-alpha.1351
+
+## 0.2.0-alpha.1350
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1350
+  - @brains/app-ui-react@0.2.0-alpha.1350
+  - @brains/console-theme@0.2.0-alpha.1350
+  - @brains/contracts@0.2.0-alpha.1350
+  - @brains/utils@0.2.0-alpha.1350
+
 ## 0.2.0-alpha.1349
 
 ### Patch Changes

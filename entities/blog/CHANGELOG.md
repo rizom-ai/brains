@@ -1,5 +1,104 @@
 # @brains/blog
 
+## 0.2.0-alpha.1356
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1356
+  - @rizom/brain-ui@0.2.0-alpha.1356
+  - @brains/atproto-contracts@0.2.0-alpha.1356
+  - @brains/contracts@0.2.0-alpha.1356
+  - @brains/image@0.2.0-alpha.1356
+  - @brains/media-page-composer@0.2.0-alpha.1356
+  - @brains/site-composition@0.2.0-alpha.1356
+  - @brains/utils@0.2.0-alpha.1356
+
+## 0.2.0-alpha.1355
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1355
+  - @rizom/brain-ui@0.2.0-alpha.1355
+  - @brains/atproto-contracts@0.2.0-alpha.1355
+  - @brains/contracts@0.2.0-alpha.1355
+  - @brains/image@0.2.0-alpha.1355
+  - @brains/media-page-composer@0.2.0-alpha.1355
+  - @brains/site-composition@0.2.0-alpha.1355
+  - @brains/utils@0.2.0-alpha.1355
+
+## 0.2.0-alpha.1354
+
+### Patch Changes
+
+- Updated dependencies [[`72338be`](https://github.com/rizom-ai/brains/commit/72338bef691707579761359cfc6734948624205f)]:
+  - @brains/contracts@0.2.0-alpha.1354
+  - @brains/sdk@0.2.0-alpha.1354
+  - @rizom/brain-ui@0.2.0-alpha.1354
+  - @brains/atproto-contracts@0.2.0-alpha.1354
+  - @brains/media-page-composer@0.2.0-alpha.1354
+  - @brains/site-composition@0.2.0-alpha.1354
+  - @brains/image@0.2.0-alpha.1354
+  - @brains/utils@0.2.0-alpha.1354
+
+## 0.2.0-alpha.1353
+
+### Patch Changes
+
+- [#2244](https://github.com/rizom-ai/brains/pull/2244) [`ed3061f`](https://github.com/rizom-ai/brains/commit/ed3061f701437d3c332a89235a4e5bfba19c2787) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A series whose name has no letters no longer stops every other series. When one post named its series with an emoji alone, the brain made and updated no series at all, and asked the model again for all of them at every change. Such a series now gets its own page like any other, and its posts link to it. A series that two posts spell in two ways, as "My Series" and "my series", is no longer written anew at every change: it keeps the spelling it has.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1353
+  - @rizom/brain-ui@0.2.0-alpha.1353
+  - @brains/atproto-contracts@0.2.0-alpha.1353
+  - @brains/contracts@0.2.0-alpha.1353
+  - @brains/image@0.2.0-alpha.1353
+  - @brains/media-page-composer@0.2.0-alpha.1353
+  - @brains/site-composition@0.2.0-alpha.1353
+  - @brains/utils@0.2.0-alpha.1353
+
+## 0.2.0-alpha.1352
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1352
+  - @brains/image@0.2.0-alpha.1352
+  - @brains/media-page-composer@0.2.0-alpha.1352
+  - @rizom/brain-ui@0.2.0-alpha.1352
+  - @brains/atproto-contracts@0.2.0-alpha.1352
+  - @brains/contracts@0.2.0-alpha.1352
+  - @brains/site-composition@0.2.0-alpha.1352
+  - @brains/utils@0.2.0-alpha.1352
+
+## 0.2.0-alpha.1351
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1351
+  - @brains/image@0.2.0-alpha.1351
+  - @brains/media-page-composer@0.2.0-alpha.1351
+  - @rizom/brain-ui@0.2.0-alpha.1351
+  - @brains/atproto-contracts@0.2.0-alpha.1351
+  - @brains/contracts@0.2.0-alpha.1351
+  - @brains/site-composition@0.2.0-alpha.1351
+  - @brains/utils@0.2.0-alpha.1351
+
+## 0.2.0-alpha.1350
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1350
+  - @rizom/brain-ui@0.2.0-alpha.1350
+  - @brains/atproto-contracts@0.2.0-alpha.1350
+  - @brains/contracts@0.2.0-alpha.1350
+  - @brains/image@0.2.0-alpha.1350
+  - @brains/media-page-composer@0.2.0-alpha.1350
+  - @brains/site-composition@0.2.0-alpha.1350
+  - @brains/utils@0.2.0-alpha.1350
+
 ## 0.2.0-alpha.1349
 
 ### Patch Changes

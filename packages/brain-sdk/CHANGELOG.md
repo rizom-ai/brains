@@ -1,5 +1,89 @@
 # @brains/sdk
 
+## 0.2.0-alpha.1356
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1356
+  - @brains/utils@0.2.0-alpha.1356
+  - @brains/entity-service@0.2.0-alpha.1356
+  - @brains/plugins@0.2.0-alpha.1356
+  - @brains/scheduler@0.2.0-alpha.1356
+  - @brains/templates@0.2.0-alpha.1356
+
+## 0.2.0-alpha.1355
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1355
+  - @brains/utils@0.2.0-alpha.1355
+  - @brains/entity-service@0.2.0-alpha.1355
+  - @brains/plugins@0.2.0-alpha.1355
+  - @brains/scheduler@0.2.0-alpha.1355
+  - @brains/templates@0.2.0-alpha.1355
+
+## 0.2.0-alpha.1354
+
+### Patch Changes
+
+- Updated dependencies [[`72338be`](https://github.com/rizom-ai/brains/commit/72338bef691707579761359cfc6734948624205f)]:
+  - @brains/contracts@0.2.0-alpha.1354
+  - @brains/entity-service@0.2.0-alpha.1354
+  - @brains/plugins@0.2.0-alpha.1354
+  - @brains/templates@0.2.0-alpha.1354
+  - @brains/utils@0.2.0-alpha.1354
+  - @brains/scheduler@0.2.0-alpha.1354
+
+## 0.2.0-alpha.1353
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1353
+  - @brains/utils@0.2.0-alpha.1353
+  - @brains/entity-service@0.2.0-alpha.1353
+  - @brains/plugins@0.2.0-alpha.1353
+  - @brains/scheduler@0.2.0-alpha.1353
+  - @brains/templates@0.2.0-alpha.1353
+
+## 0.2.0-alpha.1352
+
+### Patch Changes
+
+- Updated dependencies [[`416f7d9`](https://github.com/rizom-ai/brains/commit/416f7d910e59e3864e3d2e5045667269dfd358e6)]:
+  - @brains/entity-service@0.2.0-alpha.1352
+  - @brains/plugins@0.2.0-alpha.1352
+  - @brains/contracts@0.2.0-alpha.1352
+  - @brains/utils@0.2.0-alpha.1352
+  - @brains/scheduler@0.2.0-alpha.1352
+  - @brains/templates@0.2.0-alpha.1352
+
+## 0.2.0-alpha.1351
+
+### Patch Changes
+
+- Updated dependencies [[`2f11df6`](https://github.com/rizom-ai/brains/commit/2f11df663d3e2375f3be36b238586861265da8a4)]:
+  - @brains/entity-service@0.2.0-alpha.1351
+  - @brains/plugins@0.2.0-alpha.1351
+  - @brains/contracts@0.2.0-alpha.1351
+  - @brains/utils@0.2.0-alpha.1351
+  - @brains/scheduler@0.2.0-alpha.1351
+  - @brains/templates@0.2.0-alpha.1351
+
+## 0.2.0-alpha.1350
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1350
+  - @brains/utils@0.2.0-alpha.1350
+  - @brains/entity-service@0.2.0-alpha.1350
+  - @brains/plugins@0.2.0-alpha.1350
+  - @brains/scheduler@0.2.0-alpha.1350
+  - @brains/templates@0.2.0-alpha.1350
+
 ## 0.2.0-alpha.1349
 
 ### Patch Changes

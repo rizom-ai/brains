@@ -484,6 +484,59 @@ describe("picking up a channel's action items", () => {
     expect(await bookmark(deps)).toEqual(held);
   });
 
+  it("leaves the messages to the next try when the model does not answer", async () => {
+    const { deps, context, found, extract } = brain();
+    found([item(2, jo, "Send INC the proposal")]);
+    extract.mockRejectedValueOnce(new Error("429 rate limited"));
+    await expect(pickUpChannel(deps, CONVERSATION, "job-1")).rejects.toThrow(
+      "429 rate limited",
+    );
+    expect(await bookmark(deps)).toEqual({ processedThrough: 0 });
+
+    // The queue's own retry, a moment later.
+    expect(await pickUpChannel(deps, CONVERSATION, "job-1")).toMatchObject({
+      status: "processed",
+      through: 5,
+    });
+    expect(await cards(context)).toHaveLength(1);
+  });
+
+  it("keeps what an earlier batch handled when a later one fails", async () => {
+    const { deps, extract } = brain();
+    await deps.bookmarks.set(CONVERSATION, {
+      processedThrough: 3,
+      rejected: ["card-1"],
+    });
+    extract.mockRejectedValueOnce(new Error("The model is overloaded"));
+
+    await expect(pickUpChannel(deps, CONVERSATION, "job-1")).rejects.toThrow(
+      "overloaded",
+    );
+
+    expect(await bookmark(deps)).toEqual({
+      processedThrough: 3,
+      rejected: ["card-1"],
+    });
+  });
+
+  it("leaves another run's claim alone when it fails after losing its own", async () => {
+    const { deps } = brain();
+    const replacement = {
+      processedThrough: 0,
+      claim: { through: 5, jobId: "job-2", at: "2026-10-23T10:15:00.000Z" },
+    };
+    deps.extractor.extract = async (): Promise<ChannelExtractionResult> => {
+      await deps.bookmarks.set(CONVERSATION, replacement);
+      throw new Error("The connection was lost");
+    };
+
+    await expect(pickUpChannel(deps, CONVERSATION, "job-1")).rejects.toThrow(
+      "connection was lost",
+    );
+
+    expect(await bookmark(deps)).toEqual(replacement);
+  });
+
   it("does not write a late extraction after a retry took over the same job", async () => {
     const { deps, context } = brain();
     const replacement = {
@@ -532,7 +585,8 @@ describe("picking up a channel's action items", () => {
     await expect(pickUpChannel(deps, CONVERSATION, "job-1")).rejects.toThrow(
       "Could not advance channel pickup bookmark",
     );
-    expect(compareAndSet).toHaveBeenCalledTimes(3);
+    // Three times to move on, and three to give the range back.
+    expect(compareAndSet).toHaveBeenCalledTimes(6);
     expect((await bookmark(deps))?.processedThrough).toBe(0);
   });
 

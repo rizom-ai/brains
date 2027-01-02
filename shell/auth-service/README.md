@@ -49,12 +49,13 @@ On plain `http://localhost` the first three drop the prefix and `Secure`, becaus
 
 ## Failed sign-ins
 
-Anybody can fail to sign in, so what a failure may do is limited (`src/failed-sign-ins.ts`). A failure is a passkey that does not verify, or a return from another brain that does not sign anyone in.
+Anybody can fail to sign in, so what a failure may do is limited (`src/failed-sign-ins.ts`). A failure is a passkey that does not verify, for whatever reason, or a return from another brain that does not sign anyone in.
 
 - **Only failures are counted, after the check.** A passkey saved for this brain signs in whatever failed before, from the attacker's own network and behind an unnamed proxy too. Setup links and returns from another brain that succeed are not touched either. No count is kept per account or per passkey: a stranger could use it up for the owner.
 - **Counted:** 30 in ten minutes from one network (an IPv4 /24 or IPv6 /64, of the visitor's address as the host resolves it), and 1,000 from all of them. Past that nothing is written, and a failed passkey is answered 429 with `Retry-After`.
 - **Written down:** the first 5 of a day from one network, and the first 20 from all of them, have an entry each in the access log. The others share one entry a day per action, with their `count`. That is at most 20 entries and two shared ones a day, however many requests come.
 - **A local address** has only the limits for all networks, in both cases.
+- **Asking to sign in** is open to anybody and has no limit, because it leaves nothing behind (`src/sign-in-challenge.ts`). The challenge says itself when it is over, ten minutes after it was given, under a mark made with a key drawn from the brain's signing key. It is written down only when somebody signs in on it, so that it works once, and forgotten when it is over.
 
 ## Signing in through another brain
 
@@ -88,6 +89,8 @@ Request authorization follows one path:
 Exact grants from `brain.yaml` are first-start bootstrap and explicit recovery input, not a request-time authorization fallback. Reversible channel destinations remain private person claims and are omitted from public responses, model context, logs, invitation attempts, and audit metadata.
 
 Revoking a person's access (all sessions, a role change, suspension, access reinitialization) ends their sessions, then their authorization codes, then their refresh tokens with the access tokens issued under them, and any sign-in with another brain they started. The token exchange does not rely on that cleanup: a code is refused unless its person is active and the session it was approved from was not revoked, checked when the code is consumed and again as the refresh token is written.
+
+A refresh token or authorization code works once. When one comes again, two parties hold it, so the whole connection ends: its newest refresh token and every access token issued under it. Other connections stay. A client whose answer was lost has nothing else to try with, so for a minute after the first use it gets the same new refresh token again, as long as nobody used that one. The brain can give it again because it derives the token from the one it replaces and its own signing key; only hashes are stored. A code counts only when it comes with its own client, redirect URI and PKCE verifier, so somebody who read it in an address bar cannot end a connection.
 
 ## Individual read grants
 
