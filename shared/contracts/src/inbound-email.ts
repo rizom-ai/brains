@@ -1,15 +1,24 @@
 import { z } from "@brains/utils/zod";
 import { defineBusContract, type BusContract } from "./bus-contract";
 
+/**
+ * An address as a mail wrote it: a name, an @ and a domain. `z.email()` is for
+ * an address somebody types. It refuses letters outside ASCII, two dots in a
+ * row and a domain without a dot, and mail arrives from and to all of those.
+ */
+export const writtenEmailAddressSchema: z.ZodString = z
+  .string()
+  .regex(/^.+@[^\s@]+$/s);
+
 type InboundEmailAddressSchema = z.ZodObject<
-  { name: z.ZodOptional<z.ZodString>; address: z.ZodEmail },
+  { name: z.ZodOptional<z.ZodString>; address: z.ZodString },
   z.core.$strict
 >;
 
 export const inboundEmailAddressSchema: InboundEmailAddressSchema =
   z.strictObject({
     name: z.string().min(1).optional(),
-    address: z.email(),
+    address: writtenEmailAddressSchema,
   });
 
 export type InboundEmailAddress = z.output<typeof inboundEmailAddressSchema>;
@@ -41,7 +50,7 @@ type InboundEmailSchema = z.ZodObject<
     messageId: z.ZodString;
     sourceRef: z.ZodString;
     threadId: z.ZodOptional<z.ZodString>;
-    from: InboundEmailAddressSchema;
+    from: z.ZodOptional<InboundEmailAddressSchema>;
     replyTo: z.ZodOptional<InboundEmailAddressSchema>;
     to: z.ZodArray<InboundEmailAddressSchema>;
     subject: z.ZodString;
@@ -69,7 +78,8 @@ export const inboundEmailSchema: InboundEmailSchema = z.strictObject({
   messageId: z.string().min(1),
   sourceRef: z.string().min(1),
   threadId: z.string().min(1).optional(),
-  from: inboundEmailAddressSchema,
+  /** Absent when the mail names no address it came from. */
+  from: inboundEmailAddressSchema.optional(),
   replyTo: inboundEmailAddressSchema.optional(),
   to: z.array(inboundEmailAddressSchema),
   subject: z.string(),

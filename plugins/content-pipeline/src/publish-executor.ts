@@ -3,6 +3,7 @@ import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
 import {
   internalPublishProvider,
   isPublishNotSent,
+  publishRefusalReason,
   type PublishLookup,
   type PublishResult,
 } from "@brains/contracts";
@@ -69,8 +70,16 @@ export interface PublishEntityError {
   unconfirmed?: true | undefined;
 }
 
-/** All a person is told of a publish that threw: the rest is for the log. */
 export const PUBLISH_FAILED = "It could not be published.";
+
+/**
+ * What a person is told of a publish that threw: why, when the brain itself
+ * refused it. What a provider threw can name hosts and credentials, so that
+ * is for the log.
+ */
+export function publishFailure(error: unknown): string {
+  return publishRefusalReason(error) ?? PUBLISH_FAILED;
+}
 const PUBLISH_UNDER_WAY = "A publish of this entry is already under way.";
 const PUBLISH_SENT_UNRECORDED =
   "It was sent, but could not be marked published. Retry it to mark it published; it will not be sent again.";
@@ -656,7 +665,7 @@ export class PublishExecutor implements PublishEntityExecutor {
       async (error: unknown) => {
         // Neither time went out: from here a retry may publish it.
         await stepPublication(this.deps.context, entity, "clearDoubt", {
-          error: PUBLISH_FAILED,
+          error: publishFailure(error),
         });
         throw error;
       },

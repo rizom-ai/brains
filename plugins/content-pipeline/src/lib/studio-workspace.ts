@@ -5,14 +5,18 @@ import type {
   ToolContext,
   ServiceStudio,
 } from "@brains/sdk/internal/service-runtime";
-import { SdkError } from "@brains/contracts";
+import { clipPublicMessage, SdkError } from "@brains/contracts";
+import { getErrorMessage } from "@brains/utils/error";
 import { truncateText } from "@brains/utils/string-utils";
 import type { z } from "@brains/utils/zod";
 import type { ProviderRegistry } from "../provider-registry";
 import type { QueueManager } from "../queue-manager";
 import type { RetryTracker } from "../retry-tracker";
 import type { PublicationQueueService } from "../publication-queue-service";
-import type { PublishEntityExecutor } from "../publish-executor";
+import {
+  publishFailure,
+  type PublishEntityExecutor,
+} from "../publish-executor";
 import {
   getPublicationPipelineSnapshot,
   type PublicationPipelineSnapshot,
@@ -267,12 +271,23 @@ async function publishNow(
     caller,
     sendAgain,
   );
-  const result = await deps.publishExecutor.publish({
-    entityType: input.entityType,
-    id: input.entityId,
-    expectedContentHash: revision,
-    sendAgain,
-  });
+  const result = await deps.publishExecutor
+    .publish({
+      entityType: input.entityType,
+      id: input.entityId,
+      expectedContentHash: revision,
+      sendAgain,
+    })
+    .catch((error: unknown) => {
+      context.logger.error("A publish from Studio failed", {
+        ...input,
+        error: getErrorMessage(error),
+      });
+      throw new SdkError("conflict", {
+        publicMessage: clipPublicMessage(publishFailure(error)),
+        cause: error,
+      });
+    });
   if ("error" in result) return { success: false, error: result.error };
   await deps.publicationQueueService.complete(input.entityType, input.entityId);
   deps.retryTracker.clearRetries(input.entityId);

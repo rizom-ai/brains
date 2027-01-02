@@ -508,6 +508,9 @@ describe.skipIf(!LINUX)("its homeserver, when the brain is down", () => {
     write(join(server, "brain-matrix/db/CURRENT"), "MANIFEST-000005\n");
     write(join(server, "brain-matrix/backup/meta/1"), "older");
     await homeserver(`touch "${server}/brain-matrix/backup/meta/2"`);
+    // Every round, with a moment for each second: the backup comes.
+    command("seq", `exec ${Bun.which("seq")} "$@"`);
+    command("sleep", `exec ${Bun.which("sleep")} 0.02`);
 
     const result = await backup();
 
