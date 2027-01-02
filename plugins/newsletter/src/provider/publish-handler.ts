@@ -1,6 +1,9 @@
 import { computeContentHash } from "@brains/utils/hash";
 import { generateIdFromText } from "@brains/utils/string-utils";
-import type { PublishCompletedPayload } from "@brains/contracts";
+import {
+  publishRefusal,
+  type PublishCompletedPayload,
+} from "@brains/contracts";
 import {
   internalFullScope,
   type ServiceRuntime,
@@ -101,7 +104,7 @@ export async function queuePostNewsletter(
 export function readSubject(metadata: Record<string, unknown>): string {
   const subject = metadata["subject"];
   if (typeof subject !== "string" || subject.trim().length === 0) {
-    throw new Error("Newsletter subject is required for publishing");
+    throw publishRefusal("Newsletter subject is required for publishing");
   }
   return subject;
 }

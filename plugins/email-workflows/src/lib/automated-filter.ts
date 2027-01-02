@@ -26,7 +26,7 @@ export function isAutomatedMail(
   automatedSenders: readonly string[] = [],
 ): boolean {
   const { autoSubmitted, autoResponseSuppress } = email.headers;
-  const address = email.from.address.trim().toLowerCase();
+  const address = email.from?.address.trim().toLowerCase() ?? "";
   return (
     isAutoSubmitted(autoSubmitted) ||
     autoResponseSuppress !== undefined ||

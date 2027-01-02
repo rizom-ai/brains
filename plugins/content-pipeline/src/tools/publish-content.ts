@@ -1,5 +1,9 @@
 import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
-import { publishVideoMediaTypes, recordFields } from "@brains/contracts";
+import {
+  publishRefusal,
+  publishVideoMediaTypes,
+  recordFields,
+} from "@brains/contracts";
 import { assetRefSchema } from "@brains/sdk/internal/service-runtime";
 import { z } from "@brains/utils/zod";
 import type {
@@ -274,7 +278,7 @@ async function fetchPublishVideoData(
   });
   const ref = video ? assetRefSchema.safeParse(video.content) : undefined;
   if (!video || !ref?.success) {
-    throw new Error(
+    throw publishRefusal(
       `Cannot publish: the post's video ${videoId} is not available`,
     );
   }
@@ -283,7 +287,7 @@ async function fetchPublishVideoData(
   const title = parseStringField(metadata["title"]);
   const sizeBytes = metadata["sizeBytes"];
   if (typeof sizeBytes !== "number") {
-    throw new Error(
+    throw publishRefusal(
       `Cannot publish: the post's video ${videoId} has no recorded size`,
     );
   }
