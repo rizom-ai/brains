@@ -1,10 +1,10 @@
 import { describe, expect, it } from "bun:test";
 import {
   linkedInPublishingTokenContract,
+  publishRefusalReason,
   type BusResult,
   type LinkedInPublishingToken,
 } from "@brains/contracts";
-import { caughtError } from "@brains/test-utils";
 import { linkedInConnectionToken } from "../../src/lib/linkedin-token";
 
 /** Messaging whose publishing connection answers as given, or is absent. */
@@ -24,11 +24,11 @@ function answering(answer: LinkedInPublishingToken | "unavailable"): {
   };
 }
 
-async function failure(token: () => Promise<unknown>): Promise<string> {
-  return token().then(
-    () => "resolved",
-    (error: unknown) => caughtError(error).message,
-  );
+/** Why it was refused, as the person who published reads it. */
+async function failure(
+  token: () => Promise<unknown>,
+): Promise<string | undefined> {
+  return token().then(() => "resolved", publishRefusalReason);
 }
 
 describe("the LinkedIn token at publish time", () => {

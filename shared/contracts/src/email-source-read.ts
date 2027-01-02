@@ -1,5 +1,6 @@
 import { z } from "@brains/utils/zod";
 import { defineBusContract, type BusContract } from "./bus-contract";
+import { writtenEmailAddressSchema } from "./inbound-email";
 
 type EmailSourceReadActorSchema = z.ZodObject<
   {
@@ -39,19 +40,19 @@ export const emailSourceReadRequestSchema: EmailSourceReadRequestSchema =
   });
 
 type EmailSourceAddressSchema = z.ZodObject<
-  { name: z.ZodOptional<z.ZodString>; address: z.ZodEmail },
+  { name: z.ZodOptional<z.ZodString>; address: z.ZodString },
   z.core.$strict
 >;
 
 const emailSourceAddressSchema: EmailSourceAddressSchema = z.strictObject({
   name: z.string().trim().min(1).max(300).optional(),
-  address: z.email().max(320),
+  address: writtenEmailAddressSchema.max(320),
 });
 
 type EmailSourceMessageSchema = z.ZodObject<
   {
     messageId: z.ZodString;
-    from: EmailSourceAddressSchema;
+    from: z.ZodOptional<EmailSourceAddressSchema>;
     replyTo: z.ZodOptional<EmailSourceAddressSchema>;
     to: z.ZodArray<EmailSourceAddressSchema>;
     subject: z.ZodString;
@@ -66,7 +67,7 @@ type EmailSourceMessageSchema = z.ZodObject<
 
 const emailSourceMessageSchema: EmailSourceMessageSchema = z.strictObject({
   messageId: z.string().trim().min(1).max(2_000),
-  from: emailSourceAddressSchema,
+  from: emailSourceAddressSchema.optional(),
   replyTo: emailSourceAddressSchema.optional(),
   to: z.array(emailSourceAddressSchema).max(100),
   subject: z.string().max(1_000),

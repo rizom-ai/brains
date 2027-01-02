@@ -625,7 +625,7 @@ describe("email triage processor", () => {
     const mailSecrets = [
       baseEmail.messageId,
       baseEmail.sourceRef,
-      baseEmail.from.address,
+      baseEmail.from?.address,
       baseEmail.to[0]?.address,
       baseEmail.subject,
       baseEmail.text,
@@ -720,7 +720,7 @@ describe("email triage processor", () => {
     await fixture.processor.process(baseEmail);
     for (const secret of [
       baseEmail.messageId,
-      baseEmail.from.address,
+      baseEmail.from?.address,
       baseEmail.to[0]?.address,
       baseEmail.subject,
       baseEmail.text,
