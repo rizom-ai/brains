@@ -9,7 +9,10 @@ import {
   type AtprotoBrainCardRecord,
   type AtprotoPdsClientLike,
 } from "@brains/atproto-contracts";
-import { AtprotoIdentityResolver } from "../src/identity-resolver";
+import {
+  AtprotoIdentityResolver,
+  DiscoveryRejectionError,
+} from "../src/identity-resolver";
 import { requestedUrl } from "@brains/utils/safe-public-fetch";
 
 const repoDid = "did:plc:peer";
@@ -135,6 +138,27 @@ function pdsClient(
 }
 
 describe("ATProto authoritative discovery boundary", () => {
+  it("rejects a card whose did:web id cannot be read, for good", async () => {
+    const fetch = mock(async (): Promise<Response> => {
+      throw new Error("An unreadable identity must not be fetched");
+    });
+    const resolver = new AtprotoIdentityResolver({
+      fetch,
+      pdsEndpoint: "https://pds.example.com",
+      identifier: "peer.example.com",
+      appPassword: "secret",
+      requestTimeoutMs: 1_000,
+    });
+
+    await expect(
+      resolver.verifyBrainCardIdentity(
+        repoDid,
+        card({ brain: { ...card().brain, did: "did:web:100%.example" } }),
+      ),
+    ).rejects.toBeInstanceOf(DiscoveryRejectionError);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it("binds federation-only card identity directly to its repo DID", async () => {
     const fetch = mock(async (): Promise<Response> => {
       throw new Error("Federation-only identity must not fetch did:web");

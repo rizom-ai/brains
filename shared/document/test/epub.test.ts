@@ -94,6 +94,16 @@ describe("reading an EPUB", () => {
     ).toEqual({ title: "Harbor & Tide", sectionCount: 2, contents: [] });
   });
 
+  it("reads a book whose addresses have a stray percent sign", () => {
+    const book = testEpub({ chapters: 2, chapterName: (id) => `${id}00%` });
+
+    expect(readEpub(book).sectionCount).toBe(2);
+    expect(readEpubSections(book, { maxSections: 2 }).sections).toEqual([
+      "Chapter 1",
+      "Chapter 2",
+    ]);
+  });
+
   it("says why a package cannot be read", () => {
     expect(() =>
       readEpub(
