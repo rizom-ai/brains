@@ -123,12 +123,19 @@ export class PasskeyService {
       return { verified: false };
     }
 
+    // The library answers false for a wrong signature only. It throws for
+    // everything else that is wrong: another origin, or data it cannot read.
     const result = await verifyRegistrationResponse({
       response,
       expectedChallenge: challenge,
       expectedOrigin: context.origin,
       expectedRPID: context.rpID,
       requireUserVerification: true,
+    }).catch((error: unknown) => {
+      this.logger?.warn("Passkey registration refused", {
+        reason: getErrorMessage(error),
+      });
+      return { verified: false } as const;
     });
 
     if (!result.verified) {
