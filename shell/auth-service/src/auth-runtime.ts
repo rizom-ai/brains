@@ -211,6 +211,7 @@ export class AuthRuntime {
     this.peerTrustStore = new RuntimeA2APeerTrustStore(this.runtimeDatabase);
     this.passkeyService = new PasskeyService({
       runtimeDatabase: this.runtimeDatabase,
+      keyStore: this.keyStore,
       ...(options.logger ? { logger: options.logger } : {}),
     });
     const setupStateStore = new RuntimeSetupStateStore(this.runtimeDatabase);
