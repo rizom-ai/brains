@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { AuthPrincipal } from "@brains/contracts";
-import type { ChatIdentityAccess } from "../src/chat-identity";
+import type { ChannelIdentityAccess } from "@brains/plugins";
 import {
   PlaceLevels,
   contentLevel,
@@ -89,10 +89,10 @@ function levels(setup: Setup = {}): PlaceLevels {
         context?.channelId ? "trusted" : (setup.rules ?? "public"),
       isAnchor: () => false,
     },
-    identityAccess: (): ChatIdentityAccess => ({
+    identityAccess: (): ChannelIdentityAccess => ({
       resolveIdentityAccess: async ({
         subject,
-      }): ReturnType<ChatIdentityAccess["resolveIdentityAccess"]> => {
+      }): ReturnType<ChannelIdentityAccess["resolveIdentityAccess"]> => {
         if (setup.denied?.includes(subject)) return { state: "denied" };
         const level = linked[subject];
         return level

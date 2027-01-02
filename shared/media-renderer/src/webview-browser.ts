@@ -8,6 +8,7 @@ import type {
   WaitUntilState,
 } from "./browser-types";
 import { MediaRenderError } from "./media-render-error";
+import { sharedRenderProxy, type RenderProxy } from "./render-proxy";
 
 const NETWORK_IDLE_MS = 500;
 /** How long a browser is given to start and open an empty page. */
@@ -46,6 +47,8 @@ export interface BrowserLaunchOptions {
   executablePath?: string;
   args?: string[];
   launchTimeoutMs?: number;
+  /** What the browser reaches the world through; the process's own if not set. */
+  proxy?: RenderProxy;
 }
 
 interface PrintToPdfResult {
@@ -141,6 +144,7 @@ class WebViewMediaBrowser implements MediaBrowser {
   private readonly options: BrowserLaunchOptions;
   private readonly pages = new Set<WebViewMediaPage>();
   private initialView: Bun.WebView | undefined;
+  private proxy: RenderProxy | undefined;
   private leased = false;
 
   constructor(options: BrowserLaunchOptions) {
@@ -148,9 +152,11 @@ class WebViewMediaBrowser implements MediaBrowser {
   }
 
   public async initialize(): Promise<void> {
+    const proxy = this.options.proxy ?? (await sharedRenderProxy());
+    this.proxy = proxy;
     await acquireBrowserLease();
     this.leased = true;
-    const view = this.createView({ width: 800, height: 600 });
+    const view = this.createView({ width: 800, height: 600 }, proxy);
     this.initialView = view;
     try {
       await withTimeout(
@@ -167,10 +173,12 @@ class WebViewMediaBrowser implements MediaBrowser {
   public async newPage(options?: {
     viewport?: ViewportOptions;
   }): Promise<MediaPage> {
+    const { proxy } = this;
+    if (!proxy) throw new Error("The browser was not launched");
     const viewport = options?.viewport ?? { width: 800, height: 600 };
-    const view = this.initialView ?? this.createView(viewport);
+    const view = this.initialView ?? this.createView(viewport, proxy);
     this.initialView = undefined;
-    const page = new WebViewMediaPage(view, viewport, () => {
+    const page = new WebViewMediaPage(view, viewport, proxy, () => {
       this.pages.delete(page);
     });
     this.pages.add(page);
@@ -190,10 +198,17 @@ class WebViewMediaBrowser implements MediaBrowser {
     }
   }
 
-  private createView(viewport: ViewportOptions): Bun.WebView {
-    // Headless Chromium otherwise rounds every letter to whole pixels, so words
-    // run together or drift apart in small print.
-    const args = ["--font-render-hinting=none", ...(this.options.args ?? [])];
+  private createView(
+    viewport: ViewportOptions,
+    proxy: RenderProxy,
+  ): Bun.WebView {
+    const args = [
+      // Headless Chromium otherwise rounds every letter to whole pixels, so
+      // words run together or drift apart in small print.
+      "--font-render-hinting=none",
+      ...proxy.browserArgs,
+      ...(this.options.args ?? []),
+    ];
     if (process.getuid?.() === 0 && !args.includes("--no-sandbox")) {
       args.push("--no-sandbox");
     }
@@ -223,7 +238,9 @@ class WebViewMediaBrowser implements MediaBrowser {
 class WebViewMediaPage implements MediaPage {
   private readonly view: Bun.WebView;
   private readonly viewport: ViewportOptions;
+  private readonly proxy: RenderProxy;
   private readonly onClose: () => void;
+  private readonly allowed: (() => void)[] = [];
   private readonly activeRequests = new Set<string>();
   private lastNetworkActivity = performance.now();
   private networkEnabled = false;
@@ -232,10 +249,12 @@ class WebViewMediaPage implements MediaPage {
   constructor(
     view: Bun.WebView,
     viewport: ViewportOptions,
+    proxy: RenderProxy,
     onClose: () => void,
   ) {
     this.view = view;
     this.viewport = viewport;
+    this.proxy = proxy;
     this.onClose = onClose;
   }
 
@@ -252,6 +271,7 @@ class WebViewMediaPage implements MediaPage {
     url: string,
     options: { waitUntil: WaitUntilState; timeout: number },
   ): Promise<void> {
+    this.allowed.push(this.proxy.allow(url));
     if (options.waitUntil === "networkidle") await this.enableNetworkTracking();
     await withTimeout(
       this.view.navigate(url),
@@ -336,6 +356,7 @@ class WebViewMediaPage implements MediaPage {
     if (this.closed) return;
     this.closed = true;
     this.view.close();
+    this.allowed.forEach((withdraw) => withdraw());
     this.onClose();
   }
 
