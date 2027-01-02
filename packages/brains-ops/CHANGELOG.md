@@ -1,5 +1,29 @@
 # @brains/ops
 
+## 0.2.0-alpha.1353
+
+No changes in this release.
+
+## 0.2.0-alpha.1352
+
+No changes in this release.
+
+## 0.2.0-alpha.1351
+
+### Patch Changes
+
+- [#2241](https://github.com/rizom-ai/brains/pull/2241) [`bbc24ab`](https://github.com/rizom-ai/brains/commit/bbc24ab6a2ac406d4a29c91457a2c14e77026602) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brains-ops secrets:encrypt` no longer gives one user's brain another user's Discord bot or AT Protocol password. It preferred `DISCORD_BOT_TOKEN`, `DISCORD_PUBLIC_KEY`, `DISCORD_APPLICATION_ID` and `ATPROTO_APP_PASSWORD` in the operator's environment or `.env.local` over what the user's encrypted file already held. With one user's values still there, adding a key for another user replaced theirs, and two brains answered as one bot.
+
+  These four now come only from `users/<handle>.secrets.yaml` or the user's encrypted file. If you kept them in `.env.local`, put them in that user's file when you add or change one; the command names any it found in your environment and did not use. `user:add --discord` lists all three Discord values in the file it makes. To check a fleet, compare the Discord application each brain signs in as: if two are the same, stage the right values for one of them and encrypt again.
+
+## 0.2.0-alpha.1350
+
+### Patch Changes
+
+- [#2233](https://github.com/rizom-ai/brains/pull/2233) [`89853ab`](https://github.com/rizom-ai/brains/commit/89853ab204def584005cce926f7b461d30698897) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The workflow log of a failed deploy no longer holds sign-in links, visitors' addresses or what people wrote. Kamal prints the whole log of a brain that did not become healthy, with the first owner's setup link in it, and the last step printed the proxy's requests. In a public repository anyone can read that. The log now has what Kamal did, what the brain itself says when it gives up, the state of each container, and the proxy's own messages. Tokens, keys, cookies, e-mail addresses and IP addresses are replaced. The rest stays on the server, and the log gives the command to read it there. A backup that fails on a broken image or PDF counts the entries that use it and no longer names them in the log; their names are on the server in `/opt/brain-state/backups/asset-verify.json`. The weekly `Directory Sync Stress` workflow of a fleet no longer uploads the smoke brain's log as an artifact, which anyone can download from a public repository. It prints the command that reads it on the server.
+
+  In an existing deployment, run `brain init . --deploy` (or `brains-ops upgrade .` in a fleet repository) to take over `.github/workflows/deploy.yml`, `deploy/scripts/deploy-log.ts`, `deploy/scripts/create-predeploy-backup.ts` and `deploy/scripts/predeploy-backup-report.ts` together. If the repository is public, delete the logs of earlier failed deploys and the artifacts of earlier stress runs.
+
 ## 0.2.0-alpha.1349
 
 No changes in this release.

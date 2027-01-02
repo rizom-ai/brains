@@ -1,5 +1,57 @@
 # @brains/auth-service
 
+## 0.2.0-alpha.1353
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1353
+  - @brains/brand-rizom@0.2.0-alpha.1353
+  - @brains/console-theme@0.2.0-alpha.1353
+  - @brains/contracts@0.2.0-alpha.1353
+  - @brains/db@0.2.0-alpha.1353
+  - @brains/utils@0.2.0-alpha.1353
+  - @brains/plugins@0.2.0-alpha.1353
+
+## 0.2.0-alpha.1352
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/plugins@0.2.0-alpha.1352
+  - @brains/notifications@0.2.0-alpha.1352
+  - @brains/brand-rizom@0.2.0-alpha.1352
+  - @brains/console-theme@0.2.0-alpha.1352
+  - @brains/contracts@0.2.0-alpha.1352
+  - @brains/db@0.2.0-alpha.1352
+  - @brains/utils@0.2.0-alpha.1352
+
+## 0.2.0-alpha.1351
+
+### Patch Changes
+
+- Updated dependencies [[`2f11df6`](https://github.com/rizom-ai/brains/commit/2f11df663d3e2375f3be36b238586861265da8a4)]:
+  - @brains/plugins@0.2.0-alpha.1351
+  - @brains/notifications@0.2.0-alpha.1351
+  - @brains/brand-rizom@0.2.0-alpha.1351
+  - @brains/console-theme@0.2.0-alpha.1351
+  - @brains/contracts@0.2.0-alpha.1351
+  - @brains/db@0.2.0-alpha.1351
+  - @brains/utils@0.2.0-alpha.1351
+
+## 0.2.0-alpha.1350
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1350
+  - @brains/brand-rizom@0.2.0-alpha.1350
+  - @brains/console-theme@0.2.0-alpha.1350
+  - @brains/contracts@0.2.0-alpha.1350
+  - @brains/db@0.2.0-alpha.1350
+  - @brains/utils@0.2.0-alpha.1350
+  - @brains/plugins@0.2.0-alpha.1350
+
 ## 0.2.0-alpha.1349
 
 ### Patch Changes

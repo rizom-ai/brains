@@ -1,5 +1,61 @@
 # @brains/site-personal
 
+## 0.2.0-alpha.1353
+
+### Patch Changes
+
+- Updated dependencies [[`ed3061f`](https://github.com/rizom-ai/brains/commit/ed3061f701437d3c332a89235a4e5bfba19c2787)]:
+  - @brains/blog@0.2.0-alpha.1353
+  - @brains/sdk@0.2.0-alpha.1353
+  - @rizom/brain-ui@0.2.0-alpha.1353
+  - @brains/profile@0.2.0-alpha.1353
+  - @brains/site-info@0.2.0-alpha.1353
+  - @brains/site-composition@0.2.0-alpha.1353
+  - @brains/site-engine@0.2.0-alpha.1353
+  - @brains/utils@0.2.0-alpha.1353
+
+## 0.2.0-alpha.1352
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/blog@0.2.0-alpha.1352
+  - @brains/sdk@0.2.0-alpha.1352
+  - @brains/profile@0.2.0-alpha.1352
+  - @brains/site-engine@0.2.0-alpha.1352
+  - @brains/site-info@0.2.0-alpha.1352
+  - @rizom/brain-ui@0.2.0-alpha.1352
+  - @brains/site-composition@0.2.0-alpha.1352
+  - @brains/utils@0.2.0-alpha.1352
+
+## 0.2.0-alpha.1351
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/blog@0.2.0-alpha.1351
+  - @brains/sdk@0.2.0-alpha.1351
+  - @brains/profile@0.2.0-alpha.1351
+  - @brains/site-engine@0.2.0-alpha.1351
+  - @brains/site-info@0.2.0-alpha.1351
+  - @rizom/brain-ui@0.2.0-alpha.1351
+  - @brains/site-composition@0.2.0-alpha.1351
+  - @brains/utils@0.2.0-alpha.1351
+
+## 0.2.0-alpha.1350
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/blog@0.2.0-alpha.1350
+  - @brains/sdk@0.2.0-alpha.1350
+  - @rizom/brain-ui@0.2.0-alpha.1350
+  - @brains/profile@0.2.0-alpha.1350
+  - @brains/site-info@0.2.0-alpha.1350
+  - @brains/site-composition@0.2.0-alpha.1350
+  - @brains/site-engine@0.2.0-alpha.1350
+  - @brains/utils@0.2.0-alpha.1350
+
 ## 0.2.0-alpha.1349
 
 ### Patch Changes

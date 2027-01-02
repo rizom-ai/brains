@@ -1,5 +1,58 @@
 # @brains/directory-sync
 
+## 0.2.0-alpha.1353
+
+### Patch Changes
+
+- [#2242](https://github.com/rizom-ai/brains/pull/2242) [`d283488`](https://github.com/rizom-ai/brains/commit/d28348834269c6fa819fc73f85113211ab70ca88) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A sync now also sends what it merged, and what somebody changed by hand in the content folder, to the repository. Both stayed on the server until another entry was changed in the brain, so the backup and colleagues missed them and nobody was told. When the repository does not take them, what the sync brought in is still imported, the Sync page says why, and the next sync tries again.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1353
+  - @brains/content-formatters@0.2.0-alpha.1353
+  - @brains/contracts@0.2.0-alpha.1353
+  - @brains/document@0.2.0-alpha.1353
+  - @brains/entity-placement@0.2.0-alpha.1353
+  - @brains/image@0.2.0-alpha.1353
+  - @brains/utils@0.2.0-alpha.1353
+
+## 0.2.0-alpha.1352
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1352
+  - @brains/document@0.2.0-alpha.1352
+  - @brains/image@0.2.0-alpha.1352
+  - @brains/entity-placement@0.2.0-alpha.1352
+  - @brains/content-formatters@0.2.0-alpha.1352
+  - @brains/contracts@0.2.0-alpha.1352
+  - @brains/utils@0.2.0-alpha.1352
+
+## 0.2.0-alpha.1351
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1351
+  - @brains/document@0.2.0-alpha.1351
+  - @brains/image@0.2.0-alpha.1351
+  - @brains/entity-placement@0.2.0-alpha.1351
+  - @brains/content-formatters@0.2.0-alpha.1351
+  - @brains/contracts@0.2.0-alpha.1351
+  - @brains/utils@0.2.0-alpha.1351
+
+## 0.2.0-alpha.1350
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1350
+  - @brains/content-formatters@0.2.0-alpha.1350
+  - @brains/contracts@0.2.0-alpha.1350
+  - @brains/document@0.2.0-alpha.1350
+  - @brains/entity-placement@0.2.0-alpha.1350
+  - @brains/image@0.2.0-alpha.1350
+  - @brains/utils@0.2.0-alpha.1350
+
 ## 0.2.0-alpha.1349
 
 ### Patch Changes
