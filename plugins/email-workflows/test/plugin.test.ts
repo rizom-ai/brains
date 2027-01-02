@@ -149,7 +149,7 @@ Prioritize collaboration connected to Project Aurora.`,
     expect(items[0]?.visibility).toBe("restricted");
   });
 
-  it("files mail from a configured automated sender without asking the model", async () => {
+  it("leaves no item for mail from a configured automated sender and asks no model", async () => {
     const harness = createPluginHarness({ logger: createMockLogger() });
     const prompts: string[] = [];
     harness.getMockShell().generateObject = async <T>(
@@ -179,9 +179,7 @@ Prioritize collaboration connected to Project Aurora.`,
 
     expect(response).toEqual({ status: "answered", data: {} });
     expect(prompts).toHaveLength(0);
-    expect(items.map((item) => item.metadata)).toEqual([
-      expect.objectContaining({ automated: true, priority: "low" }),
-    ]);
+    expect(items).toEqual([]);
   });
 
   it("registers triage without reply drafting or a parallel workspace", async () => {

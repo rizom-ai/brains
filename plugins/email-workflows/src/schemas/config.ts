@@ -16,9 +16,8 @@ const automatedSenderSchema = z
 
 export const emailWorkflowsConfigSchema: EmailWorkflowsConfigSchema =
   z.strictObject({
-    // Senders whose mail is automated whatever its headers: filed without a
-    // model call, at low priority, and left out of the default Inbox. A
-    // domain also covers its subdomains.
+    // Senders whose mail is automated whatever its headers: it leaves no
+    // item and reaches no model. A domain also covers its subdomains.
     automatedSenders: z.array(automatedSenderSchema).default([]),
   });
 

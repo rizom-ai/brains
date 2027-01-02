@@ -8,7 +8,6 @@ import {
 } from "./lib/classifier";
 import { isAutomatedMail } from "./lib/automated-filter";
 import {
-  createAutomatedMailItemProjection,
   createMailItemProjection,
   createUnclassifiedMailItemProjection,
   mailItemIdForMessage,
@@ -53,7 +52,8 @@ type Outcome =
   | { readonly kind: "store"; readonly projection: MailItemProjection };
 
 /**
- * Turns one inbound email into the durable item that stands for it. Every
+ * Turns one inbound email into the durable item that stands for it; mail a
+ * machine sent is taken and leaves none, like mail the model drops. Every
  * request resolves in bounded time: each classification attempt has a time
  * limit, the attempts run inside the request, and once they are spent the
  * unclassified fallback is stored. Only a storage failure leaves the email
@@ -86,6 +86,9 @@ export class EmailTriageProcessor {
       return { success: false, error: "Invalid inbound email" };
     }
     const email = parsed.data;
+    // Mail a machine sent leaves no item and reaches no model: one notice
+    // per event would bury what the brain knows. It stays in the mailbox.
+    if (isAutomatedMail(email, this.automatedSenders)) return { success: true };
     const itemId = mailItemIdForMessage(email.messageId);
 
     let existing: { id: string } | null;
@@ -97,17 +100,6 @@ export class EmailTriageProcessor {
       return this.persistenceFailure(itemId);
     }
     if (existing) return { success: true };
-
-    // Mail a machine sent is filed as it is, without a model call.
-    if (isAutomatedMail(email, this.automatedSenders)) {
-      let projection: MailItemProjection;
-      try {
-        projection = createAutomatedMailItemProjection(email);
-      } catch {
-        return this.persistenceFailure(itemId);
-      }
-      return this.persistProjection(projection, itemId);
-    }
 
     let outcome: Outcome;
     try {
