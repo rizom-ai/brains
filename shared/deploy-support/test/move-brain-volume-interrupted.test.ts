@@ -22,6 +22,8 @@ const killedAt = (what: string): string =>
 const COMMANDS: Record<string, string> = {
   id: "echo 0",
   sleep: "exit 0",
+  // Two rounds of every wait: ninety take longer than a test may.
+  seq: "echo 1; echo 2",
   sync: "exit 0",
   fallocate: 'touch "${@: -1}"',
   "mkfs.btrfs": "exit 0",
