@@ -238,10 +238,17 @@ export function entityTypeRefusal(
   };
 }
 
+/**
+ * What a tool's write tells the entity service of the call it is made for:
+ * who asked and through which interface, always, and the conversation, run
+ * and tool call when there is one. The record is kept as made by that actor.
+ */
 export function buildEntityMutationEventContext(
   context: ToolContext,
-): EntityMutationEventContext | undefined {
-  const eventContext: EntityMutationEventContext = {
+): EntityMutationEventContext {
+  return {
+    actor: context.actor,
+    interfaceType: context.interfaceType,
     ...(context.conversationId
       ? { conversationId: context.conversationId }
       : {}),
@@ -253,7 +260,6 @@ export function buildEntityMutationEventContext(
       ? { userPermissionLevel: context.userPermissionLevel }
       : {}),
   };
-  return Object.keys(eventContext).length > 0 ? eventContext : undefined;
 }
 
 export function sanitizeEntity<T extends BaseEntity>(

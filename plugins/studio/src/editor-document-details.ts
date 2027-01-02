@@ -1,6 +1,7 @@
 import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
 import { bookPreview, documentFile } from "./document-file";
 import { otherBrainsDisclosure } from "./other-brains";
+import { recordMakerDisclosure } from "./record-maker";
 import { sharingDisclosure, withSharingWrite } from "./record-sharing";
 import {
   DOCUMENT_FORMATS,
@@ -237,6 +238,7 @@ export async function handleGetDocumentDetails(
     visibility: document.visibility,
     ...sharing,
     ...otherBrainsDisclosure(access, document),
+    ...(await recordMakerDisclosure(context, document)),
     usedIn,
     ...(source && { madeFrom: source }),
     ...(book && { contents: book.contents }),

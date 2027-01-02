@@ -1,4 +1,5 @@
 import type { EntityDB } from "./db";
+import { readAs } from "./typed-read";
 import type { EntityQueries } from "./entity-queries";
 import type {
   EntityGroupingCatalog,
@@ -113,7 +114,7 @@ export class EntityServiceReads {
       visibilityScope,
     );
     request.signal?.throwIfAborted();
-    return schema ? schema.parse(resolved) : resolved;
+    return schema ? readAs(schema, resolved) : resolved;
   }
 
   private async resolveEntityContent(
@@ -195,7 +196,7 @@ export class EntityServiceReads {
       request.source,
     );
     request.signal?.throwIfAborted();
-    return entity && schema ? schema.parse(entity) : entity;
+    return entity && schema ? readAs(schema, entity) : entity;
   }
 
   public async listEntities(
@@ -210,7 +211,7 @@ export class EntityServiceReads {
       options,
       publishedStatusesFor(this.entityRegistry, entityType),
     );
-    return schema ? rows.map((entity) => schema.parse(entity)) : rows;
+    return schema ? rows.map((entity) => readAs(schema, entity)) : rows;
   }
 
   public async queryEntityHierarchy(
@@ -299,7 +300,7 @@ export class EntityServiceReads {
     return schema
       ? results.map((result) => ({
           ...result,
-          entity: schema.parse(result.entity),
+          entity: readAs(schema, result.entity),
         }))
       : results;
   }

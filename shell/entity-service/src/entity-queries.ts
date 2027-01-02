@@ -57,7 +57,8 @@ import {
 } from "drizzle-orm";
 import { type Logger } from "@brains/utils/logger";
 import type { EntitySerializer } from "./entity-serializer";
-import { readEntityRow, type EntityData } from "./entity-data";
+import type { EntityData } from "./entity-data";
+import { readEntityRowFor } from "./maker-reads";
 
 /**
  * EntityQueries handles database query operations for entities
@@ -114,6 +115,7 @@ export class EntityQueries {
           : []),
       ],
       options,
+      visibilityScope,
     );
   }
 
@@ -122,6 +124,7 @@ export class EntityQueries {
     id: string,
     admitted: SQL[],
     options: EntityReadOptions,
+    visibilityScope: ContentVisibility | undefined,
   ): Promise<EntityData | null> {
     options.signal?.throwIfAborted();
     this.logger.debug(`Getting entity of type ${entityType} with ID ${id}`);
@@ -156,7 +159,10 @@ export class EntityQueries {
     // As in hierarchy reads, bypass the driver's NUL-truncating text decoding.
     // Preserve a leading BOM too: the stored ID is opaque identity, not a text file.
     const idDecoder = new TextDecoder("utf-8", { ignoreBOM: true });
-    return readEntityRow({ ...row, id: idDecoder.decode(row.id) });
+    return readEntityRowFor(
+      { ...row, id: idDecoder.decode(row.id) },
+      visibilityScope,
+    );
   }
 
   /**
@@ -171,6 +177,7 @@ export class EntityQueries {
       request.id,
       writerConditions(request.visibilityScope),
       request,
+      request.visibilityScope,
     );
     if (!data) return null;
     // As stored when asked: a declared type otherwise reads back its body.
@@ -242,7 +249,7 @@ export class EntityQueries {
     signal?.throwIfAborted();
     // Convert from database format to entities
     const entityList = await this.serializer.convertToEntities(
-      result.map(readEntityRow),
+      result.map((row) => readEntityRowFor(row, filter?.visibilityScope)),
       entityType,
       source,
     );

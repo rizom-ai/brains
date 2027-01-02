@@ -2,6 +2,7 @@ import { describe, expect, it, spyOn } from "bun:test";
 import { z } from "@brains/utils/zod";
 import { createMockShell } from "../src/test/mock-shell";
 import { baseEntitySchema, createTestEntityAdapter } from "../test";
+import type { BaseEntity } from "@brains/entity-service";
 import { classEntityServiceOf } from "../src";
 import { probeRuntime } from "../src/test/probe-service-runtime";
 
@@ -146,5 +147,48 @@ describe("a converted class's entity service", () => {
     const { entityReads } = await probeRuntime(shell);
     expect(entityReads.hasEntityType("note")).toBe(true);
     expect(entityReads.hasEntityType("deck")).toBe(false);
+  });
+
+  it("still names who made a record when it parses a read", async () => {
+    const shell = createMockShell();
+    shell
+      .getEntityRegistry()
+      .registerEntityType(
+        "note",
+        baseEntitySchema,
+        createTestEntityAdapter("note"),
+      );
+    const entities = classEntityServiceOf(await probeRuntime(shell));
+    const niels = { kind: "user" as const, userId: "usr_niels" };
+    await entities.createEntity({
+      entity: {
+        id: "intergov",
+        entityType: "note",
+        content: "Niels takes the round",
+        visibility: "shared",
+        metadata: { title: "Intergov" },
+      },
+      options: { eventContext: { actor: niels } },
+    });
+    const visibilityScope = "shared" as const;
+    // No type's schema names the maker; the record still has it.
+    const maker = (entity: BaseEntity | null): unknown => entity?.createdBy;
+
+    expect(
+      maker(
+        await entities.getEntity(
+          { entityType: "note", id: "intergov", visibilityScope },
+          noteSchema,
+        ),
+      ),
+    ).toEqual(niels);
+    expect(
+      (
+        await entities.listEntities(
+          { entityType: "note", options: { filter: { visibilityScope } } },
+          noteSchema,
+        )
+      ).map(maker),
+    ).toEqual([niels]);
   });
 });
