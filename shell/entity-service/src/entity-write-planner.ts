@@ -31,6 +31,7 @@ import {
 } from "./entity-write-contracts";
 import {
   EntityNotFoundError,
+  readsCurrentAudience,
   type EntityWritePrecondition,
 } from "./entity-write-state";
 import { withheldFields, withStoredFields } from "./frontmatter-extensions";
@@ -628,8 +629,14 @@ export class EntityWritePlanner {
     }
 
     if (
-      options?.expectedContentHash !== undefined &&
-      existingEntity.contentHash !== options.expectedContentHash
+      (options?.expectedContentHash !== undefined &&
+        existingEntity.contentHash !== options.expectedContentHash) ||
+      !readsCurrentAudience(
+        this.entityRegistry,
+        validatedEntity,
+        options,
+        existingEntity,
+      )
     ) {
       this.logger.debug(
         `Skipping stale update for ${validatedEntity.entityType}:${validatedEntity.id}`,

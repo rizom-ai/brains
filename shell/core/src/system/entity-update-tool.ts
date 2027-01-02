@@ -235,6 +235,7 @@ export function createEntityUpdateTool(services: SystemServices): Tool {
         entity: updated,
         options: agreedOptions(consent, input, entity, {
           expectedContentHash: entity.contentHash,
+          readAudience: entity,
           contentForm: operation.kind === "content" ? operation.form : form,
           ...(flagsOnly && { carriesNoReadContent: true }),
           ...(eventContext ? { eventContext } : {}),

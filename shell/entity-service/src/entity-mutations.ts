@@ -61,6 +61,7 @@ import { EntityWriteConflictError } from "./entity-write-contracts";
 import {
   assertEntityWriteCondition,
   EntityNotFoundError,
+  readsCurrentAudience,
   StaleEntityUpdateError,
 } from "./entity-write-state";
 import { entityRevision } from "./entity-revision";
@@ -647,6 +648,15 @@ export class EntityMutations {
             this.entityRegistry,
             plan,
           );
+          if (
+            !readsCurrentAudience(
+              this.entityRegistry,
+              entity,
+              options,
+              previously,
+            )
+          )
+            throw new StaleEntityUpdateError();
           await this.recorder.guardEntityWrite(transaction, plan);
           // Cancellation after this boundary must not split the entity from its journals.
           const updateResult = await transaction
