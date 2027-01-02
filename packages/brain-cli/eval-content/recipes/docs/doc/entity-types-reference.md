@@ -599,7 +599,7 @@ Images are non-embeddable and are commonly referenced by `coverImageId` fields o
 
 ### `document`
 
-Document entities store PDFs as durable assets, the same way images do: the content is an `asset://sha256/<digest>` reference and the bytes are in the asset tables. When synced, each document is written as a `.pdf` file in `brain-data/document/`. A document is rendered from another entity's attachment or kept from a PDF upload (`system_create` with `transform: "preserve"`).
+Document entities store PDFs as durable assets, the same way images do: the content is an `asset://sha256/<digest>` reference and the bytes are in the asset tables. When synced, each document is written as a `.pdf` file in `brain-data/document/`. A document is rendered from another entity's attachment or kept from a PDF upload (`system_create` with `transform: "preserve"`). A rendered document shows pictures from elsewhere only when they are at a public `https` address.
 
 Key metadata:
 
