@@ -250,7 +250,7 @@ The old separate internal preview/API listener model has converged on the shared
 
 ### OpenID Connect provider
 
-With `auth-service` enabled, the brain is an OpenID Connect provider as well as the OAuth server MCP clients use. Another service can let people sign in with their brain account and passkey: a sign-in that asks for the `openid` scope gets a signed ID token (ES256) carrying the request's `nonce` and, with `profile`, the person's `name` and `preferred_username`. A person's `preferred_username` is derived from their display name on first use and never changes afterward.
+With `auth-service` enabled, the brain is an OpenID Connect provider as well as the OAuth server MCP clients use. Another service can let people sign in with their brain account and passkey: a sign-in that asks for the `openid` scope gets a signed ID token (ES256) carrying the request's `nonce` and, with `profile`, the person's `name` and `preferred_username`. A person's `preferred_username` is derived from their display name on first use and is kept through renames. Once the person is deleted, nobody else gets it.
 
 | Endpoint                                  | Purpose                                                           |
 | ----------------------------------------- | ----------------------------------------------------------------- |
@@ -413,7 +413,7 @@ MATRIX_DATA_DIR=/app/matrix                      # the directory the brain share
 # MATRIX_PUBLIC_URL defaults to https://<MATRIX_SERVER_NAME>
 ```
 
-People sign in to the homeserver with their brain account, through the brain's [OpenID Connect provider](#openid-connect-provider): Matrix clients show "your brain" as the sign-in, and the brain's passkey sign-in follows. A person's Matrix id is `@<username>:<server>`, with a username the brain fixes on their first sign-in and keeps through renames, and the brain records that id as a verified claim on the person. People have no Matrix password, so the brain does not offer Matrix apps a password sign-in, and refuses one from outside unless it carries its own bot's.
+People sign in to the homeserver with their brain account, through the brain's [OpenID Connect provider](#openid-connect-provider): Matrix clients show "your brain" as the sign-in, and the brain's passkey sign-in follows. A person's Matrix id is `@<username>:<server>`, with a username the brain fixes on their first sign-in and keeps through renames, and the brain records that id as a verified claim on the person. Nobody else gets the username after the person is deleted, because their account stays on the homeserver. With `BRAIN_ENCRYPTION_KEY` set, the brain also signs that account out of every app. It then also notices when the homeserver gave somebody another account than their username names, because a deleted person had that one, and records the account they really have. People have no Matrix password, so the brain does not offer Matrix apps a password sign-in, and refuses one from outside unless it carries its own bot's.
 
 Someone who already has a Matrix id elsewhere is invited by that address. The invitation arrives as a DM over federation, and completing setup records the id as theirs, so no second account is created.
 
