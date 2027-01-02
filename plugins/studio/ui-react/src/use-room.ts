@@ -13,6 +13,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import type { StudioRoomsApi } from "./api-rooms";
+import { pauseForNews } from "./news-pause";
 import { searchHistory } from "./room-history";
 import { olderReadingMachine, type OlderReading } from "./room-machines";
 import {
@@ -167,6 +168,7 @@ export function useRoom(
       // Asked before reading, so nothing is missed between the two.
       if (next !== seen) take(await api.readRoom(roomId, {}, signal));
       setAway(false);
+      if (next === seen) await pauseForNews(signal);
       return follow(next);
     };
     let retry: ReturnType<typeof setTimeout> | undefined;

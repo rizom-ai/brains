@@ -8,12 +8,11 @@ import {
   type EditorWorkflowAction,
   type EditorWorkflowState,
 } from "./editor-workflow";
+import { NEWS_PAUSE_MS } from "./news-pause";
 import { refreshSoon, studioKeys } from "./queries";
 
 type Page = Pick<StudioWorkspaceInfo, "id" | "entityTypes">;
 
-/** Between two answers, so a burst of changes is read again once. */
-const PAUSE_MS = 250;
 /** After an answer that failed. */
 const RETRY_MS = 5000;
 
@@ -99,7 +98,7 @@ export function useLiveStudio(
           if (news.recheck || news.missed)
             window.dispatchEvent(new Event("studio:recheck-access"));
           void readAgain(client, news, shown.current);
-          again(PAUSE_MS);
+          again(NEWS_PAUSE_MS);
         },
         () => again(RETRY_MS),
       );
