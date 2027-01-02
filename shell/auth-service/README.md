@@ -89,6 +89,8 @@ Exact grants from `brain.yaml` are first-start bootstrap and explicit recovery i
 
 Revoking a person's access (all sessions, a role change, suspension, access reinitialization) ends their sessions, then their authorization codes, then their refresh tokens with the access tokens issued under them, and any sign-in with another brain they started. The token exchange does not rely on that cleanup: a code is refused unless its person is active and the session it was approved from was not revoked, checked when the code is consumed and again as the refresh token is written.
 
+A refresh token or authorization code works once. When one comes again, two parties hold it, so the whole connection ends: its newest refresh token and every access token issued under it. Other connections stay. A client whose answer was lost has nothing else to try with, so for a minute after the first use it gets the same new refresh token again, as long as nobody used that one. The brain can give it again because it derives the token from the one it replaces and its own signing key; only hashes are stored. A code counts only when it comes with its own client, redirect URI and PKCE verifier, so somebody who read it in an address bar cannot end a connection.
+
 ## Individual read grants
 
 Ordinary invitations can create Public readers. Peer invitations still require Trusted or Admin. Activation verifies the delivery identity but grants no record access. A separate active Admin action grants read access to an active person and one entity instance. Grants, retry receipts and content-free audit events are private to `auth.db`. Studio rechecks the current instance in the entity store; ordinary role-scoped reads never consult these grants.

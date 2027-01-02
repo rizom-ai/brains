@@ -14,13 +14,17 @@ import type {
 } from "./runtime-db";
 import { authUsers, oauthAuthCodes } from "./runtime-schema";
 import { isLiveSession, isUnrevokedSession } from "./session-store";
+import { isWithinReuseGrace } from "./reuse-grace";
 import { inStates, timedStates, type StoredStates } from "./stored-state";
 
 const AUTH_CODE_TTL_SECONDS = 10 * 60;
 
 export type AuthorizationCodeState = "active" | "expired" | "consumed";
 
-/** A code is redeemed once. Ending someone's access deletes their codes. */
+/**
+ * A code is redeemed once, for one connection. Ending someone's access deletes
+ * their codes.
+ */
 export const authorizationCodeMachine: StateMachine<
   AuthorizationCodeState,
   "expire" | "consume"
@@ -107,6 +111,10 @@ export interface AuthorizationCodePersistence {
   createCode(
     input: CreateAuthorizationCodeInput,
   ): Promise<AuthorizationCodeRecord>;
+  /**
+   * The same record again for a client that comes back with the code shortly
+   * after. Any later it is refused as reused, and its connection has to end.
+   */
   consumeCode(
     input: ConsumeAuthorizationCodeInput,
   ): Promise<AuthorizationCodeRecord>;
@@ -182,13 +190,6 @@ export class RuntimeAuthorizationCodeStore implements AuthorizationCodePersisten
     if (!row) {
       throw new InvalidGrantError("Authorization code not found");
     }
-    const now = nowSeconds();
-    if (row.consumedAt !== null) {
-      throw new InvalidGrantError("Authorization code already consumed");
-    }
-    if (row.expiresAt <= now) {
-      throw new InvalidGrantError("Authorization code expired");
-    }
     if (row.clientId !== input.clientId) {
       throw new InvalidGrantError("Authorization code client mismatch");
     }
@@ -197,6 +198,16 @@ export class RuntimeAuthorizationCodeStore implements AuthorizationCodePersisten
     }
     if (row.pkceChallenge !== (await pkceS256(input.codeVerifier))) {
       throw new InvalidGrantError("PKCE verification failed");
+    }
+    // Only after the checks above: a code that somebody read in an address bar
+    // says nothing about who holds the connection, and must not end it.
+    const now = nowSeconds();
+    if (row.consumedAt !== null) {
+      if (!isWithinReuseGrace(row.consumedAt, now)) throw new ReusedCodeError();
+      return consumedCode(input.code, row, row.consumedAt);
+    }
+    if (row.expiresAt <= now) {
+      throw new InvalidGrantError("Authorization code expired");
     }
 
     const consumed = await this.database.db
@@ -217,19 +228,7 @@ export class RuntimeAuthorizationCodeStore implements AuthorizationCodePersisten
     if (consumed.length === 0) {
       throw new InvalidGrantError("Authorization code no longer valid");
     }
-    return {
-      code: input.code,
-      client_id: row.clientId,
-      redirect_uri: row.redirectUri,
-      code_challenge: row.pkceChallenge,
-      code_challenge_method: "S256",
-      ...(row.scope ? { scope: row.scope } : {}),
-      ...(row.nonce ? { nonce: row.nonce } : {}),
-      subject: row.userId,
-      created_at: row.createdAt,
-      expires_at: row.expiresAt,
-      consumed_at: now,
-    };
+    return consumedCode(input.code, row, now);
   }
 
   async revokeCodesForSubject(
@@ -242,6 +241,26 @@ export class RuntimeAuthorizationCodeStore implements AuthorizationCodePersisten
       .returning({ codeHash: oauthAuthCodes.codeHash });
     return revoked.length;
   }
+}
+
+function consumedCode(
+  code: string,
+  row: typeof oauthAuthCodes.$inferSelect,
+  consumedAt: number,
+): AuthorizationCodeRecord {
+  return {
+    code,
+    client_id: row.clientId,
+    redirect_uri: row.redirectUri,
+    code_challenge: row.pkceChallenge,
+    code_challenge_method: "S256",
+    ...(row.scope ? { scope: row.scope } : {}),
+    ...(row.nonce ? { nonce: row.nonce } : {}),
+    subject: row.userId,
+    created_at: row.createdAt,
+    expires_at: row.expiresAt,
+    consumed_at: consumedAt,
+  };
 }
 
 function codeToRow(
@@ -275,5 +294,13 @@ export class InvalidGrantError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "InvalidGrantError";
+  }
+}
+
+/** The client's own code came again, and not because its answer was lost. */
+export class ReusedCodeError extends InvalidGrantError {
+  constructor() {
+    super("Authorization code already consumed; the connection has ended");
+    this.name = "ReusedCodeError";
   }
 }

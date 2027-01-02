@@ -13,7 +13,7 @@ export type PickupState = "read" | "behind" | "claimed" | "stalled";
 
 export const pickupMachine: StateMachine<
   PickupState,
-  "hear" | "claim" | "lapse" | "pass" | "passPart"
+  "hear" | "claim" | "lapse" | "giveBack" | "pass" | "passPart"
 > = defineStateMachine({
   name: "channel pickup",
   initial: ["read", "behind"],
@@ -23,6 +23,8 @@ export const pickupMachine: StateMachine<
     /** From stalled, another run takes the range over. */
     claim: { from: ["behind", "stalled"], to: "claimed" },
     lapse: { from: ["claimed"], to: "stalled" },
+    /** The run failed: the next try finds the range free. */
+    giveBack: { from: ["claimed", "stalled"], to: "behind" },
     /** A slow run may still finish, as long as nobody took over its claim. */
     pass: { from: ["claimed", "stalled"], to: "read" },
     /** The batch ended before the last message: the rest is another batch. */
@@ -69,6 +71,17 @@ export function passPickup(
   if (!latest || !holdsClaim(latest, claimed)) return undefined;
   const { claim: _claim, ...kept } = latest;
   return { ...kept, processedThrough: through };
+}
+
+/**
+ * The bookmark without the claim of a run that failed; everything else it
+ * holds stays. Undefined when the claim is no longer that run's.
+ */
+export function giveBackPickup(
+  latest: ChannelBookmark | null,
+  claimed: ChannelBookmark,
+): ChannelBookmark | undefined {
+  return passPickup(latest, claimed, claimed.processedThrough);
 }
 
 /** Whether a bookmark still has the claim a run took, whatever else changed. */

@@ -26,6 +26,7 @@ import {
   listDeliveryAttempts,
   listInvitations,
   listInvitationsWithSetupExpirations,
+  listUnconfirmedManualDeliveries,
 } from "./invitation-queries";
 import {
   createDurableInvitation,
@@ -554,13 +555,21 @@ export class AuthInvitationService {
     return listInvitations(this.db);
   }
 
-  /** As {@link list}, with the expiry of each invitation's current setup link. */
-  async listWithCurrentSetupExpirations(): Promise<{
+  /**
+   * As {@link list}, with the expiry of each invitation's current setup link
+   * and the delivery by hand it still waits to have confirmed.
+   */
+  async listWithSetupLinks(): Promise<{
     invitations: AuthInvitation[];
     expirations: Map<string, number>;
+    manualDeliveries: Map<string, string>;
   }> {
     await this.reconcileExpired();
-    return listInvitationsWithSetupExpirations(this.db);
+    const [listed, manualDeliveries] = await Promise.all([
+      listInvitationsWithSetupExpirations(this.db),
+      listUnconfirmedManualDeliveries(this.db),
+    ]);
+    return { ...listed, manualDeliveries };
   }
 
   listDeliveryAttempts(

@@ -1,4 +1,5 @@
 import { simpleGit, type SimpleGit } from "simple-git";
+import { getErrorMessage } from "@brains/utils/error";
 import type { Logger } from "@brains/utils/logger";
 import { SerialQueue } from "@brains/utils/serial-queue";
 import { commitGitChanges, pushGitChanges } from "./git-commit";
@@ -13,7 +14,7 @@ import {
 } from "./owner-remote";
 import { moveRepository, type RepositoryMove } from "./owner-move";
 import { aheadOf, syncOwnerRepository } from "./owner-pull";
-import { awaitsRepository } from "../checkout-state";
+import { sanitizeMessage } from "../sync-issues";
 import { checkoutTarget } from "../owner-git-policy";
 import { commitWithoutPull, pullGitChanges } from "./git-pull";
 import { purgeDeletedHistory } from "./git-purge";
@@ -104,6 +105,8 @@ export class CheckoutOperationExecutor {
   #packedAt = Date.now();
   /** Why the last sync with a repository connected in Studio failed. */
   #ownerFailure: { remoteUrl: string; reason: string } | undefined;
+  /** Why the last sync's own commits did not reach the one in brain.yaml. */
+  #pushFailure: string | undefined;
   /** Why the last try to move to another repository failed. */
   #moveFailure: { remoteUrl: string; reason: string } | undefined;
 
@@ -244,7 +247,9 @@ export class CheckoutOperationExecutor {
           dataDir,
         );
         return {
-          ...(owner ? this.#ownerStatus(status, owner) : status),
+          ...(owner
+            ? this.#ownerStatus(status, owner)
+            : this.#deployedStatus(status)),
           ...(move && { moving: this.#moveStatus(move) }),
         };
       }
@@ -256,8 +261,7 @@ export class CheckoutOperationExecutor {
         return commitGitChanges(this.#client, logger, operation.message);
 
       case "push":
-        return pushGitChanges(
-          logger,
+        return this.#push(
           branch,
           this.#netFor(runOptions, owner),
           runOptions.signal,
@@ -294,8 +298,7 @@ export class CheckoutOperationExecutor {
           await commitGitChanges(this.#client, logger);
         }
         const push = (): Promise<void> =>
-          pushGitChanges(
-            logger,
+          this.#push(
             branch,
             this.#netFor(runOptions, owner),
             runOptions.signal,
@@ -379,10 +382,8 @@ export class CheckoutOperationExecutor {
     branch: string,
     runOptions: OperationRunOptions,
   ): Promise<PullResult> {
-    const { logger, dataDir } = this.#options;
+    const { logger } = this.#options;
     const net = this.#netFor(runOptions);
-    // Back from one connected in Studio, it lacks what changed meanwhile.
-    const returned = await awaitsRepository(dataDir);
     const pulled = await pullGitChanges(
       this.#client,
       logger,
@@ -391,9 +392,27 @@ export class CheckoutOperationExecutor {
       runOptions.signal,
       this.#options.whenBothHaveContent,
     );
-    if (returned && (await aheadOf(this.#client, branch)))
-      await pushGitChanges(logger, branch, net, runOptions.signal);
+    // A merge and a file somebody put in the folder are commits no export
+    // follows. What the pull brought is taken in whether they land or not.
+    if (await aheadOf(this.#client, branch)) {
+      try {
+        await this.#push(branch, net, runOptions.signal);
+      } catch (error) {
+        if (runOptions.signal?.aborted) throw error;
+        logger.warn("Pulled, but what is new here was not pushed", { error });
+        this.#pushFailure = getErrorMessage(error);
+      }
+    }
     return pulled;
+  }
+
+  async #push(
+    branch: string,
+    net: GitNetwork,
+    signal: AbortSignal | undefined,
+  ): Promise<void> {
+    await pushGitChanges(this.#options.logger, branch, net, signal);
+    this.#pushFailure = undefined;
   }
 
   /**
@@ -528,6 +547,20 @@ export class CheckoutOperationExecutor {
     });
     this.#ownerFailure = { remoteUrl, reason };
     return reason;
+  }
+
+  /** A push that failed is over once nothing here waits for the next one. */
+  #deployedStatus(status: GitSyncStatus): GitSyncStatus {
+    const failure = this.#pushFailure;
+    return failure === undefined || status.ahead === 0
+      ? status
+      : {
+          ...status,
+          notSyncing: {
+            state: "failed",
+            reason: `Pulled, but not pushed. ${sanitizeMessage(failure, 250)} Changes stay on this server, and the next sync tries again.`,
+          },
+        };
   }
 
   #ownerStatus(status: GitSyncStatus, owner: OwnerRemote): GitSyncStatus {

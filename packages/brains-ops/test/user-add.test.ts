@@ -82,7 +82,9 @@ discord:
     );
     expect(
       await readFile(join(root, "users", "bob.secrets.yaml"), "utf8"),
-    ).toContain("discordBotToken: ");
+    ).toContain(
+      "discordBotToken: \ndiscordPublicKey: \ndiscordApplicationId: \n",
+    );
   });
 
   it("treats a Discord anchor user id as enabling Discord", async () => {
