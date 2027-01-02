@@ -1,5 +1,5 @@
 import { describe, test, expect, beforeEach, afterEach } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { existsSync } from "node:fs";
@@ -370,6 +370,20 @@ describe("Embedding Database", () => {
   });
 
   describe("attachEmbeddingDatabase", () => {
+    test("attaches one in a folder whose name holds an apostrophe", async () => {
+      const folder = join(tempDir, "o'brien");
+      await mkdir(folder);
+      const path = join(folder, "embeddings.db");
+      const client = createClient({ url: `file:${join(folder, "brain.db")}` });
+      try {
+        await attachEmbeddingDatabase(client, path);
+        const { rows } = await client.execute("PRAGMA database_list");
+        expect(rows.map((row) => row["name"])).toContain("emb");
+      } finally {
+        client.close();
+      }
+    });
+
     test("attaches embedding DB to entity client", async () => {
       // Create entity DB
       const entityDbPath = join(tempDir, "brain.db");

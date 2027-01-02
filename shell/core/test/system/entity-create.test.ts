@@ -939,6 +939,20 @@ describe("system_create tool", () => {
     });
   });
 
+  it("says why a title without a letter or digit gives no entry", async () => {
+    const result = await exec({
+      entityType: "note",
+      title: "🎉🎉",
+      content: "We did it.",
+    });
+
+    expect(result).toEqual({
+      success: false,
+      error:
+        "Nothing was saved: no name can be made of the title “🎉🎉”, which has no letter or digit. Give a title with at least one.",
+    });
+  });
+
   it("uses deduplicated ids for finalized markdown creates", async () => {
     services.addEntities([
       {

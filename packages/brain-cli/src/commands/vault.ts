@@ -160,7 +160,10 @@ export async function runVault(
       "BRAIN_VAULT_USERNAME and BRAIN_VAULT_PASSWORD are set, and an app password from them comes first: unset them to connect in the browser.",
     );
   }
-  const credentials = await login(key, brain, options, deps);
+  const credentials = await login(key, brain, options, deps).catch(
+    (error: unknown) => failureOf(error, folder),
+  );
+  if (credentials && "success" in credentials) return credentials;
   if (credentials === undefined) {
     if (options.connect && !deps.signal?.aborted) {
       return needs(

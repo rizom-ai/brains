@@ -197,7 +197,7 @@ git config user.email "brain@localhost" # git.authorEmail
 git config pull.rebase false
 ```
 
-The remote URL is stored without credentials; the token is supplied to each git command and never written to `.git/config`. Git hooks and automatic maintenance never run in the checkout.
+The remote URL is stored without credentials; the token is supplied to each git command and never written to `.git/config`. It is sent to an `https://` address only, never to an `http://` one. Git hooks and automatic maintenance never run in the checkout.
 
 ### When the repository lacks the branch
 

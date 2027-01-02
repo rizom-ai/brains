@@ -54,6 +54,18 @@ describe("Import Path Validation", () => {
     expect(result.failed).toBe(0);
   });
 
+  it("imports a file whose name holds a brace", async () => {
+    mkdirSync(join(testDir, "post"), { recursive: true });
+    writeFileSync(
+      join(testDir, "post", "a{b}c.md"),
+      "---\ntitle: braces\n---\n",
+    );
+
+    const result = await dirSync.importEntities(["post/a{b}c.md"]);
+
+    expect(result.imported).toBe(1);
+  });
+
   it("should still import valid entity paths", async () => {
     mkdirSync(join(testDir, "post"), { recursive: true });
     writeFileSync(

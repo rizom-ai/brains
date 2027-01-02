@@ -157,9 +157,10 @@ export class ContentResolver {
       const dataUrl = imageMap.get(ref.imageId);
       if (dataUrl) {
         const replacement = `![${ref.alt}](${dataUrl})`;
+        // As a function: in a text, a "$" of the alt text has a meaning.
         modifiedContent = modifiedContent.replace(
           ref.originalMarkdown,
-          replacement,
+          () => replacement,
         );
         resolvedCount++;
       } else {

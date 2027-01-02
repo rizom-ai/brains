@@ -66,6 +66,20 @@ describe("WebDAV saves", () => {
     expect((await dav("GET", "/dav/post/first.md", { as })).status).toBe(200);
   });
 
+  it("refuses a part of a file, which would stand for all of it", async () => {
+    const brain = library();
+
+    const response = await drive(brain)("PUT", "/dav/post/first.md", {
+      body: "XX",
+      headers: { "Content-Range": "bytes 0-1/26" },
+    });
+
+    expect(response.status).toBe(400);
+    expect(stored(brain, "post", "first")).toBe(
+      doc("First", "status: draft\n"),
+    );
+  });
+
   it("writes a saved file as the whole document it is, whatever client sent it", async () => {
     const brain = library();
     const dav = drive(brain);

@@ -140,7 +140,10 @@ export async function attachEmbeddingDatabase(
   entityClient: Client,
   embeddingDbPath: string,
 ): Promise<void> {
-  await entityClient.execute(`ATTACH DATABASE '${embeddingDbPath}' AS emb`);
+  await entityClient.execute({
+    sql: "ATTACH DATABASE ? AS emb",
+    args: [embeddingDbPath],
+  });
 }
 
 /**

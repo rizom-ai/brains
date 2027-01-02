@@ -180,6 +180,26 @@ describe("brain vault <folder> --once", () => {
     expect(again.success).toBe(true);
   });
 
+  it("leaves the kept app passwords alone when their file is damaged", async () => {
+    await vault(
+      { address: ADDRESS, yes: true },
+      terminal([], { username: USERNAME, password: PASSWORD }),
+      {},
+    );
+    const damaged = `${readFileSync(credentialsFile(), "utf8")}x`;
+    writeFileSync(credentialsFile(), damaged);
+
+    const result = await vault(
+      {},
+      terminal([], { username: USERNAME, password: PASSWORD }),
+      {},
+    );
+
+    expect(result.success).toBe(false);
+    expect(result.message).toContain(credentialsFile());
+    expect(readFileSync(credentialsFile(), "utf8")).toBe(damaged);
+  });
+
   it("gets an app password by confirming in the browser with --connect, and keeps it", async () => {
     await brain.write("note", "tea", "# Tea\n");
     const opened: string[] = [];

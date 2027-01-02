@@ -17,10 +17,8 @@ export async function login(
   const username = deps.env["BRAIN_VAULT_USERNAME"];
   const password = deps.env["BRAIN_VAULT_PASSWORD"];
   if (username && password) return { username, password };
-  if (!options.connect) {
-    const kept = await loadLogin(deps.credentialsFile, key);
-    if (kept) return kept;
-  }
+  const kept = await loadLogin(deps.credentialsFile, key);
+  if (kept && !options.connect) return kept;
   // A terminal, not an editor: an editor connects when the person asks it to.
   const terminal = deps.io.interactive && !deps.io.events;
   const { openUrl } = deps;

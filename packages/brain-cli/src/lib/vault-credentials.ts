@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
@@ -25,15 +26,15 @@ export function defaultCredentialsFile(
   return join(config, "rizom-brain", "credentials.json");
 }
 
+/** Every app password kept. A damaged file stops: a save would drop them all. */
 async function readAll(file: string): Promise<Record<string, VaultLogin>> {
+  if (!existsSync(file)) return {};
   try {
-    const parsed = credentialsSchema.safeParse(
-      JSON.parse(await readFile(file, "utf8")),
-    );
-    return parsed.success ? parsed.data : {};
+    return credentialsSchema.parse(JSON.parse(await readFile(file, "utf8")));
   } catch {
-    // No file yet, or one that cannot be read: no app password is kept.
-    return {};
+    throw new Error(
+      `the app passwords in ${file} cannot be read, and the file was left as it is. Correct it, or move it aside and connect again.`,
+    );
   }
 }
 

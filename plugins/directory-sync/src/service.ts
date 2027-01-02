@@ -404,7 +404,7 @@ export class DirectorySyncService implements OwnerGitSync {
     // Any of these failing leaves the checkout unreconciled, so each one
     // settles an interrupted pull as a failed recovery.
     const gitSync = await recovery.guard(async () => {
-      if (!context.executionOnly) await this.bootstrapContentRemote();
+      if (!context.executionOnly) await this.bootstrapContentRemote(syncPath);
       const connected = await this.connectToGitBroker(
         syncPath,
         this.requireDirectorySync(),
@@ -788,7 +788,7 @@ export class DirectorySyncService implements OwnerGitSync {
     return isDeployed(this.config);
   }
 
-  private async bootstrapContentRemote(): Promise<void> {
+  private async bootstrapContentRemote(brainDataPath: string): Promise<void> {
     const git = this.config.git;
     if (!git) return;
 
@@ -797,6 +797,7 @@ export class DirectorySyncService implements OwnerGitSync {
       branch: git.branch,
       seedContentPath: this.config.seedContentPath,
       bootstrapFromSeed: git.bootstrapFromSeed,
+      brainDataPath,
       authorName: git.authorName,
       authorEmail: git.authorEmail,
       logger: this.logger.child("ContentRemoteBootstrap"),

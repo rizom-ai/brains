@@ -45,6 +45,8 @@ export class GitStallError extends Error {
  */
 function missingCredentialHint(detail: string): string {
   if (!detail.includes("could not read Username")) return "";
+  if (detail.includes("could not read Username for 'http://"))
+    return ". The remote requires authentication, and the brain sends no token to an http:// address, where others on the network could read it. Use its https:// address.";
   return ". The remote requires authentication. For a content repo configured in brain.yaml, check GIT_SYNC_TOKEN and git.authToken.";
 }
 

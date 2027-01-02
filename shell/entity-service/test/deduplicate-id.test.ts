@@ -42,6 +42,30 @@ describe("deduplicateId option", () => {
     expect(threw).toBe(true);
   });
 
+  test("gives creates of one title at the same moment an id each", async () => {
+    const entity = createNoteInput(
+      { title: "My Note", content: "Content", tags: [] },
+      "my-note",
+    );
+
+    const created = await Promise.all(
+      [1, 2, 3, 4, 5].map(() =>
+        ctx.entityService.createEntity({
+          entity,
+          options: { deduplicateId: true },
+        }),
+      ),
+    );
+
+    expect(created.map(({ entityId }) => entityId).sort()).toEqual([
+      "my-note",
+      "my-note-2",
+      "my-note-3",
+      "my-note-4",
+      "my-note-5",
+    ]);
+  });
+
   test("with deduplicateId, duplicate ID should get -2 suffix", async () => {
     const noteData = createNoteInput(
       { title: "My Note", content: "Content", tags: [] },

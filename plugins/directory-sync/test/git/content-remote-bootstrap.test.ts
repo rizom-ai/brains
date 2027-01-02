@@ -49,6 +49,29 @@ async function listRemoteFiles(
 }
 
 describe("bootstrapContentRemoteFromSeed", () => {
+  it("leaves a repository empty for a brain that has content of its own", async () => {
+    const root = createTempDataDirSync("directory-sync-bootstrap-");
+    try {
+      const remotePath = join(root, "content.git");
+      const brainDataPath = join(root, "brain-data");
+      mkdirSync(brainDataPath);
+      writeFileSync(join(brainDataPath, "mine.md"), "# Mine\n");
+
+      await bootstrapContentRemoteFromSeed({
+        gitUrl: `file://${remotePath}`,
+        seedContentPath: createSeed(root),
+        bootstrapFromSeed: true,
+        brainDataPath,
+        logger: createSilentLogger(),
+      });
+
+      const branches = ["--git-dir", remotePath, "branch", "--list"];
+      expect(await git(process.cwd(), branches)).toBe("");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it("creates a missing local bare remote", async () => {
     const root = createTempDataDirSync("directory-sync-bootstrap-");
     try {
