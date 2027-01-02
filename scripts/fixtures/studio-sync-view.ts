@@ -56,6 +56,7 @@ export async function createSyncViewFixture(
           behind: 1,
           changedFiles: [{ path: "notes/shared-tools.md", status: "M" }],
           changedFilesTruncated: false,
+          leftOut: [],
         },
         automation: {
           autoSync: true,
