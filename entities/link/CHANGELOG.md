@@ -1,5 +1,17 @@
 # @brains/link
 
+## 0.2.0-alpha.1358
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1358
+  - @rizom/brain-ui@0.2.0-alpha.1358
+  - @brains/atproto-contracts@0.2.0-alpha.1358
+  - @brains/content-formatters@0.2.0-alpha.1358
+  - @brains/contracts@0.2.0-alpha.1358
+  - @brains/utils@0.2.0-alpha.1358
+
 ## 0.2.0-alpha.1357
 
 ### Patch Changes

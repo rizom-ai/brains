@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1358
+
+### Patch Changes
+
+- [#2250](https://github.com/rizom-ai/brains/pull/2250) [`0acb429`](https://github.com/rizom-ai/brains/commit/0acb4297b794e24b16e71708eb193a5c526c5060) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A few networks can no longer use up "Sign in with your brain" for everyone else. All networks together can still start 1,000 sign-ins in ten minutes and one network 30, but only 200 of the 1,000 now go to networks that started one already. The other 800 are kept for first starts, so it takes 800 networks instead of 34 to close it. Visitors behind a proxy the brain was not told about share the 200.
+
 ## 0.2.0-alpha.1357
 
 ### Patch Changes
