@@ -405,6 +405,7 @@ export {
 export {
   inboundEmailContract,
   inboundEmailSchema,
+  writtenEmailAddressSchema,
   type InboundEmail,
   type InboundEmailAddress,
   type InboundEmailSender,

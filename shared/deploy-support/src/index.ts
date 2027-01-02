@@ -13,6 +13,8 @@ export {
   renderPreDeployHook,
   renderProvisionWorkflow,
   renderPublishImageWorkflow,
+  serverState,
+  throughDeployLog,
 } from "./scaffold";
 export { boundServerId, prepareDeployHost } from "./host-identity";
 export {
@@ -156,6 +158,7 @@ export function backendBootstrapEnvSchema(backend: string): string {
 export const deployScriptNames = [
   "cloudflare-api.ts",
   "create-predeploy-backup.ts",
+  "deploy-log.ts",
   "hetzner-api.ts",
   "install-health-watchdog.ts",
   "install-nightly-backup.ts",

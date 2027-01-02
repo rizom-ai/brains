@@ -1,5 +1,5 @@
 import { constants } from "node:fs";
-import { mkdir, open, writeFile } from "node:fs/promises";
+import { mkdir, open, symlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { Sealer } from "@brains/plugins";
 import { createSealing } from "@brains/plugins/internal/sealing";
@@ -183,7 +183,8 @@ export function openManifest(
 }
 
 /** Only called with a newly created, private staging directory. Never unpack
- * links or paths provided by the storage backend. No code runs from the copy. */
+ * links or paths provided by the storage backend: those of the content are in
+ * the authenticated manifest, and made last. No code runs from the copy. */
 export async function unpackSnapshot(
   point: string,
   root: string,
@@ -219,4 +220,6 @@ export async function unpackSnapshot(
       await file.close();
     }
   }
+  for (const { path, target } of manifest.links ?? [])
+    await symlink(target, join(root, path));
 }

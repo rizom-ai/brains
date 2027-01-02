@@ -1,3 +1,4 @@
+import { dirname } from "node:path";
 import { z } from "@brains/utils/zod";
 
 /** Only these messages may be shown to the operator. Never wrap raw parser errors. */
@@ -67,14 +68,10 @@ export function isRetiredAuthFile(path: string): boolean {
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
 const entryPath = z.string().refine((path) => {
   const parts = path.split("/");
+  // Every other name is one the brain's file system takes, and so may a note's.
   if (
     parts.some(
-      (part) =>
-        !part ||
-        part === "." ||
-        part === ".." ||
-        part.includes("\0") ||
-        /[\\:]/.test(part),
+      (part) => !part || part === "." || part === ".." || part.includes("\0"),
     )
   )
     return false;
@@ -99,6 +96,24 @@ const file: z.ZodObject<
   executable: z.boolean(),
 });
 export type BackupFile = z.output<typeof file>;
+/**
+ * Where the backup keeps a symbolic link as the link it is: in the content,
+ * where the brain follows none. Elsewhere, and in Git's own files, something
+ * would follow it.
+ */
+export function keepsLink(path: string): boolean {
+  return (
+    path.startsWith("brain-data/") && !/^brain-data\/\.git(\/|$)/.test(path)
+  );
+}
+const link: z.ZodObject<
+  { path: z.ZodString; target: z.ZodString },
+  z.core.$strict
+> = z.strictObject({
+  path: entryPath.refine(keepsLink),
+  target: z.string().min(1),
+});
+export type BackupLink = z.output<typeof link>;
 export const rebuildInstruction =
   "Rebuild embeddings.db from entities with the original embedding model";
 export const backupManifest: z.ZodObject<
@@ -114,6 +129,7 @@ export const backupManifest: z.ZodObject<
     rebuild: z.ZodLiteral<typeof rebuildInstruction>;
     directories: z.ZodArray<z.ZodString>;
     files: z.ZodArray<typeof file>;
+    links: z.ZodOptional<z.ZodArray<typeof link>>;
   },
   z.core.$strict
 > = z
@@ -134,15 +150,22 @@ export const backupManifest: z.ZodObject<
     rebuild: z.literal(rebuildInstruction),
     directories: z.array(entryPath),
     files: z.array(file),
+    links: z.array(link).optional(),
   })
-  .refine(({ files, directories, migrations }) => {
+  .refine(({ files, directories, migrations, links = [] }) => {
     const paths = files.map((item) => item.path);
+    const entries = [
+      ...paths,
+      ...directories,
+      ...links.map(({ path }) => path),
+    ];
     return (
       requiredFiles.every((path) => paths.includes(path)) &&
       directories.includes("brain-data") &&
       Object.keys(databases).every((path) => migrations[path] !== undefined) &&
-      new Set([...paths, ...directories]).size ===
-        paths.length + directories.length
+      // So nothing is ever restored through a link.
+      links.every(({ path }) => directories.includes(dirname(path))) &&
+      new Set(entries).size === entries.length
     );
   });
 export type BackupManifest = z.output<typeof backupManifest>;

@@ -2,7 +2,7 @@ import { caughtError, createTempDir } from "@brains/test-utils";
 import { z } from "@brains/utils/zod";
 import { Database } from "bun:sqlite";
 import { describe, expect, it } from "bun:test";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 import { resolveDirectorySyncStressPlan } from "../src/directory-sync-stress";
@@ -424,6 +424,7 @@ function ok(stdout = ""): StressCommandResult {
 async function runScriptedProfile(
   profile: "regression" | "load",
   system: ScriptedStressSystem,
+  logger: (line: string) => void = () => {},
 ): Promise<{
   rootDir: string;
   artifactsDir: string;
@@ -443,7 +444,7 @@ async function runScriptedProfile(
     probeFiles: system.probeFiles,
     now: system.now,
     sleep: system.sleep,
-    logger() {},
+    logger,
   });
   return { rootDir, artifactsDir, result };
 }
@@ -528,9 +529,6 @@ describe("deployed directory-sync stress driver", () => {
       contentTreeRestored: true,
     });
     expect(result.report.metrics.runtime.length).toBeGreaterThan(0);
-    expect(await readFile(join(artifactsDir, "runtime.log"), "utf8")).toBe(
-      "runtime evidence\n",
-    );
     expect(await readFile(join(artifactsDir, "report.json"), "utf8")).toContain(
       '"success": true',
     );
@@ -692,6 +690,37 @@ describe("deployed directory-sync stress driver", () => {
     );
 
     expect(outcome).toContain("Could not read docker inspect output");
+  });
+
+  it("leaves the brain's log on the server, and says where", async () => {
+    const said: string[] = [];
+    const system = new ScriptedStressSystem({
+      runtimeLog:
+        "[2026-08-06T06:01:00.000Z] [auth] Sign in: https://smoke.rizom.ai/setup?token=private-link\n",
+    });
+    // The workflow uploads this folder, and anybody can download it.
+    const { artifactsDir, result } = await runScriptedProfile(
+      "regression",
+      system,
+      (line) => said.push(line),
+    );
+
+    expect(result.report.success).toBe(true);
+    const evidence = (await readdir(artifactsDir)).sort();
+    expect(evidence).toEqual([
+      "health-samples.json",
+      "report.json",
+      "report.md",
+      "state.json",
+    ]);
+    for (const name of evidence)
+      expect(await readFile(join(artifactsDir, name), "utf8")).not.toContain(
+        "private-link",
+      );
+    expect(said.join("\n")).toContain(
+      "docker logs --since 2026-08-06T06:00:00.000Z rover-web-smoke",
+    );
+    expect(said.join("\n")).not.toContain("private-link");
   });
 
   it("fails the hermetic gate when runtime logs contain external AI usage", async () => {
