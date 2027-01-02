@@ -10,6 +10,7 @@ export const scaffoldDeployScripts: readonly DeployScriptName[] = [
   "move-brain-volume.ts",
   "place-restored-brain.ts",
   "cloudflare-api.ts",
+  "deploy-log.ts",
   "hetzner-api.ts",
   "install-health-watchdog.ts",
   "install-nightly-backup.ts",
