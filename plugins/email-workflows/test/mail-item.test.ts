@@ -189,7 +189,7 @@ describe("mail-item entity", () => {
     for (const sourceValue of [
       email.messageId,
       email.threadId,
-      email.from.address,
+      email.from?.address,
       email.to[0]?.name,
       email.to[0]?.address,
       email.subject,

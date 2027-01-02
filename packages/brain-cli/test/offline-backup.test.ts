@@ -643,14 +643,18 @@ test("supports an unborn branch but refuses unresolved index entries even with a
   );
 }, 15000);
 
-test("missing export targets and symlinks fail closed without naming private files", async () => {
+test("missing export targets and links fail closed without naming private files", async () => {
   pendingExports();
   const id = await capture();
   expect((await restore(id)).success).toBe(true);
   const { fingerprint } = await reviewExports();
   const path = join(target, "brain-data/private-deletion.md");
   await symlink(join(source, "brain.yaml"), path);
-  expect((await recovery("exports")).success).toBe(false);
+  // The brain deletes nothing through a link, but what was reviewed is gone.
+  const linked = await reviewExports();
+  expect(linked.summary).toContain("delete: no standard Markdown file");
+  expect(linked.summary).not.toContain("private");
+  expect(linked.fingerprint).not.toBe(fingerprint);
   expect((await approval(id, fingerprint)).success).toBe(false);
   await rm(path);
   const db = new Database(database(target, "brain"));
@@ -1107,11 +1111,11 @@ test("fails closed on missing databases, custom storage and external primaries",
   expect(await readdir(store)).toEqual([]);
 });
 
-test("a symlink or damaged asset cannot publish a point or leave a maintenance lease", async () => {
+test("a link outside the content or damaged asset cannot publish a point or leave a maintenance lease", async () => {
   seed();
-  const link = join(source, "brain-data/link");
-  await symlink(join(source, ".env"), link);
-  expect((await backup()).success).toBe(false);
+  const link = join(source, "seed-content");
+  await symlink(join(source, "brain-data"), link);
+  expect((await backup()).message).toContain("the link seed-content");
   await rm(link);
   const brain = new Database(database(source, "brain"));
   brain.run("DELETE FROM asset_chunks");

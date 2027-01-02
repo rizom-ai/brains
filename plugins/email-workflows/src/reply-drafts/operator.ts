@@ -93,7 +93,7 @@ export class EmailReplyDraftOperator {
     });
     return source.kind === "available"
       ? {
-          from: source.message.from,
+          ...(source.message.from ? { from: source.message.from } : {}),
           ...(source.message.replyTo
             ? { replyTo: source.message.replyTo }
             : {}),
@@ -209,11 +209,13 @@ export class EmailReplyDraftOperator {
         throw new EmailReplySourceUnavailableError();
       }
       if (signal?.aborted) throw new EmailReplySourceUnavailableError();
+      const recipient = source.message.replyTo ?? source.message.from;
+      if (!recipient) throw new EmailReplyRecipientMissingError();
 
       let result: Awaited<ReturnType<typeof provider.send>>;
       try {
         result = await provider.send({
-          recipient: (source.message.replyTo ?? source.message.from).address,
+          recipient: recipient.address,
           subject: replySubject(source.message.subject),
           text: parsed.replyText,
           idempotencyKey: `${draftId(mailItemId)}-revision-${expectedRevision}`,
@@ -385,7 +387,7 @@ export function assertGeneratedReplyIsAuthored(
   const reply = normalizeComparableText(replyText);
   const forbiddenValues = [
     source.messageId,
-    source.from.address,
+    source.from?.address,
     source.replyTo?.address,
     ...source.to.map((address) => address.address),
     source.inReplyTo,
@@ -427,6 +429,13 @@ export class EmailReplySourceUnavailableError extends Error {
   constructor() {
     super("Original content is unavailable");
     this.name = "EmailReplySourceUnavailableError";
+  }
+}
+
+export class EmailReplyRecipientMissingError extends Error {
+  constructor() {
+    super("The email names no address to answer");
+    this.name = "EmailReplyRecipientMissingError";
   }
 }
 
