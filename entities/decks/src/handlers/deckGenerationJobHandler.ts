@@ -6,6 +6,7 @@ import type {
 import {
   ensureUniqueTitle,
   entityRuntime,
+  readSourceMaterial,
   uniqueTitleContext,
 } from "@brains/sdk/internal/entity-runtime";
 import { slugify } from "@brains/utils/string-utils";
@@ -23,6 +24,8 @@ export const deckGenerationJobSchema: z.ZodObject<{
   description: z.ZodOptional<z.ZodString>;
   author: z.ZodOptional<z.ZodString>;
   event: z.ZodOptional<z.ZodString>;
+  sourceEntityType: z.ZodOptional<z.ZodString>;
+  sourceEntityIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
   skipAi: z.ZodOptional<z.ZodBoolean>;
 }> = z.object({
   prompt: z.string().optional(),
@@ -31,6 +34,8 @@ export const deckGenerationJobSchema: z.ZodObject<{
   description: z.string().optional(),
   author: z.string().optional(),
   event: z.string().optional(),
+  sourceEntityType: z.string().optional(),
+  sourceEntityIds: z.array(z.string()).optional(),
   skipAi: z.boolean().optional(),
 });
 
@@ -81,9 +86,10 @@ Add your conclusion here`;
 
 /**
  * The deck's `deck:generation`: the slides, title and description from the
- * AI, in the brain's voice and as the anchor, or a skeleton without it; a
- * description written from given slides; a title that is taken asked for
- * again; saved as a draft beside any deck that already has its id.
+ * AI, in the brain's voice and as the anchor, from the sources it names, or a
+ * skeleton without it; a description written from given slides; a title that
+ * is taken asked for again; saved as a draft beside any deck that already has
+ * its id.
  */
 export const deckGeneration: EntityGenerationDeclaration<
   typeof deckGenerationJobSchema,
@@ -119,13 +125,15 @@ export const deckGeneration: EntityGenerationDeclaration<
         progress: 10,
         message: "Generating slide deck content with AI",
       });
+      const source = await readSourceMaterial(runtime.anyEntities, input);
+      if ("error" in source) return { success: false, error: source.error };
       const finalPrompt =
         prompt ??
         "Create a presentation about an interesting topic from my knowledge base";
       const generated = await ai.generate(
         {
           template: "generation",
-          prompt: `${finalPrompt}${event ? `\n\nNote: This presentation is for "${event}".` : ""}`,
+          prompt: `${finalPrompt}${event ? `\n\nNote: This presentation is for "${event}".` : ""}${source.text ? `\n\nMake the presentation from this source material:\n\n${source.text}` : ""}`,
           representedIdentity: "anchor",
           voice: true,
         },

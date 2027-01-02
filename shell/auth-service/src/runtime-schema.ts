@@ -15,6 +15,8 @@ import {
   authBrainAnchor,
   type AuthUsersTable,
   authUsers,
+  type AuthRetiredUsernamesTable,
+  authRetiredUsernames,
   type PersonIdentityClaimsTable,
   authIdentities,
   type AuthIdentityEvidenceTable,
@@ -88,6 +90,7 @@ export const authRuntimeSchema: {
   authIdentities: PersonIdentityClaimsTable;
   authIdentityEvidence: AuthIdentityEvidenceTable;
   authPeople: AuthPeopleTable;
+  authRetiredUsernames: AuthRetiredUsernamesTable;
   authUsers: AuthUsersTable;
   interfaceAnchorBindings: InterfaceAnchorBindingsTable;
   interfacePrincipalGrants: InterfacePrincipalGrantsTable;
@@ -116,6 +119,7 @@ export const authRuntimeSchema: {
   authIdentities,
   authIdentityEvidence,
   authPeople,
+  authRetiredUsernames,
   authUsers,
   interfaceAnchorBindings,
   interfacePrincipalGrants,
