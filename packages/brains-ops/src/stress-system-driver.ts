@@ -452,9 +452,9 @@ export class SystemDirectorySyncStressDriver implements DirectorySyncStressDrive
       );
       const runtimeLog = `${logs.stdout}${logs.stderr}`;
       externalAiCalls = runtimeLog.match(/\] ai:usage \{/g)?.length ?? 0;
-      await writeFile(
-        join(this.#options.artifactsDir, "runtime.log"),
-        runtimeLog,
+      // The evidence is uploaded, and as public as its repository.
+      this.#options.logger(
+        `The brain's log stays on the server, as it can hold sign-in links and what people wrote. Read it there: docker logs --since ${this.#monitor.startedAt} ${this.#container}`,
       );
     }
     const container = await this.#readContainerState();
