@@ -1,5 +1,16 @@
 # @brains/knowledge-map
 
+## 0.2.0-alpha.1360
+
+### Patch Changes
+
+- Updated dependencies [[`84dc45a`](https://github.com/rizom-ai/brains/commit/84dc45a6e9d3d7c903649a8745cd14e3b35bcf2a)]:
+  - @brains/contracts@0.2.0-alpha.1360
+  - @brains/utils@0.2.0-alpha.1360
+  - @brains/sdk@0.2.0-alpha.1360
+  - @rizom/brain-ui@0.2.0-alpha.1360
+  - @brains/content-formatters@0.2.0-alpha.1360
+
 ## 0.2.0-alpha.1359
 
 ### Patch Changes
