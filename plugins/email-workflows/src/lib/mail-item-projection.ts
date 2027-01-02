@@ -127,18 +127,22 @@ function buildProjection(
   };
 }
 
+/** The longest domain there can be. */
+const LONGEST_DOMAIN = 253;
+
 function senderLabelForEmail(email: InboundEmail): {
   senderLabel?: string;
 } {
-  const domain = domainFromAddress(email.from.address).domain;
-  if (!domain) return {};
+  if (!email.from) return {};
+  const { address, name } = email.from;
+  const separator = address.lastIndexOf("@");
+  const domain = address.slice(separator + 1).toLowerCase();
+  // No item can hold a longer one, and the mail would wait for good.
+  if (domain.length > LONGEST_DOMAIN) return {};
 
-  const separator = email.from.address.lastIndexOf("@");
-  const localPart =
-    separator >= 0 ? email.from.address.slice(0, separator).toLowerCase() : "";
   const displayName = safeSenderName(
-    email.sender?.displayName ?? email.from.name,
-    localPart,
+    email.sender?.displayName ?? name,
+    address.slice(0, separator).toLowerCase(),
   );
   return {
     senderLabel: displayName ? `${displayName} · ${domain}` : domain,
@@ -164,11 +168,4 @@ function safeSenderName(
   }
   const bounded = [...normalized].slice(0, 40).join("").trim();
   return bounded || undefined;
-}
-
-function domainFromAddress(address: string): { domain?: string } {
-  const separator = address.lastIndexOf("@");
-  const domain =
-    separator >= 0 ? address.slice(separator + 1).toLowerCase() : "";
-  return domain ? { domain } : {};
 }

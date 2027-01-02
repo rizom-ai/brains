@@ -5,6 +5,7 @@ import { ImapFlow } from "imapflow";
 import { simpleParser, type AddressObject, type HeaderLines } from "mailparser";
 import {
   inboundEmailSchema,
+  writtenEmailAddressSchema,
   type BusResult,
   type InboundEmail,
   type InboundEmailAddress,
@@ -542,7 +543,7 @@ export async function intakeInboundEmail(
       }
     }
 
-    if (resolveSender) {
+    if (resolveSender && email.from) {
       try {
         const sender = await resolveSender(email.from.address);
         if (sender) email = { ...email, sender };
@@ -597,23 +598,22 @@ export async function parseInboundEmail(
   const parsed = await simpleParser(Buffer.from(sourceMessage.source), {
     skipImageLinks: true,
   });
-  const from = firstAddress(parsed.from);
-  if (!from) {
-    throw new Error("Inbound email sender was missing");
-  }
-
+  const [from] = addresses(parsed.from);
   const messageId = messageIdOrSynthetic(
     parsed.messageId,
     sourceMessage.source,
   );
-  const replyTo = firstAddress(parsed.replyTo);
+  // Without one, an answer goes to the sender.
+  const replyTo = addresses(parsed.replyTo).find(({ address }) =>
+    REACHABLE_DOMAIN.test(address),
+  );
   const references = normalizeReferences(parsed.references);
   const html = typeof parsed.html === "string" ? parsed.html : undefined;
   const email: InboundEmail = {
     messageId,
     sourceRef,
     ...(sourceMessage.threadId ? { threadId: sourceMessage.threadId } : {}),
-    from,
+    ...(from ? { from } : {}),
     ...(replyTo ? { replyTo } : {}),
     to: addresses(parsed.to),
     subject: parsed.subject ?? "",
@@ -667,20 +667,19 @@ function addresses(
   );
 }
 
-function firstAddress(
-  value: AddressObject | undefined,
-): InboundEmailAddress | undefined {
-  return addresses(value)[0];
-}
+/** Ends in a domain mail can be sent to, which `root@localhost` does not. */
+const REACHABLE_DOMAIN = /@[^\s@]+\.[^\s@]+$/;
 
 function toAddress(value: {
   address?: string | undefined;
   name: string;
 }): InboundEmailAddress[] {
-  const address = value.address?.trim().toLowerCase();
-  if (!address) return [];
+  const address = writtenEmailAddressSchema.safeParse(
+    value.address?.trim().toLowerCase(),
+  );
+  if (!address.success) return [];
   const name = value.name.trim();
-  return [{ address, ...(name ? { name } : {}) }];
+  return [{ address: address.data, ...(name ? { name } : {}) }];
 }
 
 function normalizeReferences(input: string | string[] | undefined): string[] {
