@@ -117,12 +117,9 @@ describe("runtime passkey store records", () => {
         await store.consumeRegistrationChallenge("registration"),
       ).toBeUndefined();
 
-      await store.saveAuthenticationChallenge("authentication");
-      expect(
-        await store.consumeAuthenticationChallenge("authentication"),
-      ).toEqual(
-        expect.objectContaining({ kind: "authentication", userId: undefined }),
-      );
+      const expiresAt = Date.now() + 60_000;
+      expect(await store.useSignInChallenge("sign-in", expiresAt)).toBe(true);
+      expect(await store.useSignInChallenge("sign-in", expiresAt)).toBe(false);
     } finally {
       await database.stop();
     }

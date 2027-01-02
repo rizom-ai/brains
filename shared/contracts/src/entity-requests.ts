@@ -117,8 +117,18 @@ export interface UpdateEntityOptions extends EntityJobOptions {
   signal?: AbortSignal;
   /** Runtime-only guard over the final persisted fields, immediately before writing. */
   beforeWrite?: (entity: Readonly<BaseEntity>) => Promise<void>;
-  /** Apply only while the stored entity still has this content hash. */
+  /**
+   * Apply only while the stored entity still has this content hash. The hash
+   * of text covers who may see it. That of a stored file covers its bytes, so
+   * a write of one that names its hash alone is refused, as a conflict, when
+   * it would open the file to more people than may see it now.
+   */
   expectedContentHash?: string | undefined;
+  /**
+   * Who could see the entity when it was read, for a write that settles who
+   * may see it. Apply only while that is still so.
+   */
+  readAudience?: Pick<BaseEntity, "visibility" | "groups"> | undefined;
   /** Atomic full-revision replace. */
   conditionalWrite?: EntityWriteCondition;
 }

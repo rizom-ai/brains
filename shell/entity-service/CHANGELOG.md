@@ -1,5 +1,111 @@
 # @brains/entity-service
 
+## 0.2.0-alpha.1357
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1357
+  - @brains/contracts@0.2.0-alpha.1357
+  - @brains/db@0.2.0-alpha.1357
+  - @brains/operation-context@0.2.0-alpha.1357
+  - @brains/utils@0.2.0-alpha.1357
+  - @brains/job-queue@0.2.0-alpha.1357
+  - @brains/messaging-service@0.2.0-alpha.1357
+
+## 0.2.0-alpha.1356
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1356
+  - @brains/contracts@0.2.0-alpha.1356
+  - @brains/db@0.2.0-alpha.1356
+  - @brains/operation-context@0.2.0-alpha.1356
+  - @brains/utils@0.2.0-alpha.1356
+  - @brains/job-queue@0.2.0-alpha.1356
+  - @brains/messaging-service@0.2.0-alpha.1356
+
+## 0.2.0-alpha.1355
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1355
+  - @brains/contracts@0.2.0-alpha.1355
+  - @brains/db@0.2.0-alpha.1355
+  - @brains/operation-context@0.2.0-alpha.1355
+  - @brains/utils@0.2.0-alpha.1355
+  - @brains/job-queue@0.2.0-alpha.1355
+  - @brains/messaging-service@0.2.0-alpha.1355
+
+## 0.2.0-alpha.1354
+
+### Patch Changes
+
+- Updated dependencies [[`72338be`](https://github.com/rizom-ai/brains/commit/72338bef691707579761359cfc6734948624205f)]:
+  - @brains/contracts@0.2.0-alpha.1354
+  - @brains/operation-context@0.2.0-alpha.1354
+  - @brains/job-queue@0.2.0-alpha.1354
+  - @brains/messaging-service@0.2.0-alpha.1354
+  - @brains/assets@0.2.0-alpha.1354
+  - @brains/db@0.2.0-alpha.1354
+  - @brains/utils@0.2.0-alpha.1354
+
+## 0.2.0-alpha.1353
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1353
+  - @brains/contracts@0.2.0-alpha.1353
+  - @brains/db@0.2.0-alpha.1353
+  - @brains/operation-context@0.2.0-alpha.1353
+  - @brains/utils@0.2.0-alpha.1353
+  - @brains/job-queue@0.2.0-alpha.1353
+  - @brains/messaging-service@0.2.0-alpha.1353
+
+## 0.2.0-alpha.1352
+
+### Patch Changes
+
+- [#2239](https://github.com/rizom-ai/brains/pull/2239) [`416f7d9`](https://github.com/rizom-ai/brains/commit/416f7d910e59e3864e3d2e5045667269dfd358e6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Text with a hidden NUL character is no longer cut off. Text pasted from some programs holds one, and the brain answered that the entry was saved, then showed only what stood before it. Such a save is now refused in Studio, over the drive and when an assistant makes it, and the message says after which words the character stands. What the brain writes itself is kept whole, without the character. A search for text with a NUL works too.
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1352
+  - @brains/contracts@0.2.0-alpha.1352
+  - @brains/db@0.2.0-alpha.1352
+  - @brains/operation-context@0.2.0-alpha.1352
+  - @brains/utils@0.2.0-alpha.1352
+  - @brains/job-queue@0.2.0-alpha.1352
+  - @brains/messaging-service@0.2.0-alpha.1352
+
+## 0.2.0-alpha.1351
+
+### Patch Changes
+
+- [#2234](https://github.com/rizom-ai/brains/pull/2234) [`2f11df6`](https://github.com/rizom-ai/brains/commit/2f11df663d3e2375f3be36b238586861265da8a4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An image or PDF you make private stays private when something else was changing it at that moment. A new file arriving over the drive, or a description the brain was writing, could be saved on an older reading of the image and put its earlier visibility back, so that everyone could see it again. Such a save is now refused: the drive answers that the file changed, and the brain reads the image again before it writes. The same holds for an image you took away from a group.
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1351
+  - @brains/contracts@0.2.0-alpha.1351
+  - @brains/db@0.2.0-alpha.1351
+  - @brains/operation-context@0.2.0-alpha.1351
+  - @brains/utils@0.2.0-alpha.1351
+  - @brains/job-queue@0.2.0-alpha.1351
+  - @brains/messaging-service@0.2.0-alpha.1351
+
+## 0.2.0-alpha.1350
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1350
+  - @brains/contracts@0.2.0-alpha.1350
+  - @brains/db@0.2.0-alpha.1350
+  - @brains/operation-context@0.2.0-alpha.1350
+  - @brains/utils@0.2.0-alpha.1350
+  - @brains/job-queue@0.2.0-alpha.1350
+  - @brains/messaging-service@0.2.0-alpha.1350
+
 ## 0.2.0-alpha.1349
 
 ### Patch Changes

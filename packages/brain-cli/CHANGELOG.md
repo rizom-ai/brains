@@ -1,5 +1,69 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1357
+
+### Patch Changes
+
+- [#2249](https://github.com/rizom-ai/brains/pull/2249) [`c7f2f48`](https://github.com/rizom-ai/brains/commit/c7f2f489fbab21f7e23c6c9f16387dfe882c998e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Asking to sign in with a passkey no longer stores anything. Every request used to leave a challenge in the brain's database for ten minutes, without a limit, so anybody could fill it. A challenge now carries its own end and the brain's mark, and is written down only once somebody signed in with it. There is still no limit on asking, so nobody can use it up and keep the owner out. A sign-in that was open in a browser while the brain was upgraded has to be started again.
+
+## 0.2.0-alpha.1356
+
+### Patch Changes
+
+- [#2246](https://github.com/rizom-ai/brains/pull/2246) [`0524853`](https://github.com/rizom-ai/brains/commit/052485367a40a4aa8b6bed8a8e5e8e2562b0117f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A passkey answer that is wrong in any way now counts as a failed sign-in. An answer given to another website, or one the brain could not read, used to end in "Internal Server Error" without a trace in the access log. It now gets the same answer as a wrong passkey, is counted within the same limits, and the brain's log says what was wrong with it.
+
+## 0.2.0-alpha.1355
+
+### Patch Changes
+
+- [#2231](https://github.com/rizom-ai/brains/pull/2231) [`99b8af3`](https://github.com/rizom-ai/brains/commit/99b8af31848f2daeb89e97e32f8b50bde2769eb3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A copied refresh token no longer keeps a stranger connected. When a refresh token or an authorization code is used a second time, two parties hold it. The brain refused the second use but left the connection open to whoever came first. Now the whole connection ends, with every token issued under it, and the app has to be connected again. An app whose answer was lost on the way may ask again within a minute and gets the same new token, so a broken line or a restart of the brain does not disconnect it. The same now holds for an app that refreshes several times at once: each request gets an answer, where all but one used to be refused.
+
+## 0.2.0-alpha.1354
+
+### Patch Changes
+
+- [#2237](https://github.com/rizom-ai/brains/pull/2237) [`72338be`](https://github.com/rizom-ai/brains/commit/72338bef691707579761359cfc6734948624205f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - **Confirm delivered** stays on an invitation after the brain restarts. When you invite someone by hand and pass the link on yourself, they can register only once you confirm it. A restart or a deploy in between took the button away, and the person was told that the link was not confirmed. The brain now reads the waiting delivery from its database, so the button is there until you use it, cancel the invitation or make a new link.
+
+## 0.2.0-alpha.1353
+
+### Patch Changes
+
+- [#2247](https://github.com/rizom-ai/brains/pull/2247) [`8ed1396`](https://github.com/rizom-ai/brains/commit/8ed1396eb138997361cfbd98703dbbcc703a3132) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A channel is read again right after the model fails. The brain reads a chat channel for action items, decisions and insights. When the model did not answer once, for example because of a rate limit, the tries that followed took the channel for one already being read and did nothing. What people said could then stay unread for up to a day. The next try, a few seconds later, now reads it.
+
+- [#2242](https://github.com/rizom-ai/brains/pull/2242) [`d283488`](https://github.com/rizom-ai/brains/commit/d28348834269c6fa819fc73f85113211ab70ca88) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A sync now also sends what it merged, and what somebody changed by hand in the content folder, to the repository. Both stayed on the server until another entry was changed in the brain, so the backup and colleagues missed them and nobody was told. When the repository does not take them, what the sync brought in is still imported, the Sync page says why, and the next sync tries again.
+
+- [#2244](https://github.com/rizom-ai/brains/pull/2244) [`ed3061f`](https://github.com/rizom-ai/brains/commit/ed3061f701437d3c332a89235a4e5bfba19c2787) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A series whose name has no letters no longer stops every other series. When one post named its series with an emoji alone, the brain made and updated no series at all, and asked the model again for all of them at every change. Such a series now gets its own page like any other, and its posts link to it. A series that two posts spell in two ways, as "My Series" and "my series", is no longer written anew at every change: it keeps the spelling it has.
+
+## 0.2.0-alpha.1352
+
+### Patch Changes
+
+- [#2239](https://github.com/rizom-ai/brains/pull/2239) [`416f7d9`](https://github.com/rizom-ai/brains/commit/416f7d910e59e3864e3d2e5045667269dfd358e6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Text with a hidden NUL character is no longer cut off. Text pasted from some programs holds one, and the brain answered that the entry was saved, then showed only what stood before it. Such a save is now refused in Studio, over the drive and when an assistant makes it, and the message says after which words the character stands. What the brain writes itself is kept whole, without the character. A search for text with a NUL works too.
+
+## 0.2.0-alpha.1351
+
+### Patch Changes
+
+- [#2234](https://github.com/rizom-ai/brains/pull/2234) [`2f11df6`](https://github.com/rizom-ai/brains/commit/2f11df663d3e2375f3be36b238586861265da8a4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An image or PDF you make private stays private when something else was changing it at that moment. A new file arriving over the drive, or a description the brain was writing, could be saved on an older reading of the image and put its earlier visibility back, so that everyone could see it again. Such a save is now refused: the drive answers that the file changed, and the brain reads the image again before it writes. The same holds for an image you took away from a group.
+
+## 0.2.0-alpha.1350
+
+### Patch Changes
+
+- [#2233](https://github.com/rizom-ai/brains/pull/2233) [`89853ab`](https://github.com/rizom-ai/brains/commit/89853ab204def584005cce926f7b461d30698897) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The workflow log of a failed deploy no longer holds sign-in links, visitors' addresses or what people wrote. Kamal prints the whole log of a brain that did not become healthy, with the first owner's setup link in it, and the last step printed the proxy's requests. In a public repository anyone can read that. The log now has what Kamal did, what the brain itself says when it gives up, the state of each container, and the proxy's own messages. Tokens, keys, cookies, e-mail addresses and IP addresses are replaced. The rest stays on the server, and the log gives the command to read it there. A backup that fails on a broken image or PDF counts the entries that use it and no longer names them in the log; their names are on the server in `/opt/brain-state/backups/asset-verify.json`. The weekly `Directory Sync Stress` workflow of a fleet no longer uploads the smoke brain's log as an artifact, which anyone can download from a public repository. It prints the command that reads it on the server.
+
+  In an existing deployment, run `brain init . --deploy` (or `brains-ops upgrade .` in a fleet repository) to take over `.github/workflows/deploy.yml`, `deploy/scripts/deploy-log.ts`, `deploy/scripts/create-predeploy-backup.ts` and `deploy/scripts/predeploy-backup-report.ts` together. If the repository is public, delete the logs of earlier failed deploys and the artifacts of earlier stress runs.
+
+- [#2238](https://github.com/rizom-ai/brains/pull/2238) [`76f31b1`](https://github.com/rizom-ai/brains/commit/76f31b12f0c216dcfd079da0a08da250dc98a86a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An entry that could not be published says why. Studio's **Failed** column showed "It could not be published." for everything, also when the brain itself had refused the entry for a reason you can correct. It now says so: "Bluesky posts are at most 300 characters; this one has 420", "LinkedIn is not configured: add social-media.platforms.linkedin to brain.yaml", "LinkedIn connection expired: reconnect in Studio". **Publish now** says the same where it said "The operation failed". What a destination answered stays in the log, because it can name hosts and credentials.
+
+  Package authors: give `PublishNotSentError` a `publicMessage` for a refusal the person who published can correct. Without one they read that it could not be published.
+
+- [#2235](https://github.com/rizom-ai/brains/pull/2235) [`047e8a8`](https://github.com/rizom-ai/brains/commit/047e8a82046c89a57514c17d7dd7dc09463cf604) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Mail with an unusual address reaches the Inbox. Incoming mail was dropped for good, without a word to anyone, when its sender, a recipient or its Reply-To was at a domain with letters of its own (`müller.example`), had such letters or two dots in the name, or had a domain without a dot, such as `root@localhost`. Every address is now kept as the mail wrote it. A Reply-To that mail cannot be sent to is left out, so an answer goes to the sender, and mail that names no sender is classified like any other. Mail that was dropped before stays in the mailbox and is not read again.
+
+- [#2245](https://github.com/rizom-ai/brains/pull/2245) [`76c887f`](https://github.com/rizom-ai/brains/commit/76c887f3ae3fdea581e150d82743b098deea88f6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - One file name no longer stops a brain's backups. A note whose name holds a colon or a backslash, such as `2026: Q1 plan.md`, was imported like any other, but from then on every nightly backup failed, and the message did not say why. Backups now keep such files. A symbolic link in the content is kept as a link; what it leads to is not in the recovery point. Where the backup still has to refuse a file, such as a link in `src/` or a name that is not UTF-8, it names it.
+
+  If Studio says that backups have stopped, upgrade and the next nightly backup runs again. A recovery point that holds a link can be listed and restored only from this release on.
+
 ## 0.2.0-alpha.1349
 
 ### Patch Changes

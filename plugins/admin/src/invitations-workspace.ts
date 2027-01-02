@@ -639,22 +639,6 @@ export function createInvitationHandlers(
   runtime: Pick<ServiceRuntime, "auth">,
 ): InvitationHandlers {
   const auth = (): AuthBackend => requireAuthBackend(runtime);
-  // Deliveries made by hand wait here for their confirmation, for Studio
-  // and the agent alike.
-  const pendingManualDeliveries = new Map<string, string>();
-  const remember = (
-    access: Awaited<ReturnType<AuthBackend["createInvitation"]>>,
-  ): void => {
-    if (
-      access.invitation.state === "pending" &&
-      access.registration?.deliveryAttemptId
-    ) {
-      pendingManualDeliveries.set(
-        access.invitation.id,
-        access.registration.deliveryAttemptId,
-      );
-    }
-  };
   return {
     read: async (rawQuery): Promise<InvitationsData> => {
       const normalized = invitationQuerySchema.parse(rawQuery);
@@ -685,7 +669,7 @@ export function createInvitationHandlers(
             ?.label ??
           user.externalPeers[0]?.peerId ??
           "Not recorded";
-        const deliveryAttemptId = pendingManualDeliveries.get(invitation.id);
+        const deliveryAttemptId = invitation.manualDeliveryAttemptId;
         return [
           {
             id: invitation.id,
@@ -749,7 +733,6 @@ export function createInvitationHandlers(
         },
         mutationContext(caller),
       );
-      remember(access);
       return setupResult(access);
     },
     resend: async (caller, input): Promise<SetupResult> => {
@@ -757,7 +740,6 @@ export function createInvitationHandlers(
         input.invitationId,
         mutationContext(caller),
       );
-      remember(access);
       return setupResult(access);
     },
     cancel: async (caller, input): Promise<InvitationMutationResult> => {
@@ -765,7 +747,6 @@ export function createInvitationHandlers(
         input.invitationId,
         mutationContext(caller),
       );
-      pendingManualDeliveries.delete(input.invitationId);
       return { invitationId: invitation.id, state: invitation.state };
     },
     prepareCancel: (input): PreparedConfirmation => ({
@@ -781,7 +762,6 @@ export function createInvitationHandlers(
         input.deliveryAttemptId,
         mutationContext(caller),
       );
-      pendingManualDeliveries.delete(input.invitationId);
       return { invitationId: invitation.id, state: invitation.state };
     },
   };
