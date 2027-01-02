@@ -11,7 +11,7 @@ import {
 import { watchRequests } from "../../test/fixtures/settled";
 import { StudioApi } from "./api";
 
-/** What a record's page says of who made it. */
+/** What a record's page says of who made it and who last changed it. */
 
 const { watch, settle } = watchRequests();
 let studio: MountedStudio | undefined;
@@ -20,7 +20,7 @@ afterEach(async () => {
   studio = undefined;
 });
 
-async function open(madeBy?: string): Promise<string> {
+async function open(madeBy?: string, changedBy?: string): Promise<string> {
   studio = await mountStudio(
     new StudioApi({
       basePath: "/studio",
@@ -31,6 +31,7 @@ async function open(madeBy?: string): Promise<string> {
             {
               ...fakeEntry("note", "intergov", { visibility: "shared" }),
               ...(madeBy && { madeBy }),
+              ...(changedBy && { changedBy }),
             },
           ],
         }),
@@ -51,6 +52,18 @@ describe("a record's page", () => {
   });
 
   it("says nothing of it when the brain was not told", async () => {
-    expect(await open()).not.toContain("Added by");
+    const page = await open();
+
+    expect(page).not.toContain("Added by");
+    expect(page).not.toContain("Last changed by");
+  });
+
+  it("says who last changed the record, under who added it", async () => {
+    await open("Niels", "Jo");
+
+    const facts = [
+      ...document.querySelectorAll('[data-studio-field="provenance"]'),
+    ].map((fact) => fact.textContent);
+    expect(facts).toEqual(["Added byNiels", "Last changed byJo"]);
   });
 });
