@@ -1,5 +1,15 @@
 # @brains/matrix-server
 
+## 0.2.0-alpha.1346
+
+### Patch Changes
+
+- [#2227](https://github.com/rizom-ai/brains/pull/2227) [`959038e`](https://github.com/rizom-ai/brains/commit/959038ea9b063711ea458f289e220a25784d5f92) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain now stops at once while someone has an entry or a room open in Studio. The open page waits for news of comments or messages, 25 seconds at a time, and the brain waited for that answer before it stopped. A restart or deploy could take 25 seconds longer because of it, and a server that gives a container less time than that ended the brain by force. Open pages are now answered when the brain begins to stop, and ask again once it is back.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1346
+  - @brains/contracts@0.2.0-alpha.1346
+  - @brains/utils@0.2.0-alpha.1346
+
 ## 0.2.0-alpha.1345
 
 ### Patch Changes
