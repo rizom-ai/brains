@@ -27,14 +27,18 @@ let remote: string;
 let gitSync: IGitSync | undefined;
 const own = {
   HOME: process.env["HOME"],
-  XDG: process.env["XDG_CONFIG_HOME"],
+  XDG_CONFIG_HOME: process.env["XDG_CONFIG_HOME"],
   PATH: process.env["PATH"],
+  GIT_CONFIG_SYSTEM: process.env["GIT_CONFIG_SYSTEM"],
 };
 
 /** The settings of the person who runs the brain. */
 async function settings(config: string): Promise<void> {
   await writeFile(join(scratch, ".gitconfig"), config);
 }
+/** The settings of the whole computer, in place of those of the one it runs on. */
+const computerSettings = (config: string): Promise<void> =>
+  writeFile(join(scratch, "system.gitconfig"), config);
 const setting = (name: string, text: string): Promise<void> =>
   writeFile(join(scratch, ".config", "git", name), text);
 
@@ -66,13 +70,15 @@ beforeEach(async () => {
   await runGit(["init", "--bare", "--initial-branch=main", remote], scratch);
   process.env["HOME"] = scratch;
   process.env["XDG_CONFIG_HOME"] = join(scratch, ".config");
+  await computerSettings("");
+  process.env["GIT_CONFIG_SYSTEM"] = join(scratch, "system.gitconfig");
 });
 
 afterEach(async () => {
-  process.env["HOME"] = own.HOME;
-  process.env["PATH"] = own.PATH;
-  if (own.XDG === undefined) delete process.env["XDG_CONFIG_HOME"];
-  else process.env["XDG_CONFIG_HOME"] = own.XDG;
+  for (const [name, value] of Object.entries(own)) {
+    if (value === undefined) delete process.env[name];
+    else process.env[name] = value;
+  }
   await gitSync?.cleanup();
   gitSync = undefined;
   await rm(scratch, { recursive: true, force: true });
@@ -219,6 +225,13 @@ describe("a setting of the computer that sync would need", () => {
       "http.sslcainfo",
       "url.https://mirror.example/.insteadof",
     ]);
+  });
+
+  it("is named when it is set for everybody on the computer", async () => {
+    await settings("");
+    await computerSettings("[http]\n\tproxy = http://proxy.example:3128\n");
+
+    expect(await named()).toEqual(["http.proxy"]);
   });
 
   it("is not named once the content folder has one of its own", async () => {
