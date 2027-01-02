@@ -9,6 +9,7 @@ import {
   type RegistrationResponseJSON,
   type WebAuthnCredential,
 } from "@simplewebauthn/server";
+import { getErrorMessage } from "@brains/utils/error";
 import type { Logger } from "@brains/utils/logger";
 import { z } from "@brains/utils/zod";
 import { bytesToBase64Url } from "./base64url";
@@ -198,6 +199,8 @@ export class PasskeyService {
       return { verified: false };
     }
 
+    // The library answers false for a wrong signature only. It throws for
+    // everything else that is wrong: another origin, or data it cannot read.
     const result = await verifyAuthenticationResponse({
       response,
       expectedChallenge: challenge,
@@ -205,6 +208,11 @@ export class PasskeyService {
       expectedRPID: context.rpID,
       credential: toWebAuthnCredential(credential),
       requireUserVerification: true,
+    }).catch((error: unknown) => {
+      this.logger?.warn("Passkey sign-in refused", {
+        reason: getErrorMessage(error),
+      });
+      return { verified: false } as const;
     });
 
     if (!result.verified) {
