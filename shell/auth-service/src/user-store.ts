@@ -4,6 +4,7 @@ import {
   exists,
   inArray,
   isNotNull,
+  like,
   ne,
   notExists,
   or,
@@ -20,6 +21,7 @@ import {
 import {
   authBrainAnchor,
   authPeople,
+  authRetiredUsernames,
   authUsers,
   type AuthBrainAnchor,
   type AuthPerson,
@@ -372,7 +374,8 @@ export class AuthUserStore {
    * The user with a username, assigning one on first use. A username is
    * derived from the display name once and never changes afterward, so a
    * homeserver that keys accounts on it keeps the same account through a
-   * rename.
+   * rename. One that a deleted person had is not given out again: the account
+   * it names is still theirs.
    */
   async ensureUsername(userId: string): Promise<AuthUser | undefined> {
     return this.db.transaction(async (tx) => {
@@ -385,7 +388,13 @@ export class AuthUserStore {
           await tx
             .select({ username: authUsers.username })
             .from(authUsers)
-            .where(sql`${authUsers.username} LIKE ${`${base}%`}`)
+            .where(like(authUsers.username, `${base}%`))
+            .union(
+              tx
+                .select({ username: authRetiredUsernames.username })
+                .from(authRetiredUsernames)
+                .where(like(authRetiredUsernames.username, `${base}%`)),
+            )
         ).flatMap((row) => (row.username ? [row.username] : [])),
       );
       // One more candidate than there are taken names, so one is free.
@@ -402,6 +411,32 @@ export class AuthUserStore {
         )
         .returning();
       return updated ?? (await findAuthUser(tx, userId));
+    });
+  }
+
+  /**
+   * Go by the name a person's account with a client has, when it is not the
+   * one they were given: that one named an account of somebody else's, so
+   * nobody gets it. When a part of it fails, they keep the one they had.
+   */
+  async adoptUsername(
+    userId: string,
+    username: string,
+    alongside: (tx: AuthTransaction) => Promise<void>,
+  ): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      const user = await requireAuthUser(tx, userId);
+      const [retired] = await tx
+        .select()
+        .from(authRetiredUsernames)
+        .where(eq(authRetiredUsernames.username, username));
+      if (retired) throw new Error("The username was another person's");
+      await tx
+        .update(authUsers)
+        .set({ username, updatedAt: Date.now() })
+        .where(eq(authUsers.id, userId));
+      await retireUsername(tx, user);
+      await alongside(tx);
     });
   }
 
@@ -499,6 +534,7 @@ export class AuthUserStore {
         throw new Error("Only suspended auth users can be deleted");
       }
       await tx.delete(authPeople).where(eq(authPeople.id, existing.personId));
+      await retireUsername(tx, deleted);
       await alongside?.(tx, deleted);
       return deleted;
     });
@@ -599,6 +635,17 @@ export class AuthUserStore {
     }
     throw new Error("Cannot remove the last active admin user");
   }
+}
+
+async function retireUsername(
+  tx: AuthTransaction,
+  { username }: AuthUser,
+): Promise<void> {
+  if (!username) return;
+  await tx
+    .insert(authRetiredUsernames)
+    .values({ username, retiredAt: Date.now() })
+    .onConflictDoNothing();
 }
 
 const USERNAME_MAX_LENGTH = 32;

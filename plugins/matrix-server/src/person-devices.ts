@@ -152,8 +152,11 @@ export interface PersonDevicesDeps {
    * one does for an account that the brain alone holds.
    */
   otherKeys?: OtherKeys | undefined;
-  /** End a device's session; the homeserver removes the device with it. */
-  logout(accessToken: string): Promise<void>;
+  /**
+   * End a device's session; the homeserver removes the device with it. With
+   * `everywhere`, every session of its account, the person's own apps too.
+   */
+  logout(accessToken: string, everywhere?: boolean): Promise<void>;
   now(): number;
   logger: {
     info(message: string, context?: Record<string, unknown>): void;
@@ -623,14 +626,18 @@ export class PersonDevices {
     }
   }
 
-  /** The person is gone: so are their device, its store and their keys. */
+  /**
+   * The person is gone: so are their device, its store and their keys. Their
+   * account stays on the homeserver, with nobody signed in to it.
+   */
   private async forget(userId: string): Promise<void> {
     try {
       const state = await this.deps.store.get(userId);
       if (state && hasDevice(state)) {
         await this.deps.process.remove(state.matrixUserId);
-        await this.deps.logout(state.accessToken);
-        if (state.previousToken) await this.deps.logout(state.previousToken);
+        await this.deps.logout(state.accessToken, true);
+        if (state.previousToken)
+          await this.deps.logout(state.previousToken, true);
       }
       await this.deps.store.delete(userId);
       this.accounts.delete(userId);

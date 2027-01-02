@@ -68,6 +68,7 @@ export function createMockAuthBackend(
     getA2ASigningKey: unstubbed("getA2ASigningKey"),
     provisionOAuthClient: unstubbed("provisionOAuthClient"),
     authorizeForUser: unstubbed("authorizeForUser"),
+    recordSignInAccount: unstubbed("recordSignInAccount"),
     ...overrides,
   };
 }
