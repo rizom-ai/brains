@@ -10,6 +10,7 @@ import type {
   ProjectionWriteIntent,
 } from "@brains/plugins";
 import { createSilentLogger } from "@brains/test-utils";
+import { generateIdFromText } from "@brains/utils/string-utils";
 import { createSeriesProjectionRule } from "../src/lib/series-projection";
 
 function entity(input: {
@@ -250,6 +251,104 @@ describe("series projection rule", () => {
       ]),
     );
     expect(generate).toHaveBeenCalledTimes(2);
+  });
+
+  it("gives a series whose name has no letters an id too", async () => {
+    const rule = createSeriesProjectionRule("series:description");
+    const signal = new AbortController().signal;
+    const selected = await rule.selectInput(
+      { waveId: "wave-1", inputs: [] },
+      inputContext([
+        entity({
+          id: "post-1",
+          entityType: "post",
+          metadata: { title: "Post one", series: ["🎉"] },
+        }),
+        entity({
+          id: "post-2",
+          entityType: "post",
+          metadata: { title: "Post two", series: ["🌱"] },
+        }),
+        entity({
+          id: "post-3",
+          entityType: "post",
+          metadata: { title: "Post three", series: ["Fine"] },
+        }),
+      ]),
+      signal,
+    );
+
+    const intents = await rule.derive(
+      selected,
+      executionContext().context,
+      signal,
+    );
+
+    const series = intents.flatMap((intent) =>
+      intent.operation === "upsert" ? [intent.entity] : [],
+    );
+    expect(
+      new Map(series.map(({ id, metadata }) => [metadata["title"], id])),
+    ).toEqual(
+      new Map([
+        ["🎉", generateIdFromText("🎉")],
+        ["🌱", generateIdFromText("🌱")],
+        ["Fine", "fine"],
+      ]),
+    );
+    expect(series.every(({ id, metadata }) => metadata["slug"] === id)).toBe(
+      true,
+    );
+  });
+
+  it("writes a series once when its posts spell its name in two ways", async () => {
+    const rule = createSeriesProjectionRule("series:description");
+    const signal = new AbortController().signal;
+    const posts = [
+      entity({
+        id: "post-1",
+        entityType: "post",
+        metadata: { title: "Post one", series: ["My Series"] },
+      }),
+      entity({
+        id: "post-2",
+        entityType: "post",
+        metadata: { title: "Post two", series: ["my series"] },
+      }),
+    ];
+    const upserts = async (
+      stored: BaseEntity[],
+    ): Promise<readonly ProjectionWriteIntent[]> => {
+      const selected = await rule.selectInput(
+        { waveId: "wave-1", inputs: [] },
+        inputContext([...posts, ...stored]),
+        signal,
+      );
+      return rule.derive(selected, executionContext().context, signal);
+    };
+
+    const [first, ...rest] = await upserts([]);
+    expect(rest).toEqual([]);
+    if (first?.operation !== "upsert") throw new Error("No series was made");
+
+    const { content, metadata } = first.entity;
+    const stored = entity({
+      id: "my-series",
+      entityType: "series",
+      content: content.replace("My Series", "my series"),
+      metadata: { ...metadata, title: "my series" },
+    });
+    // The spelling it has stays, so nothing is written anew.
+    expect(await upserts([stored])).toEqual([
+      {
+        operation: "upsert",
+        entity: expect.objectContaining({
+          content: stored.content,
+          metadata: stored.metadata,
+        }),
+        readContentHash: stored.contentHash,
+      },
+    ]);
   });
 
   it("preserves described series and deletes every orphan without a model call", async () => {
