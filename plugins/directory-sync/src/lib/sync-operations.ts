@@ -246,6 +246,9 @@ export async function readStatus(
               hasChanges: git.hasChanges,
               ...(git.lastCommit ? { lastCommit: git.lastCommit } : {}),
               ...(leftOut.length > 0 && { leftOutByGitignore: leftOut }),
+              ...(git.settingsNotUsed && {
+                settingsNotUsed: git.settingsNotUsed,
+              }),
             },
           }
         : {
@@ -259,6 +262,9 @@ export async function readStatus(
             ...(git.notSyncing ? { notSyncing: git.notSyncing } : {}),
             ...(git.moving ? { moving: git.moving } : {}),
             ...(leftOut.length > 0 && { leftOutByGitignore: leftOut }),
+            ...(git.settingsNotUsed && {
+              settingsNotUsed: git.settingsNotUsed,
+            }),
             // Not reached, or reached and refused by a sync since.
             ...(git.isRepo && !git.connected && !git.notSyncing
               ? {

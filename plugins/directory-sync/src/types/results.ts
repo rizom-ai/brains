@@ -85,6 +85,7 @@ export const gitSyncStatusSchema: z.ZodObject<
       z.ZodObject<{ path: z.ZodString; status: z.ZodString }, z.core.$strict>
     >;
     ignored: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    settingsNotUsed: z.ZodOptional<z.ZodArray<z.ZodString>>;
   },
   z.core.$strict
 > = z.strictObject({
@@ -110,6 +111,11 @@ export const gitSyncStatusSchema: z.ZodObject<
    * folder ends with a slash and stands for all it holds.
    */
   ignored: z.array(z.string()).optional(),
+  /**
+   * The Git settings of this computer that the repository or its files would
+   * need, and that sync does not use; absent when there are none. Names only.
+   */
+  settingsNotUsed: z.array(z.string()).optional(),
 });
 
 export type GitSyncStatus = z.output<typeof gitSyncStatusSchema>;

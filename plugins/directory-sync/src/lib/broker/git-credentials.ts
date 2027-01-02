@@ -43,6 +43,40 @@ export const ISOLATED_GIT_ENV: Readonly<Record<string, string>> = {
   GIT_ATTR_NOSYSTEM: "1",
 };
 
+/** Whether Git reaches this address through the file system. */
+function isLocalRemote(remoteUrl: string): boolean {
+  return remoteUrl.includes("://")
+    ? remoteUrl.startsWith("file://")
+    : remoteUrl !== "" && !/^[^/]+:/u.test(remoteUrl);
+}
+
+/**
+ * The Git that serves a repository on this computer, started by the transfer.
+ * It is the other side, and not the brain's: it keeps the computer's settings,
+ * as one on a server keeps the server's. Git serves the repository of another
+ * account only where `safe.directory` in those settings names it, because it
+ * runs that repository's hooks, and the brain does not decide that for them.
+ */
+export function localServer(
+  remoteUrl: string,
+  service: "upload-pack" | "receive-pack",
+): string | undefined {
+  if (!isLocalRemote(remoteUrl)) return undefined;
+  const names = Object.keys(ISOLATED_GIT_ENV);
+  const own = names.flatMap((name) => {
+    const value = process.env[name];
+    return value === undefined
+      ? []
+      : [`${name}='${value.replaceAll("'", "'\\''")}'`];
+  });
+  return [
+    "env",
+    ...names.map((name) => `-u ${name}`),
+    ...own,
+    `git-${service}`,
+  ].join(" ");
+}
+
 /**
  * Configuration every managed Git process runs under.
  *
@@ -101,6 +135,15 @@ export function buildGitCredentialEnv(
       `http.${remoteUrl}.extraheader`,
       `Authorization: Basic ${authorization}`,
     ]);
+  }
+
+  const uploadPack = localServer(remoteUrl, "upload-pack");
+  const receivePack = localServer(remoteUrl, "receive-pack");
+  if (uploadPack && receivePack) {
+    config.push(
+      ["remote.origin.uploadpack", uploadPack],
+      ["remote.origin.receivepack", receivePack],
+    );
   }
 
   return {

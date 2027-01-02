@@ -26,6 +26,7 @@ import type { ReconciliationIdentity } from "./git-reconciliation-state";
 import { getGitStatus, hasGitLocalChanges } from "./git-status";
 import { buildGitCredentialEnv } from "./git-credentials";
 import { managedGit } from "./managed-git";
+import { settingsNotUsed } from "./computer-settings";
 import { isMutatingOperation, parseGitOperationResult } from "./operations";
 import type { GitOperation, GitOperationResult } from "./operations";
 import type {
@@ -100,6 +101,8 @@ export class CheckoutOperationExecutor {
   #git: SimpleGit | null = null;
   /** A start has enough to do, so it counts as the last packing. */
   #packedAt = Date.now();
+  /** What the computer sets for this repository and sync leaves alone. */
+  #settingsNotUsed: string[] = [];
   /** Why the last sync with a repository connected in Studio failed. */
   #ownerFailure: { remoteUrl: string; reason: string } | undefined;
   /** Why the last try to move to another repository failed. */
@@ -122,7 +125,11 @@ export class CheckoutOperationExecutor {
     // as a well-formed lie to whoever asked.
     return this.#queue.run(async () => {
       runOptions.onStart?.();
-      const value = await this.#dispatch(operation, runOptions);
+      const inUse = (await this.#options.repositoryInUse?.()) ?? {};
+      // Also when it failed: that may be for want of one of them.
+      const value = await this.#dispatch(operation, runOptions, inUse).finally(
+        () => this.#noteSettings(operation, inUse),
+      );
       // After the adapter returned, still inside the turn: holding here keeps
       // the turn owned by an operation that has already changed the checkout.
       await this.#options.afterOperation?.(operation);
@@ -188,9 +195,9 @@ export class CheckoutOperationExecutor {
   async #dispatch(
     operation: GitOperation,
     runOptions: OperationRunOptions,
+    inUse: RepositoryInUse,
   ): Promise<GitOperationResult> {
     const { logger, dataDir } = this.#options;
-    const inUse = (await this.#options.repositoryInUse?.()) ?? {};
     const { owner, move } = inUse;
     const { branch, remoteUrl, remoteFingerprint } = owner ?? this.#options;
     const identity: ReconciliationIdentity = { branch, remoteFingerprint };
@@ -238,6 +245,9 @@ export class CheckoutOperationExecutor {
         );
         return {
           ...(owner ? this.#ownerStatus(status, owner) : status),
+          ...(this.#settingsNotUsed.length > 0 && {
+            settingsNotUsed: this.#settingsNotUsed,
+          }),
           ...(move && { moving: this.#moveStatus(move) }),
         };
       }
@@ -365,6 +375,31 @@ export class CheckoutOperationExecutor {
           operation.filePath,
         );
     }
+  }
+
+  /** Look again after each start and sync: a setting may have been moved. */
+  async #noteSettings(
+    { name: operation }: GitOperation,
+    { owner }: RepositoryInUse,
+  ): Promise<void> {
+    if (operation !== "initialize" && operation !== "pull") return;
+    const { logger, dataDir } = this.#options;
+    const { remoteUrl } = owner ?? this.#options;
+    const names = await settingsNotUsed(dataDir, remoteUrl).catch(
+      (error: unknown) => {
+        logger.debug("The computer's Git settings could not be read", {
+          error,
+        });
+        return [];
+      },
+    );
+    if (names.some((name) => !this.#settingsNotUsed.includes(name))) {
+      logger.warn(
+        "Sync does not use these Git settings of this computer. Set what the repository needs in the content folder's own Git configuration.",
+        { settings: names },
+      );
+    }
+    this.#settingsNotUsed = names;
   }
 
   /** Sync with the repository in brain.yaml. */

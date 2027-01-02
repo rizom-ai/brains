@@ -4,6 +4,7 @@ import { join } from "path";
 import type { Logger } from "@brains/utils/logger";
 import type { GitConnectRefusal } from "../../types/results";
 import type { WhenBothHaveContent } from "../../types/config";
+import { localServer } from "./git-credentials";
 import { managedGit } from "./managed-git";
 import { runGitCommandWithStallTimeout } from "./git-stall";
 import { isAncestor } from "./git-reconciliation-state";
@@ -218,6 +219,7 @@ async function prepareRepositoryFromRemote(options: {
     return "built";
   };
 
+  const server = localServer(remoteUrl, "upload-pack");
   let branches: string[];
   try {
     const refs = await runGitCommandWithStallTimeout(
@@ -227,7 +229,12 @@ async function prepareRepositoryFromRemote(options: {
         credentialEnv,
         ...(onProgress ? { onProgress } : {}),
       },
-      ["ls-remote", "--heads", remoteUrl],
+      [
+        "ls-remote",
+        "--heads",
+        ...(server ? [`--upload-pack=${server}`] : []),
+        remoteUrl,
+      ],
       signal,
     );
     branches = [...refs.matchAll(/\trefs\/heads\/(.+)$/gm)].flatMap(

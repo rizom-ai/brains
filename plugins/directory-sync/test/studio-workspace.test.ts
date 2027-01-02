@@ -418,7 +418,7 @@ describe("directory-sync Studio workspace", () => {
     ).toBe(false);
   });
 
-  it("names the files an ignore rule keeps out of the repository", async () => {
+  it("names the files an ignore rule keeps out, and the settings sync does not use", async () => {
     const { context, getRegistration } = await createProviderContext();
     const operationStatus = new DirectorySyncOperationStatusService(
       context.runtimeState,
@@ -451,6 +451,7 @@ describe("directory-sync Studio workspace", () => {
         files: [],
         // A file of no entry, such as a system's own, is nobody's loss.
         ignored: [".DS_Store", "drafts/", "image/map.png", "private-plan.md"],
+        settingsNotUsed: ["http.proxy", "http.sslcainfo"],
       }),
     });
     const provider = new DirectorySyncWorkspaceProvider({
@@ -479,6 +480,15 @@ describe("directory-sync Studio workspace", () => {
       title: "3 files are left out of the repository",
       text: "A rule in .gitignore matches what is listed here, so only this server has it. To include it, change the rule.",
       details: ["drafts/one.md", "image/map.png", "private-plan.md"],
+    });
+    expect(
+      view.blocks.find(({ id }) => id === "sync-settings-not-used"),
+    ).toMatchObject({
+      type: "notice",
+      tone: "warn",
+      title: "Sync does not use 2 Git settings of this computer",
+      text: "If this repository can't be reached, or its files are incomplete, set what it needs for the content folder alone: git config --file test/.git/config <name> <value>. Then sync again.",
+      details: ["http.proxy", "http.sslcainfo"],
     });
     // The rule is somebody's choice: syncing works as it is set up.
     expect(view.status).toEqual({ label: "In order", tone: "good" });

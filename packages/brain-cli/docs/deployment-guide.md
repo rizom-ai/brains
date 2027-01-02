@@ -739,6 +739,19 @@ docker run -d \
 
 These are the mounts and the `NODE_ENV` the generated `config/deploy.yml` uses. The image sets `XDG_DATA_HOME=/data` and `XDG_CONFIG_HOME=/config`, so the brain's databases live in `/data`, and the passkey and OAuth state lives in `/app/data/auth`. Without the `/app/data` and `/data` volumes, removing the container deletes the registered passkeys and the databases. `/app/dist` holds the built site.
 
+## <a name="git-settings"></a>Proxy, certificate or LFS for the content repository
+
+The image has no Git settings of its own, and a deploy adds none: the brain gives Git the address, the token and its author with each command, or keeps them in `/app/brain-data/.git/config`. It does not read `/root/.gitconfig`, `/config/git/config` or `/etc/gitconfig`.
+
+If you put a proxy, a certificate, an `insteadOf` rule or a Git LFS filter there, in the container or in an image of your own, set it in the content folder instead. It stays there across deploys:
+
+```bash
+docker exec <container> git config --file /app/brain-data/.git/config http.proxy http://proxy.example.org:3128
+docker exec <container> git config --file /app/brain-data/.git/config http.sslCAInfo /app/brain-data/.git/company-ca.pem
+```
+
+On the server that file is `/opt/brain-data/.git/config`. Before the first start there is none yet: give the container `HTTPS_PROXY` and `GIT_SSL_CAINFO` as environment variables, which also work afterwards. **Settings → Sync** in Studio names every setting that the repository would need and that sync does not use. [Git settings of the computer](../../../docs/directory-sync-git.md#computer-git-settings) lists them all.
+
 ## Health checks and recovery
 
 The brain's HTTP host exposes three health surfaces:

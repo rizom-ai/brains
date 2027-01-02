@@ -199,7 +199,35 @@ git config pull.rebase false
 
 The remote URL is stored without credentials; the token is supplied to each git command and never written to `.git/config`. Git hooks and automatic maintenance never run in the checkout.
 
-The brain's Git reads no settings of the computer or of whoever runs the brain: no `~/.gitconfig`, no system configuration, no personal ignore or attributes file. Signing, line endings and merging therefore work the same everywhere. A setting the content does need, such as a proxy or a certificate for the remote, goes in the checkout's own configuration: `git -C brain-data config http.proxy <address>`.
+### <a name="computer-git-settings"></a>Git settings of the computer
+
+The brain's Git reads no settings of the computer or of whoever runs the brain: no `~/.gitconfig` or `$XDG_CONFIG_HOME/git/config`, no `/etc/gitconfig`, no personal ignore or attributes file. Signing, line endings and merging therefore work the same everywhere. A setting the repository needs goes in the checkout's own configuration, which the brain does follow:
+
+```bash
+git config --file brain-data/.git/config http.proxy http://proxy.example.org:3128
+```
+
+If you set one of these for your whole account or computer, set it there again:
+
+| Setting                                                                                                    | You need it when                                                                                                                                                                                                                                         |
+| ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `http.proxy`, `http.sslCAInfo`, `http.sslVerify`, `http.extraHeader` or another `http.*`, also per address | the repository is behind a proxy, has a certificate of your own or asks for a header                                                                                                                                                                     |
+| `core.sshCommand`                                                                                          | you reach it over SSH with a key or option of its own                                                                                                                                                                                                    |
+| `url.<address>.insteadOf`, `url.<address>.pushInsteadOf`                                                   | it is really at another address, such as a mirror                                                                                                                                                                                                        |
+| `filter.lfs.*`                                                                                             | the repository keeps files in Git LFS. Run `git lfs install --local` and `git lfs pull` in the folder. The brain runs no Git hooks, so LFS storage lacks what it adds, and GitHub refuses the commit, until you run `git lfs push --all origin <branch>` |
+| `commit.gpgSign`, `user.signingKey`, `gpg.*`                                                               | the repository refuses unsigned commits, and the key needs no password                                                                                                                                                                                   |
+
+Environment variables are not settings of Git, and still count: `HTTPS_PROXY`, `GIT_SSL_CAINFO` and `GIT_SSH_COMMAND` of the brain's own process reach every transfer.
+
+```text
+the computer has an http.*, core.sshCommand, insteadOf or filter setting for this repository,
+and the checkout does not
+  -> **Sync** in Studio names the setting, never what it holds,
+     and directory-sync_status lists it under git.settingsNotUsed
+  -> set it in the checkout, and the next sync uses it and no longer names it
+```
+
+The content folder may belong to another account than the one that runs the brain, as a mounted folder often does. A repository on the same computer, with a `file://` address, is another matter: if it belongs to another account, Git serves it only when your own `safe.directory` names it: `git config --global --add safe.directory /path/to/repository.git`.
 
 ### When the repository lacks the branch
 

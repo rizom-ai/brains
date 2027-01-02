@@ -72,6 +72,7 @@ const directorySyncWorkspaceSnapshotSchema: z.ZodObject<{
       >;
       changedFilesTruncated: z.ZodBoolean;
       leftOut: z.ZodArray<z.ZodString>;
+      settingsNotUsed: z.ZodArray<z.ZodString>;
     }>
   >;
   automation: z.ZodObject<{
@@ -115,6 +116,8 @@ const directorySyncWorkspaceSnapshotSchema: z.ZodObject<{
       changedFilesTruncated: z.boolean(),
       /** The entries' files an ignore rule keeps out of every commit. */
       leftOut: z.array(z.string().min(1)),
+      /** What the computer sets for this repository and sync does not use. */
+      settingsNotUsed: z.array(z.string().min(1)),
     })
     .nullable(),
   automation: z.object({
@@ -216,6 +219,30 @@ function leftOutNotice(
           ? [`${files.length - MAX_LEFT_OUT_NAMED} more`]
           : []),
       ],
+    },
+  ];
+}
+
+/** Why a repository only this computer's settings reach can't be reached. */
+function settingsNotice({
+  git,
+  directory,
+}: DirectorySyncWorkspaceSnapshot): Extract<
+  OperatorViewBlock,
+  { type: "notice" }
+>[] {
+  const names = git?.settingsNotUsed ?? [];
+  if (names.length === 0) return [];
+  const count =
+    names.length === 1 ? "a Git setting" : `${names.length} Git settings`;
+  return [
+    {
+      type: "notice",
+      id: "sync-settings-not-used",
+      title: `Sync does not use ${count} of this computer`,
+      text: `If this repository can't be reached, or its files are incomplete, set what it needs for the content folder alone: git config --file ${directory.displayPath}/.git/config <name> <value>. Then sync again.`,
+      tone: "warn",
+      details: names,
     },
   ];
 }
@@ -445,6 +472,7 @@ const directorySyncWorkspace = defineStudioWorkspace({
     const blocks: SyncViewBlock[] = [
       ...notConnected,
       ...blockers,
+      ...settingsNotice(data),
       ...leftOutNotice(data.git),
       {
         type: "columns",
@@ -698,6 +726,7 @@ export class DirectorySyncWorkspaceProvider {
       changedFiles,
       changedFilesTruncated: status.files.length > changedFiles.length,
       leftOut: await leftOutFiles(this.options.getDirectorySync(), status),
+      settingsNotUsed: status.settingsNotUsed ?? [],
     };
   }
 }

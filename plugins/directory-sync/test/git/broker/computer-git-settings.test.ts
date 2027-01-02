@@ -1,8 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  appendFile,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { createSilentLogger } from "@brains/test-utils";
+import { settingsNotUsed } from "../../../src/lib/broker/computer-settings";
 import type { IGitSync } from "../../../src/types";
 import { createBrokerGitSync } from "../broker-git-sync";
 import { runGit } from "../real-git";
@@ -17,7 +25,11 @@ let scratch: string;
 let content: string;
 let remote: string;
 let gitSync: IGitSync | undefined;
-const own = { HOME: process.env["HOME"], XDG: process.env["XDG_CONFIG_HOME"] };
+const own = {
+  HOME: process.env["HOME"],
+  XDG: process.env["XDG_CONFIG_HOME"],
+  PATH: process.env["PATH"],
+};
 
 /** The settings of the person who runs the brain. */
 async function settings(config: string): Promise<void> {
@@ -33,11 +45,11 @@ const put = (name: string, text: string): Promise<void> =>
 const inRemote = (name: string): Promise<string> =>
   runGit(["show", `main:${name}`], remote);
 
-async function started(): Promise<IGitSync> {
+async function started(gitUrl = remote): Promise<IGitSync> {
   gitSync = await createBrokerGitSync({
     logger: createSilentLogger(),
     dataDir: content,
-    gitUrl: remote,
+    gitUrl,
     authorName: "Brain",
     authorEmail: "brain@example.com",
   });
@@ -58,6 +70,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   process.env["HOME"] = own.HOME;
+  process.env["PATH"] = own.PATH;
   if (own.XDG === undefined) delete process.env["XDG_CONFIG_HOME"];
   else process.env["XDG_CONFIG_HOME"] = own.XDG;
   await gitSync?.cleanup();
@@ -126,5 +139,160 @@ describe("the computer's own Git settings", () => {
 
     expect(await readFile(join(content, "theirs.md"), "utf8")).toBe("Theirs\n");
     expect(await readFile(join(content, "ours.md"), "utf8")).toBe("Ours\n");
+  });
+});
+
+describe("folders of another account", () => {
+  /** Git as it runs on a mounted folder: nothing belongs to who runs it. */
+  async function anotherAccount(): Promise<void> {
+    const bin = join(scratch, "bin");
+    await mkdir(bin);
+    await writeFile(
+      join(bin, "git"),
+      `#!/bin/sh\nGIT_TEST_ASSUME_DIFFERENT_OWNER=1 exec "${Bun.which("git")}" "$@"\n`,
+      { mode: 0o755 },
+    );
+    process.env["PATH"] = `${bin}${delimiter}${own.PATH}`;
+  }
+
+  it("does not stop the history of the content", async () => {
+    await settings("");
+    await anotherAccount();
+    const git = await started("");
+
+    await put("plan.md", "The plan\n");
+    await git.commit("plan");
+
+    expect((await git.getStatus()).hasChanges).toBe(false);
+    expect((await git.getStatus()).lastCommit).toBeString();
+  });
+
+  it("does not stop a transfer with a repository on this computer that its person trusts", async () => {
+    await settings(`[safe]\n\tdirectory = ${remote}\n`);
+    await anotherAccount();
+    const git = await started();
+
+    await put("plan.md", "The plan\n");
+    await git.commit("plan");
+    await git.push();
+    await git.pull();
+
+    process.env["PATH"] = own.PATH;
+    expect(await inRemote("plan.md")).toBe("The plan\n");
+  });
+
+  it("leaves it to that person whether to trust a repository on this computer", async () => {
+    await settings("");
+    await anotherAccount();
+    const git = await started();
+    await put("plan.md", "The plan\n");
+    await git.commit("plan");
+
+    await expect(git.push()).rejects.toThrow("dubious ownership");
+  });
+});
+
+describe("a setting of the computer that sync would need", () => {
+  const github = "https://github.com/someone/notes.git";
+  const named = (remoteUrl = github): Promise<string[]> =>
+    settingsNotUsed(content, remoteUrl);
+
+  beforeEach(async () => {
+    await runGit(["init", "--initial-branch=main"], content);
+  });
+
+  it("is named, without what it holds", async () => {
+    await settings(
+      [
+        "[http]",
+        "\tproxy = http://ann:secret@proxy.example:3128",
+        '[http "https://github.com/"]',
+        "\tsslCAInfo = /etc/company.pem",
+        '[url "https://ann:secret@mirror.example/"]',
+        "\tinsteadOf = https://github.com/",
+        "",
+      ].join("\n"),
+    );
+
+    expect(await named()).toEqual([
+      "http.proxy",
+      "http.sslcainfo",
+      "url.https://mirror.example/.insteadof",
+    ]);
+  });
+
+  it("is not named once the content folder has one of its own", async () => {
+    await settings("[http]\n\tproxy = http://proxy.example:3128\n");
+    await runGit(["config", "http.proxy", "http://other.example"], content);
+
+    expect(await named()).toEqual([]);
+  });
+
+  it("is not named when this repository does not use it", async () => {
+    await settings(
+      [
+        "[user]",
+        "\tname = Ann",
+        "[http]",
+        "\tproxy = http://proxy.example:3128",
+        '[http "https://git.example/"]',
+        "\tsslVerify = false",
+        "[core]",
+        "\tsshCommand = ssh -i key",
+        '[url "git@git.example:"]',
+        "\tinsteadOf = https://git.example/",
+        '[filter "lfs"]',
+        "\tsmudge = git-lfs smudge -- %f",
+        "",
+      ].join("\n"),
+    );
+
+    expect(await named()).toEqual(["http.proxy"]);
+    expect(await named(remote)).toEqual([]);
+    expect(await named("")).toEqual([]);
+  });
+
+  it("is the command of an SSH remote", async () => {
+    await settings("[core]\n\tsshCommand = ssh -i key\n");
+
+    expect(await named("git@github.com:someone/notes.git")).toEqual([
+      "core.sshcommand",
+    ]);
+    expect(await named("ssh://git@github.com/someone/notes.git")).toEqual([
+      "core.sshcommand",
+    ]);
+  });
+
+  it("is the filter some files of the content are kept with", async () => {
+    await settings(
+      '[filter "lfs"]\n\tclean = git-lfs clean -- %f\n\tsmudge = git-lfs smudge -- %f\n\trequired = true\n',
+    );
+    await mkdir(join(content, "image"));
+    await writeFile(
+      join(content, "image", ".gitattributes"),
+      "*.png filter=lfs diff=lfs merge=lfs -text\n",
+    );
+    await runGit(["add", "-A"], content);
+
+    expect(await named(remote)).toEqual(["filter.lfs"]);
+    expect(await named("")).toEqual(["filter.lfs"]);
+  });
+
+  it("shows in the status, until the content folder has it", async () => {
+    await settings("");
+    // Nobody listens there, as behind a proxy that is not used.
+    const git = await started("https://127.0.0.1:1/notes.git");
+    expect((await git.getStatus()).settingsNotUsed).toBeUndefined();
+
+    await appendFile(
+      join(scratch, ".gitconfig"),
+      "[http]\n\tproxy = http://127.0.0.1:1\n",
+    );
+    await git.pull().catch(() => {});
+    expect((await git.getStatus()).settingsNotUsed).toEqual(["http.proxy"]);
+
+    await runGit(["config", "http.proxy", "http://127.0.0.1:1"], content);
+    await git.pull().catch(() => {});
+    expect((await git.getStatus()).settingsNotUsed).toBeUndefined();
   });
 });
