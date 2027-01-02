@@ -147,6 +147,7 @@ describe("OAuthClientMaintenanceSupervisor", () => {
             issueToken: notUsedHere("issueToken"),
             rotateToken: notUsedHere("rotateToken"),
             revokeToken: notUsedHere("revokeToken"),
+            revokeRedeemedCode: notUsedHere("revokeRedeemedCode"),
             isConnectionLive: notUsedHere("isConnectionLive"),
             revokeTokensForSubject: notUsedHere("revokeTokensForSubject"),
           },
