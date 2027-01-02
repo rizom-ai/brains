@@ -6,8 +6,10 @@ import {
   mkdtemp,
   readFile,
   readdir,
+  readlink,
   rename,
   rm,
+  symlink,
   truncate,
   writeFile,
 } from "node:fs/promises";
@@ -257,6 +259,89 @@ test("refuses a checkout whose committed history lost an object", async () => {
   expect(result.message).toContain("Git history failed verification");
   await expectNothingLeft();
 }, 30000);
+
+test("keeps a note under any name its file system takes", async () => {
+  const names = ["2026: Q1 plan.md", "a\\b.md", "two\nlines.md", "..."];
+  await mkdir(join(source, "brain-data/C:"));
+  for (const name of names)
+    await writeFile(join(source, "brain-data/C:", name), name);
+  const result = await live();
+  expect(result.success, result.message).toBe(true);
+  await restored();
+  const copy = join(target, "brain-data/C:");
+  expect((await readdir(copy)).sort()).toEqual([...names].sort());
+  for (const name of names)
+    expect(await readFile(join(copy, name), "utf8")).toBe(name);
+}, 30000);
+
+test("keeps links in the content as links, and never what they lead to", async () => {
+  const outside = join(root, "original-secrets");
+  await mkdir(outside);
+  await writeFile(join(outside, "private.md"), "not the brain's");
+  const content = join(source, "brain-data");
+  const links = {
+    "alias.md": "note.md",
+    gone: "never/was.md",
+    shared: outside,
+  };
+  for (const [name, leadsTo] of Object.entries(links))
+    await symlink(leadsTo, join(content, name));
+  await git("add", "-A");
+  await git("commit", "-qm", "links");
+  const result = await live();
+  expect(result.success, result.message).toBe(true);
+  await restored();
+  const cwd = join(target, "brain-data");
+  for (const [name, leadsTo] of Object.entries(links))
+    expect(await readlink(join(cwd, name))).toBe(leadsTo);
+  expect(
+    await runProcessOrThrow(["git", "status", "--porcelain"], { cwd }),
+  ).toBe("");
+  expect(await readdir(outside)).toEqual(["private.md"]);
+}, 30000);
+
+test("names what it cannot keep", async () => {
+  const refusal = async (path: string, make: string): Promise<string> => {
+    await runProcessOrThrow(["bash", "-c", make], { cwd: source });
+    const result = await live();
+    expect(result.success, path).toBe(false);
+    await runProcessOrThrow(["bash", "-c", `rm -rf -- ${path}`], {
+      cwd: source,
+    });
+    await expectNothingLeft();
+    return result.message ?? "";
+  };
+  expect(
+    await refusal(
+      "brain-data/.git/refs/alias",
+      "ln -s heads brain-data/.git/refs/alias",
+    ),
+  ).toContain(
+    "Backup refuses the link brain-data/.git/refs/alias: put what it leads to in its place.",
+  );
+  expect(
+    await refusal("src", "mkdir src && ln -s /srv/site src/site"),
+  ).toContain(
+    "Backup refuses the link src/site: put what it leads to in its place.",
+  );
+  expect(await refusal("brain-data/pipe", "mkfifo brain-data/pipe")).toContain(
+    "Backup refuses brain-data/pipe: it is not a file, a directory or a link.",
+  );
+  // Linux names a file in bytes; these are Latin-1, not text.
+  expect(
+    await refusal(
+      "brain-data/$'caf\\xe9.md'",
+      "touch brain-data/$'caf\\xe9.md'",
+    ),
+  ).toContain(
+    "Backup cannot read brain-data/caf\uFFFD.md: its name is not UTF-8.",
+  );
+  expect(
+    await refusal("brain-data/latin", "ln -s $'caf\\xe9.md' brain-data/latin"),
+  ).toContain(
+    "Backup refuses the link brain-data/latin: its target is not UTF-8.",
+  );
+}, 60000);
 
 test("refuses while offline maintenance rewrites the database", async () => {
   await leaseFrom(join(source, "data/brain.db"), { role: "maintenance" });

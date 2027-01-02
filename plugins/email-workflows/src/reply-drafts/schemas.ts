@@ -1,4 +1,5 @@
 import { inboxItemIdSchema } from "@brains/sdk/internal/service-runtime";
+import { writtenEmailAddressSchema } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 
 type UnsentDraftViewSchema = z.ZodObject<
@@ -45,18 +46,18 @@ export const draftViewSchema: DraftViewSchema = z.union([
 ]);
 
 type DraftSourceAddressSchema = z.ZodObject<
-  { name: z.ZodOptional<z.ZodString>; address: z.ZodEmail },
+  { name: z.ZodOptional<z.ZodString>; address: z.ZodString },
   z.core.$strict
 >;
 
 const draftSourceAddressSchema: DraftSourceAddressSchema = z.strictObject({
   name: z.string().min(1).max(300).optional(),
-  address: z.email().max(320),
+  address: writtenEmailAddressSchema.max(320),
 });
 
 type DraftSourceViewSchema = z.ZodObject<
   {
-    from: DraftSourceAddressSchema;
+    from: z.ZodOptional<DraftSourceAddressSchema>;
     replyTo: z.ZodOptional<DraftSourceAddressSchema>;
     subject: z.ZodString;
     receivedAt: z.ZodISODateTime;
@@ -67,7 +68,7 @@ type DraftSourceViewSchema = z.ZodObject<
 >;
 
 const draftSourceViewSchema: DraftSourceViewSchema = z.strictObject({
-  from: draftSourceAddressSchema,
+  from: draftSourceAddressSchema.optional(),
   replyTo: draftSourceAddressSchema.optional(),
   subject: z.string().max(1_000),
   receivedAt: z.iso.datetime(),

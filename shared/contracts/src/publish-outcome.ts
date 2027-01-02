@@ -13,15 +13,41 @@ const NOT_SENT = "PublishNotSentError";
 
 /** A publish that certainly did not go out. */
 export class PublishNotSentError extends Error {
-  constructor(message: string, options?: ErrorOptions) {
+  /**
+   * Why, in words the person who published it reads. Without it they read
+   * only that it could not be published, and the message is for the log: what
+   * a provider answers can name hosts and credentials.
+   */
+  readonly publicMessage: string | undefined;
+
+  constructor(
+    message: string,
+    options?: ErrorOptions & { publicMessage?: string | undefined },
+  ) {
     super(message, options);
     this.name = NOT_SENT;
+    this.publicMessage = options?.publicMessage;
   }
+}
+
+/** The brain's own refusal, for a reason whoever published it can correct. */
+export function publishRefusal(reason: string): PublishNotSentError {
+  return new PublishNotSentError(reason, { publicMessage: reason });
 }
 
 /** By name: the error can come from a package with a copy of its own. */
 export function isPublishNotSent(error: unknown): boolean {
   return error instanceof Error && error.name === NOT_SENT;
+}
+
+/** Why it did not go out, if the person who published it may read that. */
+export function publishRefusalReason(error: unknown): string | undefined {
+  return error instanceof Error &&
+    isPublishNotSent(error) &&
+    "publicMessage" in error &&
+    typeof error.publicMessage === "string"
+    ? error.publicMessage
+    : undefined;
 }
 
 function notSent(error: unknown): Error {

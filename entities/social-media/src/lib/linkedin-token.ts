@@ -1,5 +1,6 @@
 import {
   linkedInPublishingTokenContract,
+  publishRefusal,
   type BusResult,
   type LinkedInPublishingToken,
 } from "@brains/contracts";
@@ -32,12 +33,12 @@ export function linkedInConnectionToken(
   return async (): Promise<LinkedInCredential> => {
     const asked = await messaging.request(linkedInPublishingTokenContract, {});
     if (asked.status === "unavailable") {
-      throw new Error(
+      throw publishRefusal(
         "LinkedIn is not connected: add linkedin-publishing with the brain's LinkedIn app",
       );
     }
     if (asked.status === "failed") {
-      throw new Error("LinkedIn connection could not be read");
+      throw publishRefusal("LinkedIn connection could not be read");
     }
     const answer = asked.data;
     if (answer.status === "connected") {
@@ -45,8 +46,8 @@ export function linkedInConnectionToken(
       return { accessToken, organizationId };
     }
     if (answer.status === "expired") {
-      throw new Error(`LinkedIn connection expired: reconnect ${WHERE}`);
+      throw publishRefusal(`LinkedIn connection expired: reconnect ${WHERE}`);
     }
-    throw new Error(`LinkedIn is not connected: connect it ${WHERE}`);
+    throw publishRefusal(`LinkedIn is not connected: connect it ${WHERE}`);
   };
 }

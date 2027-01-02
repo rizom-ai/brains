@@ -4,6 +4,7 @@ import { z } from "@brains/utils/zod";
 import {
   beforePublishing,
   publishCallError,
+  publishRefusal,
   type PublishProvider,
   type PublishResult,
   type PublishImageData,
@@ -174,7 +175,7 @@ export class LinkedInClient implements PublishProvider {
       deps.token ??
       (async (): Promise<LinkedInCredential> => {
         if (!config.accessToken) {
-          throw new Error("LinkedIn access token not configured");
+          throw publishRefusal("LinkedIn access token not configured");
         }
         return {
           accessToken: config.accessToken,
@@ -212,7 +213,7 @@ export class LinkedInClient implements PublishProvider {
     videoData: PublishVideoData | undefined,
   ): Promise<() => Promise<PublishResult>> {
     if (videoData && videoData.mimeType !== "video/mp4") {
-      throw new Error(
+      throw publishRefusal(
         `LinkedIn takes MP4 videos only; this one is ${videoData.mimeType}`,
       );
     }

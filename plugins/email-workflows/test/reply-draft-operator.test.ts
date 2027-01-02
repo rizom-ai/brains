@@ -40,6 +40,7 @@ interface ReplyDraftFixture {
 
 async function createFixture(
   generatedReply?: string,
+  message: EmailSourceMessage = sourceMessage,
 ): Promise<ReplyDraftFixture> {
   const harness = createPluginHarness({ logContext: "reply-draft-test" });
   await harness.installPlugin(createMailItemPlugin());
@@ -98,7 +99,7 @@ async function createFixture(
         message: EmailSourceMessage;
       }> => {
         sourceReads += 1;
-        return { kind: "available" as const, message: sourceMessage };
+        return { kind: "available" as const, message };
       },
     },
     prompt: "Use a direct, warm professional voice.",
@@ -327,6 +328,34 @@ describe("EmailReplyDraftOperator", () => {
     expect(deliveries).toHaveLength(3);
     expect(deliveries[2]?.idempotencyKey).toMatch(/-revision-2$/);
     expect(deliveries[2]?.idempotencyKey).not.toBe(idempotencyKey);
+  });
+
+  it("sends nothing when the email names no address to answer", async () => {
+    const { from: _from, replyTo: _replyTo, ...nameless } = sourceMessage;
+    const fixture = await createFixture(undefined, nameless);
+    const actor = { permissionLevel: "admin" as const };
+    const deliveries: ChannelDeliveryInput[] = [];
+    const registry = fixture.harness.getMockShell().getChannelRegistry();
+    registry.registerDescriptor("email", {
+      type: "email",
+      displayName: "Email",
+      subjectLabel: "Email address",
+    });
+    registry.registerDeliveryProvider("email", {
+      channelType: "email",
+      isAvailable: async () => true,
+      send: async (input) => {
+        deliveries.push(input);
+        return { status: "sent" as const };
+      },
+    });
+    registry.finalize();
+    await fixture.operator.generate(fixture.itemId, actor);
+
+    await expect(
+      fixture.operator.sendConfirmed(fixture.itemId, 1, actor),
+    ).rejects.toThrow("The email names no address to answer");
+    expect(deliveries).toEqual([]);
   });
 
   it("keeps a revision saved while the one before it is sent", async () => {

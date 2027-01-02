@@ -27,6 +27,8 @@ interface ReviewInput {
   state: ClassRuntimeState;
   pending: Iterable<unknown>;
   files: ReadonlyMap<string, string>;
+  /** Links in the content, which the brain writes and deletes nothing through. */
+  links: readonly { path: string; target: string }[];
   git?: ((args: string[]) => Promise<string>) | undefined;
 }
 
@@ -92,6 +94,7 @@ export async function reviewRestoredExports(
   // Bind the entire worktree, including ignored files, binary sidecars and
   // custom placements which cannot be interpreted without a live registry.
   for (const entry of input.files) bind(entry);
+  for (const { path, target } of input.links) bind([path, target]);
   const base = runtimeStateSyncBase(input.state);
   const lines: string[] = [];
   for (const row of input.pending) {
