@@ -1,5 +1,29 @@
 # @brains/plugins
 
+## 0.2.0-alpha.1349
+
+### Patch Changes
+
+- [#2232](https://github.com/rizom-ai/brains/pull/2232) [`05a29c9`](https://github.com/rizom-ai/brains/commit/05a29c96b0d9f07ed9a3c9312fd1db70e0b7c5ce) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain now keeps who last changed each record. A record's page in Studio says "Last changed by" with the member's name under "Added by", and a document's page lists it among its facts. The name is the last person who changed the record, in Studio, in a conversation, over MCP, or through the drive that Obsidian and Neovim use. The brain's own upkeep, such as tagging and summaries, does not count as a change, so the name stays that of the last person. Only the brain's own members are told: visitors and other brains are not. A record nobody has changed since it was made says nothing, and a change that arrives through the content repository leaves the name as it was.
+- Updated dependencies [[`05a29c9`](https://github.com/rizom-ai/brains/commit/05a29c96b0d9f07ed9a3c9312fd1db70e0b7c5ce)]:
+  - @brains/entity-service@0.2.0-alpha.1349
+  - @brains/ai-service@0.2.0-alpha.1349
+  - @brains/content-service@0.2.0-alpha.1349
+  - @brains/identity-service@0.2.0-alpha.1349
+  - @brains/atproto-contracts@0.2.0-alpha.1349
+  - @brains/content-formatters@0.2.0-alpha.1349
+  - @brains/contracts@0.2.0-alpha.1349
+  - @brains/operation-context@0.2.0-alpha.1349
+  - @brains/site-composition@0.2.0-alpha.1349
+  - @brains/utils@0.2.0-alpha.1349
+  - @brains/conversation-service@0.2.0-alpha.1349
+  - @brains/job-queue@0.2.0-alpha.1349
+  - @brains/mcp-service@0.2.0-alpha.1349
+  - @brains/messaging-service@0.2.0-alpha.1349
+  - @brains/recurring-checks@0.2.0-alpha.1349
+  - @brains/runtime-state@0.2.0-alpha.1349
+  - @brains/templates@0.2.0-alpha.1349
+
 ## 0.2.0-alpha.1348
 
 ### Patch Changes
