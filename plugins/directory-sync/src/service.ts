@@ -13,7 +13,7 @@ import {
 } from "./lib/broker/health";
 import { resolveGitRemoteUrl } from "./lib/git-options";
 import { checkoutBranch } from "./lib/local-checkout";
-import { GIT_CONNECT_REFUSED } from "./lib/git-connect-refusal";
+import { GIT_CONNECT_REFUSED, refusalMessage } from "./lib/git-connect-refusal";
 import {
   createOwnerRecoveryReplay,
   createOwnerRecovery,
@@ -466,7 +466,8 @@ export class DirectorySyncService implements OwnerGitSync {
     gitSync: BrokerGitSync,
   ): Promise<string | undefined> {
     if (this.isGitConfigured()) {
-      return (await gitSync.initialize()) ? GIT_CONNECT_REFUSED : undefined;
+      const refused = await gitSync.initialize();
+      return refused && refusalMessage(refused, this.config.git?.branch);
     }
     try {
       await gitSync.initialize();
@@ -646,7 +647,7 @@ export class DirectorySyncService implements OwnerGitSync {
     context: DirectorySyncContext,
     syncPath: string,
   ): DirectorySync {
-    const directorySync = new DirectorySync(
+    return new DirectorySync(
       {
         syncPath,
         autoSync: this.config.autoSync,
@@ -662,7 +663,6 @@ export class DirectorySyncService implements OwnerGitSync {
       },
       this.pendingDeletes,
     );
-    return directorySync;
   }
 
   /**
