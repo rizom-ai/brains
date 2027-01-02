@@ -99,7 +99,7 @@ export const gitSyncStatusSchema: z.ZodObject<
    * connection could not, and no sync has since.
    */
   connected: z.boolean(),
-  /** Only for a repository connected in Studio; absent while it syncs. */
+  /** Why a repository is not synced now; absent while it is. */
   notSyncing: notSyncingSchema.optional(),
   /** Why the brain is not with the repository its owner moves it to yet. */
   moving: notSyncingSchema.optional(),

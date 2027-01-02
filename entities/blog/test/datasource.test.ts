@@ -6,6 +6,7 @@ import type {
   DataSource,
 } from "@brains/plugins";
 import { z } from "@brains/utils/zod";
+import { generateIdFromText } from "@brains/utils/string-utils";
 import { blogPlugin } from "./blog-plugin";
 import { createMockPost } from "./fixtures/blog-entities";
 
@@ -192,6 +193,23 @@ describe("the blog data source", () => {
       ).toEqual([1, 2, 3]);
       expect(result.post.frontmatter.seriesIndex).toBe(2);
       expect(result.post.frontmatter.seriesName).toBe("My Series");
+    });
+
+    it("links to the page of a series whose name has no letters", async () => {
+      seed([
+        createMockPost("post-1", "Party", "party", "published", {
+          publishedAt: "2025-01-01T10:00:00.000Z",
+          seriesName: "🎉",
+        }),
+      ]);
+
+      const result = await datasource.fetch(
+        { entityType: "post", query: { id: "party" } },
+        singlePostSchema,
+        mockContext,
+      );
+
+      expect(result.post.seriesUrl).toBe(`/series/${generateIdFromText("🎉")}`);
     });
 
     it("should handle first post (no prev)", async () => {
