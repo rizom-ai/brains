@@ -1,5 +1,24 @@
 # @brains/directory-sync
 
+## 0.2.0-alpha.1341
+
+### Patch Changes
+
+- [#2218](https://github.com/rizom-ai/brains/pull/2218) [`c5ccd73`](https://github.com/rizom-ai/brains/commit/c5ccd7340280a446d4edb460bbf23e9c0a7622c9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When a Git pull meets a change the brain made to the same lines, the brain's version now stays for every kind of entry. Before, that held for Markdown files only. A form, a language version, a reference or a Studio grouping that was edited on both sides took the repository's text, and the edit made in the brain was gone without a word. The repository's text is now kept as a conflict in the Inbox, as it already was for notes and posts.
+
+  A document's details are merged one by one. If you make a PDF private while a colleague corrects its file name in the repository, the PDF is private and has the new name; before, it was shared again. When both sides change the same detail, the brain's stays and **Settings → Sync** names the file.
+
+  A conflicting file whose header is broken no longer stops every later sync. Its text goes to the Inbox, for Admins only.
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1341
+  - @brains/image@0.2.0-alpha.1341
+  - @brains/entity-placement@0.2.0-alpha.1341
+  - @brains/content-formatters@0.2.0-alpha.1341
+  - @brains/contracts@0.2.0-alpha.1341
+  - @brains/document@0.2.0-alpha.1341
+  - @brains/utils@0.2.0-alpha.1341
+
 ## 0.2.0-alpha.1340
 
 ### Patch Changes

@@ -1,5 +1,19 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1341
+
+### Patch Changes
+
+- [#2218](https://github.com/rizom-ai/brains/pull/2218) [`c5ccd73`](https://github.com/rizom-ai/brains/commit/c5ccd7340280a446d4edb460bbf23e9c0a7622c9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When a Git pull meets a change the brain made to the same lines, the brain's version now stays for every kind of entry. Before, that held for Markdown files only. A form, a language version, a reference or a Studio grouping that was edited on both sides took the repository's text, and the edit made in the brain was gone without a word. The repository's text is now kept as a conflict in the Inbox, as it already was for notes and posts.
+
+  A document's details are merged one by one. If you make a PDF private while a colleague corrects its file name in the repository, the PDF is private and has the new name; before, it was shared again. When both sides change the same detail, the brain's stays and **Settings → Sync** names the file.
+
+  A conflicting file whose header is broken no longer stops every later sync. Its text goes to the Inbox, for Admins only.
+
+- [#2213](https://github.com/rizom-ai/brains/pull/2213) [`482219e`](https://github.com/rizom-ai/brains/commit/482219e1f3bad73fa7ec5ff47ae2b114fcc1b358) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Generating an image never writes over a picture that only has the same name. Before, asking for an image titled "Passport" replaced a photo saved as "Passport", with its description, and every page that showed the photo showed the new image. That also happened when the photo was private and the person asking could not see it, and when a social post or a generated entry got a graphic whose name was taken. The new image now gets the next free name, such as `passport-2`, and the photo stays as it was.
+
+  Asking again for the cover of an entry still replaces the cover that was generated for that entry before, and an image that failed is still tried again in place.
+
 ## 0.2.0-alpha.1340
 
 ### Patch Changes

@@ -1,5 +1,32 @@
 # @brains/plugins
 
+## 0.2.0-alpha.1341
+
+### Patch Changes
+
+- [#2213](https://github.com/rizom-ai/brains/pull/2213) [`482219e`](https://github.com/rizom-ai/brains/commit/482219e1f3bad73fa7ec5ff47ae2b114fcc1b358) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Generating an image never writes over a picture that only has the same name. Before, asking for an image titled "Passport" replaced a photo saved as "Passport", with its description, and every page that showed the photo showed the new image. That also happened when the photo was private and the person asking could not see it, and when a social post or a generated entry got a graphic whose name was taken. The new image now gets the next free name, such as `passport-2`, and the photo stays as it was.
+
+  Asking again for the cover of an entry still replaces the cover that was generated for that entry before, and an image that failed is still tried again in place.
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1341
+  - @brains/content-formatters@0.2.0-alpha.1341
+  - @brains/contracts@0.2.0-alpha.1341
+  - @brains/operation-context@0.2.0-alpha.1341
+  - @brains/site-composition@0.2.0-alpha.1341
+  - @brains/utils@0.2.0-alpha.1341
+  - @brains/ai-service@0.2.0-alpha.1341
+  - @brains/content-service@0.2.0-alpha.1341
+  - @brains/conversation-service@0.2.0-alpha.1341
+  - @brains/entity-service@0.2.0-alpha.1341
+  - @brains/identity-service@0.2.0-alpha.1341
+  - @brains/job-queue@0.2.0-alpha.1341
+  - @brains/mcp-service@0.2.0-alpha.1341
+  - @brains/messaging-service@0.2.0-alpha.1341
+  - @brains/recurring-checks@0.2.0-alpha.1341
+  - @brains/runtime-state@0.2.0-alpha.1341
+  - @brains/templates@0.2.0-alpha.1341
+
 ## 0.2.0-alpha.1340
 
 ### Patch Changes
