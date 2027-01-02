@@ -855,10 +855,11 @@ export type EntityGenerationResult<
       readonly id?: string | undefined;
       /**
        * How visible the entity is. Unset, a generation written from a source
-       * entry is no more visible than that source (or than the allocated
-       * entity, when that is more private); one with no source is public,
-       * or keeps its allocated entity's visibility. Either way it is never
-       * more visible than its requester may write.
+       * entry is no more visible than that source, and one with no source is
+       * public. An allocated entity is never made more visible by it: it
+       * keeps the visibility it has when the text is saved, unless this is
+       * more private. Either way it is never more visible than its requester
+       * may write.
        */
       readonly visibility?: EntityVisibility | undefined;
       /** Extra fields merged into the job's success result. */
