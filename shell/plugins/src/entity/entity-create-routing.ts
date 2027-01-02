@@ -723,6 +723,16 @@ export class EntityCreateRouter {
         },
       });
       if (
+        pending.existingEntity !== undefined &&
+        placeholder.fills?.(pending.existingEntity) === false
+      ) {
+        return this.applyDeduplicatedQueuedCreate(
+          queued,
+          placeholder,
+          executionContext,
+        );
+      }
+      if (
         placeholder.visibility !== undefined &&
         pending.existingEntity !== undefined &&
         pending.existingEntity.visibility !== placeholder.visibility

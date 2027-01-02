@@ -176,6 +176,13 @@
       "when": 1798551320668,
       "tag": "0024_setup_link_mailing",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1798844366429,
+      "tag": "0025_retired_usernames",
+      "breakpoints": true
     }
   ]
 }

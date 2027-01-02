@@ -339,6 +339,17 @@ a file is gone and a new one of the same type is there
 
 The rule is the same for a Git pull and for the synced directory. To rename and edit a file without losing its comments and translations, sync the rename first and the edit after it. The watcher waits three seconds after a file is removed, so that a file that turns up under a new name is recognized as a rename. Links to the old name are not rewritten. With `deleteOnFileRemoval` off, the old entity stays and the renamed file is imported as a new one.
 
+### Files that are not UTF-8
+
+Markdown and YAML files must be UTF-8 text. Some older programs, mostly on Windows, save text in another encoding. The brain cannot read such a file as its author wrote it, so it leaves the file as it is.
+
+```text
+a Markdown or YAML file is not UTF-8, or holds a NUL character
+  -> it is not imported, and an issue under **Sync** and in directory-sync_status names the file
+  -> an entity whose file it is stays in the brain, and the file is not written over
+       -> an issue names the file; once it is saved as UTF-8 it is imported
+```
+
 ### Symbolic links
 
 Symbolic links in the sync directory are not followed, whether a pull brought them or someone made them there. The brain reads, writes, renames and deletes nothing through one, and the link itself stays as it is. The sync directory itself may be a link.
@@ -467,7 +478,8 @@ git merge --no-edit refs/remotes/origin/main
 This means:
 
 - changes to different files, or to different parts of one file, merge normally;
-- when both the brain and the remote changed the same lines of a Markdown file, the brain's version stays and the remote's version is kept as a conflict in the Inbox, where it can be applied over the current version or dismissed;
+- when both the brain and the remote changed the same lines of an entry's file, Markdown or YAML, the brain's version stays and the remote's version is kept as a conflict in the Inbox, where it can be applied over the current version or dismissed;
+- in the details file beside a document (`contract.pdf.meta.json`), each detail only one side changed is taken. One both changed, such as who may read the document, keeps the brain's value, and the sync issues name the file;
 - a file the remote deleted while the brain changed it stays, and its entity is not deleted;
 - a file the brain deleted while the remote changed it comes back;
 - a binary file both sides changed takes the remote's version.
