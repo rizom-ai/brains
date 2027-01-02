@@ -353,6 +353,38 @@ esac
     );
   });
 
+  it("makes a second capture in the second the first one ended", async () => {
+    const host = await fakeHost();
+    const clock = join(host.hostRoot, "..", "clock");
+    await writeFile(clock, "1800000000");
+    // Time stands still, except for whoever waits.
+    await writeFile(
+      join(host.fakeBin, "date"),
+      `#!/usr/bin/env bash
+case "$*" in
+  *-d*) exec ${Bun.which("date")} "$@" ;;
+  *) exec ${Bun.which("date")} -d "@$(cat "${clock}")" "$@" ;;
+esac
+`,
+      { mode: 0o755 },
+    );
+    await writeFile(
+      join(host.fakeBin, "sleep"),
+      `#!/usr/bin/env bash\necho $(($(cat "${clock}") + $1)) >"${clock}"\n`,
+      { mode: 0o755 },
+    );
+
+    const first = await runBackup(host, "verified");
+    const second = await runBackup(host, "verified");
+
+    expect(first).toMatchObject({ exitCode: 0, stderr: "" });
+    expect(second).toMatchObject({ exitCode: 0, stderr: "" });
+    expect(await snapshots(host.backupRoot)).toEqual([
+      `predeploy-${HANDLE}-abcdef012345-20270115T080000Z`,
+      `predeploy-${HANDLE}-abcdef012345-20270115T080001Z`,
+    ]);
+  });
+
   it("leaves nothing behind when the capture fails", async () => {
     const host = await fakeHost();
     const earlier = `predeploy-${HANDLE}-aaaaaaaaaaaa-20200101T000000Z`;
