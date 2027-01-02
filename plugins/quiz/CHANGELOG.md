@@ -1,5 +1,16 @@
 # @brains/quiz
 
+## 0.2.0-alpha.1352
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1352
+  - @brains/forms@0.2.0-alpha.1352
+  - @rizom/brain-ui@0.2.0-alpha.1352
+  - @brains/content-formatters@0.2.0-alpha.1352
+  - @brains/utils@0.2.0-alpha.1352
+
 ## 0.2.0-alpha.1351
 
 ### Patch Changes
