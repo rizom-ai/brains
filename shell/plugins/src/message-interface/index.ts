@@ -200,6 +200,14 @@ export {
 } from "./message-attribution";
 
 export {
+  channelActorRef,
+  resolveChannelIdentity,
+  type ChannelIdentity,
+  type ChannelIdentityAccess,
+  type ChannelPermissionLookup,
+} from "./channel-identity";
+
+export {
   buildCoalescedInput,
   type CoalescedInputMessage,
   type CoalescedInputMetadata,
