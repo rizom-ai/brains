@@ -1,5 +1,15 @@
 # @brains/content-pipeline
 
+## 0.2.0-alpha.1347
+
+### Patch Changes
+
+- [#2226](https://github.com/rizom-ai/brains/pull/2226) [`66692d6`](https://github.com/rizom-ai/brains/commit/66692d6c5bf0114ec5d8aaa26b649ae71181e64c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Scheduled posts keep their times when the brain starts once without the key of the service they publish to, as during a key change. Before, that start forgot every chosen time, and the next one marked the posts Failed. Nothing is sent while the key is missing. A post whose time passed meanwhile goes out at the first start that has the key.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1347
+  - @brains/contracts@0.2.0-alpha.1347
+  - @brains/utils@0.2.0-alpha.1347
+
 ## 0.2.0-alpha.1346
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @brains/ops
 
+## 0.2.0-alpha.1347
+
+### Patch Changes
+
+- [#2216](https://github.com/rizom-ai/brains/pull/2216) [`652d349`](https://github.com/rizom-ai/brains/commit/652d3495562683cb16f56b19afa4ddcf480f4cd7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Two pre-deploy backups for the same version in the same second now both succeed. A snapshot is named after the second it was made in, so the second one found its name taken, and the deploy stopped with exit 1 and no message. It now waits for the next second. In an existing deployment, take over `deploy/scripts/create-predeploy-backup.ts` with `brain init . --deploy`, or `brains-ops upgrade .` in a fleet repository.
+
 ## 0.2.0-alpha.1346
 
 No changes in this release.
