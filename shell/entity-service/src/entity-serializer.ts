@@ -693,6 +693,8 @@ export class EntitySerializer {
       ...(entityData.fromBrains?.length
         ? { fromBrains: entityData.fromBrains }
         : {}),
+      ...(entityData.createdBy && { createdBy: entityData.createdBy }),
+      ...(entityData.updatedBy && { updatedBy: entityData.updatedBy }),
       ...(entityData.frozen && { frozen: true }),
     };
     // A declared type reads back its decoded body; its source is the stored

@@ -1,7 +1,7 @@
 {
   "name": "@brains/media-page-composer",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1347",
+  "version": "0.2.0-alpha.1349",
   "dependencies": {
     "@brains/contracts": "workspace:*",
     "@brains/media-renderer": "workspace:*",

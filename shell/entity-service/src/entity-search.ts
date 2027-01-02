@@ -1,3 +1,4 @@
+import type { ActorRef } from "@brains/contracts";
 import type { EntitySearchDB } from "./db";
 import {
   type BaseEntity,
@@ -23,6 +24,7 @@ import { readerConditions, withheldFromPeerBrain } from "./reader-conditions";
 import type { FreezeRegistry } from "./entity-type-config";
 import { currentEntities, frozenColumn } from "./current-entities";
 import { noteEntryRead } from "./peer-content-reads";
+import { makerFor } from "./maker-reads";
 import { SemanticIndexingDisabledError } from "./errors";
 import {
   publishedAcrossTypesCondition,
@@ -59,6 +61,8 @@ const searchColumns = {
   visibility: entities.visibility,
   groups: entities.groups,
   fromBrains: entities.fromBrains,
+  createdBy: entities.createdBy,
+  updatedBy: entities.updatedBy,
   created: entities.created,
   updated: entities.updated,
   metadata: entities.metadata,
@@ -317,7 +321,7 @@ export class EntitySearch {
       .limit(options.limit)
       .offset(options.offset);
     options.signal?.throwIfAborted();
-    return this.mapSearchResults(results, query);
+    return this.mapSearchResults(results, query, options.visibilityScope);
   }
 
   /**
@@ -431,7 +435,7 @@ export class EntitySearch {
       )
       .orderBy(sql`hits.weighted_score DESC`, ...EQUAL_RANK_ORDER);
     signal?.throwIfAborted();
-    return this.mapSearchResults(results, query);
+    return this.mapSearchResults(results, query, options.visibilityScope);
   }
 
   /**
@@ -713,6 +717,8 @@ export class EntitySearch {
       visibility: ContentVisibility;
       groups: string[] | null;
       fromBrains: string[] | null;
+      createdBy: ActorRef | null;
+      updatedBy: ActorRef | null;
       created: number;
       updated: number;
       metadata: unknown;
@@ -720,6 +726,7 @@ export class EntitySearch {
       weighted_score: number;
     }>,
     query: string,
+    visibilityScope: ContentVisibility | undefined,
   ): Promise<SearchResult<BaseEntity>[]> {
     const searchResults: SearchResult<BaseEntity>[] = [];
     const texts =
@@ -739,6 +746,8 @@ export class EntitySearch {
           visibility: row.visibility,
           groups: row.groups,
           fromBrains: row.fromBrains,
+          createdBy: makerFor(row.createdBy, visibilityScope),
+          updatedBy: makerFor(row.updatedBy, visibilityScope),
           created: row.created,
           updated: row.updated,
           metadata,

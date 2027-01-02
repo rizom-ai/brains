@@ -1,5 +1,47 @@
 # @brains/app
 
+## 0.2.0-alpha.1349
+
+### Patch Changes
+
+- Updated dependencies [[`05a29c9`](https://github.com/rizom-ai/brains/commit/05a29c96b0d9f07ed9a3c9312fd1db70e0b7c5ce)]:
+  - @brains/entity-service@0.2.0-alpha.1349
+  - @brains/plugins@0.2.0-alpha.1349
+  - @brains/sdk@0.2.0-alpha.1349
+  - @brains/core@0.2.0-alpha.1349
+  - @brains/chat-repl@0.2.0-alpha.1349
+  - @brains/contracts@0.2.0-alpha.1349
+  - @brains/site-composition@0.2.0-alpha.1349
+  - @brains/theme-base@0.2.0-alpha.1349
+  - @brains/utils@0.2.0-alpha.1349
+  - @brains/conversation-service@0.2.0-alpha.1349
+  - @brains/job-queue@0.2.0-alpha.1349
+  - @brains/mcp-service@0.2.0-alpha.1349
+  - @brains/messaging-service@0.2.0-alpha.1349
+  - @brains/runtime-state@0.2.0-alpha.1349
+  - @brains/templates@0.2.0-alpha.1349
+
+## 0.2.0-alpha.1348
+
+### Patch Changes
+
+- Updated dependencies [[`c963bc7`](https://github.com/rizom-ai/brains/commit/c963bc78982b23a3fbef578cb5e3093167944dae)]:
+  - @brains/entity-service@0.2.0-alpha.1348
+  - @brains/core@0.2.0-alpha.1348
+  - @brains/plugins@0.2.0-alpha.1348
+  - @brains/sdk@0.2.0-alpha.1348
+  - @brains/chat-repl@0.2.0-alpha.1348
+  - @brains/contracts@0.2.0-alpha.1348
+  - @brains/site-composition@0.2.0-alpha.1348
+  - @brains/theme-base@0.2.0-alpha.1348
+  - @brains/utils@0.2.0-alpha.1348
+  - @brains/conversation-service@0.2.0-alpha.1348
+  - @brains/job-queue@0.2.0-alpha.1348
+  - @brains/mcp-service@0.2.0-alpha.1348
+  - @brains/messaging-service@0.2.0-alpha.1348
+  - @brains/runtime-state@0.2.0-alpha.1348
+  - @brains/templates@0.2.0-alpha.1348
+
 ## 0.2.0-alpha.1347
 
 ### Patch Changes

@@ -2,6 +2,7 @@ import type { Entity } from "./schema/entities";
 import { z } from "@brains/utils/zod";
 import {
   normalizeContentVisibility,
+  type ActorRef,
   type ContentVisibility,
 } from "@brains/contracts";
 import { noteEntryRead } from "./peer-content-reads";
@@ -21,15 +22,23 @@ export interface EntityData {
   visibility: ContentVisibility;
   groups: string[] | null;
   fromBrains: string[] | null;
+  /** Who made the record; null when the brain was not told. */
+  createdBy: ActorRef | null;
+  /** Who last changed the record; null when nobody has since it was made. */
+  updatedBy: ActorRef | null;
   created: number;
   updated: number;
   metadata: Record<string, unknown>;
 }
 
-/** A row given to whoever asked for it, in the shape serializers consume. */
+/**
+ * A row given to whoever asked for it, in the shape serializers consume.
+ * Who made it and who last changed it are left out: only a read that knows
+ * its reader's scope tells them (`readEntityRowFor`).
+ */
 export function readEntityRow(row: Entity): EntityData {
   noteEntryRead(row);
-  return normalizeEntityRow(row);
+  return { ...normalizeEntityRow(row), createdBy: null, updatedBy: null };
 }
 
 /**
@@ -47,6 +56,8 @@ export function normalizeEntityRow(
     visibility: normalizeContentVisibility(row.visibility),
     groups: row.groups,
     fromBrains: row.fromBrains,
+    createdBy: row.createdBy,
+    updatedBy: row.updatedBy,
     created: row.created,
     updated: row.updated,
     metadata: metadataSchema.parse(row.metadata),

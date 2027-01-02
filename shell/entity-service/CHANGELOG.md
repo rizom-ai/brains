@@ -1,5 +1,33 @@
 # @brains/entity-service
 
+## 0.2.0-alpha.1349
+
+### Patch Changes
+
+- [#2232](https://github.com/rizom-ai/brains/pull/2232) [`05a29c9`](https://github.com/rizom-ai/brains/commit/05a29c96b0d9f07ed9a3c9312fd1db70e0b7c5ce) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain now keeps who last changed each record. A record's page in Studio says "Last changed by" with the member's name under "Added by", and a document's page lists it among its facts. The name is the last person who changed the record, in Studio, in a conversation, over MCP, or through the drive that Obsidian and Neovim use. The brain's own upkeep, such as tagging and summaries, does not count as a change, so the name stays that of the last person. Only the brain's own members are told: visitors and other brains are not. A record nobody has changed since it was made says nothing, and a change that arrives through the content repository leaves the name as it was.
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1349
+  - @brains/contracts@0.2.0-alpha.1349
+  - @brains/db@0.2.0-alpha.1349
+  - @brains/operation-context@0.2.0-alpha.1349
+  - @brains/utils@0.2.0-alpha.1349
+  - @brains/job-queue@0.2.0-alpha.1349
+  - @brains/messaging-service@0.2.0-alpha.1349
+
+## 0.2.0-alpha.1348
+
+### Patch Changes
+
+- [#2230](https://github.com/rizom-ai/brains/pull/2230) [`c963bc7`](https://github.com/rizom-ai/brains/commit/c963bc78982b23a3fbef578cb5e3093167944dae) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain now keeps who added each record. Until now a decision recorded by hand said only "Recorded by hand", and no note, document or other record said who made it. A record's page in Studio now says "Added by" with the member's name, a document's page lists it among its facts, and the Memory page says "Recorded by Niels" where it said "Recorded by hand". The name comes from whoever was signed in when the record was made, in Studio, in a conversation, over MCP, or through the drive that Obsidian and Neovim use; it is not taken from what the record says of itself, and later changes leave it alone. Only the brain's own members are told: visitors and other brains are not. Records made before this, and files that arrive through the content repository, name nobody.
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1348
+  - @brains/contracts@0.2.0-alpha.1348
+  - @brains/db@0.2.0-alpha.1348
+  - @brains/operation-context@0.2.0-alpha.1348
+  - @brains/utils@0.2.0-alpha.1348
+  - @brains/job-queue@0.2.0-alpha.1348
+  - @brains/messaging-service@0.2.0-alpha.1348
+
 ## 0.2.0-alpha.1347
 
 ### Patch Changes

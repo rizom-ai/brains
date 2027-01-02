@@ -85,6 +85,7 @@ import { useNoteDrafts } from "./studio-note-drafts";
 import { noteAudienceLabel } from "./studio-home-model";
 import { NotePostDraft } from "./note-post-draft";
 import { OtherBrains } from "./other-brains";
+import { ProvenanceFact } from "./provenance-field";
 import { draftAudiences } from "../../src/note-draft-contract";
 import { saveUnderWay } from "./editor-save-machine";
 import { savesAsYouType } from "./editor-autosave";
@@ -723,6 +724,20 @@ export function StudioEditorPane(
               <ImageWriting.Provider value={writing}>
                 <StudioEditorFields {...props} />
               </ImageWriting.Provider>
+              {mode.kind === "edit" && (
+                <>
+                  <ProvenanceFact
+                    name="madeBy"
+                    label="Added by"
+                    value={mode.entity.madeBy}
+                  />
+                  <ProvenanceFact
+                    name="changedBy"
+                    label="Last changed by"
+                    value={mode.entity.changedBy}
+                  />
+                </>
+              )}
               <StudioSyncDetails
                 syncStatus={props.syncStatus}
                 baselineCommit={props.baselineCommit}

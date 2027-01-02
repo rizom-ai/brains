@@ -78,6 +78,38 @@ export function renderRestoredPointFunction(): string {
 }
 
 /**
+ * A bash function that says which of several running brains to stop, by its
+ * container's name. A deploy that is cut off leaves two: the new one is there
+ * before the proxy sends visitors to it, and the old one until after that. So
+ * the proxy's target is the one to keep.
+ *
+ * It only says so. A deploy that still runs also has two for a moment, and
+ * nothing on the server tells it from one that was cut off: both hold Kamal's
+ * lock.
+ */
+export function renderBrainToStopFunction(): string {
+  return `brain_to_stop() {
+  local id name routes visited="" idle=""
+  routes="$(docker exec kamal-proxy kamal-proxy list 2>/dev/null || true)"
+  for id in "$@"; do
+    name="$(docker inspect "$id" --format '{{.Name}}' 2>/dev/null || echo "$id")"
+    name="\${name#/}"
+    # The proxy knows a container by the first characters of its ID.
+    if [[ "$routes" == *"\${id:0:12}:"* ]]; then visited+=" $name"; else idle+=" $name"; fi
+  done
+  if [ -n "$visited" ] && [ -n "$idle" ]; then
+    echo "Visitors reach$visited. Nothing sends them to$idle."
+    echo "If no other deploy is running, stop that one on the server and deploy again: docker stop --time 30$idle"
+  else
+    idle="$visited$idle"
+    idle="\${idle# }"
+    echo "The proxy does not say which of them visitors reach: \${idle// /, }."
+    echo "If no other deploy is running, stop one of them on the server with docker stop --time 30 <name>, and deploy again: that replaces the other."
+  fi
+}`;
+}
+
+/**
  * Bash functions that copy the files of a brain that cannot make its own
  * snapshot: one that is stopped, unhealthy, restarting or not ready.
  *

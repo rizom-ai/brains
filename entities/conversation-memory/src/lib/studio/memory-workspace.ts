@@ -14,7 +14,7 @@ import {
   type OperatorCaller,
   type ReadDefinition,
 } from "@brains/sdk/services";
-import { SdkError } from "@brains/contracts";
+import { SdkError, type BaseEntity } from "@brains/contracts";
 import { permissionToVisibilityScope } from "@brains/sdk/internal/interface-runtime";
 import type {
   ContentVisibility,
@@ -150,7 +150,8 @@ const dataSchema = z.object({
 type MemoryData = z.output<typeof dataSchema>;
 type Entry = z.output<typeof entrySchema>;
 
-type Claim = DecisionEntity | InsightEntity;
+/** A decision or an insight, with who made it: no type's schema names that. */
+type Claim = (DecisionEntity | InsightEntity) & Pick<BaseEntity, "createdBy">;
 
 const claimSchema: z.ZodUnion<[typeof decisionSchema, typeof insightSchema]> =
   z.union([decisionSchema, insightSchema]);
@@ -181,10 +182,24 @@ function isFresh(claim: Claim, since: string | undefined): boolean {
   return since !== undefined && claim.created > since;
 }
 
+/** The brain's members by id, as the page names whoever recorded an entry. */
+type MemberNames = ReadonlyMap<string, string>;
+
+/**
+ * Where an entry with no channel came from: the member who recorded it,
+ * when the brain was told and they are still a member; by hand otherwise.
+ */
+function recordedBy({ createdBy }: Claim, members: MemberNames): string {
+  const name =
+    createdBy?.kind === "user" ? members.get(createdBy.userId) : undefined;
+  return name ? `Recorded by ${name}` : "Recorded by hand";
+}
+
 function entryOf(
   claim: Claim,
   since: string | undefined,
   replaced: ReadonlyMap<string, string>,
+  members: MemberNames,
 ): Entry {
   const { channelId, channelName, timeRange, status } = claim.metadata;
   const people = peopleOf(claim);
@@ -195,7 +210,7 @@ function entryOf(
     ...(people ? { people } : {}),
     origin: channelId
       ? channelLabel(channelName, channelId)
-      : "Recorded by hand",
+      : recordedBy(claim, members),
     // When it was said, or when it was recorded by hand.
     at: timeRange?.end ?? claim.created,
     status,
@@ -299,6 +314,8 @@ async function pickedUpAlongside(
 async function loadMemory(
   deps: {
     projects?: MemoryContext["projects"];
+    /** The brain's members, to name whoever recorded an entry by hand. */
+    members?: ServiceRuntime["assignableMembers"];
     entityService: Pick<MemoryEntityService, "listEntities" | "search">;
   },
   visibilityScope: ContentVisibility,
@@ -306,6 +323,9 @@ async function loadMemory(
   since: string | undefined,
 ): Promise<MemoryData> {
   const grouping = await deps.projects?.();
+  const members: MemberNames = new Map(
+    ((await deps.members?.()) ?? []).map(({ id, name }) => [id, name]),
+  );
   const projects = await projectMemory(
     grouping,
     visibilityScope,
@@ -394,9 +414,9 @@ async function loadMemory(
     ? [
         ...matches.filter(holds),
         ...matches.filter((claim) => !holds(claim)),
-      ].map((claim) => entryOf(claim, since, replaced))
+      ].map((claim) => entryOf(claim, since, replaced, members))
     : narrowed(everything ? claims : holding)
-        .map((claim) => entryOf(claim, since, replaced))
+        .map((claim) => entryOf(claim, since, replaced, members))
         .sort((a, b) => b.at.localeCompare(a.at));
 
   const channels = [
@@ -447,7 +467,7 @@ async function loadMemory(
     ...(opened
       ? {
           selected: {
-            ...entryOf(opened, since, replaced),
+            ...entryOf(opened, since, replaced, members),
             ...(grouping &&
               original && { projects: projectsOf(grouping, original) }),
             replaces: claims
@@ -893,7 +913,10 @@ export const MEMORY_WORKSPACE_ID = "conversation-memory:memory";
  * is a visit, and the navigation counting its badge is not.
  */
 export async function registerMemoryWorkspace(
-  runtime: Pick<ServiceRuntime, "studio" | "classRuntimeState">,
+  runtime: Pick<
+    ServiceRuntime,
+    "studio" | "classRuntimeState" | "assignableMembers"
+  >,
   context: {
     projects?: MemoryContext["projects"];
     readonly entityService: Pick<
@@ -924,7 +947,7 @@ export async function registerMemoryWorkspace(
             if (visit) await visits.set(caller.actor.id, visit);
             const asked = query.get(memoryPageQuerySchema);
             const memory = await loadMemory(
-              context,
+              { ...context, members: () => runtime.assignableMembers() },
               permissionToVisibilityScope(caller.permission),
               asked,
               // The navigation counts what the reader has not seen at all.
