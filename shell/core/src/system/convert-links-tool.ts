@@ -15,6 +15,7 @@ import {
 } from "@brains/utils/wiki-link";
 import { getErrorMessage } from "@brains/utils/error";
 import { headerlessDocument } from "@brains/utils/markdown-frontmatter";
+import { percentDecoded } from "@brains/utils/percent-encoding";
 import { z } from "@brains/utils/zod";
 import type { SystemServices } from "./types";
 import { createConfirmationGate, createSystemTool } from "./tool-helpers";
@@ -45,9 +46,12 @@ const named = (
     ) ?? entity.id,
 });
 
+/** A person typed the address: a percent sign may be only that. */
+const decoded = (address: string): string => percentDecoded(address) ?? address;
+
 /** A page address without its trailing slash: `/posts/a/` is `/posts/a`. */
 const pagePath = (url: URL): string =>
-  decodeURIComponent(url.pathname).replace(/(?<=.)\/+$/, "");
+  decoded(url.pathname).replace(/(?<=.)\/+$/, "");
 
 /**
  * What a Markdown link names on this brain: an entry by `type:id`, the
@@ -86,7 +90,7 @@ function markdownLinkResolver(
     const url = new URL(href, site);
     const entries = pages.get(pagePath(url));
     if (!entries) return undefined;
-    const heading = decodeURIComponent(url.hash.slice(1));
+    const heading = decoded(url.hash.slice(1));
     return { entries, ...(heading ? { heading } : {}) };
   };
 }

@@ -197,3 +197,20 @@ it("adds nothing when the picker is closed while its image uploads", async () =>
   expect(text()).toContain(image);
   expect(document.querySelector("[data-body-image-picker]")).toBeNull();
 });
+
+it("opens an entry with an image whose address has a stray percent sign", async () => {
+  entries.push(
+    fakeEntry(
+      "note",
+      "sale",
+      { title: "sale" },
+      "All gone.\n\n![All of it](entity://image/100%)\n\nThanks.",
+    ),
+  );
+
+  await open("/studio/entities/note/sale", "Thanks.");
+
+  expect(
+    document.querySelector(".cm-live-image-caption")?.textContent,
+  ).toContain("All of it");
+});

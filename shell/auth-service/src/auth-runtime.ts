@@ -206,11 +206,15 @@ export class AuthRuntime {
       this.runtimeDatabase,
     );
     this.sessionStore = new RuntimeAuthSessionStore(this.runtimeDatabase);
-    this.refreshTokenStore = new RuntimeRefreshTokenStore(this.runtimeDatabase);
+    this.refreshTokenStore = new RuntimeRefreshTokenStore(
+      this.runtimeDatabase,
+      this.keyStore,
+    );
     this.appPasswordStore = new RuntimeAppPasswordStore(this.runtimeDatabase);
     this.peerTrustStore = new RuntimeA2APeerTrustStore(this.runtimeDatabase);
     this.passkeyService = new PasskeyService({
       runtimeDatabase: this.runtimeDatabase,
+      keyStore: this.keyStore,
       ...(options.logger ? { logger: options.logger } : {}),
     });
     const setupStateStore = new RuntimeSetupStateStore(this.runtimeDatabase);

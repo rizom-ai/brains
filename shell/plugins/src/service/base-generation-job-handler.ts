@@ -3,6 +3,7 @@ import {
   failedGeneration,
   generationMachine,
   internalFullScope,
+  isVisibleWithinScope,
   type ContentVisibility,
 } from "@brains/entity-service";
 import { BaseJobHandler } from "@brains/job-queue";
@@ -148,10 +149,19 @@ export interface GeneratedContent {
    */
   followUps?: Record<string, unknown>;
   /**
-   * The visibility to write the entity at. Unset, a new entity is public and
-   * a pre-allocated stub keeps its own.
+   * The visibility the text may have. Unset, a new entity is public. A
+   * pre-allocated stub keeps its own, as it is when the text is saved, unless
+   * this is more private.
    */
   visibility?: ContentVisibility;
+}
+
+/** The more private of two visibilities. */
+export function morePrivate(
+  held: ContentVisibility | undefined,
+  next: ContentVisibility,
+): ContentVisibility {
+  return held === undefined || isVisibleWithinScope(held, next) ? next : held;
 }
 
 /** A generation's text is the brain's own, unless it was handed a person's. */
@@ -649,7 +659,14 @@ export abstract class BaseGenerationJobHandler<
           : {
               ...existing,
               ...this.mergeStubWithGenerated(existing, generated),
-              ...(generated.visibility && { visibility: generated.visibility }),
+              // Whoever may read it was chosen for the entry, perhaps while
+              // its text was written: the text never opens it.
+              ...(generated.visibility && {
+                visibility: morePrivate(
+                  existing.visibility,
+                  generated.visibility,
+                ),
+              }),
             },
       write: async (entity, expectedContentHash) => {
         try {

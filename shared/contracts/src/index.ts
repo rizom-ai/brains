@@ -387,6 +387,7 @@ export {
 } from "./auth-admin";
 export {
   AUTH_ACCOUNT_MUTATION_ACTIONS,
+  externalPeerIdSchema,
   personDisplayNameSchema,
   type AuthAccountAppPassword,
   type AuthAccountAppPasswordSecret,

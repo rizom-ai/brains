@@ -1,5 +1,131 @@
 # @brains/core
 
+## 0.2.0-alpha.1359
+
+### Patch Changes
+
+- Updated dependencies [[`d0357e4`](https://github.com/rizom-ai/brains/commit/d0357e44b0a4ae6d525e547ca0719bd0ef230a1f)]:
+  - @brains/utils@0.2.0-alpha.1359
+  - @brains/atproto-contracts@0.2.0-alpha.1359
+  - @brains/contracts@0.2.0-alpha.1359
+  - @brains/image@0.2.0-alpha.1359
+  - @brains/site-composition@0.2.0-alpha.1359
+  - @brains/http-host@0.2.0-alpha.1359
+  - @brains/plugins@0.2.0-alpha.1359
+  - @brains/recurring-checks@0.2.0-alpha.1359
+  - @brains/runtime-state@0.2.0-alpha.1359
+  - @brains/scheduler@0.2.0-alpha.1359
+  - @brains/templates@0.2.0-alpha.1359
+  - @brains/operation-context@0.2.0-alpha.1359
+
+## 0.2.0-alpha.1358
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1358
+  - @brains/contracts@0.2.0-alpha.1358
+  - @brains/image@0.2.0-alpha.1358
+  - @brains/operation-context@0.2.0-alpha.1358
+  - @brains/site-composition@0.2.0-alpha.1358
+  - @brains/utils@0.2.0-alpha.1358
+  - @brains/http-host@0.2.0-alpha.1358
+  - @brains/plugins@0.2.0-alpha.1358
+  - @brains/recurring-checks@0.2.0-alpha.1358
+  - @brains/runtime-state@0.2.0-alpha.1358
+  - @brains/scheduler@0.2.0-alpha.1358
+  - @brains/templates@0.2.0-alpha.1358
+
+## 0.2.0-alpha.1357
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1357
+  - @brains/contracts@0.2.0-alpha.1357
+  - @brains/image@0.2.0-alpha.1357
+  - @brains/operation-context@0.2.0-alpha.1357
+  - @brains/site-composition@0.2.0-alpha.1357
+  - @brains/utils@0.2.0-alpha.1357
+  - @brains/http-host@0.2.0-alpha.1357
+  - @brains/plugins@0.2.0-alpha.1357
+  - @brains/recurring-checks@0.2.0-alpha.1357
+  - @brains/runtime-state@0.2.0-alpha.1357
+  - @brains/scheduler@0.2.0-alpha.1357
+  - @brains/templates@0.2.0-alpha.1357
+
+## 0.2.0-alpha.1356
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1356
+  - @brains/contracts@0.2.0-alpha.1356
+  - @brains/image@0.2.0-alpha.1356
+  - @brains/operation-context@0.2.0-alpha.1356
+  - @brains/site-composition@0.2.0-alpha.1356
+  - @brains/utils@0.2.0-alpha.1356
+  - @brains/http-host@0.2.0-alpha.1356
+  - @brains/plugins@0.2.0-alpha.1356
+  - @brains/recurring-checks@0.2.0-alpha.1356
+  - @brains/runtime-state@0.2.0-alpha.1356
+  - @brains/scheduler@0.2.0-alpha.1356
+  - @brains/templates@0.2.0-alpha.1356
+
+## 0.2.0-alpha.1355
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1355
+  - @brains/contracts@0.2.0-alpha.1355
+  - @brains/image@0.2.0-alpha.1355
+  - @brains/operation-context@0.2.0-alpha.1355
+  - @brains/site-composition@0.2.0-alpha.1355
+  - @brains/utils@0.2.0-alpha.1355
+  - @brains/http-host@0.2.0-alpha.1355
+  - @brains/plugins@0.2.0-alpha.1355
+  - @brains/recurring-checks@0.2.0-alpha.1355
+  - @brains/runtime-state@0.2.0-alpha.1355
+  - @brains/scheduler@0.2.0-alpha.1355
+  - @brains/templates@0.2.0-alpha.1355
+
+## 0.2.0-alpha.1354
+
+### Patch Changes
+
+- Updated dependencies [[`72338be`](https://github.com/rizom-ai/brains/commit/72338bef691707579761359cfc6734948624205f)]:
+  - @brains/contracts@0.2.0-alpha.1354
+  - @brains/atproto-contracts@0.2.0-alpha.1354
+  - @brains/operation-context@0.2.0-alpha.1354
+  - @brains/site-composition@0.2.0-alpha.1354
+  - @brains/http-host@0.2.0-alpha.1354
+  - @brains/plugins@0.2.0-alpha.1354
+  - @brains/templates@0.2.0-alpha.1354
+  - @brains/image@0.2.0-alpha.1354
+  - @brains/recurring-checks@0.2.0-alpha.1354
+  - @brains/utils@0.2.0-alpha.1354
+  - @brains/runtime-state@0.2.0-alpha.1354
+  - @brains/scheduler@0.2.0-alpha.1354
+
+## 0.2.0-alpha.1353
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1353
+  - @brains/contracts@0.2.0-alpha.1353
+  - @brains/image@0.2.0-alpha.1353
+  - @brains/operation-context@0.2.0-alpha.1353
+  - @brains/site-composition@0.2.0-alpha.1353
+  - @brains/utils@0.2.0-alpha.1353
+  - @brains/http-host@0.2.0-alpha.1353
+  - @brains/plugins@0.2.0-alpha.1353
+  - @brains/recurring-checks@0.2.0-alpha.1353
+  - @brains/runtime-state@0.2.0-alpha.1353
+  - @brains/scheduler@0.2.0-alpha.1353
+  - @brains/templates@0.2.0-alpha.1353
+
 ## 0.2.0-alpha.1352
 
 ### Patch Changes

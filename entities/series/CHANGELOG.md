@@ -1,5 +1,90 @@
 # @brains/series
 
+## 0.2.0-alpha.1359
+
+### Patch Changes
+
+- Updated dependencies [[`d0357e4`](https://github.com/rizom-ai/brains/commit/d0357e44b0a4ae6d525e547ca0719bd0ef230a1f)]:
+  - @brains/utils@0.2.0-alpha.1359
+  - @brains/sdk@0.2.0-alpha.1359
+  - @rizom/brain-ui@0.2.0-alpha.1359
+  - @brains/atproto-contracts@0.2.0-alpha.1359
+  - @brains/content-formatters@0.2.0-alpha.1359
+  - @brains/contracts@0.2.0-alpha.1359
+
+## 0.2.0-alpha.1358
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1358
+  - @rizom/brain-ui@0.2.0-alpha.1358
+  - @brains/atproto-contracts@0.2.0-alpha.1358
+  - @brains/content-formatters@0.2.0-alpha.1358
+  - @brains/contracts@0.2.0-alpha.1358
+  - @brains/utils@0.2.0-alpha.1358
+
+## 0.2.0-alpha.1357
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1357
+  - @rizom/brain-ui@0.2.0-alpha.1357
+  - @brains/atproto-contracts@0.2.0-alpha.1357
+  - @brains/content-formatters@0.2.0-alpha.1357
+  - @brains/contracts@0.2.0-alpha.1357
+  - @brains/utils@0.2.0-alpha.1357
+
+## 0.2.0-alpha.1356
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1356
+  - @rizom/brain-ui@0.2.0-alpha.1356
+  - @brains/atproto-contracts@0.2.0-alpha.1356
+  - @brains/content-formatters@0.2.0-alpha.1356
+  - @brains/contracts@0.2.0-alpha.1356
+  - @brains/utils@0.2.0-alpha.1356
+
+## 0.2.0-alpha.1355
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1355
+  - @rizom/brain-ui@0.2.0-alpha.1355
+  - @brains/atproto-contracts@0.2.0-alpha.1355
+  - @brains/content-formatters@0.2.0-alpha.1355
+  - @brains/contracts@0.2.0-alpha.1355
+  - @brains/utils@0.2.0-alpha.1355
+
+## 0.2.0-alpha.1354
+
+### Patch Changes
+
+- Updated dependencies [[`72338be`](https://github.com/rizom-ai/brains/commit/72338bef691707579761359cfc6734948624205f)]:
+  - @brains/contracts@0.2.0-alpha.1354
+  - @brains/sdk@0.2.0-alpha.1354
+  - @rizom/brain-ui@0.2.0-alpha.1354
+  - @brains/atproto-contracts@0.2.0-alpha.1354
+  - @brains/content-formatters@0.2.0-alpha.1354
+  - @brains/utils@0.2.0-alpha.1354
+
+## 0.2.0-alpha.1353
+
+### Patch Changes
+
+- [#2244](https://github.com/rizom-ai/brains/pull/2244) [`ed3061f`](https://github.com/rizom-ai/brains/commit/ed3061f701437d3c332a89235a4e5bfba19c2787) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A series whose name has no letters no longer stops every other series. When one post named its series with an emoji alone, the brain made and updated no series at all, and asked the model again for all of them at every change. Such a series now gets its own page like any other, and its posts link to it. A series that two posts spell in two ways, as "My Series" and "my series", is no longer written anew at every change: it keeps the spelling it has.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1353
+  - @rizom/brain-ui@0.2.0-alpha.1353
+  - @brains/atproto-contracts@0.2.0-alpha.1353
+  - @brains/content-formatters@0.2.0-alpha.1353
+  - @brains/contracts@0.2.0-alpha.1353
+  - @brains/utils@0.2.0-alpha.1353
+
 ## 0.2.0-alpha.1352
 
 ### Patch Changes

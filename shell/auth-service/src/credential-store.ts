@@ -223,18 +223,8 @@ export class RuntimePasskeyStore {
     return this.store().consumeChallenge(challenge, "registration");
   }
 
-  async saveAuthenticationChallenge(challenge: string): Promise<void> {
-    await this.store().saveChallenge({
-      challenge,
-      kind: "authentication",
-      expiresAt: Date.now() + CHALLENGE_TTL_MS,
-    });
-  }
-
-  consumeAuthenticationChallenge(
-    challenge: string,
-  ): Promise<StoredAuthChallenge | undefined> {
-    return this.store().consumeChallenge(challenge, "authentication");
+  useSignInChallenge(challenge: string, expiresAt: number): Promise<boolean> {
+    return this.store().useSignInChallenge(challenge, expiresAt);
   }
 
   private store(): AuthCredentialStore {
@@ -403,11 +393,8 @@ export class AuthCredentialStore {
   }
 
   async saveChallenge(input: SaveWebAuthnChallengeInput): Promise<void> {
-    // Issuance is the one path even an abandoned sign-in takes.
     const now = Date.now();
-    await this.db
-      .delete(webauthnChallenges)
-      .where(lte(webauthnChallenges.expiresAt, now));
+    await this.forgetExpiredChallenges(now);
     await this.db.insert(webauthnChallenges).values({
       challengeHash: hashToken(input.challenge),
       userId: input.userId ?? null,
@@ -416,6 +403,39 @@ export class AuthCredentialStore {
       consumedAt: null,
       createdAt: now,
     });
+  }
+
+  /**
+   * Writes down that somebody signed in on a challenge; false when somebody
+   * had already. It was stored nowhere while it was open (see
+   * sign-in-challenge.ts), so its one row is written consumed, and the row
+   * that is there first stands.
+   */
+  async useSignInChallenge(
+    challenge: string,
+    expiresAt: number,
+  ): Promise<boolean> {
+    const now = Date.now();
+    await this.forgetExpiredChallenges(now);
+    const written = await this.db
+      .insert(webauthnChallenges)
+      .values({
+        challengeHash: hashToken(challenge),
+        userId: null,
+        kind: "authentication",
+        expiresAt,
+        consumedAt: now,
+        createdAt: now,
+      })
+      .onConflictDoNothing()
+      .returning({ challengeHash: webauthnChallenges.challengeHash });
+    return written.length > 0;
+  }
+
+  private async forgetExpiredChallenges(now: number): Promise<void> {
+    await this.db
+      .delete(webauthnChallenges)
+      .where(lte(webauthnChallenges.expiresAt, now));
   }
 
   async consumeChallenge(

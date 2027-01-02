@@ -1,5 +1,97 @@
 # @brains/directory-sync
 
+## 0.2.0-alpha.1359
+
+### Patch Changes
+
+- Updated dependencies [[`d0357e4`](https://github.com/rizom-ai/brains/commit/d0357e44b0a4ae6d525e547ca0719bd0ef230a1f)]:
+  - @brains/utils@0.2.0-alpha.1359
+  - @brains/sdk@0.2.0-alpha.1359
+  - @brains/content-formatters@0.2.0-alpha.1359
+  - @brains/contracts@0.2.0-alpha.1359
+  - @brains/document@0.2.0-alpha.1359
+  - @brains/entity-placement@0.2.0-alpha.1359
+  - @brains/image@0.2.0-alpha.1359
+
+## 0.2.0-alpha.1358
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1358
+  - @brains/content-formatters@0.2.0-alpha.1358
+  - @brains/contracts@0.2.0-alpha.1358
+  - @brains/document@0.2.0-alpha.1358
+  - @brains/entity-placement@0.2.0-alpha.1358
+  - @brains/image@0.2.0-alpha.1358
+  - @brains/utils@0.2.0-alpha.1358
+
+## 0.2.0-alpha.1357
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1357
+  - @brains/content-formatters@0.2.0-alpha.1357
+  - @brains/contracts@0.2.0-alpha.1357
+  - @brains/document@0.2.0-alpha.1357
+  - @brains/entity-placement@0.2.0-alpha.1357
+  - @brains/image@0.2.0-alpha.1357
+  - @brains/utils@0.2.0-alpha.1357
+
+## 0.2.0-alpha.1356
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1356
+  - @brains/content-formatters@0.2.0-alpha.1356
+  - @brains/contracts@0.2.0-alpha.1356
+  - @brains/document@0.2.0-alpha.1356
+  - @brains/entity-placement@0.2.0-alpha.1356
+  - @brains/image@0.2.0-alpha.1356
+  - @brains/utils@0.2.0-alpha.1356
+
+## 0.2.0-alpha.1355
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1355
+  - @brains/content-formatters@0.2.0-alpha.1355
+  - @brains/contracts@0.2.0-alpha.1355
+  - @brains/document@0.2.0-alpha.1355
+  - @brains/entity-placement@0.2.0-alpha.1355
+  - @brains/image@0.2.0-alpha.1355
+  - @brains/utils@0.2.0-alpha.1355
+
+## 0.2.0-alpha.1354
+
+### Patch Changes
+
+- Updated dependencies [[`72338be`](https://github.com/rizom-ai/brains/commit/72338bef691707579761359cfc6734948624205f)]:
+  - @brains/contracts@0.2.0-alpha.1354
+  - @brains/sdk@0.2.0-alpha.1354
+  - @brains/content-formatters@0.2.0-alpha.1354
+  - @brains/document@0.2.0-alpha.1354
+  - @brains/entity-placement@0.2.0-alpha.1354
+  - @brains/image@0.2.0-alpha.1354
+  - @brains/utils@0.2.0-alpha.1354
+
+## 0.2.0-alpha.1353
+
+### Patch Changes
+
+- [#2242](https://github.com/rizom-ai/brains/pull/2242) [`d283488`](https://github.com/rizom-ai/brains/commit/d28348834269c6fa819fc73f85113211ab70ca88) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A sync now also sends what it merged, and what somebody changed by hand in the content folder, to the repository. Both stayed on the server until another entry was changed in the brain, so the backup and colleagues missed them and nobody was told. When the repository does not take them, what the sync brought in is still imported, the Sync page says why, and the next sync tries again.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1353
+  - @brains/content-formatters@0.2.0-alpha.1353
+  - @brains/contracts@0.2.0-alpha.1353
+  - @brains/document@0.2.0-alpha.1353
+  - @brains/entity-placement@0.2.0-alpha.1353
+  - @brains/image@0.2.0-alpha.1353
+  - @brains/utils@0.2.0-alpha.1353
+
 ## 0.2.0-alpha.1352
 
 ### Patch Changes

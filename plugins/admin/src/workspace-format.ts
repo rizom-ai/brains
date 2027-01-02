@@ -3,6 +3,7 @@ import {
   SdkError,
   type AuthAdminUserSummary,
 } from "@brains/contracts";
+import { didWebParts } from "@brains/utils/percent-encoding";
 import type { z } from "@brains/utils/zod";
 import type { statusResultSchema } from "./setup-forms";
 import type { OperatorCaller } from "@brains/sdk/services";
@@ -86,16 +87,12 @@ export function adminUserOptions(
  * Where a person came from, in words an operator recognizes. Local members
  * belong to this brain; a vouching peer reads as its domain rather than the
  * raw identifier, since `did:web` encodes the domain it was issued for.
- * Identifiers with no readable form (`did:plc`, opaque handles) are shown
- * unchanged rather than mangled.
+ * Identifiers with no readable form (`did:plc`, opaque handles, a `did:web`
+ * that is not encoded well) are shown unchanged rather than mangled.
  */
 export function peerOriginLabel(peerId: string | undefined): string {
   if (!peerId) return "This brain";
-  const webPrefix = "did:web:";
-  if (!peerId.startsWith(webPrefix)) return peerId;
-  const encoded = peerId.slice(webPrefix.length);
-  if (encoded.length === 0) return peerId;
-  return encoded.split(":").map(decodeURIComponent).join("/");
+  return didWebParts(peerId)?.join("/") ?? peerId;
 }
 
 /** A strict object schema of the given shape, as the admin schemas declare. */

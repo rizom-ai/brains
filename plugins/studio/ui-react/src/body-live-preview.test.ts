@@ -105,6 +105,7 @@ describe("live preview", () => {
   it("reads an entity image by its id", () => {
     expect(entityImageId("entity://image/sensor-wall")).toBe("sensor-wall");
     expect(entityImageId("https://example.org/wall.png")).toBeNull();
+    expect(entityImageId("entity://image/100%")).toBe("100%");
   });
 
   it("never changes the document: it only decides what to draw", () => {

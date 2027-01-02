@@ -184,15 +184,35 @@ describe("the newsletter package's registered surface", () => {
     expect(await route.admit("203.0.113.7")).toBeNull();
   });
 
-  it("holds everyone to the limit of the site alone behind a proxy that names no visitor", async () => {
+  it("leaves the form open to everyone who signs up for the first time after ten networks sent all they can", async () => {
     const { plugins } = await installed(buttondown);
     const route = plugins
       .find((plugin) => plugin.id === "buttondown")
       ?.getApiRoutes?.()[0];
     if (!route?.admit) throw new Error("No signup admission");
-    for (const _ of Array(100).keys())
+    const taken: number[] = [];
+    for (const attempt of Array(120).keys())
+      if ((await route.admit(`198.51.${attempt % 10}.1`)) === null)
+        taken.push(attempt);
+    // A first one each, and the twenty further ones they share.
+    expect(taken).toHaveLength(30);
+
+    for (const other of Array(70).keys())
+      expect(await route.admit(`198.18.${other}.1`)).toBeNull();
+    expect((await route.admit("198.18.70.1"))?.status).toBe(429);
+  });
+
+  it("holds everyone to the further signups alone behind a proxy that names no visitor", async () => {
+    const { plugins } = await installed(buttondown);
+    const route = plugins
+      .find((plugin) => plugin.id === "buttondown")
+      ?.getApiRoutes?.()[0];
+    if (!route?.admit) throw new Error("No signup admission");
+    for (const _ of Array(20).keys())
       expect(await route.admit("172.18.0.2")).toBeNull();
     expect((await route.admit("172.18.0.2"))?.status).toBe(429);
+    // A visitor the proxy does name is still somebody new.
+    expect(await route.admit("203.0.113.7")).toBeNull();
   });
 
   it("counts every signup POST against the shared forms submission limit, even across visitors", async () => {

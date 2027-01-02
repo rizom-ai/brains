@@ -66,16 +66,19 @@ export function testEpub(
     chapters?: number;
     nav?: string;
     mimetype?: string;
+    /** A chapter's file, without its extension. */
+    chapterName?: (id: number) => string;
   } = {},
 ): Uint8Array {
   const count = options.chapters ?? 3;
+  const nameOf = options.chapterName ?? ((id): string => `chapter-${id}`);
   const ids = Array.from({ length: count }, (_, index) => index + 1);
   const opf = `<?xml version="1.0"?>
 <package xmlns="http://www.idpf.org/2007/opf" version="3.0">
 <metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>${options.title ?? "Harbor &amp; Tide"}</dc:title></metadata>
 <manifest>
 <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
-${ids.map((id) => `<item id="c${id}" href="chapter-${id}.xhtml" media-type="application/xhtml+xml"/>`).join("\n")}
+${ids.map((id) => `<item id="c${id}" href="${nameOf(id)}.xhtml" media-type="application/xhtml+xml"/>`).join("\n")}
 </manifest>
 <spine>${ids.map((id) => `<itemref idref="c${id}"/>`).join("")}</spine>
 </package>`;
@@ -100,7 +103,7 @@ ${ids.map((id) => `<item id="c${id}" href="chapter-${id}.xhtml" media-type="appl
     { name: "OEBPS/content.opf", data: opf },
     { name: "OEBPS/nav.xhtml", data: nav },
     ...ids.map((id) => ({
-      name: `OEBPS/chapter-${id}.xhtml`,
+      name: `OEBPS/${nameOf(id)}.xhtml`,
       data: `<html xmlns="http://www.w3.org/1999/xhtml"><body><p>Chapter ${id}</p></body></html>`,
     })),
   ]);

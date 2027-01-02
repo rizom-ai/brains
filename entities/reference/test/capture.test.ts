@@ -57,6 +57,25 @@ describe("featuring an entity another brain publishes", () => {
     });
   });
 
+  it("names the brain by its page when the record's DID cannot be read", async () => {
+    const brain = await referenceBrain(
+      authorRepo({
+        "scale-without-a-centre": postRecord("scale-without-a-centre", {
+          brainDid: "did:web:100%.example",
+        }),
+      }),
+    );
+
+    expect(await brain.feature(ESSAY)).toMatchObject({ success: true });
+    expect(await brain.references()).toMatchObject([
+      {
+        metadata: {
+          address: expect.stringContaining("author.example"),
+        },
+      },
+    ]);
+  });
+
   it("turns an address with a matching post record into a draft", async () => {
     const brain = await referenceBrain(essays());
 
