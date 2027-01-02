@@ -8,7 +8,15 @@ import {
   createMockServicePluginContext,
   createMockShell,
 } from "@brains/plugins/test";
-import { mkdir, mkdtemp, readdir, rm, symlink } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { FileOperations } from "../src/lib/file-operations";
@@ -147,6 +155,31 @@ describe("durable placement refusals", () => {
     } finally {
       await f.close();
       await rm(server, { recursive: true, force: true });
+    }
+  });
+
+  test("settles an export a file in another encoding stands in the way of, and exports the next", async () => {
+    const f = await fixture();
+    try {
+      const latin = Buffer.from("Café\n", "latin1");
+      await writeFile(join(f.dir, "old.md"), latin);
+      f.queue("old");
+      f.queue("valid");
+
+      await f.dispatcher.settleBeforeCleanup();
+
+      expect(f.pending()).toEqual([]);
+      expect(await readFile(join(f.dir, "old.md"))).toEqual(latin);
+      expect((await readdir(f.dir)).sort()).toEqual(["old.md", "valid.md"]);
+      expect((await f.status.getSnapshot()).issues).toEqual([
+        expect.objectContaining({
+          kind: "placement",
+          path: "note/old",
+          message: expect.stringContaining("old.md is not UTF-8 text"),
+        }),
+      ]);
+    } finally {
+      await f.close();
     }
   });
 

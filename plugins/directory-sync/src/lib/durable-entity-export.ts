@@ -6,6 +6,7 @@ import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
 
 import { LinkedPathError } from "./content-links";
 import { EntityPlacementError } from "./entity-placement-error";
+import { NotUtf8Error } from "./text-file";
 import type {
   PendingDelete,
   PendingDeleteTarget,
@@ -13,13 +14,16 @@ import type {
 
 /**
  * Whether an export was refused for where its file would go: an ID with no
- * place of its own, or a place a symbolic link stands in front of.
+ * place of its own, or a place where a symbolic link stands in front or a file
+ * in another encoding is.
  */
 export function isRefusedExport(
   error: unknown,
-): error is EntityPlacementError | LinkedPathError {
+): error is EntityPlacementError | LinkedPathError | NotUtf8Error {
   return (
-    error instanceof EntityPlacementError || error instanceof LinkedPathError
+    error instanceof EntityPlacementError ||
+    error instanceof LinkedPathError ||
+    error instanceof NotUtf8Error
   );
 }
 
@@ -96,8 +100,8 @@ export async function drainDurableEntityExports<TCheckpoint = unknown>(
       return true;
     } catch (error) {
       // A refusal settles the intent: retrying cannot make an ID exportable,
-      // and a link someone pushed must not hold up cleanup. Other failures
-      // stay pending.
+      // and a link or a file someone pushed must not hold up cleanup. Other
+      // failures stay pending.
       if (isRefusedExport(error)) processed.push(intent);
       else failures.push({ intent, error });
       return false;
