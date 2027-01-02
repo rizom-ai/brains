@@ -130,6 +130,8 @@ export interface AuthInvitationSummary {
   updatedAt: number;
   /** Current single-use setup-link expiry, in epoch milliseconds. */
   expiresAt?: number | undefined;
+  /** The delivery by hand an admin still has to confirm. */
+  manualDeliveryAttemptId?: string | undefined;
   sentAt?: number | undefined;
   claimedAt?: number | undefined;
   expiredAt?: number | undefined;
