@@ -197,7 +197,7 @@ describe("backing up the homeserver before a deploy", () => {
       ? 0
       : await startHomeserverProcess(
           options.producesBackup
-            ? `touch "${dir}/backup/meta/2" && rm "${dir}/backup/meta/1"`
+            ? `rm "${dir}/backup/meta/1" && touch "${dir}/backup/meta/2"`
             : "true",
         );
     await writeFile(
@@ -211,8 +211,15 @@ esac
 `,
       { mode: 0o755 },
     );
+    // A moment for each second: many when a backup comes, two when none does.
+    await writeFile(
+      join(fakeBin, "sleep"),
+      `#!/usr/bin/env bash\nexec ${Bun.which("sleep")} 0.02\n`,
+      { mode: 0o755 },
+    );
+    const waitSeconds = options.producesBackup ? 200 : 2;
     const result = await runProcess(["bash", "-s"], {
-      stdin: `set -euo pipefail\nSERVICE_NAME=rover\n${renderHomeserverBackupStep({ dir, waitSeconds: 2 })}`,
+      stdin: `set -euo pipefail\nSERVICE_NAME=rover\n${renderHomeserverBackupStep({ dir, waitSeconds })}`,
       env: { ...process.env, PATH: `${fakeBin}:${process.env["PATH"] ?? ""}` },
     });
     const backups = (await readdir(join(dir, "backup", "meta"))).sort();

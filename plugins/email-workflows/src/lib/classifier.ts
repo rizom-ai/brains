@@ -197,7 +197,7 @@ function boundedSource(email: InboundEmail): Record<string, unknown> {
     email.to.length - CLASSIFICATION_RECIPIENTS_MAX,
   );
   return {
-    from: boundedAddress(email.from),
+    ...(email.from ? { from: boundedAddress(email.from) } : {}),
     to: email.to.slice(0, CLASSIFICATION_RECIPIENTS_MAX).map(boundedAddress),
     ...(recipientsOmitted > 0 ? { recipientsOmitted } : {}),
     subject: subject.text,

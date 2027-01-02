@@ -7,6 +7,7 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
+  readlinkSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -159,6 +160,27 @@ describe("the predeploy backup on a restored server", () => {
     expect(first.stdout).toBe(
       `pre-deploy snapshot: not applicable (restored from ${point})\n`,
     );
+  });
+
+  test("knows notes whose names hold a colon or a backslash for what was placed", async () => {
+    const names = ["2026: Q1 plan.md", "a\\b.md", "\\start.md"];
+    for (const name of names) write(join(restored, "brain-data", name), name);
+    await place();
+    for (const name of names)
+      expect(readFileSync(join(server, "brain-data", name), "utf8")).toBe(name);
+    mkdirSync(join(server, "brain-dist"));
+    expect((await predeploy()).stdout).toBe(
+      `pre-deploy snapshot: not applicable (restored from ${point})\n`,
+    );
+  });
+
+  test("copies placed content that holds a link, which stays one", async () => {
+    symlinkSync("brain-data/a note.md", join(restored, "brain-data/alias.md"));
+    await place();
+    expect(readlinkSync(join(server, "brain-data/alias.md"))).toBe(
+      "brain-data/a note.md",
+    );
+    expect(await copied("brain-state/brain.db")).toBe("entities");
   });
 
   test.each([
