@@ -1,5 +1,18 @@
 # @brains/sdk
 
+## 0.2.0-alpha.1339
+
+### Patch Changes
+
+- [#2219](https://github.com/rizom-ai/brains/pull/2219) [`01fa09d`](https://github.com/rizom-ai/brains/commit/01fa09da44267035417b58dcc399f27e5dc24bb5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Suspending a person now also works in message interfaces made with `defineMessageInterface`. Their account there counts as Public at once, whatever `brain.yaml` grants it. Before, only Discord, Slack and Matrix asked People who an account belongs to. Any other interface looked at the configuration alone, so a suspended person kept their access, and an account an Admin had attached to a person gave them nothing. Their messages are now also recorded as that person's.
+- Updated dependencies [[`b4c2149`](https://github.com/rizom-ai/brains/commit/b4c21496aa79251449bf9f0b50d8a3ed1ba87b72), [`01fa09d`](https://github.com/rizom-ai/brains/commit/01fa09da44267035417b58dcc399f27e5dc24bb5)]:
+  - @brains/plugins@0.2.0-alpha.1339
+  - @brains/contracts@0.2.0-alpha.1339
+  - @brains/utils@0.2.0-alpha.1339
+  - @brains/entity-service@0.2.0-alpha.1339
+  - @brains/scheduler@0.2.0-alpha.1339
+  - @brains/templates@0.2.0-alpha.1339
+
 ## 0.2.0-alpha.1338
 
 ### Patch Changes
