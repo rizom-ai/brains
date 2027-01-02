@@ -96,6 +96,13 @@ type EntitiesTable = SQLiteTableWithColumns<{
       false,
       { $type: ActorRef }
     >;
+    updatedBy: SqliteJsonColumn<
+      "entities",
+      "updated_by",
+      ActorRef,
+      false,
+      { $type: ActorRef }
+    >;
     metadata: EntityJsonColumn<
       "metadata",
       Record<string, unknown>,
@@ -151,6 +158,7 @@ export const entities: EntitiesTable = sqliteTable(
     // Who made the record, from the write that created it; never from what
     // the writer says, and no update sets it. NULL when the brain was not told.
     createdBy: text("created_by", { mode: "json" }).$type<ActorRef>(),
+    updatedBy: text("updated_by", { mode: "json" }).$type<ActorRef>(),
 
     // Metadata from frontmatter (includes title, tags, and entity-specific fields)
     metadata: text("metadata", { mode: "json" })

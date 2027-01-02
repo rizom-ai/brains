@@ -60,6 +60,7 @@ export const ENTITY_SYSTEM_FIELDS: readonly (keyof BaseEntity)[] = [
   "groups",
   "fromBrains",
   "createdBy",
+  "updatedBy",
 ];
 
 /**
