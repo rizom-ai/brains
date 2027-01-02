@@ -1,5 +1,13 @@
 # @brains/image
 
+## 0.2.0-alpha.1349
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1349
+  - @brains/utils@0.2.0-alpha.1349
+
 ## 0.2.0-alpha.1348
 
 ### Patch Changes
