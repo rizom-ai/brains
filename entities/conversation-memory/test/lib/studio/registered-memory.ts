@@ -32,6 +32,10 @@ export async function registeredMemory(
         unregister: async () => true,
       },
       classRuntimeState: shell.getRuntimeState(),
+      assignableMembers: async () => [
+        { id: "usr_jo", name: "Jo" },
+        { id: "usr_niels", name: "Niels" },
+      ],
     },
     {
       entityService: harness.getEntityService(),

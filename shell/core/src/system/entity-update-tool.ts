@@ -238,7 +238,7 @@ export function createEntityUpdateTool(services: SystemServices): Tool {
           readAudience: entity,
           contentForm: operation.kind === "content" ? operation.form : form,
           ...(flagsOnly && { carriesNoReadContent: true }),
-          ...(eventContext ? { eventContext } : {}),
+          eventContext,
         }),
       });
       if (result.skipReason === "content-conflict")

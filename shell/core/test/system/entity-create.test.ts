@@ -41,6 +41,8 @@ const createEntityRequestSchema = z
             runId: z.string().optional(),
             toolCallId: z.string().optional(),
             userPermissionLevel: z.string().optional(),
+            actor: z.unknown().optional(),
+            interfaceType: z.string().optional(),
           })
           .optional(),
       })
@@ -1061,6 +1063,24 @@ status: draft
       runId: "run-1",
       toolCallId: "call-1",
       userPermissionLevel: "admin",
+      actor: { kind: "user", userId: "test" },
+      interfaceType: "test",
+    });
+  });
+
+  it("tells the entity service who a record is made for", async () => {
+    const result = await exec(
+      { entityType: "base", title: "Intergov", content: "Niels takes it" },
+      { userId: "usr_niels", interfaceType: "mcp" },
+    );
+
+    expect("success" in result && result.success).toBe(true);
+    const request = createEntityRequestSchema.parse(
+      services.getLastCreateRequest(),
+    );
+    expect(request.options?.eventContext).toEqual({
+      actor: { kind: "user", userId: "usr_niels" },
+      interfaceType: "mcp",
     });
   });
 

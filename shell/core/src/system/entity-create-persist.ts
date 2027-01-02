@@ -117,7 +117,7 @@ export async function executeDirectCreate(
         : undefined;
     const createOptions = {
       deduplicateId: true,
-      ...(eventContext ? { eventContext } : {}),
+      eventContext,
     };
     const result =
       createInput.content && structured

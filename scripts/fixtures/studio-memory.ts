@@ -195,6 +195,7 @@ export async function createMemoryFixture(): Promise<
         unregister: async () => true,
       },
       classRuntimeState: shell.getRuntimeState(),
+      assignableMembers: async () => [],
     },
     { entityService },
     { now: () => new Date(clock) },

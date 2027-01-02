@@ -379,6 +379,8 @@ export class EntityMutations {
           groups: entity.groups ?? null,
           fromBrains: entity.fromBrains ?? null,
           quotedBrains: plan.quotedBrains.length ? plan.quotedBrains : null,
+          // Whoever this write is made for, whatever the entity says of it.
+          createdBy: options?.eventContext?.actor ?? null,
           generationStub: options?.generationStub
             ? allocatedStub(plan, options.generationStub)
             : null,
