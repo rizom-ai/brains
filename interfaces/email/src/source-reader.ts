@@ -43,7 +43,7 @@ export async function readEmailSource(
       kind: "available",
       message: {
         messageId: email.messageId,
-        from: email.from,
+        ...(email.from ? { from: email.from } : {}),
         ...(email.replyTo ? { replyTo: email.replyTo } : {}),
         to: email.to,
         subject: email.subject,

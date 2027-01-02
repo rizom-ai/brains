@@ -3,6 +3,7 @@ import {
   publishRegisterContract,
   publishRequestContract,
   PublishNotSentError,
+  publishRefusal,
 } from "@brains/contracts";
 import {
   createPluginHarness,
@@ -134,6 +135,11 @@ describe("a request to publish an entry now", () => {
       "that it failed when the provider refuses it",
       new PublishNotSentError("ECONNREFUSED 10.0.0.7:5432 with token abc123"),
       "It could not be published.",
+    ],
+    [
+      "why when the brain itself refuses it",
+      publishRefusal("Bluesky images are at most 1 MB"),
+      "Bluesky images are at most 1 MB",
     ],
     [
       "that it may have gone out when the provider never answers",

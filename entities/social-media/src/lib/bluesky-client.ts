@@ -7,6 +7,7 @@ import {
 import {
   beforePublishing,
   publishCallError,
+  publishRefusal,
   type PublishAttemptInfo,
   type PublishImageData,
   type PublishLookup,
@@ -224,19 +225,19 @@ export class BlueskyClient implements PublishProvider {
     post: CreateRecordInput;
   }> {
     if (documentData?.length) {
-      throw new Error("Bluesky posts can't carry documents");
+      throw publishRefusal("Bluesky posts can't carry documents");
     }
     const length = blueskyLength(content);
     if (length > BLUESKY_MAX_LENGTH) {
-      throw new Error(
+      throw publishRefusal(
         `Bluesky posts are at most ${BLUESKY_MAX_LENGTH} characters; this one has ${length}`,
       );
     }
     if (imageData && imageData.data.byteLength > MAX_IMAGE_BYTES) {
-      throw new Error("Bluesky images are at most 1 MB");
+      throw publishRefusal("Bluesky images are at most 1 MB");
     }
     const videoRefusal = videoData && blueskyVideoRefusal(videoData);
-    if (videoRefusal) throw new Error(videoRefusal);
+    if (videoRefusal) throw publishRefusal(videoRefusal);
 
     const pds = this.pds();
     const session = await pds.createSession();
