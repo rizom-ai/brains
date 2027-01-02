@@ -54,7 +54,7 @@ function identifierValues(email: InboundEmail): string[] {
   return [
     email.messageId,
     email.threadId,
-    email.from.address,
+    email.from?.address,
     email.replyTo?.address,
     ...email.to.map((recipient) => recipient.address),
     email.headers.listUnsubscribe,

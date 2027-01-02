@@ -6,6 +6,7 @@ import {
 } from "@brains/plugins";
 import {
   isPublishNotSent,
+  publishRefusalReason,
   newsletterSubscribersContract,
   publishRegisterContract,
   type PublishProvider,
@@ -172,9 +173,20 @@ it("a registered publisher follows the current key, refuses a cross-provider cre
   const refused = await failure();
   expect(isPublishNotSent(refused)).toBe(true);
   expect(String(refused)).toContain("Newsletter provider request failed");
+  expect(publishRefusalReason(refused)).toBeUndefined();
+  // Unless the brain itself refused it, which its owner can correct.
+  const nameless = await publisher.publish("Hello", {}).then(
+    () => "published",
+    (error: unknown) => error,
+  );
+  expect(publishRefusalReason(nameless)).toBe(
+    "Newsletter subject is required for publishing",
+  );
   buttondown.answer = (): Response => Response.json({}, { status: 502 });
   expect(isPublishNotSent(await failure())).toBe(false);
   expect((await change("disconnect", 4)).status).toBe(200);
-  expect(isPublishNotSent(await failure())).toBe(true);
+  expect(publishRefusalReason(await failure())).toBe(
+    "Newsletter delivery is not active",
+  );
   await harness.reset();
 });

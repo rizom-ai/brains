@@ -3,7 +3,15 @@ import {
   reviewRestoredExports,
   type ExportReview,
 } from "@brains/directory-sync/restore-review";
-import { copyFile, lstat, mkdir, readdir, rm } from "node:fs/promises";
+import { isUtf8 } from "node:buffer";
+import {
+  copyFile,
+  lstat,
+  mkdir,
+  readdir,
+  readlink,
+  rm,
+} from "node:fs/promises";
 import { join, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { holdRestoredPublications } from "@brains/content-pipeline/restore";
@@ -15,6 +23,7 @@ import {
 } from "@brains/entity-service";
 import { sharedUploadScope } from "@brains/plugins";
 import { createSealing } from "@brains/plugins/internal/sealing";
+import { isNotFoundError } from "@brains/utils/predicates";
 import { runProcess } from "@brains/utils/run-process";
 import { z } from "@brains/utils/zod";
 import { parseBrainYaml } from "./brain-yaml";
@@ -23,10 +32,12 @@ import {
   databases,
   homeserver,
   isRetiredAuthFile,
+  keepsLink,
   optionalFiles,
   RecoveryError,
   requiredFiles,
   trees,
+  type BackupLink,
 } from "./backup-manifest";
 import {
   openOfflineRun,
@@ -331,6 +342,7 @@ export async function holdPublicationQueue(root: string): Promise<void> {
 interface Inventory {
   files: string[];
   directories: string[];
+  links: BackupLink[];
   stamps: string[];
 }
 
@@ -350,16 +362,52 @@ async function countUploads(root: string): Promise<number> {
   return entries.filter((entry) => entry.isFile()).length;
 }
 
+/** What stands at a path, and a refusal that names a file nobody can open. */
+async function entryAt(
+  root: string,
+  path: string,
+): Promise<Awaited<ReturnType<typeof lstat>>> {
+  try {
+    return await lstat(join(root, path));
+  } catch (error) {
+    // Bytes that are no text were read as U+FFFD, which is not their name.
+    if (isNotFoundError(error) && path.includes("\uFFFD"))
+      throw new RecoveryError(
+        `Backup cannot read ${path}: its name is not UTF-8. Rename it.`,
+        { cause: error },
+      );
+    throw error;
+  }
+}
+
+async function readLink(root: string, path: string): Promise<BackupLink> {
+  if (!keepsLink(path))
+    throw new RecoveryError(
+      `Backup refuses the link ${path}: put what it leads to in its place.`,
+    );
+  const target = await readlink(join(root, path), "buffer");
+  if (!isUtf8(target))
+    throw new RecoveryError(
+      `Backup refuses the link ${path}: its target is not UTF-8.`,
+    );
+  return { path, target: target.toString("utf8") };
+}
+
 /** Never follow a link out of the instance. Include dotfiles, empty directories,
  * ignored content, Git objects and the index, not just the committed tree. */
 async function inventory(
   root: string,
   destination?: string,
 ): Promise<Inventory> {
-  const result: Inventory = { files: [], directories: [], stamps: [] };
+  const result: Inventory = {
+    files: [],
+    directories: [],
+    links: [],
+    stamps: [],
+  };
   async function visit(path: string): Promise<void> {
     const source = join(root, path);
-    const info = await lstat(source);
+    const info = await entryAt(root, path);
     result.stamps.push(
       JSON.stringify([path, info.ino, info.size, info.ctimeMs]),
     );
@@ -371,7 +419,12 @@ async function inventory(
     } else if (info.isFile()) {
       result.files.push(path);
       if (destination) await copyFile(source, join(destination, path));
-    } else throw new RecoveryError("Backup refuses links and special files.");
+    } else if (info.isSymbolicLink()) {
+      result.links.push(await readLink(root, path));
+    } else
+      throw new RecoveryError(
+        `Backup refuses ${path}: it is not a file, a directory or a link.`,
+      );
   }
   const below = async (directory: string): Promise<string[]> =>
     (await readdir(join(root, directory))).map((name) => join(directory, name));
@@ -398,7 +451,7 @@ export async function reviewExportQueue(
   root: string,
   snapshotId: string,
 ): Promise<ExportReview> {
-  const { files, directories } = await inventory(root);
+  const { files, directories, links } = await inventory(root);
   await verifyGit(root, files, directories);
   if (
     [...files, ...directories].some((path) =>
@@ -448,6 +501,7 @@ export async function reviewExportQueue(
         ),
         state,
         files: hashes,
+        links,
         pending: rows.iterate(),
         git: directories.includes("brain-data/.git")
           ? (args): Promise<string> => offlineGit(root, args)
