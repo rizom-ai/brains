@@ -12,8 +12,10 @@ import {
   renderRestoredPointFunction,
 } from "./predeploy-backup-remote-steps";
 import {
+  ASSET_REPORT,
   appendWorkflowResult,
   parsePredeployBackupOutput,
+  predeployBackupDiagnostic,
   predeployBackupFailureLines,
   predeployBackupLogLines,
   predeployBackupNotices,
@@ -243,9 +245,9 @@ until name_snapshot; do sleep 1; done
 incomplete="\${backup_root}/\${snapshot_id}.incomplete"
 final="\${backup_root}/\${snapshot_id}"
 container_backup="/data/backups/\${snapshot_id}.incomplete"
-# A failed or interrupted run removes its own half-written copy; once the
-# snapshot is finalized there is nothing left to remove.
-trap 'start_again; rm -rf -- "$incomplete"' EXIT
+# A failed or interrupted run removes its own half-written copy, except which
+# assets failed; once the snapshot is finalized there is nothing left to remove.
+trap 'start_again; mv -f -- "$incomplete/brain.db.asset-verify.json" "$backup_root/${ASSET_REPORT}" 2>/dev/null || true; rm -rf -- "$incomplete"' EXIT
 trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
@@ -417,7 +419,7 @@ export async function runPredeployBackup(): Promise<PredeployBackupResult> {
     for (const line of predeployBackupFailureLines(stdout, stderr)) {
       console.log(line);
     }
-    const diagnostic = stderr.trim().slice(0, 1000);
+    const diagnostic = predeployBackupDiagnostic(stderr);
     throw new Error(
       `Predeploy backup failed${diagnostic ? `: ${diagnostic}` : ""}`,
     );

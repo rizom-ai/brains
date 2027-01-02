@@ -108,6 +108,8 @@ A brain that is stopped, restarting, unhealthy or not ready cannot make that sna
 
 Deploy also keeps the running brain's `brain.yaml` in `/opt/brain-before-deploy` and puts it back when the new brain does not start. If the runner was lost, the next deploy for the handle puts it back first.
 
+The log of a failed deploy shows what Kamal did, what the brain itself says when it gives up (lines that start with `brain:`), the state of each container, and the proxy's own messages. The rest of the brain's log and the proxy's requests stay on the server, because they can hold sign-in links, addresses and what people wrote. Read them there with `docker logs "$(docker ps --latest --quiet --filter label=role=web)"`.
+
 Verified snapshots are finalized atomically under:
 
 ```text

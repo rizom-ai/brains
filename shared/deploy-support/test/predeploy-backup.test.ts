@@ -26,6 +26,7 @@ import {
 } from "../src/deploy-scripts/predeploy-backup-remote-steps";
 import {
   parsePredeployBackupOutput,
+  predeployBackupDiagnostic,
   predeployBackupFailureLines,
   predeployBackupLogLines,
   predeployBackupNotices,
@@ -139,7 +140,7 @@ VERIFICATION=passed
     ]);
   });
 
-  it("names each failed asset in the deploy log when verification blocks the backup", () => {
+  it("counts the entries of each failed asset in the deploy log, and names none", () => {
     const digest = "a".repeat(64);
     expect(
       predeployBackupFailureLines(
@@ -148,7 +149,7 @@ VERIFICATION=passed
       ),
     ).toEqual([
       "pre-deploy snapshot assets: 2 referenced, 1 verified, 1 failed",
-      `::error title=Pre-deploy backup::asset failed: ${digest} (image/cover, image/og): chunks hash to a different digest`,
+      `::error title=Pre-deploy backup::asset failed: ${digest} (2 entries, named on the server in /opt/brain-state/backups/asset-verify.json): chunks hash to a different digest`,
     ]);
     expect(
       predeployBackupFailureLines(
@@ -156,6 +157,19 @@ VERIFICATION=passed
         "pre-deploy snapshot: insufficient disk\n",
       ),
     ).toEqual([]);
+  });
+
+  it("says why a backup failed without what is private in the server's words", () => {
+    expect(
+      predeployBackupDiagnostic(
+        `pre-deploy snapshot: asset failed: ${"a".repeat(64)} (image/our-divorce): has no published asset
+error: brain.db: asset verification failed: 1 of 2 referenced assets
+fatal: unable to access 'https://x-access-token:ghp_secret@github.com/ada/notes.git/'
+`,
+      ),
+    ).toBe(
+      "error: brain.db: asset verification failed: 1 of 2 referenced assets\nfatal: unable to access 'https://[redacted]@github.com/ada/notes.git/'",
+    );
   });
 
   it("renders a secret-safe fail-closed remote program", async () => {
@@ -250,7 +264,9 @@ case "$1" in
     done
     echo database > "$dir/brain.db"
     case "$FAKE_CAPTURE" in
-      fail) echo "error: brain.db: capture failed" >&2; exit 1 ;;
+      fail)
+        echo '{"failed":1}' > "$dir/brain.db.asset-verify.json"
+        echo "error: brain.db: capture failed" >&2; exit 1 ;;
       slow) touch "${join(root, "capturing")}"; sleep 1 ;;
     esac
     printf '{\\n  "outcome": "verified"\\n}\\n' > "$dir/manifest.json"
@@ -385,7 +401,7 @@ esac
     ]);
   });
 
-  it("leaves nothing behind when the capture fails", async () => {
+  it("leaves only which assets failed behind when the capture fails", async () => {
     const host = await fakeHost();
     const earlier = `predeploy-${HANDLE}-aaaaaaaaaaaa-20200101T000000Z`;
     await verifiedSnapshot(host.backupRoot, earlier);
@@ -395,6 +411,9 @@ esac
     expect(result.exitCode).not.toBe(0);
     expect(result.stderr).toContain("capture failed");
     expect(await snapshots(host.backupRoot)).toEqual([earlier]);
+    expect(
+      await readFile(join(host.backupRoot, "asset-verify.json"), "utf8"),
+    ).toBe('{"failed":1}\n');
   });
 
   it("leaves nothing behind when the run is interrupted", async () => {

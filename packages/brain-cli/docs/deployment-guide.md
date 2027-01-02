@@ -486,6 +486,21 @@ When the new brain does not start, Kamal stops it and the old one keeps running.
 
 A deploy that is cut off, for example because the runner was lost, leaves its `brain.yaml` on the server. The next deploy puts the old one back before it does anything else. Until then, `/opt/brain-before-deploy/brain.yaml` is the old one.
 
+**What the workflow log shows.** A public repository has public workflow logs, and a brain's log can hold sign-in links and what people wrote. The workflow log therefore has only:
+
+- what Kamal did, and the health check's last answers;
+- what the brain itself says when it gives up, such as a model without its key or a setting it cannot read, on lines that start with `brain:`;
+- the name, image and state of each container, with its exit code;
+- the proxy's own messages of the last hour, without its requests.
+
+Links lose their query, and tokens, keys, cookies, e-mail addresses and IP addresses are replaced. The rest of the brain's log stays on the server. Read it there:
+
+```bash
+docker logs "$(docker ps --latest --quiet --filter label=role=web)"
+```
+
+Logs of deploys that failed with an earlier version of the workflow hold the brain's whole log and the proxy's requests. If the repository is or becomes public, delete those logs in the Actions tab.
+
 ### <a name="live-backup-volume"></a>A volume for live backups
 
 `brain backup --live --runtime /app` needs the brain's directories in one btrfs subvolume. The Deploy workflow sets that up, logged in as `root` on the enrolled server.
@@ -645,7 +660,7 @@ A brain that nobody can sign in to yet needs its first passkey. With mail config
 [web] [2026-11-13T18:02:09.412Z] [auth-service] Passkey setup required: https://brain.example.com/setup?token=setup_… (works once, until 2026-11-14T18:02:09.000Z; restart the brain for a new link)
 ```
 
-Find it with `kamal app logs`, or `docker logs mybrain` without Kamal. Whoever registers with the link first becomes the owner, so treat the log as private until you have registered. The link works for 24 hours. A restart logs a new one and ends the earlier one.
+Find it with `kamal app logs`, or `docker logs mybrain` without Kamal. The Deploy workflow's log never shows it. Whoever registers with the link first becomes the owner, so treat the log as private until you have registered. The link works for 24 hours. A restart logs a new one and ends the earlier one.
 
 To get a link without a restart, run this on the server, as a user who may use Docker:
 
