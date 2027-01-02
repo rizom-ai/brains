@@ -198,6 +198,21 @@ export const installKamal = `      - uses: ruby/setup-ruby@v1
           GEMS
           bundle install`;
 
+/**
+ * What a step adds to a command that prints a server's logs. Kamal prints the
+ * whole log of a brain that did not become healthy, and a workflow log can be
+ * public. The step needs `shell: bash`: only then does GitHub set `pipefail`,
+ * without which the step succeeds when the command failed.
+ */
+export const throughDeployLog = "2>&1 | bun deploy/scripts/deploy-log.ts";
+
+/** The state of a server after a failed deploy, for both Deploy workflows. */
+export const serverState: string = `          ssh -F "$BRAIN_SSH_CONFIG" "$SSH_USER@$SERVER_IP" '
+            docker ps --all --format "table {{.Names}}\\t{{.Image}}\\t{{.Status}}"
+            echo "--- kamal-proxy messages ---"
+            docker logs --since 1h kamal-proxy 2>&1 | grep -v "\\"msg\\":\\"Request\\"" | tail -n 50
+          ' ${throughDeployLog}`;
+
 export function renderProvisionWorkflow(
   options: DeployWorkflowTemplateOptions,
 ): string {
@@ -470,7 +485,8 @@ ${predeployBackupSkipCondition}
           SERVER_IP: \${{ steps.provision.outputs.server_ip }}
           VERSION: \${{ github.event.workflow_run.head_sha || github.sha }}
           PREVIEW_DOMAIN: \${{ env.PREVIEW_DOMAIN }}
-        run: bundle exec kamal setup --skip-push
+        shell: bash
+        run: bundle exec kamal setup --skip-push ${throughDeployLog}
 
       # A failed or cancelled deploy leaves the old brain running.
       - name: Put the configuration back unless the new brain runs
@@ -523,14 +539,9 @@ ${predeployBackupSkipCondition}
         if: failure() && steps.provision.outcome == 'success'
         env:
           SERVER_IP: \${{ steps.provision.outputs.server_ip }}
+        shell: bash
         run: |
           SSH_USER="$(ruby -e 'require "yaml"; config = YAML.load_file("config/deploy.yml") || {}; puts(config.dig("ssh", "user") || "root")')"
-          ssh -F "$BRAIN_SSH_CONFIG" "$SSH_USER@$SERVER_IP" '
-            docker ps --format "table {{.Names}}\t{{.Image}}\t{{.Status}}"
-            echo "--- kamal-proxy logs ---"
-            docker logs kamal-proxy --tail 200 || true
-            echo "--- kamal-proxy inspect ---"
-            docker inspect kamal-proxy || true
-          '
+${serverState}
 `;
 }

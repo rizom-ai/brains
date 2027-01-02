@@ -12,6 +12,8 @@ import {
   renderKamalDeploy,
   REQUIRED_DEPLOY_MOUNTS,
   renderPreDeployHook,
+  serverState,
+  throughDeployLog,
 } from "@brains/deploy-support";
 import { isErrnoException, isNotFoundError } from "@brains/utils/predicates";
 import { writeUsersTable } from "./render-users-table";
@@ -46,6 +48,7 @@ const starterFilePaths = [
   "deploy/scripts/move-brain-volume.ts",
   "deploy/scripts/place-restored-brain.ts",
   "deploy/scripts/cloudflare-api.ts",
+  "deploy/scripts/deploy-log.ts",
   "deploy/scripts/hetzner-api.ts",
   "deploy/scripts/install-health-watchdog.ts",
   "deploy/scripts/install-nightly-backup.ts",
@@ -290,6 +293,8 @@ function renderTemplate(templateContent: string): string {
       .replaceAll("__BRAIN_VERSION__", packageJson.version)
       .replaceAll("__BUN_VERSION__", Bun.version)
       .replaceAll("__INSTALL_KAMAL__", installKamal)
+      .replaceAll("__THROUGH_DEPLOY_LOG__", throughDeployLog)
+      .replaceAll("__SERVER_STATE__", serverState)
       .replaceAll("__PREDEPLOY_BACKUP_SKIP_INPUT__", predeployBackupSkipInput)
       .replaceAll(
         "__PREDEPLOY_BACKUP_SKIP_CONDITION__",

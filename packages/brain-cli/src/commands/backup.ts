@@ -143,13 +143,8 @@ async function capture(
   // published, by renaming within the store's own filesystem.
   return temporary(root, async (stage) => {
     const capturedAt = live?.capturedAt ?? new Date().toISOString();
-    const { files, directories, uploadsLeftOut } = await stageOfflineBrain(
-      root,
-      stage,
-      domain,
-      deps,
-      options,
-    );
+    const { files, directories, links, uploadsLeftOut } =
+      await stageOfflineBrain(root, stage, domain, deps, options);
     const migrations = await verifyInventory(
       stage,
       domain,
@@ -172,6 +167,8 @@ async function capture(
           brainKeyHash: keys.brainKeyHash,
           migrations,
           directories,
+          // Older releases read a point that has none.
+          ...(links.length > 0 ? { links } : {}),
           rebuild: rebuildInstruction,
         },
         files,
